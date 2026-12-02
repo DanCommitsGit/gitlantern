@@ -1,3 +1,5 @@
+import { createServer } from 'node:http'
+import type { AddressInfo } from 'node:net'
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { fetchAction, pullAction, pushAction, type GitAction, type PullMode } from '../../shared/git-actions'
 import { publishTargetOf } from '../../shared/publish-target'
@@ -154,5 +156,23 @@ describe('fetch, pull and push', () => {
         const record = await runIn(local, fetchAction())
 
         expect(record.exitCode).not.toBe(0)
+    })
+
+    it('fails instead of asking for a password when the remote needs one', async () => {
+        const server = createServer((_request, response) => {
+            response.writeHead(401, { 'WWW-Authenticate': 'Basic realm="test"' }).end()
+        })
+        await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+        try {
+            const port = (server.address() as AddressInfo).port
+            local.git('remote', 'set-url', 'origin', `http://127.0.0.1:${port}/private.git`)
+
+            const record = await runIn(local, fetchAction())
+
+            expect(record.exitCode).not.toBe(0)
+            expect(record.output).toContain('terminal prompts disabled')
+        } finally {
+            server.close()
+        }
     })
 })
