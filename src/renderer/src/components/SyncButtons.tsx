@@ -11,6 +11,7 @@ import { DivergedPullDialog } from './DivergedPullDialog'
 import { PublishBranchDialog } from './PublishBranchDialog'
 
 const NO_REMOTE_HINT = 'This repository has no remote'
+const NO_UPSTREAM_HINT = "This branch isn't tracking a remote branch yet"
 
 function TrackCount({
     arrow,
@@ -75,6 +76,10 @@ export function SyncButtons({ status, branches, runCommand }: SyncButtonsProps):
     }
 
     const noRemoteHint = sync.hasRemote ? undefined : NO_REMOTE_HINT
+    const pullHint =
+        sync.hasRemote && status.branchName !== null && status.upstream === null
+            ? NO_UPSTREAM_HINT
+            : noRemoteHint
 
     return (
         <>
@@ -91,7 +96,7 @@ export function SyncButtons({ status, branches, runCommand }: SyncButtonsProps):
                 <CommandButton
                     className="button"
                     disabled={isRunning || !sync.canPull}
-                    title={noRemoteHint}
+                    title={pullHint}
                     preview={pullPreview(sync.isDiverged)}
                     onClick={pull}
                 >
