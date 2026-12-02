@@ -1,5 +1,5 @@
 import type { FileChange, FileStatus } from '../../shared/repository-types'
-import { runGit } from './run-git'
+import { runGit, type GitRepository } from './run-git'
 
 export const COMMIT_SHOW_OPTIONS = [
     // A merge commit is compared with its first parent, which is the branch it was merged into.
@@ -25,10 +25,7 @@ export function parseNameStatus(nameStatusOutput: string): FileChange[] {
     return changes
 }
 
-export async function readCommitFiles(
-    repository: { gitPath: string; repositoryPath: string },
-    commitHash: string
-): Promise<FileChange[]> {
+export async function readCommitFiles(repository: GitRepository, commitHash: string): Promise<FileChange[]> {
     const result = await runGit({
         ...repository,
         gitArguments: [

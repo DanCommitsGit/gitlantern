@@ -51,7 +51,8 @@ app.whenReady().then(() => {
                 action: 'open-logs',
                 source: NOTIFICATION_SOURCES.appData
             })
-        )
+        ),
+        settingsStore
     )
     registerIpcHandlers(session, settingsStore, updater, notifications, rendererUrl)
     // A clone that is still running when the app quits is cancelled first, so its folder is removed.

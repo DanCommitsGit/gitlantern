@@ -1,4 +1,4 @@
-import { useId } from 'react'
+import { useId, type ReactNode } from 'react'
 import type { Settings } from '../../../shared/settings'
 import { SETTING_TEXT, type SettingsPageKey } from './setting-text'
 import { useSettings } from './settings-context'
@@ -7,7 +7,15 @@ type ChoiceSettingKey = {
     [Key in SettingsPageKey]: Settings[Key] extends string ? Key : never
 }[SettingsPageKey]
 
-export function ChoiceSetting({ settingKey }: { settingKey: ChoiceSettingKey }): React.JSX.Element {
+interface ChoiceSettingProps {
+    settingKey: ChoiceSettingKey
+    /** Runs instead of saving the choice. */
+    onChoose?: (value: string) => void
+    /** Shown under the choices. */
+    children?: ReactNode
+}
+
+export function ChoiceSetting({ settingKey, onChoose, children }: ChoiceSettingProps): React.JSX.Element {
     const { settings, saveSetting } = useSettings()
     const labelId = useId()
     const { label, choices } = SETTING_TEXT[settingKey]
@@ -24,12 +32,17 @@ export function ChoiceSetting({ settingKey }: { settingKey: ChoiceSettingKey }):
                             type="radio"
                             name={labelId}
                             checked={settings[settingKey] === choice.value}
-                            onChange={() => saveSetting(settingKey, choice.value)}
+                            onChange={() =>
+                                onChoose === undefined
+                                    ? saveSetting(settingKey, choice.value)
+                                    : onChoose(choice.value)
+                            }
                         />
                         <span>{choice.label}</span>
                     </label>
                 ))}
             </div>
+            {children}
         </div>
     )
 }

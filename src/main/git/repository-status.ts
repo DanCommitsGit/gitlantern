@@ -1,5 +1,5 @@
 import type { FileChange, FileStatus, RepositoryStatus } from '../../shared/repository-types'
-import { runGit } from './run-git'
+import { runGit, type GitRepository } from './run-git'
 
 // Number of space-separated fields before the path in each porcelain v2 entry type.
 const FIELDS_BEFORE_PATH = { ordinary: 8, renamed: 9, unmerged: 10 }
@@ -57,10 +57,7 @@ export function parseStatus(statusOutput: string): RepositoryStatus {
     return status
 }
 
-export async function readRepositoryStatus(repository: {
-    gitPath: string
-    repositoryPath: string
-}): Promise<RepositoryStatus> {
+export async function readRepositoryStatus(repository: GitRepository): Promise<RepositoryStatus> {
     const result = await runGit({
         ...repository,
         gitArguments: [

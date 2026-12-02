@@ -10,6 +10,7 @@ import {
 } from './git/test-repository'
 import { createMemoryAppDataStore } from './app-data-store'
 import { RepositorySession, type AppDataStore } from './repository-session'
+import { createMemorySettingsStore } from './settings'
 
 describe('RepositorySession', () => {
     let repository: TestRepository
@@ -23,7 +24,7 @@ describe('RepositorySession', () => {
     beforeEach(() => {
         repository = createTestRepository()
         store = createMemoryAppDataStore()
-        session = new RepositorySession(store)
+        session = new RepositorySession(store, createMemorySettingsStore({ gitSource: 'installed' }))
     })
 
     afterEach(() => {
@@ -34,6 +35,27 @@ describe('RepositorySession', () => {
         const check = await session.checkGit()
 
         expect(check).toMatchObject({ state: 'ok', path: testGitPath() })
+    })
+
+    it('uses the included git when gitSource is included', async () => {
+        const includedSession = new RepositorySession(store, createMemorySettingsStore())
+
+        const check = await includedSession.checkGit()
+
+        expect(check).toMatchObject({ state: 'ok', path: expect.stringContaining('dugite') })
+        await expect(includedSession.open(repository.path)).resolves.toMatchObject({ kind: 'opened' })
+    })
+
+    it('saves an installed git location without switching away from the included git', async () => {
+        const includedSession = new RepositorySession(store, createMemorySettingsStore())
+
+        await expect(includedSession.useGitLocation(testGitPath())).resolves.toMatchObject({ state: 'ok' })
+
+        expect(store.get('gitLocation')).toBe(testGitPath())
+        await expect(includedSession.checkGit()).resolves.toMatchObject({
+            path: expect.stringContaining('dugite')
+        })
+        await expect(includedSession.checkInstalledGit()).resolves.toMatchObject({ path: testGitPath() })
     })
 
     it('reports missing git when PATH has none and no location is saved', async () => {
@@ -63,7 +85,10 @@ describe('RepositorySession', () => {
         expect(await session.openLastRepository()).toBeNull()
 
         await session.open(repository.path)
-        const restartedSession = new RepositorySession(store)
+        const restartedSession = new RepositorySession(
+            store,
+            createMemorySettingsStore({ gitSource: 'installed' })
+        )
         await restartedSession.checkGit()
 
         expect(await restartedSession.openLastRepository()).toMatchObject({

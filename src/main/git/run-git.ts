@@ -6,14 +6,22 @@ import { closeOutputAfterStop } from './close-output-after-stop'
 const DEFAULT_TIMEOUT_MILLISECONDS = 30_000
 const MAX_OUTPUT_BYTES = 64 * 1024 * 1024
 
-export interface GitCommand {
+/** A git program, and the environment variables it needs on top of the app's own. */
+export interface Git {
     gitPath: string
+    gitEnvironment?: NodeJS.ProcessEnv
+}
+
+export type GitRepository = Git & { repositoryPath: string }
+
+export interface GitCommand extends Git {
     repositoryPath?: string
     gitArguments: string[]
     stdin?: string
     /** Git's time limit. It defaults to 30 seconds, and 0 means no limit. */
     timeoutMilliseconds?: number
     signal?: AbortSignal
+    /** Variables for this command, added on top of the app's environment and `gitEnvironment`. */
     environment?: NodeJS.ProcessEnv
     /** Called with each piece of stderr as it arrives, before the command finishes. */
     onStderr?: (chunk: string) => void
@@ -50,7 +58,7 @@ export async function runGit(command: GitCommand): Promise<GitResult> {
         encoding: 'buffer',
         stripFinalNewline: false,
         input: command.stdin ?? '',
-        env: command.environment,
+        env: { ...command.gitEnvironment, ...command.environment },
         maxBuffer: MAX_OUTPUT_BYTES,
         timeout: timeoutMilliseconds,
         cancelSignal: command.signal,

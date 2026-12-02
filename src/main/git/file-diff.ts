@@ -3,7 +3,7 @@ import { resolve, sep } from 'node:path'
 import parseDiff from 'parse-diff'
 import type { DiffHunk, DiffLine, FileChange, FileDiff } from '../../shared/repository-types'
 import { COMMIT_SHOW_OPTIONS } from './commit-files'
-import { runGit } from './run-git'
+import { runGit, type GitRepository } from './run-git'
 
 const LARGE_DIFF_LINE_COUNT = 5000
 const NO_NEWLINE_MARKER = '\\'
@@ -74,7 +74,7 @@ function countLines(output: Buffer): number {
     return lineCount
 }
 
-type Repository = { gitPath: string; repositoryPath: string }
+type Repository = GitRepository
 
 async function readBlob(repository: Repository, objectName: string): Promise<Buffer | null> {
     const result = await runGit({

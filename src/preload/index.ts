@@ -1,12 +1,18 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
-import { IPC_CHANNELS, type GitlanternApi } from '../shared/gitlantern-api'
+import { IPC_CHANNELS, type GitCheck, type GitlanternApi } from '../shared/gitlantern-api'
 import type { Notification } from '../shared/notifications'
 import type { UpdateStatus } from '../shared/update-types'
 
 const api: GitlanternApi = {
     platform: process.platform,
     checkGit: () => ipcRenderer.invoke(IPC_CHANNELS.checkGit),
+    checkInstalledGit: () => ipcRenderer.invoke(IPC_CHANNELS.checkInstalledGit),
     chooseGitLocation: () => ipcRenderer.invoke(IPC_CHANNELS.chooseGitLocation),
+    onGitCheck: (listener) => {
+        const forward = (_event: IpcRendererEvent, check: GitCheck): void => listener(check)
+        ipcRenderer.on(IPC_CHANNELS.gitCheckChanged, forward)
+        return () => ipcRenderer.removeListener(IPC_CHANNELS.gitCheckChanged, forward)
+    },
     recentRepositories: () => ipcRenderer.invoke(IPC_CHANNELS.recentRepositories),
     chooseFolder: () => ipcRenderer.invoke(IPC_CHANNELS.chooseFolder),
     openRepository: (folder) => ipcRenderer.invoke(IPC_CHANNELS.openRepository, folder),

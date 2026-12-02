@@ -31,7 +31,9 @@ import { isSupportedGitVersion } from './git/git-version'
 import { findRepositoryPrograms, type RepositoryProgram } from './git/repository-trust'
 import { readRepositoryStatus } from './git/repository-status'
 import { runAction } from './git/run-action'
-import { runGit } from './git/run-git'
+import { includedGit } from './git/included-git'
+import { runGit, type Git, type GitRepository } from './git/run-git'
+import type { SettingsStore } from './settings'
 
 const MAX_RECENT_REPOSITORIES = 10
 
@@ -55,39 +57,65 @@ function fingerprint(programs: RepositoryProgram[]): string {
     return createHash('sha256').update(JSON.stringify(programs)).digest('hex')
 }
 
+async function checkGitAt(git: Git): Promise<GitCheck> {
+    try {
+        const result = await runGit({ ...git, gitArguments: ['--version'] })
+        const versionOutput = result.stdout.toString().trim()
+        const version = versionOutput.replace(/^git version /, '')
+        if (!isSupportedGitVersion(versionOutput)) return { state: 'too-old', version }
+        return { state: 'ok', version, path: git.gitPath }
+    } catch {
+        return { state: 'missing' }
+    }
+}
+
 export class RepositorySession {
-    private gitPath: string | null = null
+    private git: Git | null = null
     private repositoryPath: string | null = null
     private pendingTrust: { path: string; programs: RepositoryProgram[] } | null = null
     // finished resolves after git stops and any removal of the clone's folder has been tried.
     private runningClone: { abortController: AbortController; finished: Promise<void> } | null = null
 
-    constructor(private readonly store: AppDataStore) {}
+    constructor(
+        private readonly store: AppDataStore,
+        private readonly settings: Pick<SettingsStore, 'get'>
+    ) {}
 
+    /** Uses the git that the gitSource setting picks. If that git is missing or too old, no git is in use. */
     async checkGit(): Promise<GitCheck> {
-        this.gitPath = null
-        const gitPath = this.store.get('gitLocation') ?? findGitPath()
-        return gitPath === null ? { state: 'missing' } : this.checkGitAt(gitPath)
-    }
+        this.git = null
+        const installedGitPath = this.installedGitPath()
+        const git =
+            this.settings.get('gitSource') === 'included'
+                ? await includedGit(installedGitPath)
+                : installedGitPath === null
+                  ? null
+                  : { gitPath: installedGitPath }
+        if (git === null) return { state: 'missing' }
 
-    async useGitLocation(gitPath: string): Promise<GitCheck> {
-        const check = await this.checkGitAt(gitPath)
-        if (check.state === 'ok') this.store.set('gitLocation', gitPath)
+        const check = await checkGitAt(git)
+        if (check.state === 'ok') this.git = git
         return check
     }
 
-    private async checkGitAt(gitPath: string): Promise<GitCheck> {
-        try {
-            const result = await runGit({ gitPath, gitArguments: ['--version'] })
-            const versionOutput = result.stdout.toString().trim()
-            const version = versionOutput.replace(/^git version /, '')
-            if (!isSupportedGitVersion(versionOutput)) return { state: 'too-old', version }
+    /** Checks the installed git without switching to it. */
+    async checkInstalledGit(): Promise<GitCheck> {
+        const installedGitPath = this.installedGitPath()
+        return installedGitPath === null ? { state: 'missing' } : checkGitAt({ gitPath: installedGitPath })
+    }
 
-            this.gitPath = gitPath
-            return { state: 'ok', version, path: gitPath }
-        } catch {
-            return { state: 'missing' }
+    /** Saves `gitPath` as the installed git when it works, and switches to it when the installed git is in use. */
+    async useGitLocation(gitPath: string): Promise<GitCheck> {
+        const check = await checkGitAt({ gitPath })
+        if (check.state === 'ok') {
+            this.store.set('gitLocation', gitPath)
+            if (this.settings.get('gitSource') === 'installed') this.git = { gitPath }
         }
+        return check
+    }
+
+    private installedGitPath(): string | null {
+        return this.store.get('gitLocation') ?? findGitPath()
     }
 
     recentRepositories(): string[] {
@@ -95,15 +123,15 @@ export class RepositorySession {
     }
 
     async open(folder: string): Promise<OpenResult> {
-        const gitPath = this.requireGitPath()
+        const git = this.requireGit()
         this.close()
 
         // Git's messages are translated, and this one is matched below.
         const topLevelResult = await runGit({
-            gitPath,
+            ...git,
             repositoryPath: folder,
             gitArguments: ['rev-parse', '--show-toplevel'],
-            environment: { ...process.env, LC_ALL: 'C' }
+            environment: { LC_ALL: 'C' }
         })
         if (topLevelResult.exitCode !== 0) {
             const message = topLevelResult.stderr.toString().trim()
@@ -113,7 +141,7 @@ export class RepositorySession {
         }
 
         const repositoryPath = normalize(topLevelResult.stdout.toString().trim())
-        const programs = await findRepositoryPrograms({ gitPath, repositoryPath })
+        const programs = await findRepositoryPrograms({ ...git, repositoryPath })
         const isTrusted =
             programs.length === 0 ||
             this.store.get('trustedPrograms')[repositoryPath] === fingerprint(programs)
@@ -147,17 +175,14 @@ export class RepositorySession {
         const result = await this.open(folder)
         if (result.kind !== 'not-a-repository') return { result, record: null }
 
-        const record = await runAction(
-            { gitPath: this.requireGitPath(), repositoryPath: folder },
-            initAction()
-        )
+        const record = await runAction({ ...this.requireGit(), repositoryPath: folder }, initAction())
         return record.exitCode === 0
             ? { result: await this.open(folder), record }
             : { result: { kind: 'failed', message: record.output }, record }
     }
 
     async clone(url: string, parentFolder: string, onProgress: (line: string) => void): Promise<CloneResult> {
-        const gitPath = this.requireGitPath()
+        const git = this.requireGit()
         if (!isAbsolute(parentFolder)) throw new Error('Expected a full folder path')
         const destination = cloneDestination(url, parentFolder, sep)
         if (destination === null) throw new Error('The URL has no repository name')
@@ -172,7 +197,7 @@ export class RepositorySession {
         let record: CommandRecord | null = null
         let notRemovedMessage: string | null = null
         try {
-            record = await runAction({ gitPath }, cloneAction(url, destination), {
+            record = await runAction(git, cloneAction(url, destination), {
                 signal: abortController.signal,
                 onProgress,
                 // A large repository can take longer than any fixed limit, and the user can cancel.
@@ -328,7 +353,7 @@ export class RepositorySession {
         }
     }
 
-    private async readIdentity(repository: { gitPath: string; repositoryPath: string }): Promise<Identity> {
+    private async readIdentity(repository: GitRepository): Promise<Identity> {
         const readSetting = async (settingName: string): Promise<string | null> => {
             const result = await runGit({ ...repository, gitArguments: ['config', settingName] })
             return result.exitCode === 0 ? result.stdout.toString().trim() : null
@@ -336,13 +361,13 @@ export class RepositorySession {
         return { name: await readSetting('user.name'), email: await readSetting('user.email') }
     }
 
-    private requireGitPath(): string {
-        if (this.gitPath === null) throw new Error('Git has not been found')
-        return this.gitPath
+    private requireGit(): Git {
+        if (this.git === null) throw new Error('Git has not been found')
+        return this.git
     }
 
-    private requireRepository(): { gitPath: string; repositoryPath: string } {
+    private requireRepository(): GitRepository {
         if (this.repositoryPath === null) throw new Error('No repository is open')
-        return { gitPath: this.requireGitPath(), repositoryPath: this.repositoryPath }
+        return { ...this.requireGit(), repositoryPath: this.repositoryPath }
     }
 }

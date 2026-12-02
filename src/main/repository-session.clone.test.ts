@@ -12,6 +12,7 @@ import {
     type TestRepository
 } from './git/test-repository'
 import { createMemoryAppDataStore } from './app-data-store'
+import { createMemorySettingsStore } from './settings'
 import { RepositorySession } from './repository-session'
 
 // The real rm, which a test can replace for one call.
@@ -42,7 +43,10 @@ describe('RepositorySession.clone', () => {
         source.git('push', '-q', 'origin', 'main')
         parentFolder = realpathSync.native(mkdtempSync(join(tmpdir(), 'gitlantern-clone-')))
         clonedFolder = join(parentFolder, basename(remote.path))
-        session = new RepositorySession(createMemoryAppDataStore())
+        session = new RepositorySession(
+            createMemoryAppDataStore(),
+            createMemorySettingsStore({ gitSource: 'installed' })
+        )
         await session.checkGit()
     })
 

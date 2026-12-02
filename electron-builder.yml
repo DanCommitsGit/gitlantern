@@ -7,6 +7,8 @@ files:
   - resources/**
 asarUnpack:
   - resources/**
+  # Git can't run from inside app.asar.
+  - node_modules/dugite/git/**
 win:
   executableName: gitlantern
   target:

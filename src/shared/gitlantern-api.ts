@@ -44,8 +44,14 @@ export interface RecentRepository {
 
 export interface GitlanternApi {
     platform: string
+    /** Checks the git that the gitSource setting picks and uses it if it works. */
     checkGit(): Promise<GitCheck>
-    chooseGitLocation(): Promise<GitCheck>
+    /** Checks the installed git without switching to it. */
+    checkInstalledGit(): Promise<GitCheck>
+    /** Asks for an installed git's location and checks it. Null when the user cancels. */
+    chooseGitLocation(): Promise<GitCheck | null>
+    /** Calls `listener` with the new check after the git in use changes. Returns a function that removes the listener. */
+    onGitCheck(listener: (check: GitCheck) => void): () => void
     recentRepositories(): Promise<RecentRepository[]>
     chooseFolder(): Promise<string | null>
     openRepository(folder: string): Promise<OpenResult>
@@ -104,7 +110,9 @@ export interface GitlanternApi {
 
 export const IPC_CHANNELS = {
     checkGit: 'git:check',
+    checkInstalledGit: 'git:check-installed',
     chooseGitLocation: 'git:choose-location',
+    gitCheckChanged: 'git:check-changed',
     recentRepositories: 'repository:recent',
     chooseFolder: 'repository:choose-folder',
     openRepository: 'repository:open',

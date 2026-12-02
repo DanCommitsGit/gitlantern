@@ -1,6 +1,6 @@
 import { readdir } from 'node:fs/promises'
 import { isAbsolute, join } from 'node:path'
-import { runGit } from './run-git'
+import { runGit, type GitRepository } from './run-git'
 
 export type RepositoryProgram =
     { kind: 'setting'; name: string; value: string } | { kind: 'hook'; name: string }
@@ -68,10 +68,7 @@ function expectSuccess(result: { exitCode: number; stderr: Buffer }): void {
     if (result.exitCode !== 0) throw new Error(result.stderr.toString().trim())
 }
 
-export async function findRepositoryPrograms(repository: {
-    gitPath: string
-    repositoryPath: string
-}): Promise<RepositoryProgram[]> {
+export async function findRepositoryPrograms(repository: GitRepository): Promise<RepositoryProgram[]> {
     const configResult = await runGit({
         ...repository,
         gitArguments: ['config', '--list', '--show-scope', '--show-origin', '-z']

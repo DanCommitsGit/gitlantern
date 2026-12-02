@@ -1,5 +1,5 @@
 import type { Branch } from '../../shared/repository-types'
-import { runGit } from './run-git'
+import { runGit, type GitRepository } from './run-git'
 
 const BRANCH_FIELDS = ['%(refname)', '%(upstream:track,nobracket)', '%(committerdate:unix)']
 
@@ -24,10 +24,7 @@ export function parseBranches(output: string): Branch[] {
         })
 }
 
-export async function readBranches(repository: {
-    gitPath: string
-    repositoryPath: string
-}): Promise<Branch[]> {
+export async function readBranches(repository: GitRepository): Promise<Branch[]> {
     const result = await runGit({
         ...repository,
         gitArguments: [
@@ -37,7 +34,7 @@ export async function readBranches(repository: {
             'refs/heads/'
         ],
         // The ahead and behind words are translated, and they're matched above.
-        environment: { ...process.env, LC_ALL: 'C' }
+        environment: { LC_ALL: 'C' }
     })
     if (result.exitCode !== 0) throw new Error(result.stderr.toString().trim())
 

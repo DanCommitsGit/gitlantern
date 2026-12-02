@@ -63,9 +63,10 @@ export function registerIpcHandlers(
     }
 
     handle(IPC_CHANNELS.checkGit, () => session.checkGit())
+    handle(IPC_CHANNELS.checkInstalledGit, () => session.checkInstalledGit())
     handle(IPC_CHANNELS.chooseGitLocation, async () => {
         const gitPath = await choosePath({ properties: ['openFile'] })
-        return gitPath === null ? session.checkGit() : session.useGitLocation(gitPath)
+        return gitPath === null ? null : session.useGitLocation(gitPath)
     })
     handle(IPC_CHANNELS.recentRepositories, () =>
         session.recentRepositories().map((path) => ({ path, name: basename(path) }))
@@ -121,9 +122,13 @@ export function registerIpcHandlers(
     handle(IPC_CHANNELS.copyText, (text) => clipboard.writeText(requireString(text)))
     handle(IPC_CHANNELS.setDialogOpen, (open) => setDialogOpen(requireBoolean(open)))
     handle(IPC_CHANNELS.readSettings, () => readSettings(settingsStore))
-    handle(IPC_CHANNELS.saveSetting, (key, value) => {
+    handle(IPC_CHANNELS.saveSetting, async (key, value) => {
+        const previousGitSource = settingsStore.get('gitSource')
         const savedSettings = saveSetting(settingsStore, key, value)
         nativeTheme.themeSource = savedSettings.theme
+        if (savedSettings.gitSource !== previousGitSource) {
+            sendToAllWindows(IPC_CHANNELS.gitCheckChanged, await session.checkGit())
+        }
         return savedSettings
     })
     handle(IPC_CHANNELS.showLogs, showLogFile)

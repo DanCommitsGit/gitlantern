@@ -1,4 +1,5 @@
 import type { GitCheck } from '../../../shared/gitlantern-api'
+import { useSettings } from '../settings/settings-context'
 
 const INSTALL_COMMANDS: Record<string, string> = {
     win32: 'winget install --id Git.Git -e --source winget',
@@ -23,6 +24,7 @@ export function GitProblemScreen({
     onCheckAgain,
     onChooseLocation
 }: GitProblemScreenProps): React.JSX.Element {
+    const { settings, saveSetting } = useSettings()
     const isMissing = check.state === 'missing'
     const command = (isMissing ? INSTALL_COMMANDS : UPGRADE_COMMANDS)[window.api.platform]
 
@@ -59,6 +61,15 @@ export function GitProblemScreen({
                     <button className="button" type="button" onClick={onCheckAgain}>
                         Check again
                     </button>
+                    {settings.gitSource === 'installed' && (
+                        <button
+                            className="button"
+                            type="button"
+                            onClick={() => saveSetting('gitSource', 'included')}
+                        >
+                            Use the included git
+                        </button>
+                    )}
                 </div>
                 {isMissing && (
                     <button

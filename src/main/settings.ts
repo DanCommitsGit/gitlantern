@@ -7,12 +7,14 @@ import {
     DEFAULT_SETTINGS,
     DIFF_VIEW_MODES,
     FILE_LIST_STYLES,
+    GIT_SOURCES,
     LOG_STYLES,
     STARTUP_PLACES,
     THEMES,
     type CommitDetailPlace,
     type DiffViewMode,
     type FileListStyle,
+    type GitSource,
     type LogStyle,
     type SettingKey,
     type Settings,
@@ -36,7 +38,19 @@ export const SETTING_CHECKS: { [Key in SettingKey]: (value: unknown) => value is
         COMMIT_DETAIL_PLACES.includes(value as CommitDetailPlace),
     branchList: (value): value is BranchListStyle => BRANCH_LIST_STYLES.includes(value as BranchListStyle),
     branchOrder: (value): value is BranchOrder => BRANCH_ORDERS.includes(value as BranchOrder),
-    autoUpdate: (value): value is boolean => typeof value === 'boolean'
+    autoUpdate: (value): value is boolean => typeof value === 'boolean',
+    gitSource: (value): value is GitSource => GIT_SOURCES.includes(value as GitSource)
+}
+
+/** A settings store held in memory, starting from the defaults with `overrides` applied. */
+export function createMemorySettingsStore(overrides: Partial<Settings> = {}): SettingsStore {
+    const data: Settings = { ...DEFAULT_SETTINGS, ...overrides }
+    return {
+        get: (key) => data[key],
+        set: (key, value) => {
+            Object.assign(data, { [key]: value })
+        }
+    }
 }
 
 const SETTING_KEYS = Object.keys(DEFAULT_SETTINGS) as SettingKey[]

@@ -1,6 +1,6 @@
 # Run the real git binary
 
-Status: Accepted
+Status: Superseded by [ship-git-with-the-app.md](ship-git-with-the-app.md)
 
 ## Context
 

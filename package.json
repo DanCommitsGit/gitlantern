@@ -22,6 +22,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "dugite": "^3.3.3",
     "electron-serve": "^3.0.1",
     "electron-updater": "^6.8.11",
     "execa": "^10.2.1"

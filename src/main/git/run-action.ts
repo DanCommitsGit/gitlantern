@@ -1,7 +1,7 @@
 import { formatCommand, type GitAction } from '../../shared/git-actions'
 import type { CommandRecord } from '../../shared/command-record'
 import { createProgressLines, withoutOverwrittenText } from './progress-lines'
-import { runGit } from './run-git'
+import { runGit, type Git } from './run-git'
 
 // Hooks during a commit, and slow remotes during fetch, pull and push, can run for a while.
 const ACTION_TIMEOUT_MILLISECONDS = 10 * 60 * 1000
@@ -15,7 +15,7 @@ export interface RunActionOptions {
 }
 
 export async function runAction(
-    repository: { gitPath: string; repositoryPath?: string },
+    repository: Git & { repositoryPath?: string },
     action: GitAction,
     options: RunActionOptions = {}
 ): Promise<CommandRecord> {
@@ -27,7 +27,7 @@ export async function runAction(
         signal: options.signal,
         onStderr: options.onProgress === undefined ? undefined : createProgressLines(options.onProgress),
         // With no terminal to type into, git fails instead of waiting for a password.
-        environment: action.contactsRemote ? { ...process.env, GIT_TERMINAL_PROMPT: '0' } : undefined
+        environment: action.contactsRemote ? { GIT_TERMINAL_PROMPT: '0' } : undefined
     })
 
     return {

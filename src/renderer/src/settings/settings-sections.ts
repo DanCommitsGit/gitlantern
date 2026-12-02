@@ -2,6 +2,7 @@ import type { ComponentType } from 'react'
 import { AppearanceSettings } from './AppearanceSettings'
 import { BranchesSettings } from './BranchesSettings'
 import { ChangesSettings } from './ChangesSettings'
+import { GitSettings } from './GitSettings'
 import { HistorySettings } from './HistorySettings'
 import { HintsAndCommandsSettings } from './HintsAndCommandsSettings'
 import type { SettingsPageKey } from './setting-text'
@@ -37,5 +38,6 @@ export const SETTINGS_SECTIONS = [
         settings: ['branchList', 'branchOrder'],
         Panel: BranchesSettings
     },
+    { id: 'git', name: 'Git', settings: ['gitSource'], Panel: GitSettings },
     { id: 'updates', name: 'Updates', settings: ['autoUpdate'], Panel: UpdatesSettings }
 ] as const satisfies readonly SettingsSection[]

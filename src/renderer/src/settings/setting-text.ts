@@ -68,5 +68,12 @@ export const SETTING_TEXT = {
     autoUpdate: {
         label: 'Update automatically',
         description: 'Downloads new versions and installs them when you quit.'
+    },
+    gitSource: {
+        label: 'Git to use',
+        choices: [
+            { value: 'included', label: 'Included with GitLantern' },
+            { value: 'installed', label: 'Installed on this computer' }
+        ]
     }
 } as const satisfies Record<SettingsPageKey, SettingText>

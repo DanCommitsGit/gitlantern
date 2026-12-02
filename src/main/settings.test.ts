@@ -1,16 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_SETTINGS, type Settings } from '../shared/settings'
-import { readSettings, saveSetting, type SettingsStore } from './settings'
-
-function createMemoryStore(): SettingsStore {
-    const data: Settings = { ...DEFAULT_SETTINGS }
-    return {
-        get: (key) => data[key],
-        set: (key, value) => {
-            Object.assign(data, { [key]: value })
-        }
-    }
-}
+import { DEFAULT_SETTINGS } from '../shared/settings'
+import { createMemorySettingsStore as createMemoryStore, readSettings, saveSetting } from './settings'
 
 describe('settings', () => {
     it('starts with the defaults', () => {
@@ -35,7 +25,8 @@ describe('settings', () => {
         ['a choice that does not exist', 'fileList', 'tree'],
         ['a diff view that does not exist', 'diffViewMode', 'columns'],
         ['a startup place that does not exist', 'startupPlace', 'recent'],
-        ['a theme that does not exist', 'theme', 'sepia']
+        ['a theme that does not exist', 'theme', 'sepia'],
+        ['a git source that does not exist', 'gitSource', 'system']
     ])('rejects %s', (_description, key, value) => {
         const store = createMemoryStore()
 

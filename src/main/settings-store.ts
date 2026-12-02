@@ -14,7 +14,8 @@ const SETTING_REPAIRS: StoredDataRepairs<Settings> = {
     commitDetailPlace: (value) => (SETTING_CHECKS.commitDetailPlace(value) ? value : undefined),
     branchList: (value) => (SETTING_CHECKS.branchList(value) ? value : undefined),
     branchOrder: (value) => (SETTING_CHECKS.branchOrder(value) ? value : undefined),
-    autoUpdate: (value) => (SETTING_CHECKS.autoUpdate(value) ? value : undefined)
+    autoUpdate: (value) => (SETTING_CHECKS.autoUpdate(value) ? value : undefined),
+    gitSource: (value) => (SETTING_CHECKS.gitSource(value) ? value : undefined)
 }
 
 // Kept apart from config.json, which holds the trust decisions.

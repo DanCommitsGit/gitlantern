@@ -30,10 +30,10 @@ function App(): React.JSX.Element {
         setRecords((previous) => [record, ...previous])
     }, [])
 
-    const applyGitCheck = useCallback((request: Promise<GitCheck>) => {
+    const applyGitCheck = useCallback((request: Promise<GitCheck | null>) => {
         void request.then(
             (check) => {
-                setGitCheck(check)
+                if (check !== null) setGitCheck(check)
                 resolveNotifications(NOTIFICATION_SOURCES.gitCheck)
             },
             (error: unknown) => raiseNotification('error', errorMessage(error), NOTIFICATION_SOURCES.gitCheck)
@@ -58,6 +58,8 @@ function App(): React.JSX.Element {
             showOpenFailure(error)
         }
     }
+
+    useEffect(() => window.api.onGitCheck(setGitCheck), [])
 
     useEffect(() => {
         if (hasStarted) return

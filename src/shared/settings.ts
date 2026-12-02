@@ -26,6 +26,10 @@ export const STARTUP_PLACES = ['last-repository', 'welcome'] as const
 
 export type StartupPlace = (typeof STARTUP_PLACES)[number]
 
+export const GIT_SOURCES = ['included', 'installed'] as const
+
+export type GitSource = (typeof GIT_SOURCES)[number]
+
 export const THEMES = ['system', 'light', 'dark'] as const
 
 export type Theme = (typeof THEMES)[number]
@@ -41,6 +45,7 @@ export interface Settings {
     branchList: BranchListStyle
     branchOrder: BranchOrder
     autoUpdate: boolean
+    gitSource: GitSource
 }
 
 export type SettingKey = keyof Settings
@@ -55,5 +60,6 @@ export const DEFAULT_SETTINGS: Settings = {
     commitDetailPlace: 'under',
     branchList: 'one-list',
     branchOrder: 'current-first',
-    autoUpdate: true
+    autoUpdate: true,
+    gitSource: 'included'
 }

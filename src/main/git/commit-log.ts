@@ -1,6 +1,6 @@
 import { formatCommand } from '../../shared/git-actions'
 import type { Commit, CommitLogPage, CommitRef, LogScope } from '../../shared/history-types'
-import { runGit } from './run-git'
+import { runGit, type GitRepository } from './run-git'
 
 export const COMMIT_PAGE_SIZE = 200
 
@@ -63,7 +63,7 @@ function matchesSearch(commit: Commit, lowerCaseSearch: string): boolean {
 }
 
 export async function readCommitLog(
-    repository: { gitPath: string; repositoryPath: string },
+    repository: GitRepository,
     scope: LogScope,
     search: string,
     skip: number
