@@ -54,9 +54,7 @@ export function DivergedPullDialog({
                         </div>
                     ))}
                     <div className="flex items-center justify-end gap-2">
-                        <AlertDialog.Close className="button" onClick={onCancel}>
-                            Cancel
-                        </AlertDialog.Close>
+                        <AlertDialog.Close className="button">Cancel</AlertDialog.Close>
                     </div>
                 </AlertDialog.Popup>
             </AlertDialog.Portal>

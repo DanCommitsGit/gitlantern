@@ -34,9 +34,7 @@ export function TrustDialog({ path, programs, onTrust, onCancel }: TrustDialogPr
                         ))}
                     </ul>
                     <div className="flex items-center justify-end gap-2">
-                        <AlertDialog.Close className="button" onClick={onCancel}>
-                            Don&apos;t open
-                        </AlertDialog.Close>
+                        <AlertDialog.Close className="button">Don&apos;t open</AlertDialog.Close>
                         <button className="button button-primary" type="button" onClick={onTrust}>
                             Trust and open
                         </button>

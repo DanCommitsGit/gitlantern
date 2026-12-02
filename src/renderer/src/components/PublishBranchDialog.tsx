@@ -24,9 +24,7 @@ export function PublishBranchDialog({
                     </AlertDialog.Title>
                     <span className="command-box">{formatCommand(pushAction(target).typedArguments)}</span>
                     <div className="flex items-center justify-end gap-2">
-                        <AlertDialog.Close className="button" onClick={onCancel}>
-                            Cancel
-                        </AlertDialog.Close>
+                        <AlertDialog.Close className="button">Cancel</AlertDialog.Close>
                         <button className="button button-primary" type="button" onClick={onPublish}>
                             Push
                         </button>
