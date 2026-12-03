@@ -7,6 +7,10 @@ import { findGitPath } from './find-git'
 export function isolateGitEnvironment(): void {
     // The search for a bare command name reads this from the parent process, not the child's env.
     delete process.env['NoDefaultCurrentDirectoryInExePath']
+    // Git runs the program in GIT_ASKPASS or SSH_ASKPASS to ask for a password even with terminal prompts off, so a test
+    // that expects a fetch to fail would hang until it times out.
+    delete process.env['GIT_ASKPASS']
+    delete process.env['SSH_ASKPASS']
     process.env['GIT_CONFIG_NOSYSTEM'] = '1'
     process.env['GIT_CONFIG_GLOBAL'] = process.platform === 'win32' ? 'NUL' : '/dev/null'
     process.env['GIT_AUTHOR_NAME'] = 'Test Author'
