@@ -21,6 +21,10 @@ npm run build:win
 
 On macOS or Linux, use `npm run build:mac` or `npm run build:linux` instead. The installer is written to `dist/`.
 
+## License
+
+GitLantern is licensed under the [MIT License](LICENSE). GitLantern includes git, which is licensed separately, mainly under the GNU GPL version 2. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md).

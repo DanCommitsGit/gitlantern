@@ -5,6 +5,9 @@ directories:
 files:
   - out/**
   - resources/**
+extraFiles:
+  - LICENSE
+  - THIRD_PARTY_NOTICES.md
 asarUnpack:
   - resources/**
   # Git can't run from inside app.asar.
