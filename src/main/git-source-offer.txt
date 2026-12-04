@@ -1,0 +1,12 @@
+The included git is the dugite-native v2.56.1 build. It contains Git 2.56.1, Git LFS 3.8.1, Git Credential Manager, and libraries and programs that git uses, such as curl, OpenSSL, OpenSSH and zlib. On Windows, it also contains the MSYS2 runtime and Unix tools from Git for Windows' MinGit, such as sh, grep and diff. Each of these programs keeps the license it came with.
+
+Git's license, the GNU GPL version 2, is below. The other license texts are in GitLantern's resources folder, under app.asar.unpacked/node_modules/dugite/git. On Windows, the others are in ucrt64/share/licenses, usr/share/licenses and ucrt64/doc inside that folder.
+
+The source for the included git is available here:
+
+- dugite-native v2.56.1, which contains the scripts that build it: https://github.com/desktop/dugite-native/tree/v2.56.1
+- Git v2.56.1: https://github.com/git/git/tree/v2.56.1
+- Git for Windows v2.56.1.windows.1, the source of the Windows build: https://github.com/git-for-windows/git/tree/v2.56.1.windows.1
+- Git LFS v3.8.1: https://github.com/git-lfs/git-lfs/tree/v3.8.1
+
+If you can't get the source from these links, the GitLantern maintainers will provide it. For at least three years after a GitLantern version was last offered for download, they will give anyone a complete copy of the source code of the GPL- or LGPL-licensed programs in that version, for no more than the cost of providing it. To ask for it, open an issue at https://github.com/DanCommitsGit/gitlantern/issues.

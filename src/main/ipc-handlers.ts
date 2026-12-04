@@ -1,4 +1,5 @@
 import {
+    app,
     BrowserWindow,
     clipboard,
     dialog,
@@ -7,7 +8,7 @@ import {
     type IpcMainInvokeEvent,
     type OpenDialogOptions
 } from 'electron'
-import { basename } from 'node:path'
+import { basename, join } from 'node:path'
 import { IPC_CHANNELS } from '../shared/gitlantern-api'
 import { sendToAllWindows } from './broadcast'
 import {
@@ -26,6 +27,7 @@ import {
 import { logError, showLogFile } from './log'
 import { setDialogOpen } from './main-window'
 import type { Notifications } from './notifications'
+import { readOpenSourceNotices } from './open-source-notices'
 import type { RepositorySession } from './repository-session'
 import { readSettings, saveSetting, type SettingsStore } from './settings'
 import type { Updater } from './updater'
@@ -121,6 +123,13 @@ export function registerIpcHandlers(
     )
     handle(IPC_CHANNELS.copyText, (text) => clipboard.writeText(requireString(text)))
     handle(IPC_CHANNELS.setDialogOpen, (open) => setDialogOpen(requireBoolean(open)))
+    handle(IPC_CHANNELS.readOpenSourceNotices, () =>
+        // The build writes the lists to out/notices, next to the bundled out/main folder that holds this code.
+        readOpenSourceNotices(join(__dirname, '../notices'), {
+            app: app.getVersion(),
+            electron: process.versions.electron
+        })
+    )
     handle(IPC_CHANNELS.readSettings, () => readSettings(settingsStore))
     handle(IPC_CHANNELS.saveSetting, async (key, value) => {
         const previousGitSource = settingsStore.get('gitSource')

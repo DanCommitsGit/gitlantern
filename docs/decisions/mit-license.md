@@ -10,7 +10,7 @@ GitLantern [ships git](ship-git-with-the-app.md), which is licensed under GPLv2,
 
 GitLantern's own code is licensed under MIT.
 
-The app ships [THIRD_PARTY_NOTICES.md](../../THIRD_PARTY_NOTICES.md), which names the included git build, says where that build's license texts are, links its source, and makes the written offer. The source isn't attached to each release, so the offer is what guarantees it.
+The Git entry in the app's open source notices names the included git build, shows git's license, says where the build's other license texts are, links its source, and makes the written offer. The source isn't attached to each release, so the offer is what guarantees it.
 
 ## Consequences
 

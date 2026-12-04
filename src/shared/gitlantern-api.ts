@@ -2,6 +2,7 @@ import type { CommandRecord } from './command-record'
 import type { PullMode } from './git-actions'
 import type { CommitLogPage, LogScope } from './history-types'
 import type { Notification, Severity } from './notifications'
+import type { OpenSourceNotice } from './open-source-notices'
 import type { Branch, FileChange, FileDiff, RepositoryStatus } from './repository-types'
 import type { SettingKey, Settings } from './settings'
 import type { UpdateStatus } from './update-types'
@@ -86,6 +87,8 @@ export interface GitlanternApi {
     copyText(text: string): Promise<void>
     /** Tints the window controls like the dialog scrim when `open` is true, and restores them when false. */
     setDialogOpen(open: boolean): Promise<void>
+    /** The software that ships inside GitLantern, with each license. */
+    readOpenSourceNotices(): Promise<OpenSourceNotice[]>
     readSettings(): Promise<Settings>
     saveSetting<Key extends SettingKey>(key: Key, value: Settings[Key]): Promise<Settings>
     showLogs(): Promise<void>
@@ -141,6 +144,7 @@ export const IPC_CHANNELS = {
     saveIdentity: 'git:save-identity',
     copyText: 'clipboard:copy-text',
     setDialogOpen: 'window:set-dialog-open',
+    readOpenSourceNotices: 'app:open-source-notices',
     readSettings: 'settings:read',
     saveSetting: 'settings:save',
     showLogs: 'logs:show',

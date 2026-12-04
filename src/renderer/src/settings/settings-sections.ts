@@ -1,4 +1,5 @@
 import type { ComponentType } from 'react'
+import { AboutSettings } from './AboutSettings'
 import { AppearanceSettings } from './AppearanceSettings'
 import { BranchesSettings } from './BranchesSettings'
 import { ChangesSettings } from './ChangesSettings'
@@ -39,5 +40,6 @@ export const SETTINGS_SECTIONS = [
         Panel: BranchesSettings
     },
     { id: 'git', name: 'Git', settings: ['gitSource'], Panel: GitSettings },
-    { id: 'updates', name: 'Updates', settings: ['autoUpdate'], Panel: UpdatesSettings }
+    { id: 'updates', name: 'Updates', settings: ['autoUpdate'], Panel: UpdatesSettings },
+    { id: 'about', name: 'About', settings: [], Panel: AboutSettings }
 ] as const satisfies readonly SettingsSection[]

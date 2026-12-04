@@ -23,7 +23,7 @@ On macOS or Linux, use `npm run build:mac` or `npm run build:linux` instead. The
 
 ## License
 
-GitLantern is licensed under the [MIT License](LICENSE). GitLantern includes git, which is licensed separately, mainly under the GNU GPL version 2. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+GitLantern is licensed under the [MIT License](LICENSE). GitLantern includes git, which is licensed separately, mainly under the GNU GPL version 2. Every license is listed in the app, under Settings > About > Open source notices.
 
 ## Contributing
 
