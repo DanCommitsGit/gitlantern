@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.6.0](https://github.com/DanCommitsGit/gitlantern/compare/v0.5.0...v0.6.0) (2026-12-04)
+
+
+### Features
+
+* add a Clone card to the welcome screen for cloning from a URL ([770d0bd](https://github.com/DanCommitsGit/gitlantern/commit/770d0bdffde0e06b067b0c71a9a6d84b33ba1494))
+* add an About section to Settings with the app version and open source notices ([d8d9df4](https://github.com/DanCommitsGit/gitlantern/commit/d8d9df458687c013cc5066223888231289d92e73))
+* add git's progress to the Clone dialog ([fa83910](https://github.com/DanCommitsGit/gitlantern/commit/fa83910ebefcf78117d7eb3721f2d7a7e74e5e2e))
+* give the app a lantern icon, also shown in the title bar ([ffe8d98](https://github.com/DanCommitsGit/gitlantern/commit/ffe8d9826b4bfa281db9d0d872a86d059217e6a1))
+* include git with GitLantern, with a setting to use the installed git instead ([f72db2d](https://github.com/DanCommitsGit/gitlantern/commit/f72db2d250b4eea967f183626fa67df379753910))
+* license GitLantern under MIT and ship notices for the included git ([6ccb7df](https://github.com/DanCommitsGit/gitlantern/commit/6ccb7df83dc600f59c9649eca773468811fe37ea))
+* make the Cancel button stop a running clone ([280acff](https://github.com/DanCommitsGit/gitlantern/commit/280acff8d7e58503537d924a4f5aa45020caf1b1))
+* show a Reload button when something goes wrong, and reload after a crash ([42f915e](https://github.com/DanCommitsGit/gitlantern/commit/42f915e5469f9574ecdd748104ae911542e1ff2c))
+
+
+### Bug Fixes
+
+* clarify text for certain buttons and messages ([780b4f8](https://github.com/DanCommitsGit/gitlantern/commit/780b4f8c1304007b5dc77eb72f1f78e06bcbebd1))
+* explain why Pull is disabled on a branch that isn't tracking a remote branch ([adad6f5](https://github.com/DanCommitsGit/gitlantern/commit/adad6f51edb67b250e9868a55884c220f4a0e0fd))
+* include crashes and unexpected errors in the logs ([27c1aa7](https://github.com/DanCommitsGit/gitlantern/commit/27c1aa70c175adc86ce05994251480fa523a4c37))
+* let screen readers read the explanations of git terms ([61f7d68](https://github.com/DanCommitsGit/gitlantern/commit/61f7d680c94a1fef00978581e4a5a69b43705b1e))
+
 ## [0.5.0](https://github.com/DanCommitsGit/gitlantern/compare/v0.4.0...v0.5.0) (2026-11-25)
 
 
