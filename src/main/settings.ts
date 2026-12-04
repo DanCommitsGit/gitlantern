@@ -9,6 +9,7 @@ import {
     FILE_LIST_STYLES,
     GIT_SOURCES,
     LOG_STYLES,
+    REFRESH_TRIGGERS,
     STARTUP_PLACES,
     THEMES,
     type CommitDetailPlace,
@@ -16,6 +17,7 @@ import {
     type FileListStyle,
     type GitSource,
     type LogStyle,
+    type RefreshTrigger,
     type SettingKey,
     type Settings,
     type StartupPlace,
@@ -38,6 +40,8 @@ export const SETTING_CHECKS: { [Key in SettingKey]: (value: unknown) => value is
         COMMIT_DETAIL_PLACES.includes(value as CommitDetailPlace),
     branchList: (value): value is BranchListStyle => BRANCH_LIST_STYLES.includes(value as BranchListStyle),
     branchOrder: (value): value is BranchOrder => BRANCH_ORDERS.includes(value as BranchOrder),
+    refreshTrigger: (value): value is RefreshTrigger => REFRESH_TRIGGERS.includes(value as RefreshTrigger),
+    refreshOnlyWhenFocused: (value): value is boolean => typeof value === 'boolean',
     autoUpdate: (value): value is boolean => typeof value === 'boolean',
     gitSource: (value): value is GitSource => GIT_SOURCES.includes(value as GitSource)
 }

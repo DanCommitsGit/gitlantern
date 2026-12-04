@@ -8,6 +8,7 @@ import { logCrashes } from './crash-logging'
 import { recoverFromCrashes } from './crash-recovery'
 import { IPC_CHANNELS } from '../shared/gitlantern-api'
 import { registerIpcHandlers } from './ipc-handlers'
+import { logError } from './log'
 import { createMainWindow } from './main-window'
 import { NOTIFICATION_SOURCES } from '../shared/notifications'
 import { createNotifications } from './notifications'
@@ -52,7 +53,11 @@ app.whenReady().then(() => {
                 source: NOTIFICATION_SOURCES.appData
             })
         ),
-        settingsStore
+        settingsStore,
+        {
+            onChange: () => sendToAllWindows(IPC_CHANNELS.repositoryChanged, null),
+            onError: (error) => logError('Watching the repository failed', error)
+        }
     )
     registerIpcHandlers(session, settingsStore, updater, notifications, rendererUrl)
     // A clone that is still running when the app quits is cancelled first, so its folder is removed.

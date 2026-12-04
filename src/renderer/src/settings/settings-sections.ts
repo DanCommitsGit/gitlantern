@@ -6,6 +6,7 @@ import { ChangesSettings } from './ChangesSettings'
 import { GitSettings } from './GitSettings'
 import { HistorySettings } from './HistorySettings'
 import { HintsAndCommandsSettings } from './HintsAndCommandsSettings'
+import { RefreshSettings } from './RefreshSettings'
 import type { SettingsPageKey } from './setting-text'
 import { StartupSettings } from './StartupSettings'
 import { UpdatesSettings } from './UpdatesSettings'
@@ -38,6 +39,12 @@ export const SETTINGS_SECTIONS = [
         name: 'Branches',
         settings: ['branchList', 'branchOrder'],
         Panel: BranchesSettings
+    },
+    {
+        id: 'refresh',
+        name: 'Refresh',
+        settings: ['refreshTrigger', 'refreshOnlyWhenFocused'],
+        Panel: RefreshSettings
     },
     { id: 'git', name: 'Git', settings: ['gitSource'], Panel: GitSettings },
     { id: 'updates', name: 'Updates', settings: ['autoUpdate'], Panel: UpdatesSettings },

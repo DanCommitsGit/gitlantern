@@ -94,3 +94,10 @@ export async function runGit(command: GitCommand): Promise<GitResult> {
         stderr: Buffer.from(result.stderr)
     }
 }
+
+/** Git's stdout as text. Rejects with git's error message when the command fails. */
+export async function readGitOutput(repository: GitRepository, gitArguments: string[]): Promise<string> {
+    const result = await runGit({ ...repository, gitArguments })
+    if (result.exitCode !== 0) throw new Error(result.stderr.toString().trim())
+    return result.stdout.toString()
+}

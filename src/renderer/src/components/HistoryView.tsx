@@ -9,11 +9,17 @@ import { DiffMessage } from './DiffMessage'
 interface HistoryViewProps {
     isShown: boolean
     hasCommits: boolean
+    /** History reads the log again each time this changes. */
+    refreshCount: number
     onRecord(record: CommandRecord): void
 }
 
-function CommitHistory({ isShown, onRecord }: Omit<HistoryViewProps, 'hasCommits'>): React.JSX.Element {
-    const log = useCommitLog(isShown, onRecord)
+function CommitHistory({
+    isShown,
+    refreshCount,
+    onRecord
+}: Omit<HistoryViewProps, 'hasCommits'>): React.JSX.Element {
+    const log = useCommitLog(isShown, refreshCount, onRecord)
     const [selectedHash, setSelectedHash] = useState<string | null>(null)
     const { logStyle, commitDetailPlace } = useSettings().settings
     // Falls back to the newest commit, so there is always one to show.
@@ -44,7 +50,12 @@ function CommitHistory({ isShown, onRecord }: Omit<HistoryViewProps, 'hasCommits
     )
 }
 
-export function HistoryView({ isShown, hasCommits, onRecord }: HistoryViewProps): React.JSX.Element {
+export function HistoryView({
+    isShown,
+    hasCommits,
+    refreshCount,
+    onRecord
+}: HistoryViewProps): React.JSX.Element {
     if (!hasCommits) {
         return (
             <section className="pane flex-1">
@@ -55,5 +66,5 @@ export function HistoryView({ isShown, hasCommits, onRecord }: HistoryViewProps)
             </section>
         )
     }
-    return <CommitHistory isShown={isShown} onRecord={onRecord} />
+    return <CommitHistory isShown={isShown} refreshCount={refreshCount} onRecord={onRecord} />
 }

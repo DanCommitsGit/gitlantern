@@ -1,11 +1,5 @@
 import type { LastCommit } from '../../shared/commit-options'
-import { runGit, type GitRepository } from './run-git'
-
-async function readGitOutput(repository: GitRepository, gitArguments: string[]): Promise<string> {
-    const result = await runGit({ ...repository, gitArguments })
-    if (result.exitCode !== 0) throw new Error(result.stderr.toString().trim())
-    return result.stdout.toString()
-}
+import { readGitOutput, type GitRepository } from './run-git'
 
 export function splitCommitMessage(message: string): { summary: string; description: string } {
     const [summary, ...rest] = message.replace(/\n+$/, '').split('\n')

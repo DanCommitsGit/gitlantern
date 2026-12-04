@@ -30,6 +30,10 @@ export const GIT_SOURCES = ['included', 'installed'] as const
 
 export type GitSource = (typeof GIT_SOURCES)[number]
 
+export const REFRESH_TRIGGERS = ['repository-change', 'focus', 'never'] as const
+
+export type RefreshTrigger = (typeof REFRESH_TRIGGERS)[number]
+
 export const THEMES = ['system', 'light', 'dark'] as const
 
 export type Theme = (typeof THEMES)[number]
@@ -44,6 +48,8 @@ export interface Settings {
     commitDetailPlace: CommitDetailPlace
     branchList: BranchListStyle
     branchOrder: BranchOrder
+    refreshTrigger: RefreshTrigger
+    refreshOnlyWhenFocused: boolean
     autoUpdate: boolean
     gitSource: GitSource
 }
@@ -60,6 +66,8 @@ export const DEFAULT_SETTINGS: Settings = {
     commitDetailPlace: 'under',
     branchList: 'one-list',
     branchOrder: 'current-first',
+    refreshTrigger: 'repository-change',
+    refreshOnlyWhenFocused: true,
     autoUpdate: true,
     gitSource: 'included'
 }

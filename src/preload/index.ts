@@ -28,6 +28,11 @@ const api: GitlanternApi = {
         return () => ipcRenderer.removeListener(IPC_CHANNELS.cloneProgressChanged, forward)
     },
     closeRepository: () => ipcRenderer.invoke(IPC_CHANNELS.closeRepository),
+    onRepositoryChanged: (listener) => {
+        const forward = (): void => listener()
+        ipcRenderer.on(IPC_CHANNELS.repositoryChanged, forward)
+        return () => ipcRenderer.removeListener(IPC_CHANNELS.repositoryChanged, forward)
+    },
     readStatus: () => ipcRenderer.invoke(IPC_CHANNELS.readStatus),
     readBranches: () => ipcRenderer.invoke(IPC_CHANNELS.readBranches),
     saveCollapsedBranchGroups: (groups) => ipcRenderer.invoke(IPC_CHANNELS.saveCollapsedBranchGroups, groups),

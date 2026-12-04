@@ -134,8 +134,10 @@ export function registerIpcHandlers(
     handle(IPC_CHANNELS.readSettings, () => readSettings(settingsStore))
     handle(IPC_CHANNELS.saveSetting, async (key, value) => {
         const previousGitSource = settingsStore.get('gitSource')
+        const previousRefreshTrigger = settingsStore.get('refreshTrigger')
         const savedSettings = saveSetting(settingsStore, key, value)
         nativeTheme.themeSource = savedSettings.theme
+        if (savedSettings.refreshTrigger !== previousRefreshTrigger) await session.updateWatcher()
         if (savedSettings.gitSource !== previousGitSource) {
             sendToAllWindows(IPC_CHANNELS.gitCheckChanged, await session.checkGit())
         }

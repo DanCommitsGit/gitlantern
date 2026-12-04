@@ -65,6 +65,18 @@ export const SETTING_TEXT = {
             { value: 'newest-commit', label: 'Newest commit first' }
         ]
     },
+    refreshTrigger: {
+        label: 'Refresh automatically',
+        description: 'GitLantern always refreshes after commands you run in it.',
+        choices: [
+            { value: 'repository-change', label: 'When the repository changes' },
+            { value: 'focus', label: 'When you switch back to GitLantern' },
+            { value: 'never', label: 'Never' }
+        ]
+    },
+    refreshOnlyWhenFocused: {
+        label: 'Only while GitLantern is focused'
+    },
     autoUpdate: {
         label: 'Update automatically',
         description: 'Downloads new versions and installs them when you quit.'

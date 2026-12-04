@@ -111,6 +111,7 @@ export function RepositoryWindow({
                                 <HistoryView
                                     isShown={view === 'history'}
                                     hasCommits={status.hasCommits}
+                                    refreshCount={state.refreshCount}
                                     onRecord={onRecord}
                                 />
                             </div>

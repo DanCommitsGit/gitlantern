@@ -26,6 +26,7 @@ import type { Branch, FileChange, FileDiff, RepositoryStatus } from '../shared/r
 import { readBranches } from './git/branches'
 import { readCommitFiles } from './git/commit-files'
 import { readCommitLog } from './git/commit-log'
+import { readGitFolders } from './git/git-folders'
 import { readCommitFileDiff, readFileDiff } from './git/file-diff'
 import { readLastCommit } from './git/last-commit'
 import { readGitDate } from './git/read-date'
@@ -36,6 +37,7 @@ import { readRepositoryStatus } from './git/repository-status'
 import { runAction } from './git/run-action'
 import { includedGit } from './git/included-git'
 import { runGit, type Git, type GitRepository } from './git/run-git'
+import { watchFolders } from './repository-watcher'
 import type { SettingsStore } from './settings'
 
 const MAX_RECENT_REPOSITORIES = 10
@@ -54,6 +56,11 @@ export interface AppData {
 export interface AppDataStore {
     get<Key extends keyof AppData>(key: Key): AppData[Key]
     set<Key extends keyof AppData>(key: Key, value: AppData[Key]): void
+}
+
+export interface RepositoryChangeListener {
+    onChange(): void
+    onError(error: unknown): void
 }
 
 function fingerprint(programs: RepositoryProgram[]): string {
@@ -78,10 +85,15 @@ export class RepositorySession {
     private pendingTrust: { path: string; programs: RepositoryProgram[] } | null = null
     // finished resolves after git stops and any removal of the clone's folder has been tried.
     private runningClone: { abortController: AbortController; finished: Promise<void> } | null = null
+    private stopWatching: (() => void) | null = null
+    // Counts the calls to updateWatcher, so a call that finishes after a newer one began starts no watcher.
+    private latestWatcherUpdate = 0
 
+    /** Without `changeListener`, the open repository is never watched. */
     constructor(
         private readonly store: AppDataStore,
-        private readonly settings: Pick<SettingsStore, 'get'>
+        private readonly settings: Pick<SettingsStore, 'get'>,
+        private readonly changeListener?: RepositoryChangeListener
     ) {}
 
     /** Uses the git that the gitSource setting picks. If that git is missing or too old, no git is in use. */
@@ -254,6 +266,36 @@ export class RepositorySession {
         this.repositoryPath = null
         this.pendingTrust = null
         this.store.set('lastOpenRepository', null)
+        void this.updateWatcher()
+    }
+
+    /** Watches the open repository while the refreshTrigger setting is 'repository-change', and stops otherwise. */
+    async updateWatcher(): Promise<void> {
+        const update = ++this.latestWatcherUpdate
+        this.stopWatching?.()
+        this.stopWatching = null
+
+        const { changeListener, repositoryPath } = this
+        if (
+            changeListener === undefined ||
+            repositoryPath === null ||
+            this.settings.get('refreshTrigger') !== 'repository-change'
+        ) {
+            return
+        }
+        let gitFolders: string[]
+        try {
+            gitFolders = await readGitFolders(this.requireRepository())
+        } catch (error) {
+            changeListener.onError(error)
+            return
+        }
+        if (update !== this.latestWatcherUpdate) return
+        this.stopWatching = watchFolders(
+            [repositoryPath, ...gitFolders],
+            () => changeListener.onChange(),
+            (error) => changeListener.onError(error)
+        )
     }
 
     async readStatus(): Promise<RepositoryStatus> {
@@ -347,6 +389,7 @@ export class RepositorySession {
     private async finishOpening(repositoryPath: string): Promise<OpenResult> {
         this.repositoryPath = repositoryPath
         this.store.set('lastOpenRepository', repositoryPath)
+        await this.updateWatcher()
         const recentPaths = this.store.get('recentRepositories').filter((path) => path !== repositoryPath)
         this.store.set(
             'recentRepositories',

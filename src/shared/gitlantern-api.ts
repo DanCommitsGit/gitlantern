@@ -68,6 +68,11 @@ export interface GitlanternApi {
     /** Calls `listener` with the newest line of git's progress output while a clone runs. Returns a function that removes the listener. */
     onCloneProgress(listener: (line: string) => void): () => void
     closeRepository(): Promise<void>
+    /**
+     * Calls `listener` when files or git's own data change in the open repository, while the refreshTrigger setting
+     * is 'repository-change'. Returns a function that removes the listener.
+     */
+    onRepositoryChanged(listener: () => void): () => void
     readStatus(): Promise<RepositoryStatus>
     readBranches(): Promise<Branch[]>
     saveCollapsedBranchGroups(groups: string[]): Promise<void>
@@ -131,6 +136,7 @@ export const IPC_CHANNELS = {
     cancelClone: 'repository:cancel-clone',
     cloneProgressChanged: 'repository:clone-progress-changed',
     closeRepository: 'repository:close',
+    repositoryChanged: 'repository:changed',
     readStatus: 'repository:status',
     readBranches: 'repository:branches',
     saveCollapsedBranchGroups: 'repository:save-collapsed-branch-groups',

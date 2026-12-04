@@ -14,6 +14,8 @@ const SETTING_REPAIRS: StoredDataRepairs<Settings> = {
     commitDetailPlace: (value) => (SETTING_CHECKS.commitDetailPlace(value) ? value : undefined),
     branchList: (value) => (SETTING_CHECKS.branchList(value) ? value : undefined),
     branchOrder: (value) => (SETTING_CHECKS.branchOrder(value) ? value : undefined),
+    refreshTrigger: (value) => (SETTING_CHECKS.refreshTrigger(value) ? value : undefined),
+    refreshOnlyWhenFocused: (value) => (SETTING_CHECKS.refreshOnlyWhenFocused(value) ? value : undefined),
     autoUpdate: (value) => (SETTING_CHECKS.autoUpdate(value) ? value : undefined),
     gitSource: (value) => (SETTING_CHECKS.gitSource(value) ? value : undefined)
 }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { CommandRecord } from '../../shared/command-record'
 import type { Branch, FileDiff, RepositoryStatus } from '../../shared/repository-types'
 import {
@@ -17,6 +17,8 @@ export interface RepositoryState {
     branches: Branch[]
     selected: SelectedChange | null
     diff: FileDiff | null
+    /** Goes up each time the repository is read again, so other views can read again too. */
+    refreshCount: number
     select(selection: FileSelection): void
     showLargeDiff(): void
     reportError(error: unknown): void
@@ -33,26 +35,51 @@ export function useRepositoryState(onRecord: (record: CommandRecord) => void): R
     const [selection, setSelection] = useState<FileSelection | null>(null)
     const [diff, setDiff] = useState<FileDiff | null>(null)
     const [largeDiffPath, setLargeDiffPath] = useState<string | null>(null)
-    const { fileList } = useSettings().settings
+    const [refreshCount, setRefreshCount] = useState(0)
+    const { fileList, refreshTrigger, refreshOnlyWhenFocused } = useSettings().settings
+    // Commands still running. Their own changes are read once they finish, not as the files change.
+    const runningCommandCount = useRef(0)
+    // A change that came while the window wasn't focused, to read when the window is focused again.
+    const hasChangeWhileUnfocused = useRef(false)
 
-    const refresh = useCallback(
-        () =>
-            Promise.all([window.api.readStatus(), window.api.readBranches()]).then(
-                ([nextStatus, nextBranches]) => {
-                    setStatus(nextStatus)
-                    setBranches(nextBranches)
-                    resolveNotifications(NOTIFICATION_SOURCES.repositoryStatus)
-                },
-                (error) => reportError(error, NOTIFICATION_SOURCES.repositoryStatus)
-            ),
-        []
-    )
+    const refresh = useCallback(() => {
+        return Promise.all([window.api.readStatus(), window.api.readBranches()]).then(
+            ([nextStatus, nextBranches]) => {
+                setStatus(nextStatus)
+                setBranches(nextBranches)
+                setRefreshCount((count) => count + 1)
+                resolveNotifications(NOTIFICATION_SOURCES.repositoryStatus)
+            },
+            (error) => reportError(error, NOTIFICATION_SOURCES.repositoryStatus)
+        )
+    }, [])
 
     useEffect(() => {
         void refresh()
-        window.addEventListener('focus', refresh)
-        return () => window.removeEventListener('focus', refresh)
     }, [refresh])
+
+    useEffect(() => {
+        function refreshOnFocus(): void {
+            const hasWaitingChange = hasChangeWhileUnfocused.current && refreshTrigger === 'repository-change'
+            hasChangeWhileUnfocused.current = false
+            if (refreshTrigger === 'focus' || hasWaitingChange) void refresh()
+        }
+        window.addEventListener('focus', refreshOnFocus)
+        return () => window.removeEventListener('focus', refreshOnFocus)
+    }, [refresh, refreshTrigger])
+
+    useEffect(
+        () =>
+            window.api.onRepositoryChanged(() => {
+                if (runningCommandCount.current > 0) return
+                if (refreshOnlyWhenFocused && !document.hasFocus()) {
+                    hasChangeWhileUnfocused.current = true
+                    return
+                }
+                void refresh()
+            }),
+        [refresh, refreshOnlyWhenFocused]
+    )
 
     const selected = useMemo(() => {
         if (status === null) return null
@@ -83,14 +110,17 @@ export function useRepositoryState(onRecord: (record: CommandRecord) => void): R
 
     const runCommand = useCallback(
         async (command: () => Promise<CommandRecord>) => {
+            runningCommandCount.current++
             try {
                 const record = await command()
                 onRecord(record)
-                await refresh()
                 return record
             } catch (error) {
                 reportError(error)
                 return null
+            } finally {
+                runningCommandCount.current--
+                await refresh()
             }
         },
         [onRecord, refresh]
@@ -101,6 +131,7 @@ export function useRepositoryState(onRecord: (record: CommandRecord) => void): R
         branches,
         selected,
         diff: selected === null ? null : diff,
+        refreshCount,
         select: setSelection,
         showLargeDiff: () => setLargeDiffPath(selected?.change.path ?? null),
         reportError,
