@@ -1,13 +1,16 @@
 import { ChevronDown } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { CommandRecord } from '../../../shared/command-record'
 import type { Identity, OpenedRepository } from '../../../shared/gitlantern-api'
 import { SetCommandPreviewContext, type CommandPreview } from '../command-preview'
+import { useBranchSwitching } from '../use-branch-switching'
 import { useRepositoryState } from '../use-repository-state'
+import { BranchSwitcher, type SwitcherPlacement } from './BranchSwitcher'
 import { ChangesView } from './ChangesView'
 import { CommandStrip } from './CommandStrip'
 import { HistoryView } from './HistoryView'
 import { NotificationBanner } from './NotificationBanner'
+import { OverwrittenChangesDialog } from './OverwrittenChangesDialog'
 import { RepositorySidebar } from './RepositorySidebar'
 import { SyncButtons } from './SyncButtons'
 import { TitleBar } from './TitleBar'
@@ -43,6 +46,23 @@ export function RepositoryWindow({
     // History reads the log only once it has been opened.
     const [hasOpenedHistory, setHasOpenedHistory] = useState(false)
     const { status } = state
+    const branchSwitching = useBranchSwitching(state.runCommand, onRecord)
+    const [switcherPlacement, setSwitcherPlacement] = useState<SwitcherPlacement | null>(null)
+    const titleBarRef = useRef<HTMLElement>(null)
+
+    useEffect(() => {
+        const usesCommandKey = window.api.platform === 'darwin'
+        function openSwitcherOnShortcut(event: KeyboardEvent): void {
+            const hasModifier = usesCommandKey
+                ? event.metaKey && !event.ctrlKey
+                : event.ctrlKey && !event.metaKey
+            if (!hasModifier || event.altKey || event.shiftKey || event.key.toLowerCase() !== 'b') return
+            event.preventDefault()
+            setSwitcherPlacement({ anchor: titleBarRef.current, align: 'center' })
+        }
+        window.addEventListener('keydown', openSwitcherOnShortcut)
+        return () => window.removeEventListener('keydown', openSwitcherOnShortcut)
+    }, [])
 
     async function saveIdentity(name: string, email: string): Promise<void> {
         try {
@@ -58,6 +78,7 @@ export function RepositoryWindow({
         <SetCommandPreviewContext value={setPreview}>
             <div className="window">
                 <TitleBar
+                    ref={titleBarRef}
                     actions={
                         status && (
                             <SyncButtons
@@ -96,6 +117,9 @@ export function RepositoryWindow({
                             branches={state.branches}
                             currentBranchName={status.branchName}
                             initialCollapsedBranchGroups={repository.collapsedBranchGroups}
+                            isSwitching={branchSwitching.isRunning}
+                            onSwitch={branchSwitching.switchTo}
+                            onNewBranch={(button) => setSwitcherPlacement({ anchor: button, align: 'start' })}
                         />
                         {/* Both views stay mounted, so a half-written commit message survives a look at History. */}
                         <div className={viewClassName(view === 'changes')}>
@@ -117,6 +141,24 @@ export function RepositoryWindow({
                             </div>
                         )}
                     </div>
+                )}
+                {status && (
+                    <BranchSwitcher
+                        placement={switcherPlacement}
+                        branches={state.branches}
+                        currentBranchName={status.branchName}
+                        onClose={() => setSwitcherPlacement(null)}
+                        onSwitch={branchSwitching.switchTo}
+                        onCreate={branchSwitching.createBranch}
+                    />
+                )}
+                {status && branchSwitching.blockedSwitch && (
+                    <OverwrittenChangesDialog
+                        blockedSwitch={branchSwitching.blockedSwitch}
+                        status={status}
+                        onStashAndSwitch={branchSwitching.stashAndSwitch}
+                        onStay={branchSwitching.stayOnBranch}
+                    />
                 )}
                 <CommandStrip preview={preview} records={records} />
             </div>

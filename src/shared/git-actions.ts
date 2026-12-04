@@ -124,6 +124,38 @@ export function pushAction(publishTarget: PublishTarget | null): GitAction {
           }
 }
 
+// A local branch, or a remote branch such as "origin/fix" to switch to through a new local branch that tracks it.
+export interface SwitchTarget {
+    name: string
+    isRemote: boolean
+}
+
+export function switchAction(target: SwitchTarget): GitAction {
+    const gitArguments = target.isRemote ? ['switch', '--track', target.name] : ['switch', target.name]
+    return { typedArguments: gitArguments, gitArguments }
+}
+
+export function createBranchAction(branchName: string): GitAction {
+    const gitArguments = ['switch', '-c', branchName]
+    return { typedArguments: gitArguments, gitArguments }
+}
+
+// --include-untracked stashes every untracked file, not only the ones in the way.
+export function stashAction(message: string, includeUntracked: boolean): GitAction {
+    const gitArguments = [
+        'stash',
+        'push',
+        ...(includeUntracked ? ['--include-untracked'] : []),
+        '-m',
+        message
+    ]
+    return { typedArguments: gitArguments, gitArguments }
+}
+
+export function popStashAction(): GitAction {
+    return { typedArguments: ['stash', 'pop'], gitArguments: ['stash', 'pop'] }
+}
+
 // --progress makes git report progress when its output isn't a terminal.
 export function cloneAction(url: string, destination: string): GitAction {
     return {

@@ -4,7 +4,7 @@ import {
     type CommitOption,
     type CommitRequest
 } from '../shared/commit-options'
-import { PULL_MODES, type PullMode } from '../shared/git-actions'
+import { PULL_MODES, type PullMode, type SwitchTarget } from '../shared/git-actions'
 import { LOG_SCOPES, type LogScope } from '../shared/history-types'
 import { SEVERITIES, type Severity } from '../shared/notifications'
 import type { FileChange, FileStatus } from '../shared/repository-types'
@@ -44,6 +44,20 @@ export function requireLogScope(value: unknown): LogScope {
 export function requirePullMode(value: unknown): PullMode {
     if (!PULL_MODES.includes(value as PullMode)) throw new TypeError('Unknown pull mode')
     return value as PullMode
+}
+
+// A name starting with "-" would be read as an option.
+export function requireBranchName(value: unknown): string {
+    if (typeof value !== 'string' || value === '' || value.startsWith('-')) {
+        throw new TypeError('Expected a branch name')
+    }
+    return value
+}
+
+export function requireSwitchTarget(value: unknown): SwitchTarget {
+    const target = value as Partial<SwitchTarget> | null
+    if (target === null || typeof target !== 'object') throw new TypeError('Expected a branch to switch to')
+    return { name: requireBranchName(target.name), isRemote: requireBoolean(target.isRemote) }
 }
 
 export function requireSeverity(value: unknown): Severity {

@@ -6,24 +6,29 @@ import { cloneDestination } from '../shared/clone-destination'
 import {
     cloneAction,
     commitAction,
+    createBranchAction,
     fetchAction,
     initAction,
+    popStashAction,
     pullAction,
     pushAction,
     saveIdentityActions,
     stageAllAction,
     stageFilesAction,
+    switchAction,
     unstageAllAction,
     unstageFilesAction,
-    type PullMode
+    type PullMode,
+    type SwitchTarget
 } from '../shared/git-actions'
 import type { CommitRequest, LastCommit } from '../shared/commit-options'
 import { publishTargetOf } from '../shared/publish-target'
+import { stashBeforeSwitchAction } from '../shared/stash-before-switch'
 import type { CommandRecord } from '../shared/command-record'
-import type { CloneResult, GitCheck, Identity, OpenResult } from '../shared/gitlantern-api'
+import type { CloneResult, GitCheck, Identity, OpenResult, SwitchResult } from '../shared/gitlantern-api'
 import type { CommitLogPage, LogScope } from '../shared/history-types'
-import type { Branch, FileChange, FileDiff, RepositoryStatus } from '../shared/repository-types'
-import { readBranches } from './git/branches'
+import type { Branch, FileChange, FileDiff, RemoteBranch, RepositoryStatus } from '../shared/repository-types'
+import { readBranches, readRemoteBranches } from './git/branches'
 import { readCommitFiles } from './git/commit-files'
 import { readCommitLog } from './git/commit-log'
 import { readGitFolders } from './git/git-folders'
@@ -32,6 +37,7 @@ import { readLastCommit } from './git/last-commit'
 import { readGitDate } from './git/read-date'
 import { findGitPath } from './git/find-git'
 import { isSupportedGitVersion } from './git/git-version'
+import { overwrittenPaths } from './git/overwritten-paths'
 import { findRepositoryPrograms, type RepositoryProgram } from './git/repository-trust'
 import { readRepositoryStatus } from './git/repository-status'
 import { runAction } from './git/run-action'
@@ -77,6 +83,15 @@ async function checkGitAt(git: Git): Promise<GitCheck> {
     } catch {
         return { state: 'missing' }
     }
+}
+
+// The newest stash's commit, or an empty string when there are no stashes.
+async function readStashTip(repository: GitRepository): Promise<string> {
+    const result = await runGit({
+        ...repository,
+        gitArguments: ['rev-parse', '--quiet', '--verify', 'refs/stash']
+    })
+    return result.stdout.toString().trim()
 }
 
 export class RepositorySession {
@@ -306,6 +321,10 @@ export class RepositorySession {
         return readBranches(this.requireRepository())
     }
 
+    async readRemoteBranches(): Promise<RemoteBranch[]> {
+        return readRemoteBranches(this.requireRepository())
+    }
+
     saveCollapsedBranchGroups(groups: string[]): void {
         const { repositoryPath } = this.requireRepository()
         const collapsedBranchGroups = { ...this.store.get('collapsedBranchGroups') }
@@ -372,6 +391,30 @@ export class RepositorySession {
     async push(): Promise<CommandRecord> {
         const publishTarget = publishTargetOf(await this.readStatus())
         return runAction(this.requireRepository(), pushAction(publishTarget))
+    }
+
+    async switchBranch(target: SwitchTarget): Promise<SwitchResult> {
+        const record = await runAction(this.requireRepository(), switchAction(target))
+        return { record, overwrittenPaths: record.exitCode === 0 ? [] : overwrittenPaths(record.output) }
+    }
+
+    async stashAndSwitch(target: SwitchTarget, overwrittenPaths: string[]): Promise<CommandRecord[]> {
+        const repository = this.requireRepository()
+        const status = await this.readStatus()
+        const stashTipBefore = await readStashTip(repository)
+        const records = [await runAction(repository, stashBeforeSwitchAction(status, overwrittenPaths))]
+        if (records[0].exitCode !== 0) return records
+        // With nothing to save, git makes no stash, and popping would apply an older one.
+        const madeStash = (await readStashTip(repository)) !== stashTipBefore
+        const switchRecord = await runAction(repository, switchAction(target))
+        records.push(switchRecord)
+        if (switchRecord.exitCode !== 0 && madeStash)
+            records.push(await runAction(repository, popStashAction()))
+        return records
+    }
+
+    async createBranch(branchName: string): Promise<CommandRecord> {
+        return runAction(this.requireRepository(), createBranchAction(branchName))
     }
 
     async saveIdentity(

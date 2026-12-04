@@ -1,0 +1,42 @@
+import { describe, expect, it } from 'vitest'
+import type { Branch, RemoteBranch } from '../../shared/repository-types'
+import { switcherGroups } from './branch-switcher-items'
+
+const branches: Branch[] = [
+    { name: 'main', ahead: 0, behind: 0, committedAt: 300 },
+    { name: 'fix/old', ahead: 0, behind: 0, committedAt: 100 },
+    { name: 'fix/new', ahead: 0, behind: 0, committedAt: 200 }
+]
+
+const remoteBranches: RemoteBranch[] = [
+    { name: 'origin/main', committedAt: 300 },
+    { name: 'origin/fix/remote-only', committedAt: 150 }
+]
+
+function names(query: string): [string, string[]][] {
+    return switcherGroups(query, branches, remoteBranches, 'main').map((group) => [
+        group.value,
+        group.items.map((item) => (item.kind === 'create' ? `create ${item.branchName}` : item.target.name))
+    ])
+}
+
+describe('switcherGroups', () => {
+    it('lists local then remote-only branches, newest first, without the current branch', () => {
+        expect(names('')).toEqual([['Branches', ['fix/new', 'fix/old', 'origin/fix/remote-only']]])
+    })
+
+    it('offers to create the typed name and lists the branches that contain it', () => {
+        expect(names(' FIX/ ')).toEqual([
+            ['', ['create FIX/']],
+            ['Matching', ['fix/new', 'fix/old', 'origin/fix/remote-only']]
+        ])
+    })
+
+    it("doesn't offer to create a branch that already exists", () => {
+        expect(names('fix/new')).toEqual([['Matching', ['fix/new']]])
+    })
+
+    it('offers only to create when nothing matches', () => {
+        expect(names('spike')).toEqual([['', ['create spike']]])
+    })
+})

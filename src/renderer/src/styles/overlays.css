@@ -35,4 +35,24 @@
         border-radius: var(--radius-lg);
         box-shadow: var(--shadow-popover);
     }
+
+    /* A row in a popup list, highlighted by the pointer or the arrow keys. */
+    .menu-item {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 4px 8px;
+        border-radius: var(--radius-md);
+        cursor: pointer;
+    }
+
+    .menu-item[data-highlighted] {
+        background-color: var(--color-hover);
+    }
+
+    .menu-group-label {
+        padding: 8px 8px 2px;
+        font-size: var(--text-small);
+        color: var(--color-ink-3);
+    }
 }

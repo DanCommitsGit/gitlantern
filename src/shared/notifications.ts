@@ -27,6 +27,7 @@ export const NOTIFICATION_SOURCES = {
     commitFiles: 'commit-files',
     commitDiff: 'commit-diff',
     sync: 'sync',
+    branchSwitch: 'branch-switch',
     windowCrash: 'window-crash'
 } as const
 

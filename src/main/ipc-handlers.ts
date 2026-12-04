@@ -13,6 +13,7 @@ import { IPC_CHANNELS } from '../shared/gitlantern-api'
 import { sendToAllWindows } from './broadcast'
 import {
     requireBoolean,
+    requireBranchName,
     requireCommitHash,
     requireCommitRequest,
     requireCount,
@@ -23,7 +24,8 @@ import {
     requirePullMode,
     requireSeverity,
     requireString,
-    requireStrings
+    requireStrings,
+    requireSwitchTarget
 } from './ipc-validation'
 import { logError, showLogFile } from './log'
 import { setDialogOpen } from './main-window'
@@ -90,6 +92,7 @@ export function registerIpcHandlers(
     handle(IPC_CHANNELS.closeRepository, () => session.close())
     handle(IPC_CHANNELS.readStatus, () => session.readStatus())
     handle(IPC_CHANNELS.readBranches, () => session.readBranches())
+    handle(IPC_CHANNELS.readRemoteBranches, () => session.readRemoteBranches())
     handle(IPC_CHANNELS.saveCollapsedBranchGroups, (groups) =>
         session.saveCollapsedBranchGroups(requireStrings(groups))
     )
@@ -119,6 +122,11 @@ export function registerIpcHandlers(
     handle(IPC_CHANNELS.fetch, () => session.fetch())
     handle(IPC_CHANNELS.pull, (mode) => session.pull(requirePullMode(mode)))
     handle(IPC_CHANNELS.push, () => session.push())
+    handle(IPC_CHANNELS.switchBranch, (target) => session.switchBranch(requireSwitchTarget(target)))
+    handle(IPC_CHANNELS.stashAndSwitch, (target, overwrittenPaths) =>
+        session.stashAndSwitch(requireSwitchTarget(target), requireStrings(overwrittenPaths))
+    )
+    handle(IPC_CHANNELS.createBranch, (branchName) => session.createBranch(requireBranchName(branchName)))
     handle(IPC_CHANNELS.saveIdentity, (name, email) =>
         session.saveIdentity(requireString(name), requireString(email))
     )

@@ -26,6 +26,13 @@ export interface Branch {
     committedAt: number
 }
 
+export interface RemoteBranch {
+    // Starts with the remote's name, such as "origin/main".
+    name: string
+    // Unix seconds of the tip commit.
+    committedAt: number
+}
+
 export interface DiffLine {
     kind: 'context' | 'added' | 'removed' | 'no-newline'
     oldLineNumber: number | null

@@ -1,4 +1,4 @@
-import type { Branch } from '../../shared/repository-types'
+import type { Branch, RemoteBranch } from '../../shared/repository-types'
 import { runGit, type GitRepository } from './run-git'
 
 const BRANCH_FIELDS = ['%(refname)', '%(upstream:track,nobracket)', '%(committerdate:unix)']
@@ -39,4 +39,30 @@ export async function readBranches(repository: GitRepository): Promise<Branch[]>
     if (result.exitCode !== 0) throw new Error(result.stderr.toString().trim())
 
     return parseBranches(result.stdout.toString())
+}
+
+// Reads one line per remote branch, such as "origin/main\0\01767225600". A symbolic ref such as origin/HEAD has a
+// target and is left out.
+export function parseRemoteBranches(output: string): RemoteBranch[] {
+    return output
+        .split('\n')
+        .filter((line) => line !== '')
+        .map((line) => line.split('\0'))
+        .filter(([, symbolicTarget]) => symbolicTarget === '')
+        .map(([name, , committedAt]) => ({ name, committedAt: Number(committedAt) }))
+}
+
+export async function readRemoteBranches(repository: GitRepository): Promise<RemoteBranch[]> {
+    const result = await runGit({
+        ...repository,
+        gitArguments: [
+            '--no-optional-locks',
+            'for-each-ref',
+            '--format=%(refname:lstrip=2)%00%(symref)%00%(committerdate:unix)',
+            'refs/remotes/'
+        ]
+    })
+    if (result.exitCode !== 0) throw new Error(result.stderr.toString().trim())
+
+    return parseRemoteBranches(result.stdout.toString())
 }

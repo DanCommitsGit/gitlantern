@@ -1,5 +1,6 @@
 import { ChevronDown, ChevronRight } from 'lucide-react'
 import { useState } from 'react'
+import type { SwitchTarget } from '../../../shared/git-actions'
 import type { Branch } from '../../../shared/repository-types'
 import { groupBranches, orderBranches, withCurrentBranch, type BranchGroup } from '../branch-list'
 import { useSettings } from '../settings/settings-context'
@@ -9,6 +10,8 @@ interface BranchListProps {
     branches: Branch[]
     currentBranchName: string | null
     initialCollapsedGroups: string[]
+    isSwitching: boolean
+    onSwitch(target: SwitchTarget): void
 }
 
 function GroupHeader({
@@ -37,7 +40,9 @@ function GroupHeader({
 export function BranchList({
     branches,
     currentBranchName,
-    initialCollapsedGroups
+    initialCollapsedGroups,
+    isSwitching,
+    onSwitch
 }: BranchListProps): React.JSX.Element {
     const { branchList, branchOrder } = useSettings().settings
     const [collapsedGroups, setCollapsedGroups] = useState(initialCollapsedGroups)
@@ -62,6 +67,8 @@ export function BranchList({
             label={label}
             isCurrent={branch.name === currentBranchName}
             isIndented={isIndented}
+            isSwitching={isSwitching}
+            onSwitch={() => onSwitch({ name: branch.name, isRemote: false })}
         />
     )
 

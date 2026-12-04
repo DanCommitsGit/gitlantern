@@ -35,6 +35,7 @@ const api: GitlanternApi = {
     },
     readStatus: () => ipcRenderer.invoke(IPC_CHANNELS.readStatus),
     readBranches: () => ipcRenderer.invoke(IPC_CHANNELS.readBranches),
+    readRemoteBranches: () => ipcRenderer.invoke(IPC_CHANNELS.readRemoteBranches),
     saveCollapsedBranchGroups: (groups) => ipcRenderer.invoke(IPC_CHANNELS.saveCollapsedBranchGroups, groups),
     readDiff: (change, staged, showLarge) =>
         ipcRenderer.invoke(IPC_CHANNELS.readDiff, change, staged, showLarge),
@@ -53,6 +54,10 @@ const api: GitlanternApi = {
     fetch: () => ipcRenderer.invoke(IPC_CHANNELS.fetch),
     pull: (mode) => ipcRenderer.invoke(IPC_CHANNELS.pull, mode),
     push: () => ipcRenderer.invoke(IPC_CHANNELS.push),
+    switchBranch: (target) => ipcRenderer.invoke(IPC_CHANNELS.switchBranch, target),
+    stashAndSwitch: (target, overwrittenPaths) =>
+        ipcRenderer.invoke(IPC_CHANNELS.stashAndSwitch, target, overwrittenPaths),
+    createBranch: (branchName) => ipcRenderer.invoke(IPC_CHANNELS.createBranch, branchName),
     saveIdentity: (name, email) => ipcRenderer.invoke(IPC_CHANNELS.saveIdentity, name, email),
     copyText: (text) => ipcRenderer.invoke(IPC_CHANNELS.copyText, text),
     setDialogOpen: (open) => ipcRenderer.invoke(IPC_CHANNELS.setDialogOpen, open),

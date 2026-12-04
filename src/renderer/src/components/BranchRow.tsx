@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react'
 import type { Branch } from '../../../shared/repository-types'
+import { switchPreview } from '../branch-previews'
 import { GLOSSARY, type GlossaryEntry } from '../glossary'
+import { CommandButton } from './CommandButton'
 import { Hint } from './Hint'
 
 function TrackCount({
@@ -46,7 +48,7 @@ export function SidebarRow({
 }): React.JSX.Element {
     return (
         <div
-            className={`flex min-h-7 items-center gap-2 py-0.5 pr-3 whitespace-nowrap ${isIndented ? 'pl-8.5' : 'pl-3'}`}
+            className={`group flex min-h-7 items-center gap-2 py-0.5 pr-3 whitespace-nowrap ${isIndented ? 'pl-8.5' : 'pl-3'}`}
         >
             {children}
         </div>
@@ -57,17 +59,34 @@ export function BranchRow({
     branch,
     label,
     isCurrent,
-    isIndented
+    isIndented,
+    isSwitching,
+    onSwitch
 }: {
     branch: Branch
     label: string
     isCurrent: boolean
     isIndented?: boolean
+    isSwitching: boolean
+    onSwitch(): void
 }): React.JSX.Element {
     return (
         <SidebarRow isIndented={isIndented}>
             {isCurrent && <HeadLabel />}
-            <span className="min-w-0 flex-1 truncate">{label}</span>
+            <span className="min-w-0 truncate">{label}</span>
+            {!isCurrent && (
+                // Hidden until the row is hovered or the button has keyboard focus, so Tab still reaches it.
+                <CommandButton
+                    className="button button-quiet min-h-6 flex-none px-1.5 opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+                    preview={switchPreview({ name: branch.name, isRemote: false })}
+                    disabled={isSwitching}
+                    aria-label={`Switch to ${branch.name}`}
+                    onClick={onSwitch}
+                >
+                    Switch
+                </CommandButton>
+            )}
+            <span className="flex-1" />
             {branch.ahead > 0 && <TrackCount entry={GLOSSARY.ahead} arrow="↑" count={branch.ahead} />}
             {branch.behind > 0 && <TrackCount entry={GLOSSARY.behind} arrow="↓" count={branch.behind} />}
         </SidebarRow>

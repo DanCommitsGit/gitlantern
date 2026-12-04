@@ -85,7 +85,7 @@ export function CommitOptionMenu({ addedNames, onAdd }: CommitOptionMenuProps): 
                         <Combobox.List className="overflow-auto">
                             {(group: OptionGroup) => (
                                 <Combobox.Group key={group.value} items={group.items}>
-                                    <Combobox.GroupLabel className="px-2 pt-2 pb-0.5 text-small text-ink-3">
+                                    <Combobox.GroupLabel className="menu-group-label">
                                         {group.value}
                                     </Combobox.GroupLabel>
                                     <Combobox.Collection>
@@ -93,7 +93,7 @@ export function CommitOptionMenu({ addedNames, onAdd }: CommitOptionMenuProps): 
                                             <Combobox.Item
                                                 key={definition.name}
                                                 value={definition}
-                                                className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1 data-highlighted:bg-hover"
+                                                className="menu-item"
                                             >
                                                 <span className="grow">{definition.label}</span>
                                                 <code className="text-small text-ink-3">

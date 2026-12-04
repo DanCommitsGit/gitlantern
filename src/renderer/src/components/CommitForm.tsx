@@ -1,5 +1,5 @@
 import { TriangleAlert } from 'lucide-react'
-import { useState, type KeyboardEvent } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import type { CommandRecord } from '../../../shared/command-record'
 import { hasCommitOption, isDryRun, type CommitRequest } from '../../../shared/commit-options'
 import { commitAction } from '../../../shared/git-actions'
@@ -85,6 +85,14 @@ export function CommitForm({
     function setAmend(nextAmend: boolean): void {
         amendState.setAmend(nextAmend).catch((error: unknown) => setFailureMessage(errorMessage(error)))
     }
+
+    // The Amend checkbox applies to the branch it was ticked on, so switching branches clears it.
+    const amendBranchName = useRef(branchName)
+    useEffect(() => {
+        if (amendBranchName.current === branchName) return
+        amendBranchName.current = branchName
+        if (amend) setAmend(false)
+    })
 
     function commitOnShortcut(event: KeyboardEvent): void {
         // Key presses in the Option menu popup bubble here through the React tree, though the popup is rendered outside the form.

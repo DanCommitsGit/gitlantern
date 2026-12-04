@@ -1,10 +1,10 @@
 import type { CommandRecord } from './command-record'
 import type { CommitRequest, LastCommit } from './commit-options'
-import type { PullMode } from './git-actions'
+import type { PullMode, SwitchTarget } from './git-actions'
 import type { CommitLogPage, LogScope } from './history-types'
 import type { Notification, Severity } from './notifications'
 import type { OpenSourceNotice } from './open-source-notices'
-import type { Branch, FileChange, FileDiff, RepositoryStatus } from './repository-types'
+import type { Branch, FileChange, FileDiff, RemoteBranch, RepositoryStatus } from './repository-types'
 import type { SettingKey, Settings } from './settings'
 import type { UpdateStatus } from './update-types'
 
@@ -33,6 +33,12 @@ export type OpenResult =
     | { kind: 'not-a-repository'; folder: string; message: string }
     | { kind: 'needs-trust'; path: string; programs: RepositoryProgramSummary[] }
     | { kind: 'failed'; message: string }
+
+export interface SwitchResult {
+    record: CommandRecord
+    // The files git named when it refused to switch because the switch would overwrite them; empty otherwise.
+    overwrittenPaths: string[]
+}
 
 export type CloneResult =
     | { kind: 'cloned'; result: OpenResult; record: CommandRecord }
@@ -75,6 +81,7 @@ export interface GitlanternApi {
     onRepositoryChanged(listener: () => void): () => void
     readStatus(): Promise<RepositoryStatus>
     readBranches(): Promise<Branch[]>
+    readRemoteBranches(): Promise<RemoteBranch[]>
     saveCollapsedBranchGroups(groups: string[]): Promise<void>
     readDiff(change: FileChange, staged: boolean, showLarge: boolean): Promise<FileDiff>
     readCommitLog(scope: LogScope, search: string, skip: number): Promise<CommitLogPage>
@@ -93,6 +100,11 @@ export interface GitlanternApi {
     pull(mode: PullMode): Promise<CommandRecord>
     /** Pushes the current branch, setting its upstream when it has none. */
     push(): Promise<CommandRecord>
+    switchBranch(target: SwitchTarget): Promise<SwitchResult>
+    /** Stashes changes, then switches. If the switch still fails, the stash this made is applied again and dropped. */
+    stashAndSwitch(target: SwitchTarget, overwrittenPaths: string[]): Promise<CommandRecord[]>
+    /** Creates a branch at the current commit and switches to it. */
+    createBranch(branchName: string): Promise<CommandRecord>
     saveIdentity(name: string, email: string): Promise<{ identity: Identity; records: CommandRecord[] }>
     copyText(text: string): Promise<void>
     /** Tints the window controls like the dialog scrim when `open` is true, and restores them when false. */
@@ -139,6 +151,7 @@ export const IPC_CHANNELS = {
     repositoryChanged: 'repository:changed',
     readStatus: 'repository:status',
     readBranches: 'repository:branches',
+    readRemoteBranches: 'repository:remote-branches',
     saveCollapsedBranchGroups: 'repository:save-collapsed-branch-groups',
     readDiff: 'repository:diff',
     readCommitLog: 'repository:commit-log',
@@ -154,6 +167,9 @@ export const IPC_CHANNELS = {
     fetch: 'repository:fetch',
     pull: 'repository:pull',
     push: 'repository:push',
+    switchBranch: 'repository:switch-branch',
+    stashAndSwitch: 'repository:stash-and-switch',
+    createBranch: 'repository:create-branch',
     saveIdentity: 'git:save-identity',
     copyText: 'clipboard:copy-text',
     setDialogOpen: 'window:set-dialog-open',
