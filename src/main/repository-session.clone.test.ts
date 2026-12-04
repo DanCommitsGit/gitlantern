@@ -12,7 +12,7 @@ import {
     type TestRepository
 } from './git/test-repository'
 import { createMemoryAppDataStore } from './app-data-store'
-import { createMemorySettingsStore } from './settings'
+import { createMemorySettingsStore } from './test-settings-store'
 import { RepositorySession } from './repository-session'
 
 // The real rm, which a test can replace for one call.

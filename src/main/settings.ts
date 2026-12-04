@@ -42,17 +42,6 @@ export const SETTING_CHECKS: { [Key in SettingKey]: (value: unknown) => value is
     gitSource: (value): value is GitSource => GIT_SOURCES.includes(value as GitSource)
 }
 
-/** A settings store held in memory, starting from the defaults with `overrides` applied. */
-export function createMemorySettingsStore(overrides: Partial<Settings> = {}): SettingsStore {
-    const data: Settings = { ...DEFAULT_SETTINGS, ...overrides }
-    return {
-        get: (key) => data[key],
-        set: (key, value) => {
-            Object.assign(data, { [key]: value })
-        }
-    }
-}
-
 const SETTING_KEYS = Object.keys(DEFAULT_SETTINGS) as SettingKey[]
 
 export function readSettings(store: SettingsStore): Settings {

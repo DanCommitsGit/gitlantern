@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_SETTINGS } from '../shared/settings'
-import { createMemorySettingsStore as createMemoryStore, readSettings, saveSetting } from './settings'
+import { readSettings, saveSetting } from './settings'
+import { createMemorySettingsStore as createMemoryStore } from './test-settings-store'
 
 describe('settings', () => {
     it('starts with the defaults', () => {

@@ -10,7 +10,7 @@ import {
 } from './git/test-repository'
 import { createMemoryAppDataStore } from './app-data-store'
 import { RepositorySession, type AppDataStore } from './repository-session'
-import { createMemorySettingsStore } from './settings'
+import { createMemorySettingsStore } from './test-settings-store'
 
 describe('RepositorySession', () => {
     let repository: TestRepository
