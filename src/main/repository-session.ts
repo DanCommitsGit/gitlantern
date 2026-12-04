@@ -17,6 +17,7 @@ import {
     unstageFilesAction,
     type PullMode
 } from '../shared/git-actions'
+import type { CommitRequest, LastCommit } from '../shared/commit-options'
 import { publishTargetOf } from '../shared/publish-target'
 import type { CommandRecord } from '../shared/command-record'
 import type { CloneResult, GitCheck, Identity, OpenResult } from '../shared/gitlantern-api'
@@ -26,6 +27,8 @@ import { readBranches } from './git/branches'
 import { readCommitFiles } from './git/commit-files'
 import { readCommitLog } from './git/commit-log'
 import { readCommitFileDiff, readFileDiff } from './git/file-diff'
+import { readLastCommit } from './git/last-commit'
+import { readGitDate } from './git/read-date'
 import { findGitPath } from './git/find-git'
 import { isSupportedGitVersion } from './git/git-version'
 import { findRepositoryPrograms, type RepositoryProgram } from './git/repository-trust'
@@ -303,8 +306,16 @@ export class RepositorySession {
         return runAction(this.requireRepository(), unstageAllAction(hasCommits))
     }
 
-    async commit(summary: string, description: string): Promise<CommandRecord> {
-        return runAction(this.requireRepository(), commitAction(summary, description))
+    async commit(request: CommitRequest): Promise<CommandRecord> {
+        return runAction(this.requireRepository(), commitAction(request))
+    }
+
+    async readLastCommit(): Promise<LastCommit> {
+        return readLastCommit(this.requireRepository())
+    }
+
+    async readDate(text: string): Promise<number | null> {
+        return readGitDate(this.requireRepository(), text)
     }
 
     async fetch(): Promise<CommandRecord> {

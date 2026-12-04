@@ -14,6 +14,7 @@ import { sendToAllWindows } from './broadcast'
 import {
     requireBoolean,
     requireCommitHash,
+    requireCommitRequest,
     requireCount,
     requireFileChange,
     requireLogScope,
@@ -112,9 +113,9 @@ export function registerIpcHandlers(
     handle(IPC_CHANNELS.stageAll, () => session.stageAll())
     handle(IPC_CHANNELS.unstageFiles, (paths) => session.unstageFiles(requireNonEmptyStrings(paths)))
     handle(IPC_CHANNELS.unstageAll, () => session.unstageAll())
-    handle(IPC_CHANNELS.commit, (summary, description) =>
-        session.commit(requireString(summary), requireString(description))
-    )
+    handle(IPC_CHANNELS.commit, (request) => session.commit(requireCommitRequest(request)))
+    handle(IPC_CHANNELS.readLastCommit, () => session.readLastCommit())
+    handle(IPC_CHANNELS.readDate, (text) => session.readDate(requireNonEmptyString(text)))
     handle(IPC_CHANNELS.fetch, () => session.fetch())
     handle(IPC_CHANNELS.pull, (mode) => session.pull(requirePullMode(mode)))
     handle(IPC_CHANNELS.push, () => session.push())

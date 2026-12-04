@@ -41,6 +41,7 @@ export function ChangesView({
                     <CommitForm
                         branchName={status.branchName}
                         stagedCount={status.staged.length}
+                        hasCommits={status.hasCommits}
                         identity={identity}
                         runCommand={state.runCommand}
                     />

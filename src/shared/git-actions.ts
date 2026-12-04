@@ -1,3 +1,5 @@
+import { type CommitRequest, commitOptionDefinition } from './commit-options'
+
 // Used by the main process to run an action, and by the renderer to preview it.
 
 export interface GitAction {
@@ -8,6 +10,8 @@ export interface GitAction {
     differsFromTyped?: boolean
     // True when git talks to a remote, where it could stop to ask for a password.
     contactsRemote?: boolean
+    // Variables set for git, shown before the command as you'd type them in a shell.
+    environment?: Record<string, string>
 }
 
 const LITERAL_PATHS = '--literal-pathspecs'
@@ -48,18 +52,36 @@ export function unstageAllAction(hasCommits: boolean): GitAction {
           }
 }
 
-export function commitAction(summary: string, description: string): GitAction {
-    const trimmedDescription = description.trim()
+export function commitAction(request: CommitRequest): GitAction {
+    const optionArguments: string[] = []
+    const environment: Record<string, string> = {}
+    for (const option of request.options) {
+        if (commitOptionDefinition(option.name)?.environment) environment[option.name] = option.value ?? ''
+        else optionArguments.push(option.value === undefined ? option.name : `${option.name}=${option.value}`)
+    }
+    const leadingArguments = ['commit', ...(request.amend ? ['--amend'] : []), ...optionArguments]
+    const shared = Object.keys(environment).length === 0 ? {} : { environment }
+
+    if (request.amend && request.keepMessage) {
+        const gitArguments = [...leadingArguments, '--no-edit']
+        return { typedArguments: gitArguments, gitArguments, ...shared }
+    }
+
+    const trimmedDescription = request.description.trim()
     return {
         typedArguments: [
-            'commit',
+            ...leadingArguments,
             '-m',
-            summary,
+            request.summary,
             ...(trimmedDescription === '' ? [] : ['-m', trimmedDescription])
         ],
-        gitArguments: ['commit', '-F', '-'],
-        stdin: trimmedDescription === '' ? `${summary}\n` : `${summary}\n\n${trimmedDescription}\n`,
-        differsFromTyped: true
+        gitArguments: [...leadingArguments, '-F', '-'],
+        stdin:
+            trimmedDescription === ''
+                ? `${request.summary}\n`
+                : `${request.summary}\n\n${trimmedDescription}\n`,
+        differsFromTyped: true,
+        ...shared
     }
 }
 
@@ -132,6 +154,18 @@ function quoteForDisplay(argument: string): string {
     return /^[\w@%+=:,./-]+$/.test(argument) ? argument : `"${argument.replace(/(["\\$`])/g, '\\$1')}"`
 }
 
-export function formatCommand(gitArguments: string[]): string {
-    return ['git', ...gitArguments.map(quoteForDisplay)].join(' ')
+// Quotes only the value of `--name=value`, as you'd type it.
+function quoteArgumentForDisplay(argument: string): string {
+    const flagWithValue = /^(--[\w-]+=)(.*)$/s.exec(argument)
+    return flagWithValue === null
+        ? quoteForDisplay(argument)
+        : `${flagWithValue[1]}${quoteForDisplay(flagWithValue[2])}`
+}
+
+export function formatCommand(gitArguments: string[], environment: Record<string, string> = {}): string {
+    return [
+        ...Object.entries(environment).map(([name, value]) => `${name}=${quoteForDisplay(value)}`),
+        'git',
+        ...gitArguments.map(quoteArgumentForDisplay)
+    ].join(' ')
 }

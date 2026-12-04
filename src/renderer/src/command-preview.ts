@@ -9,8 +9,10 @@ export interface CommandPreview {
 
 export function previewAction(action: GitAction, explanation: string): CommandPreview {
     return {
-        typedCommand: formatCommand(action.typedArguments),
-        ...(action.differsFromTyped ? { ranCommand: formatCommand(action.gitArguments) } : {}),
+        typedCommand: formatCommand(action.typedArguments, action.environment),
+        ...(action.differsFromTyped
+            ? { ranCommand: formatCommand(action.gitArguments, action.environment) }
+            : {}),
         explanation
     }
 }
