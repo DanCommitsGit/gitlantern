@@ -21,8 +21,8 @@ export function TrustDialog({ path, programs, onTrust, onCancel }: TrustDialogPr
                     </AlertDialog.Title>
                     <p className="font-mono text-small text-ink-2">{path}</p>
                     <AlertDialog.Description>
-                        Its settings tell git to run the commands below. Only continue if you trust where this
-                        folder came from.
+                        This repository tells git to run the commands below. Only continue if you trust where
+                        this folder came from.
                     </AlertDialog.Description>
                     <ul className="output">
                         {programs.map((program) => (

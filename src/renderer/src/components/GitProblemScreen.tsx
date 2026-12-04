@@ -77,7 +77,7 @@ export function GitProblemScreen({
                         type="button"
                         onClick={onChooseLocation}
                     >
-                        Already installed? Choose its location
+                        Already installed? Choose where git is
                     </button>
                 )}
             </section>

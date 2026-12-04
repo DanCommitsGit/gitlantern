@@ -21,7 +21,7 @@ function noContentChangeMessage(details: string): React.JSX.Element {
     }
     if (details.includes('new mode')) {
         return (
-            <DiffMessage title="File mode changed" message="Its contents are the same." details={details} />
+            <DiffMessage title="File mode changed" message="The contents are the same." details={details} />
         )
     }
     return <DiffMessage title="Empty file" message="This file has no contents." />

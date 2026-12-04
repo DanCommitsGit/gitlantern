@@ -21,7 +21,7 @@ export const GLOSSARY = {
     },
     ahead: {
         term: 'Ahead',
-        explanation: "Commits on this branch that its upstream doesn't have yet.",
+        explanation: "Commits on this branch that the upstream branch doesn't have yet.",
         command: 'git status'
     },
     behind: {

@@ -51,7 +51,7 @@ export function GitSettings(): React.JSX.Element {
                         type="button"
                         onClick={() => switchToInstalledGit(window.api.chooseGitLocation())}
                     >
-                        Choose its location
+                        Choose where git is
                     </button>
                 </div>
             )}
