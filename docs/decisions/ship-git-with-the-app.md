@@ -1,6 +1,6 @@
 # Ship git with the app
 
-Status: Accepted
+Status: Accepted. The universal Mac build described in Consequences is superseded by [mac-build-per-architecture.md](mac-build-per-architecture.md).
 
 ## Context
 

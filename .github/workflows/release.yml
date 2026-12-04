@@ -63,7 +63,11 @@ jobs:
       - run: npm run ${{ matrix.build_script }} -- --publish always
         env:
           GH_TOKEN: ${{ github.token }}
-      - run: codesign --verify --deep --strict --verbose=2 dist/mac-universal/GitLantern.app
+      - run: |
+          codesign --verify --deep --strict --verbose=2 dist/mac/GitLantern.app
+          codesign --verify --deep --strict --verbose=2 dist/mac-arm64/GitLantern.app
+          lipo -verify_arch x86_64 dist/mac/GitLantern.app/Contents/Resources/app.asar.unpacked/node_modules/dugite/git/bin/git
+          lipo -verify_arch arm64 dist/mac-arm64/GitLantern.app/Contents/Resources/app.asar.unpacked/node_modules/dugite/git/bin/git
         if: runner.os == 'macOS'
 
   publish:
