@@ -12,6 +12,7 @@ import {
 import { readRepositoryStatus } from './repository-status'
 import { runAction } from './run-action'
 import {
+    commitRequest,
     createTestRepository,
     isolateGitEnvironment,
     testGitPath,
@@ -145,7 +146,7 @@ describe('git actions', () => {
         repository.writeFile('a.txt', 'a\n')
         repository.git('add', 'a.txt')
 
-        const record = await run(commitAction('Add "a" file', '   '))
+        const record = await run(commitAction(commitRequest('Add "a" file', '   ')))
 
         expect(record.exitCode).toBe(0)
         expect(repository.git('log', '-1', '--format=%B').trim()).toBe('Add "a" file')
@@ -155,7 +156,7 @@ describe('git actions', () => {
         repository.writeFile('a.txt', 'a\n')
         repository.git('add', 'a.txt')
 
-        await run(commitAction('Summary', 'First line.\n\nSecond paragraph.'))
+        await run(commitAction(commitRequest('Summary', 'First line.\n\nSecond paragraph.')))
 
         expect(repository.git('log', '-1', '--format=%B').trim()).toBe(
             'Summary\n\nFirst line.\n\nSecond paragraph.'
@@ -166,7 +167,7 @@ describe('git actions', () => {
         repository.writeFile('a.txt', 'a\n')
         repository.git('add', 'a.txt')
 
-        const record = await run(commitAction('Say "hi"', ''))
+        const record = await run(commitAction(commitRequest('Say "hi"', '')))
 
         expect(record).toMatchObject({
             typedCommand: 'git commit -m "Say \\"hi\\""',
@@ -179,7 +180,7 @@ describe('git actions', () => {
     })
 
     it('records a failure and its message', async () => {
-        const record = await run(commitAction('Nothing staged', ''))
+        const record = await run(commitAction(commitRequest('Nothing staged', '')))
 
         expect(record.exitCode).not.toBe(0)
         expect(record.output).not.toBe('')

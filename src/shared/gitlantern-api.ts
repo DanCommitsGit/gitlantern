@@ -1,4 +1,5 @@
 import type { CommandRecord } from './command-record'
+import type { CommitRequest, LastCommit } from './commit-options'
 import type { PullMode } from './git-actions'
 import type { CommitLogPage, LogScope } from './history-types'
 import type { Notification, Severity } from './notifications'
@@ -78,7 +79,11 @@ export interface GitlanternApi {
     stageAll(): Promise<CommandRecord>
     unstageFiles(paths: string[]): Promise<CommandRecord>
     unstageAll(): Promise<CommandRecord>
-    commit(summary: string, description: string): Promise<CommandRecord>
+    commit(request: CommitRequest): Promise<CommandRecord>
+    /** The commit HEAD points to. Fails in a repository with no commits. */
+    readLastCommit(): Promise<LastCommit>
+    /** Unix seconds for a date as `git commit --date` reads it, or null when git can't read it. */
+    readDate(text: string): Promise<number | null>
     fetch(): Promise<CommandRecord>
     pull(mode: PullMode): Promise<CommandRecord>
     /** Pushes the current branch, setting its upstream when it has none. */
@@ -138,6 +143,8 @@ export const IPC_CHANNELS = {
     unstageFiles: 'repository:unstage-files',
     unstageAll: 'repository:unstage-all',
     commit: 'repository:commit',
+    readLastCommit: 'repository:last-commit',
+    readDate: 'git:read-date',
     fetch: 'repository:fetch',
     pull: 'repository:pull',
     push: 'repository:push',

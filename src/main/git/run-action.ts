@@ -27,13 +27,16 @@ export async function runAction(
         signal: options.signal,
         onStderr: options.onProgress === undefined ? undefined : createProgressLines(options.onProgress),
         // With no terminal to type into, git fails instead of waiting for a password.
-        environment: action.contactsRemote ? { GIT_TERMINAL_PROMPT: '0' } : undefined
+        environment: {
+            ...(action.contactsRemote ? { GIT_TERMINAL_PROMPT: '0' } : {}),
+            ...action.environment
+        }
     })
 
     return {
-        typedCommand: formatCommand(action.typedArguments),
-        ranCommand: formatCommand(action.gitArguments),
-        exactCommand: formatCommand(result.fullArguments),
+        typedCommand: formatCommand(action.typedArguments, action.environment),
+        ranCommand: formatCommand(action.gitArguments, action.environment),
+        exactCommand: formatCommand(result.fullArguments, action.environment),
         differsFromTyped: action.differsFromTyped === true,
         exitCode: result.exitCode,
         output: withoutOverwrittenText(`${result.stdout.toString()}${result.stderr.toString()}`).trim(),

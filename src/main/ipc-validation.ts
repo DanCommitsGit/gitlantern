@@ -1,3 +1,9 @@
+import {
+    COMMITTER_DATE,
+    commitOptionDefinition,
+    type CommitOption,
+    type CommitRequest
+} from '../shared/commit-options'
 import { PULL_MODES, type PullMode } from '../shared/git-actions'
 import { LOG_SCOPES, type LogScope } from '../shared/history-types'
 import { SEVERITIES, type Severity } from '../shared/notifications'
@@ -69,5 +75,47 @@ export function requireFileChange(value: unknown): FileChange {
         path: requireString(change.path),
         status: change.status as FileStatus,
         ...(change.originalPath === undefined ? {} : { originalPath: requireString(change.originalPath) })
+    }
+}
+
+// GIT_COMMITTER_DATE only reads strict formats, so the form sends an ISO date with its offset.
+const ISO_DATE_WITH_OFFSET = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[+-]\d{2}:\d{2}$/
+
+function requireCommitOption(value: unknown): CommitOption {
+    const option = value as Partial<CommitOption> | null
+    if (option === null || typeof option !== 'object') throw new TypeError('Expected a commit option')
+    const definition = commitOptionDefinition(requireString(option.name))
+    if (definition === undefined) throw new TypeError('Not a commit option the form offers')
+    if (!definition.takesValue) {
+        if (option.value !== undefined) throw new TypeError(`${definition.name} takes no value`)
+        return { name: definition.name }
+    }
+
+    const optionValue = requireNonEmptyString(option.value)
+    if (/[\0\n\r]/.test(optionValue)) throw new TypeError(`${definition.name} has a line break`)
+    if (definition.name === COMMITTER_DATE && !ISO_DATE_WITH_OFFSET.test(optionValue)) {
+        throw new TypeError('Expected an ISO date with an offset')
+    }
+    return { name: definition.name, value: optionValue }
+}
+
+export function requireCommitRequest(value: unknown): CommitRequest {
+    const request = value as Partial<CommitRequest> | null
+    if (request === null || typeof request !== 'object') throw new TypeError('Expected a commit request')
+    if (!Array.isArray(request.options)) throw new TypeError('Expected a list of commit options')
+
+    const options = request.options.map(requireCommitOption)
+    const names = options.map((option) => option.name)
+    const repeated = names.find(
+        (name, index) => names.indexOf(name) !== index && !commitOptionDefinition(name)?.repeatable
+    )
+    if (repeated !== undefined) throw new TypeError(`${repeated} is set more than once`)
+
+    return {
+        summary: requireString(request.summary),
+        description: requireString(request.description),
+        amend: requireBoolean(request.amend),
+        keepMessage: requireBoolean(request.keepMessage),
+        options
     }
 }

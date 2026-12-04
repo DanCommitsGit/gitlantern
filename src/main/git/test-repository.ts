@@ -1,3 +1,4 @@
+import type { CommitRequest } from '../../shared/commit-options'
 import { execFileSync } from 'node:child_process'
 import { chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -70,4 +71,9 @@ export function createTestRepository(): TestRepository {
 
     repository.git('init', '-q', '-b', 'main')
     return repository
+}
+
+// A plain new commit with this message and no options.
+export function commitRequest(summary: string, description: string): CommitRequest {
+    return { summary, description, amend: false, keepMessage: false, options: [] }
 }

@@ -263,7 +263,13 @@ describe('RepositorySession', () => {
         expect((await session.readStatus()).staged).toHaveLength(0)
 
         await session.stageAll()
-        const record = await session.commit('First commit', '')
+        const record = await session.commit({
+            summary: 'First commit',
+            description: '',
+            amend: false,
+            keepMessage: false,
+            options: []
+        })
 
         expect(record.exitCode).toBe(0)
         expect(await session.readStatus()).toMatchObject({
