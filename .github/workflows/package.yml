@@ -1,0 +1,49 @@
+name: Package
+
+on:
+  pull_request:
+  workflow_call:
+    inputs:
+      ref:
+        description: The tag to build. Leave empty to build the commit that started the run.
+        type: string
+        default: ''
+      publish:
+        description: electron-builder's --publish value. The Release workflow passes "always" to upload to the draft release.
+        type: string
+        default: never
+
+# No permissions key: a key here would cap the caller's permissions, and Release needs contents: write
+# to upload. Pull requests get the repository default, which is read-only.
+
+jobs:
+  package:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            build_script: build:win
+          - os: macos-latest
+            build_script: build:mac
+          - os: ubuntu-latest
+            build_script: build:linux
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: sudo apt-get install --yes rpm
+        if: runner.os == 'Linux'
+      - run: npm ci
+      - run: npm run ${{ matrix.build_script }} -- --publish ${{ inputs.publish || 'never' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - run: bash scripts/check-mac-apps.sh
+        if: runner.os == 'macOS'

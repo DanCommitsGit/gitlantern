@@ -33,42 +33,12 @@ jobs:
 
   build:
     needs: [release-please, ci]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
     permissions:
       contents: write
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: windows-latest
-            build_script: build:win
-          - os: macos-latest
-            build_script: build:mac
-          - os: ubuntu-latest
-            build_script: build:linux
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ needs.release-please.outputs.tag_name }}
-          persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-      - run: sudo apt-get install --yes rpm
-        if: runner.os == 'Linux'
-      - run: npm ci
-      - run: npm test
-      - run: npm run ${{ matrix.build_script }} -- --publish always
-        env:
-          GH_TOKEN: ${{ github.token }}
-      - run: |
-          codesign --verify --deep --strict --verbose=2 dist/mac/GitLantern.app
-          codesign --verify --deep --strict --verbose=2 dist/mac-arm64/GitLantern.app
-          lipo -verify_arch x86_64 dist/mac/GitLantern.app/Contents/Resources/app.asar.unpacked/node_modules/dugite/git/bin/git
-          lipo -verify_arch arm64 dist/mac-arm64/GitLantern.app/Contents/Resources/app.asar.unpacked/node_modules/dugite/git/bin/git
-        if: runner.os == 'macOS'
+    uses: ./.github/workflows/package.yml
+    with:
+      ref: ${{ needs.release-please.outputs.tag_name }}
+      publish: always
 
   publish:
     needs: [release-please, build]

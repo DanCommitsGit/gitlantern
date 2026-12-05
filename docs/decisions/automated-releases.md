@@ -4,12 +4,14 @@ Status: Accepted
 
 ## Context
 
-Tags created with `GITHUB_TOKEN` don't trigger other workflows, and macOS runners cost about ten times as much per minute as Linux runners on GitHub Actions.
+Tags created with `GITHUB_TOKEN` don't trigger other workflows.
 
 ## Decision
 
-Use release-please. The installers build in the same workflow run that creates the tag, and the release stays a draft until all three builds succeed. macOS builds run only for releases.
+Use release-please. The installers build in the same workflow run that creates the tag, and the release stays a draft until all three builds succeed.
+
+Each pull request builds the Windows, macOS and Linux installers with the same steps as a release, without publishing them.
 
 ## Consequences
 
-A macOS-only build problem doesn't show up until a release.
+A build problem on any platform shows up on the pull request that causes it, before a release.
