@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.1](https://github.com/DanCommitsGit/gitlantern/compare/v0.6.0...v0.6.1) (2026-12-05)
+
+
+### Bug Fixes
+
+* release separate Mac downloads for Intel and Apple Silicon Macs ([8a7590a](https://github.com/DanCommitsGit/gitlantern/commit/8a7590a793ec205ba6c1041c9fe290572844640d))
+
 ## [0.6.0](https://github.com/DanCommitsGit/gitlantern/compare/v0.5.0...v0.6.0) (2026-12-04)
 
 
