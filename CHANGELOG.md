@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.0](https://github.com/DanCommitsGit/gitlantern/compare/v0.6.1...v0.7.0) (2026-12-05)
+
+
+### Features
+
+* add Amend last commit and an Option menu for author, date, sign-off and other commit flags ([3aedef0](https://github.com/DanCommitsGit/gitlantern/commit/3aedef05b530cd9135f4937b685824bca7afd327))
+
 ## [0.6.1](https://github.com/DanCommitsGit/gitlantern/compare/v0.6.0...v0.6.1) (2026-12-05)
 
 
