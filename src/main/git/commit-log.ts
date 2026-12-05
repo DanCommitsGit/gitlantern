@@ -1,6 +1,7 @@
 import { formatCommand } from '../../shared/git-actions'
 import type { Commit, CommitLogPage, CommitRef, LogScope } from '../../shared/history-types'
 import { runGit, type GitRepository } from './run-git'
+import { fuzzyFilter } from '../../shared/text-search'
 
 export const COMMIT_PAGE_SIZE = 200
 
@@ -53,13 +54,12 @@ export function parseLog(logOutput: string): Commit[] {
     return commits
 }
 
-function matchesSearch(commit: Commit, lowerCaseSearch: string): boolean {
-    return (
-        commit.hash.startsWith(lowerCaseSearch) ||
-        [commit.subject, commit.body, commit.authorName, commit.authorEmail].some((text) =>
-            text.toLowerCase().includes(lowerCaseSearch)
-        )
+// Commits whose hash starts with the search, or whose message or author loosely matches it, newest first.
+function searchCommits(commits: Commit[], lowerCaseSearch: string): Commit[] {
+    const looseMatches = new Set(
+        fuzzyFilter(commits, lowerCaseSearch, ['subject', 'body', 'authorName', 'authorEmail'])
     )
+    return commits.filter((commit) => commit.hash.startsWith(lowerCaseSearch) || looseMatches.has(commit))
 }
 
 export async function readCommitLog(
@@ -71,8 +71,9 @@ export async function readCommitLog(
     const lowerCaseSearch = search.trim().toLowerCase()
     const isSearching = lowerCaseSearch !== ''
     const typedArguments = ['log', ...SCOPE_ARGUMENTS[scope]]
-    // shortcut: a search reads the whole log for every page, because git can't match the message,
-    // author and hash in one command. Cache or stream the log if large repositories feel slow.
+    // shortcut: a search reads and loosely matches the whole log for every page, because git can't match the message,
+    // author and hash in one command. Cache the log if large
+    // repositories feel slow.
     const pageArguments = isSearching ? [] : [`--skip=${skip}`, `--max-count=${COMMIT_PAGE_SIZE + 1}`]
     const gitArguments = [
         '--no-optional-locks',
@@ -91,9 +92,7 @@ export async function readCommitLog(
     if (result.exitCode !== 0) throw new Error(result.stderr.toString().trim())
 
     const allCommits = parseLog(result.stdout.toString())
-    const commits = isSearching
-        ? allCommits.filter((commit) => matchesSearch(commit, lowerCaseSearch)).slice(skip)
-        : allCommits
+    const commits = isSearching ? searchCommits(allCommits, lowerCaseSearch).slice(skip) : allCommits
 
     return {
         commits: commits.slice(0, COMMIT_PAGE_SIZE),

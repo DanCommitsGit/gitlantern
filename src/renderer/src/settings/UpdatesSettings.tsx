@@ -3,6 +3,7 @@ import type { UpdateState } from '../../../shared/update-types'
 import { useUpdateStatus } from '../updates/use-update-status'
 import { SETTING_TEXT } from './setting-text'
 import { useSettings } from './settings-context'
+import { HighlightedText } from '../search/SearchHighlight'
 
 function UpdateStateLine({ state }: { state: UpdateState }): React.JSX.Element | null {
     switch (state.kind) {
@@ -64,10 +65,12 @@ export function UpdatesSettings(): React.JSX.Element | null {
                             aria-describedby={descriptionId}
                             onChange={(event) => saveSetting('autoUpdate', event.target.checked)}
                         />
-                        <span className="font-medium">{SETTING_TEXT.autoUpdate.label}</span>
+                        <span className="font-medium">
+                            <HighlightedText text={SETTING_TEXT.autoUpdate.label} />
+                        </span>
                     </label>
                     <p className="mt-1 pl-5.75 text-small text-ink-2" id={descriptionId}>
-                        {SETTING_TEXT.autoUpdate.description}
+                        <HighlightedText text={SETTING_TEXT.autoUpdate.description} />
                     </p>
                 </div>
             )}

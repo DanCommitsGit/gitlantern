@@ -25,15 +25,23 @@ describe('switcherGroups', () => {
         expect(names('')).toEqual([['Branches', ['fix/new', 'fix/old', 'origin/fix/remote-only']]])
     })
 
-    it('offers to create the typed name and lists the branches that contain it', () => {
+    it('offers to create the typed name and lists the branches that loosely match it', () => {
         expect(names(' FIX/ ')).toEqual([
             ['', ['create FIX/']],
             ['Matching', ['fix/new', 'fix/old', 'origin/fix/remote-only']]
         ])
     })
 
-    it("doesn't offer to create a branch that already exists", () => {
-        expect(names('fix/new')).toEqual([['Matching', ['fix/new']]])
+    it("doesn't offer to create a branch that already exists, and lists it first", () => {
+        expect(names('fix/new')).toEqual([['Matching', ['fix/new', 'origin/fix/remote-only']]])
+    })
+
+    it('lists the best match first, even when another match is newer', () => {
+        expect(names('fix/ol')[1]).toEqual(['Matching', ['fix/old', 'fix/new', 'origin/fix/remote-only']])
+    })
+
+    it('matches despite a missing letter', () => {
+        expect(names('fix/nw')[1][1][0]).toBe('fix/new')
     })
 
     it('offers only to create when nothing matches', () => {

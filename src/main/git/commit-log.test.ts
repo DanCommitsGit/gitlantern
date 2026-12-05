@@ -105,7 +105,7 @@ describe('commit history', () => {
         expect(await subjects('first-parent')).toEqual(['Merge side', 'Add main.txt', 'Add base.txt'])
     })
 
-    it('searches the message, author and hash without regard to case', async () => {
+    it('searches the message and author loosely and the hash by its start, without regard to case', async () => {
         const first = commitFile('a.txt', 'a\n', 'Fix the parser')
         commitFile('b.txt', 'a\n', 'Add a lexer')
 
@@ -115,6 +115,7 @@ describe('commit history', () => {
             )
 
         expect(await subjects('PARSER')).toEqual(['Fix the parser'])
+        expect(await subjects('parsre')).toEqual(['Fix the parser'])
         expect(await subjects(first.slice(0, 8))).toEqual(['Fix the parser'])
         expect(await subjects('test author')).toEqual(['Add a lexer', 'Fix the parser'])
         expect(await subjects('nothing like this')).toEqual([])

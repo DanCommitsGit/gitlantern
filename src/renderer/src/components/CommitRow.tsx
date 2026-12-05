@@ -3,6 +3,7 @@ import type { GraphRow } from '../commit-graph'
 import { formatDateAgo } from '../time-ago'
 import { CommitGraphCell } from './CommitGraphCell'
 import { RefLabels } from './RefLabels'
+import { HighlightedText } from '../search/SearchHighlight'
 
 const SHORT_HASH_LENGTH = 7
 const ROW_HEIGHT = 28
@@ -48,22 +49,30 @@ export function CommitRow({
                     <span className="flex min-w-0 flex-1 flex-col">
                         <span className="flex min-w-0 items-center gap-2">
                             <RefLabels commit={commit} />
-                            <span className="min-w-0 flex-1 truncate">{commit.subject}</span>
+                            <span className="min-w-0 flex-1 truncate">
+                                <HighlightedText text={commit.subject} />
+                            </span>
                         </span>
                         <span className="truncate text-small text-ink-2">
-                            {commit.authorName}, {date}{' '}
-                            <span className="font-mono text-ink-3">{shortHash}</span>
+                            <HighlightedText text={commit.authorName} />, {date}{' '}
+                            <span className="font-mono text-ink-3">
+                                <HighlightedText text={shortHash} mode="prefix" />
+                            </span>
                         </span>
                     </span>
                 ) : (
                     <>
                         <RefLabels commit={commit} />
-                        <span className="min-w-0 flex-1 truncate">{commit.subject}</span>
+                        <span className="min-w-0 flex-1 truncate">
+                            <HighlightedText text={commit.subject} />
+                        </span>
                         <span className="w-30 flex-none truncate text-small text-ink-2">
-                            {commit.authorName}
+                            <HighlightedText text={commit.authorName} />
                         </span>
                         <span className="w-22.5 flex-none truncate text-small text-ink-2">{date}</span>
-                        <span className="w-16 flex-none font-mono text-code text-ink-3">{shortHash}</span>
+                        <span className="w-16 flex-none font-mono text-code text-ink-3">
+                            <HighlightedText text={shortHash} mode="prefix" />
+                        </span>
                     </>
                 )}
             </button>

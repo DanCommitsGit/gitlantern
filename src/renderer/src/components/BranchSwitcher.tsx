@@ -9,6 +9,8 @@ import { switcherGroups, type SwitcherGroup, type SwitcherItem } from '../branch
 import { useSetCommandPreview, type CommandPreview } from '../command-preview'
 import { errorMessage } from '../error-message'
 import { raiseNotification } from '../notifications/raise-notification'
+import { HighlightedText, SearchHighlight } from '../search/SearchHighlight'
+import { useSearchFocus } from '../search/use-search-focus'
 import { formatDateAgo } from '../time-ago'
 
 const MILLISECONDS_PER_SECOND = 1000
@@ -52,6 +54,7 @@ export function BranchSwitcher({
     const [headShortHash, setHeadShortHash] = useState<string | null>(null)
     const [highlighted, setHighlighted] = useState<SwitcherItem | null>(null)
     const setStripPreview = useSetCommandPreview()
+    const { isSearchFocused, focusHandlers } = useSearchFocus()
     // Memoized, because Autocomplete highlights the first item again whenever the `items` prop changes.
     const groups: SwitcherGroup[] = useMemo(
         () => switcherGroups(query, branches, remoteBranches, currentBranchName),
@@ -115,57 +118,63 @@ export function BranchSwitcher({
                         >
                             <label className="flex flex-col gap-1 px-2 pt-1.5">
                                 <span className="text-label text-ink-2">Switch or create a branch</span>
-                                <Autocomplete.Input className="input font-mono" />
+                                <Autocomplete.Input className="input font-mono" {...focusHandlers} />
                             </label>
-                            <Autocomplete.List className="max-h-80 overflow-auto">
-                                {(group: SwitcherGroup) => (
-                                    <Autocomplete.Group key={group.value} items={group.items}>
-                                        {group.value !== '' && (
-                                            <Autocomplete.GroupLabel className="menu-group-label">
-                                                {group.value}
-                                            </Autocomplete.GroupLabel>
-                                        )}
-                                        <Autocomplete.Collection>
-                                            {(item: SwitcherItem) => (
-                                                <Autocomplete.Item
-                                                    key={itemKey(item)}
-                                                    value={item}
-                                                    className="menu-item"
-                                                    onClick={() => pick(item)}
-                                                >
-                                                    {item.kind === 'create' ? (
-                                                        <>
-                                                            <Plus
-                                                                className="size-4 flex-none"
-                                                                aria-hidden="true"
-                                                            />
-                                                            <span className="min-w-0 grow truncate">
-                                                                Create branch from {startPoint}
-                                                            </span>
-                                                            <kbd className="text-small text-ink-3">Enter</kbd>
-                                                        </>
-                                                    ) : (
-                                                        <>
-                                                            <span
-                                                                className={`min-w-0 grow truncate ${item.target.isRemote ? 'text-ink-2' : ''}`}
-                                                            >
-                                                                {item.target.name}
-                                                            </span>
-                                                            <span className="flex-none text-small text-ink-3">
-                                                                {formatDateAgo(
-                                                                    item.committedAt *
-                                                                        MILLISECONDS_PER_SECOND,
-                                                                    Date.now()
-                                                                )}
-                                                            </span>
-                                                        </>
-                                                    )}
-                                                </Autocomplete.Item>
+                            <SearchHighlight query={query} mode="fuzzy" isSearchFocused={isSearchFocused}>
+                                <Autocomplete.List className="max-h-80 overflow-auto">
+                                    {(group: SwitcherGroup) => (
+                                        <Autocomplete.Group key={group.value} items={group.items}>
+                                            {group.value !== '' && (
+                                                <Autocomplete.GroupLabel className="menu-group-label">
+                                                    {group.value}
+                                                </Autocomplete.GroupLabel>
                                             )}
-                                        </Autocomplete.Collection>
-                                    </Autocomplete.Group>
-                                )}
-                            </Autocomplete.List>
+                                            <Autocomplete.Collection>
+                                                {(item: SwitcherItem) => (
+                                                    <Autocomplete.Item
+                                                        key={itemKey(item)}
+                                                        value={item}
+                                                        className="menu-item"
+                                                        onClick={() => pick(item)}
+                                                    >
+                                                        {item.kind === 'create' ? (
+                                                            <>
+                                                                <Plus
+                                                                    className="size-4 flex-none"
+                                                                    aria-hidden="true"
+                                                                />
+                                                                <span className="min-w-0 grow truncate">
+                                                                    Create branch from {startPoint}
+                                                                </span>
+                                                                <kbd className="text-small text-ink-3">
+                                                                    Enter
+                                                                </kbd>
+                                                            </>
+                                                        ) : (
+                                                            <>
+                                                                <span
+                                                                    className={`min-w-0 grow truncate ${item.target.isRemote ? 'text-ink-2' : ''}`}
+                                                                >
+                                                                    <HighlightedText
+                                                                        text={item.target.name}
+                                                                    />
+                                                                </span>
+                                                                <span className="flex-none text-small text-ink-3">
+                                                                    {formatDateAgo(
+                                                                        item.committedAt *
+                                                                            MILLISECONDS_PER_SECOND,
+                                                                        Date.now()
+                                                                    )}
+                                                                </span>
+                                                            </>
+                                                        )}
+                                                    </Autocomplete.Item>
+                                                )}
+                                            </Autocomplete.Collection>
+                                        </Autocomplete.Group>
+                                    )}
+                                </Autocomplete.List>
+                            </SearchHighlight>
                         </Autocomplete.Root>
                         {highlighted !== null && (
                             <div className="border-t border-line px-2 pt-1.5 pb-1">

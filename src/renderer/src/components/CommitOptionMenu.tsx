@@ -7,17 +7,13 @@ import {
     REFUSED_COMMIT_FLAGS,
     type CommitOptionDefinition
 } from '../../../shared/commit-options'
+import { HighlightedText, SearchHighlight } from '../search/SearchHighlight'
+import { fuzzyFilter } from '../../../shared/text-search'
+import { useSearchFocus } from '../search/use-search-focus'
 
 interface OptionGroup {
     value: string
     items: CommitOptionDefinition[]
-}
-
-function matchesSearch(definition: CommitOptionDefinition, query: string): boolean {
-    const search = query.trim().toLowerCase()
-    return [definition.label, definition.name, ...(definition.aliases ?? [])].some((text) =>
-        text.toLowerCase().includes(search)
-    )
 }
 
 interface CommitOptionMenuProps {
@@ -33,15 +29,19 @@ export function CommitOptionMenu({ addedNames, onAdd }: CommitOptionMenuProps): 
     const available = COMMIT_OPTION_DEFINITIONS.filter(
         (definition) => definition.repeatable || !addedNames.includes(definition.name)
     )
-    const groups: OptionGroup[] = [
-        { value: 'Common', items: available.filter((definition) => definition.common) },
-        { value: 'More', items: available.filter((definition) => !definition.common) }
-    ].filter((group) => group.items.length > 0)
+    const toGroups = (definitions: CommitOptionDefinition[]): OptionGroup[] =>
+        [
+            { value: 'Common', items: definitions.filter((definition) => definition.common) },
+            { value: 'More', items: definitions.filter((definition) => !definition.common) }
+        ].filter((group) => group.items.length > 0)
+    const matching = fuzzyFilter(available, search, ['label', 'name', 'aliases'])
+    const { isSearchFocused, focusHandlers } = useSearchFocus()
     const refusedReason = REFUSED_COMMIT_FLAGS[search.trim()]
 
     return (
         <Combobox.Root
-            items={groups}
+            items={toGroups(available)}
+            filteredItems={toGroups(matching)}
             value={null}
             inputValue={search}
             onInputValueChange={setSearch}
@@ -49,7 +49,6 @@ export function CommitOptionMenu({ addedNames, onAdd }: CommitOptionMenuProps): 
                 if (!open) setSearch('')
             }}
             itemToStringLabel={(definition: CommitOptionDefinition) => definition.label}
-            filter={matchesSearch}
             autoHighlight
             onValueChange={(definition: CommitOptionDefinition | null) => {
                 if (definition === null) return
@@ -71,7 +70,11 @@ export function CommitOptionMenu({ addedNames, onAdd }: CommitOptionMenuProps): 
                             return returnToButton
                         }}
                     >
-                        <Combobox.Input className="input font-mono" aria-label="Find an option" />
+                        <Combobox.Input
+                            className="input font-mono"
+                            aria-label="Find an option"
+                            {...focusHandlers}
+                        />
                         {refusedReason !== undefined && (
                             <div className="flex flex-col gap-0.5 px-2 py-1.5">
                                 <code className="text-small text-ink-3">{search.trim()}</code>
@@ -83,29 +86,35 @@ export function CommitOptionMenu({ addedNames, onAdd }: CommitOptionMenuProps): 
                                 <div className="px-2 py-1.5 text-small text-ink-3">No matching option</div>
                             </Combobox.Empty>
                         )}
-                        <Combobox.List className="overflow-auto">
-                            {(group: OptionGroup) => (
-                                <Combobox.Group key={group.value} items={group.items}>
-                                    <Combobox.GroupLabel className="menu-group-label">
-                                        {group.value}
-                                    </Combobox.GroupLabel>
-                                    <Combobox.Collection>
-                                        {(definition: CommitOptionDefinition) => (
-                                            <Combobox.Item
-                                                key={definition.name}
-                                                value={definition}
-                                                className="menu-item"
-                                            >
-                                                <span className="grow">{definition.label}</span>
-                                                <code className="text-small text-ink-3">
-                                                    {commitOptionFlag(definition)}
-                                                </code>
-                                            </Combobox.Item>
-                                        )}
-                                    </Combobox.Collection>
-                                </Combobox.Group>
-                            )}
-                        </Combobox.List>
+                        <SearchHighlight query={search} mode="fuzzy" isSearchFocused={isSearchFocused}>
+                            <Combobox.List className="overflow-auto">
+                                {(group: OptionGroup) => (
+                                    <Combobox.Group key={group.value} items={group.items}>
+                                        <Combobox.GroupLabel className="menu-group-label">
+                                            {group.value}
+                                        </Combobox.GroupLabel>
+                                        <Combobox.Collection>
+                                            {(definition: CommitOptionDefinition) => (
+                                                <Combobox.Item
+                                                    key={definition.name}
+                                                    value={definition}
+                                                    className="menu-item"
+                                                >
+                                                    <span className="grow">
+                                                        <HighlightedText text={definition.label} />
+                                                    </span>
+                                                    <code className="text-small text-ink-3">
+                                                        <HighlightedText
+                                                            text={commitOptionFlag(definition)}
+                                                        />
+                                                    </code>
+                                                </Combobox.Item>
+                                            )}
+                                        </Combobox.Collection>
+                                    </Combobox.Group>
+                                )}
+                            </Combobox.List>
+                        </SearchHighlight>
                     </Combobox.Popup>
                 </Combobox.Positioner>
             </Combobox.Portal>

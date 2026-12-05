@@ -46,4 +46,10 @@
         padding: 12px;
         border-top: 1px solid var(--color-line);
     }
+
+    .search-match {
+        border-radius: 2px;
+        background-color: var(--color-lamp-tint);
+        color: inherit;
+    }
 }

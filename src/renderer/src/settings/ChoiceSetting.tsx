@@ -2,6 +2,7 @@ import { useId, type ReactNode } from 'react'
 import type { Settings } from '../../../shared/settings'
 import { SETTING_TEXT, type SettingsPageKey } from './setting-text'
 import { useSettings } from './settings-context'
+import { HighlightedText } from '../search/SearchHighlight'
 
 type ChoiceSettingKey = {
     [Key in SettingsPageKey]: Settings[Key] extends string ? Key : never
@@ -23,7 +24,7 @@ export function ChoiceSetting({ settingKey, onChoose, children }: ChoiceSettingP
     return (
         <div className="panel px-3.5 py-3" role="radiogroup" aria-labelledby={labelId}>
             <p className="font-medium" id={labelId}>
-                {label}
+                <HighlightedText text={label} />
             </p>
             <div className="mt-2.5 flex flex-col gap-2">
                 {choices.map((choice) => (
@@ -38,7 +39,9 @@ export function ChoiceSetting({ settingKey, onChoose, children }: ChoiceSettingP
                                     : onChoose(choice.value)
                             }
                         />
-                        <span>{choice.label}</span>
+                        <span>
+                            <HighlightedText text={choice.label} />
+                        </span>
                     </label>
                 ))}
             </div>

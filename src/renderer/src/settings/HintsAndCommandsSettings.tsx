@@ -1,6 +1,7 @@
 import { useId } from 'react'
 import { SETTING_TEXT } from './setting-text'
 import { useSettings } from './settings-context'
+import { HighlightedText } from '../search/SearchHighlight'
 
 export function HintsAndCommandsSettings(): React.JSX.Element {
     const { settings, saveSetting } = useSettings()
@@ -15,10 +16,12 @@ export function HintsAndCommandsSettings(): React.JSX.Element {
                     aria-describedby={descriptionId}
                     onChange={(event) => saveSetting('commandCard', event.target.checked)}
                 />
-                <span className="font-medium">{SETTING_TEXT.commandCard.label}</span>
+                <span className="font-medium">
+                    <HighlightedText text={SETTING_TEXT.commandCard.label} />
+                </span>
             </label>
             <p className="mt-1 pl-5.75 text-small text-ink-2" id={descriptionId}>
-                {SETTING_TEXT.commandCard.description}
+                <HighlightedText text={SETTING_TEXT.commandCard.description} />
             </p>
         </div>
     )

@@ -43,7 +43,7 @@
 - A setting orders them current branch first and then by name, which is the default, by name, or newest commit first.
 - Each branch shows how many commits it is ahead of and behind its upstream.
 - A Switch button appears right after a branch's name while the row is hovered or the button has keyboard focus. The current branch has none.
-- The branch switcher opens under the sidebar's New button, or centered under the title bar with Ctrl+B (Cmd+B on macOS). It lists local branches, then remote branches that have no local branch, each newest first with the age of its last commit. The current branch is left out. Typing filters the list, and a name that isn't a local branch adds "Create branch from" the current branch, or the commit when no branch is checked out. Creating runs `git switch -c`, so the new branch is checked out right away. Picking a remote branch makes a local branch that tracks it. The command for the highlighted row shows at the bottom of the switcher.
+- The branch switcher opens under the sidebar's New button, or centered under the title bar with Ctrl+B (Cmd+B on macOS). It lists local branches, then remote branches that have no local branch, each newest first with the age of its last commit. The current branch is left out. Typing keeps the local and remote branches whose names loosely match, best match first, mixed in one list, and a name that isn't a local branch adds "Create branch from" the current branch, or the commit when no branch is checked out. Creating runs `git switch -c`, so the new branch is checked out right away. Picking a remote branch makes a local branch that tracks it. The command for the highlighted row shows at the bottom of the switcher.
 - When a switch would overwrite changed files, a dialog shows git's message and the commands that would get past the refusal, with Stay here and Stash and switch. The stash includes untracked files only when one of them is in the way, and it stays in the stash list after the switch. If the switch still fails, the stash this made is applied again and dropped.
 
 ## Diffs
@@ -84,6 +84,7 @@
 
 - The app follows the system's light or dark theme unless the theme setting in the Appearance section is set to light or dark.
 - Text is IBM Plex Sans and code is IBM Plex Mono, both bundled with the app.
+- Search boxes match loosely, so typos and missing letters still find things. Author, Co-author and the branch switcher list the best matches first. History matches a commit's message and author loosely, and its hash by the start only. While a search box has focus, the matching parts of the results have a tinted background. When focus leaves the box, the results stay filtered and the highlights go away.
 
 ## Logo
 

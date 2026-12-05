@@ -3,6 +3,8 @@ import { LOG_SCOPES, type LogScope } from '../../../shared/history-types'
 import { graphColumnCount, layoutCommitGraph } from '../commit-graph'
 import type { CommitLog as CommitLogState } from '../use-commit-log'
 import { graphWidth } from '../graph-drawing'
+import { SearchHighlight } from '../search/SearchHighlight'
+import { useSearchFocus } from '../search/use-search-focus'
 import { CommitRow } from './CommitRow'
 import { DiffMessage } from './DiffMessage'
 
@@ -29,6 +31,7 @@ export function CommitLog({
     onSelect
 }: CommitLogProps): React.JSX.Element {
     const searchId = useId()
+    const { isSearchFocused, focusHandlers } = useSearchFocus()
     const [now] = useState(() => Date.now())
     const listRef = useRef<HTMLDivElement>(null)
     const listEndRef = useRef<HTMLLIElement>(null)
@@ -89,6 +92,7 @@ export function CommitLog({
                         placeholder="Message, author or commit"
                         value={log.search}
                         onChange={(event) => log.setSearch(event.target.value)}
+                        {...focusHandlers}
                     />
                 </label>
             </div>
@@ -108,20 +112,22 @@ export function CommitLog({
                 <DiffMessage title="No commits found" message="Nothing matches this search." />
             ) : (
                 <div className="list-scroll" ref={listRef}>
-                    <ul>
-                        {commits?.map((commit, index) => (
-                            <CommitRow
-                                key={commit.hash}
-                                commit={commit}
-                                graph={graphRows === null ? null : { row: graphRows[index], columnCount }}
-                                isSelected={commit.hash === selectedHash}
-                                isCompact={isCompact}
-                                now={now}
-                                onSelect={() => onSelect(commit.hash)}
-                            />
-                        ))}
-                        {hasMore && <li className="h-px" ref={listEndRef} />}
-                    </ul>
+                    <SearchHighlight query={log.appliedSearch} mode="fuzzy" isSearchFocused={isSearchFocused}>
+                        <ul>
+                            {commits?.map((commit, index) => (
+                                <CommitRow
+                                    key={commit.hash}
+                                    commit={commit}
+                                    graph={graphRows === null ? null : { row: graphRows[index], columnCount }}
+                                    isSelected={commit.hash === selectedHash}
+                                    isCompact={isCompact}
+                                    now={now}
+                                    onSelect={() => onSelect(commit.hash)}
+                                />
+                            ))}
+                            {hasMore && <li className="h-px" ref={listEndRef} />}
+                        </ul>
+                    </SearchHighlight>
                 </div>
             )}
         </>
