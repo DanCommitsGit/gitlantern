@@ -1,15 +1,12 @@
 import { AlertDialog } from '@base-ui/react/alert-dialog'
 import { formatCommand, pullAction, type PullMode } from '../../../shared/git-actions'
+import { commitCount } from '../commit-count'
 import { DimWindowControls } from './DimWindowControls'
 
 const CHOICES: { mode: PullMode; label: string }[] = [
     { mode: 'merge', label: 'Merge' },
     { mode: 'rebase', label: 'Rebase' }
 ]
-
-function commitCount(count: number): string {
-    return count === 1 ? '1 commit' : `${count} commits`
-}
 
 interface DivergedPullDialogProps {
     branchName: string

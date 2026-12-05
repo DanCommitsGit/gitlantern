@@ -156,6 +156,13 @@ export function popStashAction(): GitAction {
     return { typedArguments: ['stash', 'pop'], gitArguments: ['stash', 'pop'] }
 }
 
+// Replaces the upstream branch with this one. --force-with-lease refuses when the upstream moved since the last fetch,
+// and --force-if-includes also refuses when the fetched upstream was never part of this branch.
+export function forcePushAction(checkIncludes: boolean): GitAction {
+    const gitArguments = ['push', '--force-with-lease', ...(checkIncludes ? ['--force-if-includes'] : [])]
+    return { typedArguments: gitArguments, gitArguments, contactsRemote: true }
+}
+
 // --progress makes git report progress when its output isn't a terminal.
 export function cloneAction(url: string, destination: string): GitAction {
     return {

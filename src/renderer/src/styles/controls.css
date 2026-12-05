@@ -35,6 +35,19 @@
         }
     }
 
+    .button-danger {
+        background-color: var(--color-danger);
+        color: var(--color-on-primary);
+        border-color: transparent;
+    }
+
+    @media (hover: hover) {
+        .button-danger:hover {
+            background-color: var(--color-danger);
+            opacity: 0.88;
+        }
+    }
+
     .button-quiet {
         background-color: transparent;
         border-color: transparent;

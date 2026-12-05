@@ -127,6 +127,8 @@ export function registerIpcHandlers(
         session.stashAndSwitch(requireSwitchTarget(target), requireStrings(overwrittenPaths))
     )
     handle(IPC_CHANNELS.createBranch, (branchName) => session.createBranch(requireBranchName(branchName)))
+    handle(IPC_CHANNELS.forcePush, (checkIncludes) => session.forcePush(requireBoolean(checkIncludes)))
+    handle(IPC_CHANNELS.readRemoteOnlyCommits, () => session.readRemoteOnlyCommits())
     handle(IPC_CHANNELS.saveIdentity, (name, email) =>
         session.saveIdentity(requireString(name), requireString(email))
     )

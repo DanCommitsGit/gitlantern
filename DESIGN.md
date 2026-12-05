@@ -15,6 +15,7 @@
 - A setting adds a card at the button with the command and what it does.
 - When what you'd type differs from what ran, show both lines.
 - A click runs its command right away. Only actions that can lose work ask first.
+- Push on a branch that has diverged from its remote branch asks first. When every commit only the remote has was replaced here, as after an amend, it asks to confirm a force push that names the commits being replaced. Otherwise it offers to rebase or merge and then push, with overwriting the remote as a quieter choice that asks again.
 
 ## Changes
 

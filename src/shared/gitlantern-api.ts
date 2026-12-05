@@ -4,7 +4,14 @@ import type { PullMode, SwitchTarget } from './git-actions'
 import type { CommitLogPage, LogScope } from './history-types'
 import type { Notification, Severity } from './notifications'
 import type { OpenSourceNotice } from './open-source-notices'
-import type { Branch, FileChange, FileDiff, RemoteBranch, RepositoryStatus } from './repository-types'
+import type {
+    Branch,
+    FileChange,
+    FileDiff,
+    RemoteBranch,
+    RemoteOnlyCommits,
+    RepositoryStatus
+} from './repository-types'
 import type { SettingKey, Settings } from './settings'
 import type { UpdateStatus } from './update-types'
 
@@ -105,6 +112,10 @@ export interface GitlanternApi {
     stashAndSwitch(target: SwitchTarget, overwrittenPaths: string[]): Promise<CommandRecord[]>
     /** Creates a branch at the current commit and switches to it. */
     createBranch(branchName: string): Promise<CommandRecord>
+    /** Replaces the upstream branch with the current one; see forcePushAction for what `checkIncludes` adds. */
+    forcePush(checkIncludes: boolean): Promise<CommandRecord>
+    /** What the upstream has that the current branch doesn't, as of the last fetch. */
+    readRemoteOnlyCommits(): Promise<RemoteOnlyCommits>
     saveIdentity(name: string, email: string): Promise<{ identity: Identity; records: CommandRecord[] }>
     copyText(text: string): Promise<void>
     /** Tints the window controls like the dialog scrim when `open` is true, and restores them when false. */
@@ -170,6 +181,8 @@ export const IPC_CHANNELS = {
     switchBranch: 'repository:switch-branch',
     stashAndSwitch: 'repository:stash-and-switch',
     createBranch: 'repository:create-branch',
+    forcePush: 'repository:force-push',
+    readRemoteOnlyCommits: 'repository:remote-only-commits',
     saveIdentity: 'git:save-identity',
     copyText: 'clipboard:copy-text',
     setDialogOpen: 'window:set-dialog-open',

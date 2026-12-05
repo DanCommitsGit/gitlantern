@@ -17,6 +17,19 @@ export interface RepositoryStatus {
     staged: FileChange[]
 }
 
+export interface ShortCommit {
+    shortHash: string
+    summary: string
+}
+
+export interface RemoteOnlyCommits {
+    // Commits the upstream has and the current branch doesn't, newest first.
+    commits: ShortCommit[]
+    // True when every one of them was replaced on this computer, as after amending a pushed commit.
+    replacedHere: boolean
+    headShortHash: string
+}
+
 export interface Branch {
     name: string
     // Commits this branch and its upstream don't share; both 0 without an upstream.

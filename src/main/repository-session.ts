@@ -8,6 +8,7 @@ import {
     commitAction,
     createBranchAction,
     fetchAction,
+    forcePushAction,
     initAction,
     popStashAction,
     pullAction,
@@ -27,13 +28,21 @@ import { stashBeforeSwitchAction } from '../shared/stash-before-switch'
 import type { CommandRecord } from '../shared/command-record'
 import type { CloneResult, GitCheck, Identity, OpenResult, SwitchResult } from '../shared/gitlantern-api'
 import type { CommitLogPage, LogScope } from '../shared/history-types'
-import type { Branch, FileChange, FileDiff, RemoteBranch, RepositoryStatus } from '../shared/repository-types'
+import type {
+    Branch,
+    FileChange,
+    FileDiff,
+    RemoteBranch,
+    RemoteOnlyCommits,
+    RepositoryStatus
+} from '../shared/repository-types'
 import { readBranches, readRemoteBranches } from './git/branches'
 import { readCommitFiles } from './git/commit-files'
 import { readCommitLog } from './git/commit-log'
 import { readGitFolders } from './git/git-folders'
 import { readCommitFileDiff, readFileDiff } from './git/file-diff'
 import { readLastCommit } from './git/last-commit'
+import { readRemoteOnlyCommits } from './git/remote-only-commits'
 import { readGitDate } from './git/read-date'
 import { findGitPath } from './git/find-git'
 import { isSupportedGitVersion } from './git/git-version'
@@ -415,6 +424,14 @@ export class RepositorySession {
 
     async createBranch(branchName: string): Promise<CommandRecord> {
         return runAction(this.requireRepository(), createBranchAction(branchName))
+    }
+
+    async forcePush(checkIncludes: boolean): Promise<CommandRecord> {
+        return runAction(this.requireRepository(), forcePushAction(checkIncludes))
+    }
+
+    async readRemoteOnlyCommits(): Promise<RemoteOnlyCommits> {
+        return readRemoteOnlyCommits(this.requireRepository())
     }
 
     async saveIdentity(

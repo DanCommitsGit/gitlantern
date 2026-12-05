@@ -1,13 +1,16 @@
 import { useState } from 'react'
 import type { CommandRecord } from '../../../shared/command-record'
 import type { PullMode } from '../../../shared/git-actions'
-import type { Branch, RepositoryStatus } from '../../../shared/repository-types'
+import type { Branch, RemoteOnlyCommits, RepositoryStatus } from '../../../shared/repository-types'
 import { NOTIFICATION_SOURCES } from '../../../shared/notifications'
 import { raiseNotification, resolveNotifications } from '../notifications/raise-notification'
+import { errorMessage } from '../error-message'
 import { fetchPreview, pullPreview, pushPreview } from '../sync-previews'
 import { syncStateOf } from '../sync-state'
 import { CommandButton } from './CommandButton'
 import { DivergedPullDialog } from './DivergedPullDialog'
+import { DivergedPushDialog } from './DivergedPushDialog'
+import { ForcePushDialog } from './ForcePushDialog'
 import { PublishBranchDialog } from './PublishBranchDialog'
 
 const NO_REMOTE_HINT = 'This repository has no remote'
@@ -45,23 +48,29 @@ interface SyncButtonsProps {
 
 export function SyncButtons({ status, branches, runCommand }: SyncButtonsProps): React.JSX.Element {
     const [isRunning, setIsRunning] = useState(false)
-    const [openDialog, setOpenDialog] = useState<'publish' | 'diverged' | null>(null)
+    const [openDialog, setOpenDialog] = useState<
+        'publish' | 'diverged' | 'push-diverged' | 'force-push' | null
+    >(null)
+    // What the upstream has that this branch doesn't, read when Push is clicked on a diverged branch.
+    const [remoteOnly, setRemoteOnly] = useState<RemoteOnlyCommits | null>(null)
     const sync = syncStateOf(status, branches)
 
-    async function run(command: () => Promise<CommandRecord>): Promise<void> {
+    async function run(command: () => Promise<CommandRecord>): Promise<boolean> {
         setOpenDialog(null)
         setIsRunning(true)
         const record = await runCommand(command)
         setIsRunning(false)
-        if (record === null) return
+        if (record === null) return false
         if (record.exitCode === 0) {
             resolveNotifications(NOTIFICATION_SOURCES.sync)
+            return true
         } else {
             raiseNotification(
                 'error',
                 record.output || `${record.typedCommand} failed`,
                 NOTIFICATION_SOURCES.sync
             )
+            return false
         }
     }
 
@@ -70,9 +79,26 @@ export function SyncButtons({ status, branches, runCommand }: SyncButtonsProps):
         else void run(() => window.api.pull('fast-forward-only'))
     }
 
-    function push(): void {
-        if (sync.publishTarget === null) void run(() => window.api.push())
-        else setOpenDialog('publish')
+    async function push(): Promise<void> {
+        if (sync.publishTarget !== null) {
+            setOpenDialog('publish')
+        } else if (sync.isDiverged) {
+            let remote: RemoteOnlyCommits
+            try {
+                remote = await window.api.readRemoteOnlyCommits()
+            } catch (error) {
+                raiseNotification('error', errorMessage(error), NOTIFICATION_SOURCES.sync)
+                return
+            }
+            setRemoteOnly(remote)
+            setOpenDialog(remote.replacedHere ? 'force-push' : 'push-diverged')
+        } else {
+            void run(() => window.api.push())
+        }
+    }
+
+    async function pullThenPush(mode: PullMode): Promise<void> {
+        if (await run(() => window.api.pull(mode))) await run(() => window.api.push())
     }
 
     const noRemoteHint = sync.hasRemote ? undefined : NO_REMOTE_HINT
@@ -108,7 +134,7 @@ export function SyncButtons({ status, branches, runCommand }: SyncButtonsProps):
                     disabled={isRunning || !sync.canPush}
                     title={noRemoteHint}
                     preview={pushPreview(sync.publishTarget)}
-                    onClick={push}
+                    onClick={() => void push()}
                 >
                     Push
                     <TrackCount arrow="↑" count={sync.ahead} description="to push" />
@@ -128,6 +154,25 @@ export function SyncButtons({ status, branches, runCommand }: SyncButtonsProps):
                     ahead={sync.ahead}
                     behind={sync.behind}
                     onChoose={(mode: PullMode) => void run(() => window.api.pull(mode))}
+                    onCancel={() => setOpenDialog(null)}
+                />
+            )}
+            {openDialog === 'push-diverged' && status.branchName !== null && status.upstream !== null && (
+                <DivergedPushDialog
+                    branchName={status.branchName}
+                    upstream={status.upstream}
+                    ahead={sync.ahead}
+                    behind={sync.behind}
+                    onPullThenPush={(mode) => void pullThenPush(mode)}
+                    onOverwrite={() => setOpenDialog('force-push')}
+                    onCancel={() => setOpenDialog(null)}
+                />
+            )}
+            {openDialog === 'force-push' && status.upstream !== null && remoteOnly !== null && (
+                <ForcePushDialog
+                    upstream={status.upstream}
+                    remote={remoteOnly}
+                    onForcePush={(checkIncludes) => void run(() => window.api.forcePush(checkIncludes))}
                     onCancel={() => setOpenDialog(null)}
                 />
             )}
