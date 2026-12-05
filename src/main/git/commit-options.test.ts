@@ -104,7 +104,8 @@ describe('commit options', () => {
         expect(record.exitCode).toBe(0)
         expect(record.typedCommand).toBe('GIT_COMMITTER_DATE=2026-11-30T17:00:00+01:00 git commit -m Summary')
         expect(lastCommitField('%cI')).toBe('2026-11-30T17:00:00+01:00')
-        expect(lastCommitField('%aI')).toBe('2026-01-01T00:00:00+00:00')
+        // Unix time, because git versions differ in how %aI writes UTC (+00:00 or Z).
+        expect(lastCommitField('%at')).toBe('1767225600')
     })
 
     it('commits nothing new with allow empty', async () => {
