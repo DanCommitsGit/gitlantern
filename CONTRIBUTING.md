@@ -13,7 +13,7 @@ npm run dev
 
 ## Checks
 
-Run these before pushing. CI runs the same checks on Windows, Linux, and Apple Silicon and Intel Macs, and each pull request also builds the Windows, macOS and Linux installers.
+Run these before pushing. CI runs the same checks on Windows, Linux, and Apple Silicon and Intel Macs, and each push to `main` and each pull request also builds the Windows, macOS and Linux installers.
 
 ```bash
 npx prettier --check .

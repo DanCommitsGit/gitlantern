@@ -12,6 +12,6 @@ Release a separate Mac app for Intel (`x64`) and Apple Silicon (`arm64`). A `bef
 
 ## Consequences
 
-The releases page has two Mac downloads, and people pick the one for their Mac. Each pull request and release checks that each Mac app holds git for its architecture, but no Intel Mac runs the built Intel app before release.
+The releases page has two Mac downloads, and people pick the one for their Mac. Each push to `main`, pull request and release checks that each Mac app holds git for its architecture, but no Intel Mac runs the built Intel app before release.
 
 After a local Mac build, `node_modules/dugite/git` holds git for the architecture packed last. Run `npm ci` to restore git for the machine's own architecture.
