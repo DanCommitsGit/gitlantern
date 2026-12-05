@@ -3,6 +3,7 @@ import { Plus } from 'lucide-react'
 import { useRef, useState } from 'react'
 import {
     COMMIT_OPTION_DEFINITIONS,
+    commitOptionFlag,
     REFUSED_COMMIT_FLAGS,
     type CommitOptionDefinition
 } from '../../../shared/commit-options'
@@ -97,7 +98,7 @@ export function CommitOptionMenu({ addedNames, onAdd }: CommitOptionMenuProps): 
                                             >
                                                 <span className="grow">{definition.label}</span>
                                                 <code className="text-small text-ink-3">
-                                                    {definition.name}
+                                                    {commitOptionFlag(definition)}
                                                 </code>
                                             </Combobox.Item>
                                         )}

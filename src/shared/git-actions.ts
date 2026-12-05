@@ -56,7 +56,9 @@ export function commitAction(request: CommitRequest): GitAction {
     const optionArguments: string[] = []
     const environment: Record<string, string> = {}
     for (const option of request.options) {
-        if (commitOptionDefinition(option.name)?.environment) environment[option.name] = option.value ?? ''
+        const definition = commitOptionDefinition(option.name)
+        if (definition?.environment) environment[option.name] = option.value ?? ''
+        else if (definition?.trailer) optionArguments.push(`--trailer=${option.name}: ${option.value ?? ''}`)
         else optionArguments.push(option.value === undefined ? option.name : `${option.name}=${option.value}`)
     }
     const leadingArguments = ['commit', ...(request.amend ? ['--amend'] : []), ...optionArguments]

@@ -41,6 +41,7 @@ import { readCommitFiles } from './git/commit-files'
 import { readCommitLog } from './git/commit-log'
 import { readGitFolders } from './git/git-folders'
 import { readCommitFileDiff, readFileDiff } from './git/file-diff'
+import { readAuthors } from './git/authors'
 import { readLastCommit } from './git/last-commit'
 import { readRemoteOnlyCommits } from './git/remote-only-commits'
 import { readGitDate } from './git/read-date'
@@ -432,6 +433,11 @@ export class RepositorySession {
 
     async readRemoteOnlyCommits(): Promise<RemoteOnlyCommits> {
         return readRemoteOnlyCommits(this.requireRepository())
+    }
+
+    async readAuthors(): Promise<string[]> {
+        const repository = this.requireRepository()
+        return readAuthors(repository, await this.readIdentity(repository))
     }
 
     async saveIdentity(

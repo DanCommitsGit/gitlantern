@@ -15,6 +15,10 @@ export interface CommitOptionDefinition {
     environment?: boolean
     // The value is a date that git reads, shown under the field as the date git understood.
     date?: boolean
+    // Added as `--trailer=<name>: <value>`, such as "Co-authored-by: Name <email>".
+    trailer?: boolean
+    // The value is a person, and the field suggests people who committed to the repository.
+    person?: boolean
 }
 
 export interface CommitOption {
@@ -42,7 +46,18 @@ export const COMMIT_OPTION_DEFINITIONS: CommitOptionDefinition[] = [
         label: 'Author',
         common: true,
         takesValue: true,
-        placeholder: 'Name <email>'
+        placeholder: 'Name <email>',
+        person: true
+    },
+    {
+        name: 'Co-authored-by',
+        label: 'Co-author',
+        common: true,
+        takesValue: true,
+        placeholder: 'Name <email>',
+        repeatable: true,
+        trailer: true,
+        person: true
     },
     { name: '--date', label: 'Date', common: true, takesValue: true, date: true },
     {
@@ -102,6 +117,11 @@ export const REFUSED_COMMIT_FLAGS: Record<string, string> = {
     '--interactive': STAGE_IN_FILE_LIST,
     '--pathspec-from-file': STAGE_IN_FILE_LIST,
     '--pathspec-file-nul': STAGE_IN_FILE_LIST
+}
+
+// The git flag this option adds to the command.
+export function commitOptionFlag(definition: CommitOptionDefinition): string {
+    return definition.trailer ? '--trailer' : definition.name
 }
 
 export function commitOptionDefinition(name: string): CommitOptionDefinition | undefined {

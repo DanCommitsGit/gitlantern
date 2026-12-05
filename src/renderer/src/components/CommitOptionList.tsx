@@ -1,7 +1,9 @@
 import { X } from 'lucide-react'
 import { useEffect } from 'react'
 import { formatDateTime } from '../date-text'
+import { useAuthors } from '../use-authors'
 import type { AddedCommitOption, CommitOptionsState } from '../use-commit-options'
+import { PersonInput } from './PersonInput'
 
 function RemoveButton({ label, onClick }: { label: string; onClick(): void }): React.JSX.Element {
     return (
@@ -31,6 +33,7 @@ function optionInputId(key: number): string {
 }
 
 export function CommitOptionList({ state }: { state: CommitOptionsState }): React.JSX.Element | null {
+    const people = useAuthors(state.added.some((option) => option.definition.person))
     useEffect(() => {
         if (state.lastAddedKey !== null) document.getElementById(optionInputId(state.lastAddedKey))?.focus()
     }, [state.lastAddedKey])
@@ -52,13 +55,23 @@ export function CommitOptionList({ state }: { state: CommitOptionsState }): Reac
                             >
                                 {option.definition.label}
                             </label>
-                            <input
-                                className="input"
-                                id={inputId}
-                                value={option.value}
-                                placeholder={option.definition.placeholder}
-                                onChange={(event) => state.setValue(option.key, event.target.value)}
-                            />
+                            {option.definition.person ? (
+                                <PersonInput
+                                    id={inputId}
+                                    value={option.value}
+                                    placeholder={option.definition.placeholder}
+                                    people={people}
+                                    onChange={(value) => state.setValue(option.key, value)}
+                                />
+                            ) : (
+                                <input
+                                    className="input"
+                                    id={inputId}
+                                    value={option.value}
+                                    placeholder={option.definition.placeholder}
+                                    onChange={(event) => state.setValue(option.key, event.target.value)}
+                                />
+                            )}
                             <RemoveButton
                                 label={option.definition.label}
                                 onClick={() => state.remove(option.key)}

@@ -8,6 +8,7 @@ import { previewAction } from '../command-preview'
 import { errorMessage } from '../error-message'
 import { useSettings } from '../settings/settings-context'
 import { GLOSSARY } from '../glossary'
+import { splitPerson } from '../../../shared/person'
 import { useAmend } from '../use-amend'
 import { useCommitOptions } from '../use-commit-options'
 import { CommandButton } from './CommandButton'
@@ -23,8 +24,8 @@ function commitButtonLabel(branchName: string | null, fileCount: number): string
 
 // Turns "Name <email>" into "Name, email" for the line under the button.
 function authorName(author: string): string {
-    const match = /^(.*?)\s*<(.*)>$/.exec(author.trim())
-    return match === null ? author.trim() : `${match[1]}, ${match[2]}`
+    const { name, email } = splitPerson(author)
+    return email === '' ? name : `${name}, ${email}`
 }
 
 interface CommitFormProps {

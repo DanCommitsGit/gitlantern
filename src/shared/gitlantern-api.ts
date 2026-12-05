@@ -116,6 +116,8 @@ export interface GitlanternApi {
     forcePush(checkIncludes: boolean): Promise<CommandRecord>
     /** What the upstream has that the current branch doesn't, as of the last fetch. */
     readRemoteOnlyCommits(): Promise<RemoteOnlyCommits>
+    /** Up to 50 people to suggest as author or co-author, as "Name <email>", best suggestion first. */
+    readAuthors(): Promise<string[]>
     saveIdentity(name: string, email: string): Promise<{ identity: Identity; records: CommandRecord[] }>
     copyText(text: string): Promise<void>
     /** Tints the window controls like the dialog scrim when `open` is true, and restores them when false. */
@@ -183,6 +185,7 @@ export const IPC_CHANNELS = {
     createBranch: 'repository:create-branch',
     forcePush: 'repository:force-push',
     readRemoteOnlyCommits: 'repository:remote-only-commits',
+    readAuthors: 'repository:authors',
     saveIdentity: 'git:save-identity',
     copyText: 'clipboard:copy-text',
     setDialogOpen: 'window:set-dialog-open',

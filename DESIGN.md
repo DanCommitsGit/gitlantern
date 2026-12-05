@@ -24,6 +24,8 @@
 - The commit form is docked under the file lists.
 - Amend last commit is a checkbox in the form. Ticking it fills the form with that commit's message, and unticking it puts back what was typed. The commit can then be amended with nothing staged. When that commit is already on a remote, a warning says amending will mean a force push, without asking to confirm.
 - Every other `git commit` flag the form can use is in the Option menu next to Amend, searchable by name or flag, with the common ones first. An added option shows in the form as a field or a removable pill, so nothing is on without being visible. Flags that write the message or pick files are refused with what to do instead.
+- Author and Co-author suggest up to 50 people from the last 5000 commits that aren't merges, leaving you out. People who appear on many recent commits come first, and a commit counts half as much every 90 days. Someone you were author or co-author with in the last few weeks ranks far above people who only commit often: a commit you share starts at 30 times an ordinary one and fades to an ordinary commit's weight over about two months. A bot counts only its newest commit.
+- Co-author can be added more than once.
 - Date sets the author date. Committer date is a separate option. Under each, the form shows the date git understood.
 - After each commit, except a dry run, the form clears everything, including Amend and the options.
 
