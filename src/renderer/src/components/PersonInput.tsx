@@ -37,19 +37,17 @@ export function PersonInput({
                                 {(person: string) => {
                                     const { name, email } = splitPerson(person)
                                     return (
-                                        <Autocomplete.Item
-                                            key={person}
-                                            value={person}
-                                            className="flex cursor-pointer flex-col rounded-md px-2 py-1 data-highlighted:bg-hover"
-                                        >
-                                            <span>
-                                                <HighlightedText text={name} />
-                                            </span>
-                                            {email !== '' && (
-                                                <span className="text-small text-ink-3">
-                                                    <HighlightedText text={email} />
+                                        <Autocomplete.Item key={person} value={person} className="menu-item">
+                                            <span className="flex flex-col">
+                                                <span>
+                                                    <HighlightedText text={name} />
                                                 </span>
-                                            )}
+                                                {email !== '' && (
+                                                    <span className="text-small text-ink-3">
+                                                        <HighlightedText text={email} />
+                                                    </span>
+                                                )}
+                                            </span>
                                         </Autocomplete.Item>
                                     )
                                 }}

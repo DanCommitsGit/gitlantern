@@ -7,13 +7,12 @@ import type { Branch, RemoteBranch } from '../../../shared/repository-types'
 import { createBranchPreview, switchPreview } from '../branch-previews'
 import { switcherGroups, type SwitcherGroup, type SwitcherItem } from '../branch-switcher-items'
 import { useSetCommandPreview, type CommandPreview } from '../command-preview'
+import { MILLISECONDS_PER_SECOND } from '../date-text'
 import { errorMessage } from '../error-message'
 import { raiseNotification } from '../notifications/raise-notification'
 import { HighlightedText, SearchHighlight } from '../search/SearchHighlight'
 import { useSearchFocus } from '../search/use-search-focus'
 import { formatDateAgo } from '../time-ago'
-
-const MILLISECONDS_PER_SECOND = 1000
 
 function previewOf(item: SwitcherItem): CommandPreview {
     return item.kind === 'create' ? createBranchPreview(item.branchName) : switchPreview(item.target)

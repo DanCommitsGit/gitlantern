@@ -1,4 +1,4 @@
-const MILLISECONDS_PER_SECOND = 1000
+export const MILLISECONDS_PER_SECOND = 1000
 const MINUTES_PER_HOUR = 60
 
 function twoDigits(value: number): string {

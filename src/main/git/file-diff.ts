@@ -74,9 +74,7 @@ function countLines(output: Buffer): number {
     return lineCount
 }
 
-type Repository = GitRepository
-
-async function readBlob(repository: Repository, objectName: string): Promise<Buffer | null> {
+async function readBlob(repository: GitRepository, objectName: string): Promise<Buffer | null> {
     const result = await runGit({
         ...repository,
         gitArguments: ['--no-optional-locks', 'cat-file', 'blob', '--end-of-options', objectName]
@@ -84,7 +82,7 @@ async function readBlob(repository: Repository, objectName: string): Promise<Buf
     return result.exitCode === 0 ? result.stdout : null
 }
 
-async function readWorkingFile(repository: Repository, path: string): Promise<Buffer | null> {
+async function readWorkingFile(repository: GitRepository, path: string): Promise<Buffer | null> {
     const repositoryRoot = resolve(repository.repositoryPath)
     const filePath = resolve(repositoryRoot, path)
     if (!filePath.startsWith(repositoryRoot + sep)) return null
@@ -137,7 +135,7 @@ async function toFileDiff(
 }
 
 export async function readFileDiff(
-    repository: Repository,
+    repository: GitRepository,
     change: FileChange,
     staged: boolean,
     showLarge: boolean
@@ -158,7 +156,7 @@ export async function readFileDiff(
 }
 
 export async function readCommitFileDiff(
-    repository: Repository,
+    repository: GitRepository,
     commitHash: string,
     change: FileChange,
     showLarge: boolean
