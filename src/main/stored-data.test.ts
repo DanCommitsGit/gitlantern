@@ -54,6 +54,19 @@ describe('repairStoredData', () => {
         })
     })
 
+    it('moves a value stored under a previous key name', () => {
+        expect(repairStoredData('{"active":true}', DEFAULTS, REPAIRS, { enabled: 'active' })).toEqual({
+            data: { enabled: true, name: null },
+            changed: true
+        })
+    })
+
+    it('keeps the value under the new key name when both names hold one', () => {
+        expect(
+            repairStoredData('{"active":false,"enabled":true}', DEFAULTS, REPAIRS, { enabled: 'active' }).data
+        ).toEqual({ enabled: true, name: null })
+    })
+
     it('ignores a byte order mark', () => {
         expect(repair('\uFEFF{"enabled":true,"name":"site"}').data).toEqual({
             enabled: true,

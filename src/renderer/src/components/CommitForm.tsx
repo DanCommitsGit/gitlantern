@@ -45,7 +45,7 @@ export function CommitForm({
 }: CommitFormProps): React.JSX.Element {
     const [message, setMessage] = useState({ summary: '', description: '' })
     const [failureMessage, setFailureMessage] = useState<string | null>(null)
-    const { fileList } = useSettings().settings
+    const { fileListStyle } = useSettings().settings
     const amendState = useAmend(message, setMessage)
     const optionsState = useCommitOptions()
 
@@ -175,7 +175,7 @@ export function CommitForm({
             >
                 {amend && lastCommit !== null
                     ? `Amend ${lastCommit.shortHash}`
-                    : commitButtonLabel(branchName, fileList === 'checkboxes' ? stagedCount : 0)}
+                    : commitButtonLabel(branchName, fileListStyle === 'checkboxes' ? stagedCount : 0)}
             </CommandButton>
             <div className="flex items-center justify-between gap-2">
                 <span className="min-w-0 truncate text-small text-ink-3">

@@ -44,10 +44,10 @@ export interface Settings {
     commandCard: boolean
     commandBar: boolean
     diffViewMode: DiffViewMode
-    fileList: FileListStyle
+    fileListStyle: FileListStyle
     logStyle: LogStyle
     commitDetailPlace: CommitDetailPlace
-    branchList: BranchListStyle
+    branchListStyle: BranchListStyle
     branchOrder: BranchOrder
     refreshTrigger: RefreshTrigger
     refreshOnlyWhenFocused: boolean
@@ -63,10 +63,10 @@ export const DEFAULT_SETTINGS: Settings = {
     commandCard: false,
     commandBar: false,
     diffViewMode: 'unified',
-    fileList: 'two-lists',
+    fileListStyle: 'two-lists',
     logStyle: 'graph',
     commitDetailPlace: 'under',
-    branchList: 'one-list',
+    branchListStyle: 'one-list',
     branchOrder: 'current-first',
     refreshTrigger: 'repository-change',
     refreshOnlyWhenFocused: true,

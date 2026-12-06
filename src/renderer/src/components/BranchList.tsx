@@ -44,7 +44,7 @@ export function BranchList({
     isSwitching,
     onSwitch
 }: BranchListProps): React.JSX.Element {
-    const { branchList, branchOrder } = useSettings().settings
+    const { branchListStyle, branchOrder } = useSettings().settings
     const [collapsedGroups, setCollapsedGroups] = useState(initialCollapsedGroups)
     const orderedBranches = orderBranches(
         withCurrentBranch(branches, currentBranchName),
@@ -82,7 +82,7 @@ export function BranchList({
                     <span className="min-w-0 flex-1 truncate">Not on a branch</span>
                 </SidebarRow>
             )}
-            {branchList === 'one-list'
+            {branchListStyle === 'one-list'
                 ? orderedBranches.map((branch) => branchRow(branch))
                 : [
                       ...ungrouped.map((branch) => branchRow(branch)),

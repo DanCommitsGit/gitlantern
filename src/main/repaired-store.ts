@@ -1,12 +1,12 @@
 import Store, { type Options } from 'electron-store'
 import { writeFileSync } from 'node:fs'
 import { logError } from './log'
-import { repairStoredData, type StoredDataRepairs } from './stored-data'
+import { repairStoredData, type StoredDataPreviousKeys, type StoredDataRepairs } from './stored-data'
 
 type RepairedStoreOptions<Data extends Record<keyof Data, unknown>> = Omit<
     Options<Data>,
     'defaults' | 'schema' | 'rootSchema' | 'deserialize'
-> & { defaults: Data }
+> & { defaults: Data; previousKeys?: StoredDataPreviousKeys<Data> }
 
 function backUpUnreadableFile(path: string, text: string, readError: unknown): void {
     const backupPath = `${path}.bak`
@@ -23,18 +23,19 @@ export function createRepairedStore<Data extends Record<keyof Data, unknown>>(
     options: RepairedStoreOptions<Data>,
     repairs: StoredDataRepairs<Data>
 ): Store<Data> {
+    const { previousKeys, ...storeOptions } = options
     let storePath: string | null = null
     let repairedWhileOpening = false
     let unreadableWhileOpening: { text: string; error: unknown } | null = null
 
     const store = new Store<Data>({
-        ...options,
+        ...storeOptions,
         defaults: options.defaults as Options<Data>['defaults'],
         // Repairs handle every key, so only text that isn't JSON or is too large gets here.
         clearInvalidConfig: true,
         deserialize: (text) => {
             try {
-                const { data, changed } = repairStoredData(text, options.defaults, repairs)
+                const { data, changed } = repairStoredData(text, options.defaults, repairs, previousKeys)
                 repairedWhileOpening ||= changed
                 return data
             } catch (error) {

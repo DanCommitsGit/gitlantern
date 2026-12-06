@@ -25,7 +25,7 @@ export function ChangesView({
     identity,
     onSaveIdentity
 }: ChangesViewProps): React.JSX.Element {
-    const FileList = useSettings().settings.fileList === 'checkboxes' ? FileChecklist : FileLists
+    const FileList = useSettings().settings.fileListStyle === 'checkboxes' ? FileChecklist : FileLists
     const { selected } = state
     // The files the Restore dialog is open for, or null when it's closed.
     const [changesToRestore, setChangesToRestore] = useState<FileChange[] | null>(null)

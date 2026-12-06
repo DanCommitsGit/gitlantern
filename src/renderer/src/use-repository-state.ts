@@ -40,7 +40,7 @@ export function useRepositoryState(onRecord: (record: CommandRecord) => void): R
     const [diff, setDiff] = useState<FileDiff | null>(null)
     const [largeDiffPath, setLargeDiffPath] = useState<string | null>(null)
     const [refreshCount, setRefreshCount] = useState(0)
-    const { fileList, refreshTrigger, refreshOnlyWhenFocused } = useSettings().settings
+    const { fileListStyle, refreshTrigger, refreshOnlyWhenFocused } = useSettings().settings
     // Commands still running. Their own changes are read once they finish, not as the files change.
     const runningCommandCount = useRef(0)
     // A change that came while the window wasn't focused, to read when the window is focused again.
@@ -88,10 +88,10 @@ export function useRepositoryState(onRecord: (record: CommandRecord) => void): R
 
     const selected = useMemo(() => {
         if (status === null) return null
-        return fileList === 'checkboxes'
+        return fileListStyle === 'checkboxes'
             ? resolveCheckboxSelection(status, selection)
             : resolveSelectedChange(status, selection)
-    }, [status, selection, fileList])
+    }, [status, selection, fileListStyle])
 
     useEffect(() => {
         if (selected === null) return

@@ -35,13 +35,26 @@ describe('createSettingsStore', () => {
 
     it.each([
         ['commandCard', 'yes'],
-        ['fileList', 'grid'],
+        ['fileListStyle', 'grid'],
         ['diffViewMode', 'columns']
     ])('resets a %s of the wrong type', async (key, value) => {
         await writeFile(settingsFile, JSON.stringify({ [key]: value }))
 
         expect(readSettings(createSettingsStore(folder))).toEqual(DEFAULT_SETTINGS)
         expect(JSON.parse(await readFile(settingsFile, 'utf8'))).toEqual(DEFAULT_SETTINGS)
+    })
+
+    it.each([
+        ['fileList', 'fileListStyle', 'checkboxes'],
+        ['branchList', 'branchListStyle', 'grouped']
+    ])('reads %s, the old name of %s', async (previousKey, key, value) => {
+        await writeFile(settingsFile, JSON.stringify({ [previousKey]: value }))
+
+        expect(readSettings(createSettingsStore(folder))).toEqual({ ...DEFAULT_SETTINGS, [key]: value })
+        expect(JSON.parse(await readFile(settingsFile, 'utf8'))).toEqual({
+            ...DEFAULT_SETTINGS,
+            [key]: value
+        })
     })
 
     it('keeps a key it does not know', async () => {

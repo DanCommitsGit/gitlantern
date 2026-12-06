@@ -35,11 +35,12 @@ export const SETTING_CHECKS: { [Key in SettingKey]: (value: unknown) => value is
     commandCard: (value): value is boolean => typeof value === 'boolean',
     commandBar: (value): value is boolean => typeof value === 'boolean',
     diffViewMode: (value): value is DiffViewMode => DIFF_VIEW_MODES.includes(value as DiffViewMode),
-    fileList: (value): value is FileListStyle => FILE_LIST_STYLES.includes(value as FileListStyle),
+    fileListStyle: (value): value is FileListStyle => FILE_LIST_STYLES.includes(value as FileListStyle),
     logStyle: (value): value is LogStyle => LOG_STYLES.includes(value as LogStyle),
     commitDetailPlace: (value): value is CommitDetailPlace =>
         COMMIT_DETAIL_PLACES.includes(value as CommitDetailPlace),
-    branchList: (value): value is BranchListStyle => BRANCH_LIST_STYLES.includes(value as BranchListStyle),
+    branchListStyle: (value): value is BranchListStyle =>
+        BRANCH_LIST_STYLES.includes(value as BranchListStyle),
     branchOrder: (value): value is BranchOrder => BRANCH_ORDERS.includes(value as BranchOrder),
     refreshTrigger: (value): value is RefreshTrigger => REFRESH_TRIGGERS.includes(value as RefreshTrigger),
     refreshOnlyWhenFocused: (value): value is boolean => typeof value === 'boolean',

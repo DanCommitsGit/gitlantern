@@ -27,7 +27,7 @@ export const SETTINGS_SECTIONS = [
         settings: ['commandCard', 'commandBar'],
         Panel: HintsAndCommandsSettings
     },
-    { id: 'changes', name: 'Changes', settings: ['fileList'], Panel: ChangesSettings },
+    { id: 'changes', name: 'Changes', settings: ['fileListStyle'], Panel: ChangesSettings },
     {
         id: 'history',
         name: 'History',
@@ -37,7 +37,7 @@ export const SETTINGS_SECTIONS = [
     {
         id: 'branches',
         name: 'Branches',
-        settings: ['branchList', 'branchOrder'],
+        settings: ['branchListStyle', 'branchOrder'],
         Panel: BranchesSettings
     },
     {

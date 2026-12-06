@@ -34,7 +34,7 @@ export const SETTING_TEXT = {
         description:
             'Shows the last command you ran, the command for the button you point at, and your command history.'
     },
-    fileList: {
+    fileListStyle: {
         label: 'Changed files',
         choices: [
             { value: 'two-lists', label: 'Two lists, unstaged and staged' },
@@ -55,7 +55,7 @@ export const SETTING_TEXT = {
             { value: 'right', label: 'Right of the log' }
         ]
     },
-    branchList: {
+    branchListStyle: {
         label: 'Branch list',
         choices: [
             { value: 'one-list', label: 'One list' },

@@ -2,7 +2,7 @@ import { DEFAULT_SETTINGS, type Settings } from '../shared/settings'
 import { logError } from './log'
 import { createRepairedStore } from './repaired-store'
 import { SETTING_CHECKS, type SettingsStore } from './settings'
-import type { StoredDataRepairs } from './stored-data'
+import type { StoredDataPreviousKeys, StoredDataRepairs } from './stored-data'
 
 const SETTING_REPAIRS: StoredDataRepairs<Settings> = {
     theme: (value) => (SETTING_CHECKS.theme(value) ? value : undefined),
@@ -10,10 +10,10 @@ const SETTING_REPAIRS: StoredDataRepairs<Settings> = {
     commandCard: (value) => (SETTING_CHECKS.commandCard(value) ? value : undefined),
     commandBar: (value) => (SETTING_CHECKS.commandBar(value) ? value : undefined),
     diffViewMode: (value) => (SETTING_CHECKS.diffViewMode(value) ? value : undefined),
-    fileList: (value) => (SETTING_CHECKS.fileList(value) ? value : undefined),
+    fileListStyle: (value) => (SETTING_CHECKS.fileListStyle(value) ? value : undefined),
     logStyle: (value) => (SETTING_CHECKS.logStyle(value) ? value : undefined),
     commitDetailPlace: (value) => (SETTING_CHECKS.commitDetailPlace(value) ? value : undefined),
-    branchList: (value) => (SETTING_CHECKS.branchList(value) ? value : undefined),
+    branchListStyle: (value) => (SETTING_CHECKS.branchListStyle(value) ? value : undefined),
     branchOrder: (value) => (SETTING_CHECKS.branchOrder(value) ? value : undefined),
     refreshTrigger: (value) => (SETTING_CHECKS.refreshTrigger(value) ? value : undefined),
     refreshOnlyWhenFocused: (value) => (SETTING_CHECKS.refreshOnlyWhenFocused(value) ? value : undefined),
@@ -21,12 +21,22 @@ const SETTING_REPAIRS: StoredDataRepairs<Settings> = {
     gitSource: (value) => (SETTING_CHECKS.gitSource(value) ? value : undefined)
 }
 
+const SETTING_PREVIOUS_KEYS: StoredDataPreviousKeys<Settings> = {
+    fileListStyle: 'fileList',
+    branchListStyle: 'branchList'
+}
+
 // Kept apart from state.json, which holds the trust decisions.
 // `onUnavailable` runs when the file can't be opened and the defaults are used instead.
 export function createSettingsStore(folder?: string, onUnavailable: () => void = () => {}): SettingsStore {
     try {
         return createRepairedStore<Settings>(
-            { name: 'settings', cwd: folder, defaults: DEFAULT_SETTINGS },
+            {
+                name: 'settings',
+                cwd: folder,
+                defaults: DEFAULT_SETTINGS,
+                previousKeys: SETTING_PREVIOUS_KEYS
+            },
             SETTING_REPAIRS
         )
     } catch (error) {
