@@ -5,7 +5,7 @@
 - `README.md` is for people using GitLantern, and `CONTRIBUTING.md` holds development setup, checks and the release process.
 - `ARCHITECTURE.md` is a short map of the main parts, their boundaries and the rules that hold everywhere. Update it when a boundary or one of those rules changes.
 - `docs/decisions/` holds one record per choice the project owner has made that is hard to reverse or likely to be questioned. Name each file by its title, and add a record only after the owner has decided.
-- Read the relevant decision record before changing something it covers. Don't rewrite an accepted record. Add a new one, and change the old record's status to `Superseded by <file>`.
+- Read the relevant decision record before changing something it covers. Don't change what an accepted record decided or why. When a decision changes, add a new record and change the old record's status to `Superseded by <file>`. Corrections that leave the decision and its reasons the same, such as spelling, a broken link or a path to a renamed file, can be made in place.
 - `DESIGN.md` holds the UI direction the owner picked. Add it when they pick one.
 - Open work goes in GitHub issues. Rules the code can enforce go in a test, validation or lint rule.
 - Plans, session summaries and audit reports don't belong in the repo.
