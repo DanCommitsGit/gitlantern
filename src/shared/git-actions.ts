@@ -159,10 +159,16 @@ export function popStashAction(): GitAction {
 }
 
 // Replaces the upstream branch with this one. --force-with-lease refuses when the upstream moved since the last fetch,
-// and --force-if-includes also refuses when the fetched upstream was never part of this branch.
-export function forcePushAction(checkIncludes: boolean): GitAction {
-    const gitArguments = ['push', '--force-with-lease', ...(checkIncludes ? ['--force-if-includes'] : [])]
-    return { typedArguments: gitArguments, gitArguments, contactsRemote: true }
+// and --force-if-includes also refuses when the fetched upstream was never part of this branch. Naming the target keeps
+// push.default=matching or a configured push refspec from force-pushing other branches too.
+export function forcePushAction(upstream: PublishTarget, checkIncludes: boolean): GitAction {
+    const options = ['--force-with-lease', ...(checkIncludes ? ['--force-if-includes'] : [])]
+    const refspec = `HEAD:refs/heads/${upstream.branchName}`
+    return {
+        typedArguments: ['push', ...options, upstream.remote, `HEAD:${upstream.branchName}`],
+        gitArguments: ['push', ...options, '--', upstream.remote, refspec],
+        contactsRemote: true
+    }
 }
 
 // --progress makes git report progress when its output isn't a terminal.

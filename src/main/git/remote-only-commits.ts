@@ -1,5 +1,6 @@
 import type { RemoteOnlyCommits } from '../../shared/repository-types'
 import { readGitOutput, type GitRepository } from './run-git'
+import { readUpstreamTarget } from './upstream-target'
 
 function lines(output: string): string[] {
     return output.split('\n').filter((line) => line !== '')
@@ -23,6 +24,7 @@ export async function readRemoteOnlyCommits(repository: GitRepository): Promise<
     return {
         commits: commits.map(([, shortHash, summary]) => ({ shortHash, summary })),
         replacedHere: commits.length > 0 && commits.every(([hash]) => replacedHashes.has(hash)),
-        headShortHash
+        headShortHash,
+        upstreamTarget: await readUpstreamTarget(repository)
     }
 }

@@ -44,6 +44,7 @@ import { readCommitFileDiff, readFileDiff } from './git/file-diff'
 import { readAuthors } from './git/authors'
 import { readLastCommit } from './git/last-commit'
 import { readRemoteOnlyCommits } from './git/remote-only-commits'
+import { readUpstreamTarget } from './git/upstream-target'
 import { readGitDate } from './git/read-date'
 import { findGitPath } from './git/find-git'
 import { isSupportedGitVersion } from './git/git-version'
@@ -428,7 +429,8 @@ export class RepositorySession {
     }
 
     async forcePush(checkIncludes: boolean): Promise<CommandRecord> {
-        return runAction(this.requireRepository(), forcePushAction(checkIncludes))
+        const repository = this.requireRepository()
+        return runAction(repository, forcePushAction(await readUpstreamTarget(repository), checkIncludes))
     }
 
     async readRemoteOnlyCommits(): Promise<RemoteOnlyCommits> {

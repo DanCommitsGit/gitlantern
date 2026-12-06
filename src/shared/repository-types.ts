@@ -1,3 +1,5 @@
+import type { PublishTarget } from './git-actions'
+
 export type FileStatus = 'M' | 'A' | 'D' | 'R' | 'C' | 'T' | 'U' | '?'
 
 export interface FileChange {
@@ -28,6 +30,8 @@ export interface RemoteOnlyCommits {
     // True when every one of them was replaced on this computer, as after amending a pushed commit.
     replacedHere: boolean
     headShortHash: string
+    // Where a force push sends the current branch.
+    upstreamTarget: PublishTarget
 }
 
 export interface Branch {

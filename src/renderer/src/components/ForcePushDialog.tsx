@@ -57,7 +57,9 @@ export function ForcePushDialog({
                     <AlertDialog.Title className="text-title">{title}</AlertDialog.Title>
                     <AlertDialog.Description>{body}</AlertDialog.Description>
                     <span className="command-box">
-                        {formatCommand(forcePushAction(remote.replacedHere).typedArguments)}
+                        {formatCommand(
+                            forcePushAction(remote.upstreamTarget, remote.replacedHere).typedArguments
+                        )}
                     </span>
                     <div className="flex items-center justify-end gap-2">
                         <AlertDialog.Close className="button">Cancel</AlertDialog.Close>
