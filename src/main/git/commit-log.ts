@@ -72,8 +72,7 @@ export async function readCommitLog(
     const isSearching = lowerCaseSearch !== ''
     const typedArguments = ['log', ...SCOPE_ARGUMENTS[scope]]
     // shortcut: a search reads and loosely matches the whole log for every page, because git can't match the message,
-    // author and hash in one command. Cache the log if large
-    // repositories feel slow.
+    // author and hash in one command. Cache the log if large repositories feel slow.
     const pageArguments = isSearching ? [] : [`--skip=${skip}`, `--max-count=${COMMIT_PAGE_SIZE + 1}`]
     const gitArguments = [
         '--no-optional-locks',
