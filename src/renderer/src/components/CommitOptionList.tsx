@@ -27,11 +27,11 @@ function DateHint({ option }: { option: AddedCommitOption }): React.JSX.Element 
     )
 }
 
-// Options with a value get a row each; switches share a line of removable pills.
 function optionInputId(key: number): string {
     return `commit-option-${key}`
 }
 
+// Options with a value get a row each; switches share a line of removable pills.
 export function CommitOptionList({ state }: { state: CommitOptionsState }): React.JSX.Element | null {
     const people = useAuthors(state.added.some((option) => option.definition.person))
     useEffect(() => {
