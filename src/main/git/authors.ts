@@ -35,8 +35,8 @@ function isYou(person: string, you: Identity): boolean {
 }
 
 // Scores each person by the commits they are on. A commit's weight halves every 90 days. A commit you are on
-// (as author or co-author) is worth up to 30 times as much to the other people on it, and that bonus fades to
-// an ordinary commit's weight over about two months. A bot scores only its newest commit. You are left out.
+// (as author or co-author) is worth up to 30 times as much to the other people on it. A bot scores only its
+// newest commit. You are left out.
 export function rankPeople(commits: PeopleCommit[], you: Identity, now: number): string[] {
     const people = new Map<string, { person: string; score: number }>()
     for (const commit of commits) {
