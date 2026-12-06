@@ -1,5 +1,6 @@
 {
   "name": "gitlantern",
+  "productName": "GitLantern",
   "version": "0.6.1",
   "description": "An open source desktop git client",
   "main": "./out/main/index.js",

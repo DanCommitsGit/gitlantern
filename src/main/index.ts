@@ -1,6 +1,7 @@
 import { app, BrowserWindow, nativeTheme, shell } from 'electron'
 import serve from 'electron-serve'
 import { APP_ID } from './app-id'
+import { keepDataFolderName } from './data-folder'
 import { setApplicationMenu } from './app-menu'
 import { createAppUpdater } from './app-updater'
 import { createAppDataStore } from './app-data-store'
@@ -26,6 +27,7 @@ const rendererUrl =
         ? process.env['ELECTRON_RENDERER_URL']
         : SERVED_RENDERER_URL
 
+keepDataFolderName()
 logCrashes()
 serve({ directory: 'out/renderer' })
 restrictWebContents(rendererUrl)

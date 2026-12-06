@@ -1,5 +1,4 @@
 appId: io.github.dancommitsgit.gitlantern
-productName: GitLantern
 directories:
   buildResources: build
 files:
