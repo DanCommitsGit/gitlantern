@@ -24,7 +24,9 @@ const APP_DATA_REPAIRS: StoredDataRepairs<AppData> = {
                           (groups as unknown[]).filter((group) => typeof group === 'string')
                       ])
               ) as Record<string, string[]>)
-            : undefined
+            : undefined,
+    collapsedTagLists: (value) =>
+        Array.isArray(value) ? value.filter((path) => typeof path === 'string') : undefined
 }
 
 // A mapped type, unlike the AppData interface, fits electron-store's type for defaults.
@@ -34,7 +36,8 @@ function createAppDataDefaults(): { [Key in keyof AppData]: AppData[Key] } {
         trustedPrograms: {},
         gitLocation: null,
         lastOpenRepository: null,
-        collapsedBranchGroups: {}
+        collapsedBranchGroups: {},
+        collapsedTagLists: []
     }
 }
 
@@ -53,7 +56,8 @@ function moveToMemoryWhenFileFails(fileStore: AppDataStore, onNotSaved: () => vo
         trustedPrograms: fileStore.get('trustedPrograms'),
         gitLocation: fileStore.get('gitLocation'),
         lastOpenRepository: fileStore.get('lastOpenRepository'),
-        collapsedBranchGroups: fileStore.get('collapsedBranchGroups')
+        collapsedBranchGroups: fileStore.get('collapsedBranchGroups'),
+        collapsedTagLists: fileStore.get('collapsedTagLists')
     }
     let memoryStore: AppDataStore | null = null
 

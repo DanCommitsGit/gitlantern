@@ -53,7 +53,8 @@ describe('createAppDataStore', () => {
                 trustedPrograms: { 'C:\\work\\site': 'fingerprint', 'C:\\work\\other': false },
                 gitLocation: 7,
                 lastOpenRepository: 7,
-                collapsedBranchGroups: { 'C:\\work\\site': ['feature', 3], 'C:\\work\\other': 'fix' }
+                collapsedBranchGroups: { 'C:\\work\\site': ['feature', 3], 'C:\\work\\other': 'fix' },
+                collapsedTagLists: ['C:\\work\\site', null]
             })
         )
 
@@ -64,6 +65,7 @@ describe('createAppDataStore', () => {
         expect(store.get('gitLocation')).toBeNull()
         expect(store.get('lastOpenRepository')).toBeNull()
         expect(store.get('collapsedBranchGroups')).toEqual({ 'C:\\work\\site': ['feature'] })
+        expect(store.get('collapsedTagLists')).toEqual(['C:\\work\\site'])
     })
 
     it('keeps changes in memory once saving fails', async () => {

@@ -83,7 +83,7 @@ describe('fetch, pull and push', () => {
         const record = await runIn(local, pushAction(null))
 
         expect(record.exitCode).toBe(0)
-        expect(record.typedCommand).toBe('git push')
+        expect(record.typedCommand).toBe('git push --follow-tags')
         colleague.git('pull', '-q')
         expect(colleague.git('log', '-1', '--format=%s').trim()).toBe('Add second.txt')
     })

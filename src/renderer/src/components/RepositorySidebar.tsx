@@ -1,4 +1,5 @@
 import { Plus } from 'lucide-react'
+import type { ReactNode } from 'react'
 import type { SwitchTarget } from '../../../shared/git-actions'
 import type { Branch } from '../../../shared/repository-types'
 import { BranchList } from './BranchList'
@@ -10,6 +11,8 @@ interface RepositorySidebarProps {
     isSwitching: boolean
     onSwitch(target: SwitchTarget): void
     onNewBranch(button: HTMLElement): void
+    // The Tags section, shown under the branches.
+    tagList: ReactNode
 }
 
 export function RepositorySidebar({
@@ -18,7 +21,8 @@ export function RepositorySidebar({
     initialCollapsedBranchGroups,
     isSwitching,
     onSwitch,
-    onNewBranch
+    onNewBranch,
+    tagList
 }: RepositorySidebarProps): React.JSX.Element {
     return (
         <aside className="pane w-57.5 flex-none bg-sunken">
@@ -43,6 +47,7 @@ export function RepositorySidebar({
                     isSwitching={isSwitching}
                     onSwitch={onSwitch}
                 />
+                {tagList}
             </div>
         </aside>
     )

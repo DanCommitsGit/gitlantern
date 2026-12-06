@@ -4,7 +4,7 @@ import {
     type CommitOption,
     type CommitRequest
 } from '../shared/commit-options'
-import { PULL_MODES, type PullMode, type SwitchTarget } from '../shared/git-actions'
+import { PULL_MODES, type PullMode, type SwitchTarget, type TagRequest } from '../shared/git-actions'
 import { LOG_SCOPES, type LogScope } from '../shared/history-types'
 import { SEVERITIES, type Severity } from '../shared/notifications'
 import type { FileChange, FileStatus } from '../shared/repository-types'
@@ -52,6 +52,27 @@ export function requireBranchName(value: unknown): string {
         throw new TypeError('Expected a branch name')
     }
     return value
+}
+
+// A name starting with "-" would be read as an option; git checks the rest of the name.
+export function requireTagName(value: unknown): string {
+    if (typeof value !== 'string' || value === '' || value.startsWith('-')) {
+        throw new TypeError('Expected a tag name')
+    }
+    return value
+}
+
+export function requireTagRequest(value: unknown): TagRequest {
+    const request = value as Partial<TagRequest> | null
+    if (request === null || typeof request !== 'object') throw new TypeError('Expected a tag request')
+    if (request.message !== null && (typeof request.message !== 'string' || request.message.trim() === '')) {
+        throw new TypeError('Expected a tag message, or null for a lightweight tag')
+    }
+    return {
+        name: requireTagName(request.name),
+        commitHash: requireCommitHash(request.commitHash),
+        message: request.message ?? null
+    }
 }
 
 export function requireSwitchTarget(value: unknown): SwitchTarget {

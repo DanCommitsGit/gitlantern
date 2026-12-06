@@ -6,6 +6,7 @@ function status(overrides: Partial<RepositoryStatus> = {}): RepositoryStatus {
     return {
         branchName: 'main',
         hasCommits: true,
+        headHash: 'a'.repeat(40),
         upstream: 'origin/main',
         remotes: ['origin'],
         unstaged: [],

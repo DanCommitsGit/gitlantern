@@ -7,12 +7,16 @@ import {
     cloneAction,
     commitAction,
     createBranchAction,
+    createTagAction,
+    deleteRemoteTagAction,
+    deleteTagAction,
     fetchAction,
     forcePushAction,
     initAction,
     popStashAction,
     pullAction,
     pushAction,
+    pushTagAction,
     saveIdentityActions,
     stageAllAction,
     stageFilesAction,
@@ -20,8 +24,10 @@ import {
     unstageAllAction,
     unstageFilesAction,
     type PullMode,
-    type SwitchTarget
+    type SwitchTarget,
+    type TagRequest
 } from '../shared/git-actions'
+import { tagRemoteOf } from '../shared/remote-choice'
 import type { CommitRequest, LastCommit } from '../shared/commit-options'
 import { publishTargetOf } from '../shared/publish-target'
 import { stashBeforeSwitchAction } from '../shared/stash-before-switch'
@@ -34,9 +40,11 @@ import type {
     FileDiff,
     RemoteBranch,
     RemoteOnlyCommits,
-    RepositoryStatus
+    RepositoryStatus,
+    Tag
 } from '../shared/repository-types'
 import { readBranches, readRemoteBranches } from './git/branches'
+import { isValidTagName, readRemoteTagNames, readTags } from './git/tags'
 import { readCommitFiles } from './git/commit-files'
 import { readCommitLog } from './git/commit-log'
 import { readGitFolders } from './git/git-folders'
@@ -68,6 +76,8 @@ export interface AppData {
     lastOpenRepository: string | null
     // Repository path to the branch groups collapsed in the repository sidebar.
     collapsedBranchGroups: Record<string, string[]>
+    // The repositories whose Tags section is collapsed in the repository sidebar.
+    collapsedTagLists: string[]
 }
 
 export interface AppDataStore {
@@ -114,6 +124,9 @@ export class RepositorySession {
     private stopWatching: (() => void) | null = null
     // Counts the calls to updateWatcher, so a call that finishes after a newer one began starts no watcher.
     private latestWatcherUpdate = 0
+    // The tags the tag remote had at the last successful fetch, push or remote tag change; null before one, or when the remote
+    // couldn't be reached.
+    private remoteTags: { remote: string; names: Set<string> } | null = null
 
     /** Without `changeListener`, the open repository is never watched. */
     constructor(
@@ -291,6 +304,7 @@ export class RepositorySession {
     close(): void {
         this.repositoryPath = null
         this.pendingTrust = null
+        this.remoteTags = null
         this.store.set('lastOpenRepository', null)
         void this.updateWatcher()
     }
@@ -334,6 +348,59 @@ export class RepositorySession {
 
     async readRemoteBranches(): Promise<RemoteBranch[]> {
         return readRemoteBranches(this.requireRepository())
+    }
+
+    saveTagListCollapsed(isCollapsed: boolean): void {
+        const { repositoryPath } = this.requireRepository()
+        const otherPaths = this.store.get('collapsedTagLists').filter((path) => path !== repositoryPath)
+        this.store.set('collapsedTagLists', isCollapsed ? [...otherPaths, repositoryPath] : otherPaths)
+    }
+
+    /** Newest first. */
+    async readTags(): Promise<Tag[]> {
+        const [tags, status] = await Promise.all([readTags(this.requireRepository()), this.readStatus()])
+        const remoteTags = this.remoteTags?.remote === tagRemoteOf(status) ? this.remoteTags : null
+        return tags.map((tag) => ({
+            ...tag,
+            isOnRemote: remoteTags === null ? null : remoteTags.names.has(tag.name)
+        }))
+    }
+
+    async isValidTagName(tagName: string): Promise<boolean> {
+        return isValidTagName(this.requireRepository(), tagName)
+    }
+
+    async createTag(request: TagRequest): Promise<CommandRecord> {
+        const repository = this.requireRepository()
+        if (!(await isValidTagName(repository, request.name)))
+            throw new Error(`${request.name} isn't a valid tag name`)
+        return runAction(repository, createTagAction(request))
+    }
+
+    async pushTag(tagName: string): Promise<CommandRecord> {
+        const record = await runAction(
+            this.requireRepository(),
+            pushTagAction(await this.requireTagRemote(), tagName)
+        )
+        await this.readRemoteTags()
+        return record
+    }
+
+    /** Deletes the tag on the tag remote first when `alsoFromRemote`, and keeps it here if that fails. */
+    async deleteTag(tagName: string, alsoFromRemote: boolean): Promise<CommandRecord[]> {
+        const repository = this.requireRepository()
+        const records: CommandRecord[] = []
+        if (alsoFromRemote) {
+            const remoteRecord = await runAction(
+                repository,
+                deleteRemoteTagAction(await this.requireTagRemote(), tagName)
+            )
+            records.push(remoteRecord)
+            await this.readRemoteTags()
+            if (remoteRecord.exitCode !== 0) return records
+        }
+        records.push(await runAction(repository, deleteTagAction(tagName)))
+        return records
     }
 
     saveCollapsedBranchGroups(groups: string[]): void {
@@ -391,17 +458,17 @@ export class RepositorySession {
     }
 
     async fetch(): Promise<CommandRecord> {
-        return runAction(this.requireRepository(), fetchAction())
+        return this.readRemoteTagsAfter(await runAction(this.requireRepository(), fetchAction()))
     }
 
     async pull(mode: PullMode): Promise<CommandRecord> {
         return runAction(this.requireRepository(), pullAction(mode))
     }
 
-    // Pushes with -u to publishTargetOf's remote when the branch has no upstream; otherwise a plain push.
+    // Pushes with -u to publishTargetOf's remote when the branch has no upstream; otherwise git push --follow-tags.
     async push(): Promise<CommandRecord> {
         const publishTarget = publishTargetOf(await this.readStatus())
-        return runAction(this.requireRepository(), pushAction(publishTarget))
+        return this.readRemoteTagsAfter(await runAction(this.requireRepository(), pushAction(publishTarget)))
     }
 
     async switchBranch(target: SwitchTarget): Promise<SwitchResult> {
@@ -430,7 +497,9 @@ export class RepositorySession {
 
     async forcePush(checkIncludes: boolean): Promise<CommandRecord> {
         const repository = this.requireRepository()
-        return runAction(repository, forcePushAction(await readUpstreamTarget(repository), checkIncludes))
+        return this.readRemoteTagsAfter(
+            await runAction(repository, forcePushAction(await readUpstreamTarget(repository), checkIncludes))
+        )
     }
 
     async readRemoteOnlyCommits(): Promise<RemoteOnlyCommits> {
@@ -454,6 +523,30 @@ export class RepositorySession {
         return { identity: await this.readIdentity(repository), records }
     }
 
+    // A failed command most likely couldn't reach the remote either, so the tags known before are kept.
+    private async readRemoteTagsAfter(record: CommandRecord): Promise<CommandRecord> {
+        if (record.exitCode === 0) await this.readRemoteTags()
+        return record
+    }
+
+    private async readRemoteTags(): Promise<void> {
+        const remote = tagRemoteOf(await this.readStatus())
+        try {
+            this.remoteTags =
+                remote === null
+                    ? null
+                    : { remote, names: await readRemoteTagNames(this.requireRepository(), remote) }
+        } catch {
+            this.remoteTags = null
+        }
+    }
+
+    private async requireTagRemote(): Promise<string> {
+        const remote = tagRemoteOf(await this.readStatus())
+        if (remote === null) throw new Error('This repository has no remote')
+        return remote
+    }
+
     private async finishOpening(repositoryPath: string): Promise<OpenResult> {
         this.repositoryPath = repositoryPath
         this.store.set('lastOpenRepository', repositoryPath)
@@ -470,7 +563,8 @@ export class RepositorySession {
                 path: repositoryPath,
                 name: basename(repositoryPath),
                 identity: await this.readIdentity(this.requireRepository()),
-                collapsedBranchGroups: this.store.get('collapsedBranchGroups')[repositoryPath] ?? []
+                collapsedBranchGroups: this.store.get('collapsedBranchGroups')[repositoryPath] ?? [],
+                isTagListCollapsed: this.store.get('collapsedTagLists').includes(repositoryPath)
             }
         }
     }

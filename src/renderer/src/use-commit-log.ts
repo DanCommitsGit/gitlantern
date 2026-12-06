@@ -14,6 +14,8 @@ export interface CommitLog {
     appliedSearch: string
     // null until the first page arrives.
     commits: Commit[] | null
+    // The scope and search the listed commits were read with; null until the first page arrives.
+    listedQuery: { scope: LogScope; search: string } | null
     hasMore: boolean
     setScope(scope: LogScope): void
     setSearch(search: string): void
@@ -48,6 +50,7 @@ export function useCommitLog(
     const [search, setSearch] = useState('')
     const [appliedSearch, setAppliedSearch] = useState('')
     const [commits, setCommits] = useState<Commit[] | null>(null)
+    const [listedQuery, setListedQuery] = useState<CommitLog['listedQuery']>(null)
     const [hasMore, setHasMore] = useState(false)
     // Counts the reads started, so a read that finishes after a newer one began is dropped.
     const latestRead = useRef(0)
@@ -72,6 +75,7 @@ export function useCommitLog(
             (page) => {
                 if (read !== latestRead.current) return
                 setCommits(page.commits)
+                setListedQuery({ scope, search: appliedSearch })
                 listedCount.current = page.commits.length
                 setHasMore(page.hasMore)
                 resolveNotifications(NOTIFICATION_SOURCES.commitLog)
@@ -112,6 +116,7 @@ export function useCommitLog(
         search,
         appliedSearch,
         commits,
+        listedQuery,
         hasMore,
         setScope,
         setSearch,

@@ -12,6 +12,7 @@ export function parseStatus(statusOutput: string): RepositoryStatus {
     const status: RepositoryStatus = {
         branchName: null,
         hasCommits: true,
+        headHash: null,
         upstream: null,
         remotes: [],
         unstaged: [],
@@ -30,7 +31,9 @@ export function parseStatus(statusOutput: string): RepositoryStatus {
         const codes = entry.slice(2, 4)
 
         if (entry.startsWith('# branch.oid ')) {
-            status.hasCommits = entry !== '# branch.oid (initial)'
+            const headHash = entry.slice('# branch.oid '.length)
+            status.hasCommits = headHash !== '(initial)'
+            status.headHash = status.hasCommits ? headHash : null
         } else if (entry.startsWith('# branch.head ')) {
             const branchName = entry.slice('# branch.head '.length)
             status.branchName = branchName === '(detached)' ? null : branchName

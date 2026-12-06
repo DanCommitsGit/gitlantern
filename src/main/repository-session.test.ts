@@ -127,6 +127,22 @@ describe('RepositorySession', () => {
         expect(store.get('collapsedBranchGroups')).toEqual({})
     })
 
+    it('remembers a collapsed Tags section for each repository', async () => {
+        await session.checkGit()
+        await session.open(repository.path)
+
+        session.saveTagListCollapsed(true)
+        session.close()
+
+        expect(await session.open(repository.path)).toMatchObject({
+            repository: { isTagListCollapsed: true }
+        })
+
+        session.saveTagListCollapsed(false)
+
+        expect(store.get('collapsedTagLists')).toEqual([])
+    })
+
     it('opens the top of a repository from one of its folders', async () => {
         repository.writeFile('folder/a.txt', 'a\n')
         await session.checkGit()

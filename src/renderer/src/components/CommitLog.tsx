@@ -21,6 +21,7 @@ interface CommitLogProps {
     // Two lines per commit and no column headings, for a narrow log.
     isCompact: boolean
     onSelect(commitHash: string): void
+    onCreateTag(commitHash: string): void
 }
 
 export function CommitLog({
@@ -28,7 +29,8 @@ export function CommitLog({
     selectedHash,
     showGraph,
     isCompact,
-    onSelect
+    onSelect,
+    onCreateTag
 }: CommitLogProps): React.JSX.Element {
     const searchId = useId()
     const { isSearchFocused, focusHandlers } = useSearchFocus()
@@ -123,6 +125,7 @@ export function CommitLog({
                                     isCompact={isCompact}
                                     now={now}
                                     onSelect={() => onSelect(commit.hash)}
+                                    onCreateTag={() => onCreateTag(commit.hash)}
                                 />
                             ))}
                             {hasMore && <li className="h-px" ref={listEndRef} />}

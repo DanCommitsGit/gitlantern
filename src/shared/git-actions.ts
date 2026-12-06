@@ -1,4 +1,5 @@
 import { type CommitRequest, commitOptionDefinition } from './commit-options'
+import { shortHashOf } from './short-hash'
 
 // Used by the main process to run an action, and by the renderer to preview it.
 
@@ -115,15 +116,76 @@ export interface PublishTarget {
     branchName: string
 }
 
-// Without a target, the branch already has an upstream to push to.
+// Without a target, the branch already has an upstream to push to. --follow-tags also sends the annotated tags on the
+// commits being pushed.
 export function pushAction(publishTarget: PublishTarget | null): GitAction {
     return publishTarget === null
-        ? { typedArguments: ['push'], gitArguments: ['push'], contactsRemote: true }
-        : {
-              typedArguments: ['push', '-u', publishTarget.remote, publishTarget.branchName],
-              gitArguments: ['push', '-u', '--', publishTarget.remote, publishTarget.branchName],
+        ? {
+              typedArguments: ['push', '--follow-tags'],
+              gitArguments: ['push', '--follow-tags'],
               contactsRemote: true
           }
+        : {
+              typedArguments: ['push', '--follow-tags', '-u', publishTarget.remote, publishTarget.branchName],
+              gitArguments: [
+                  'push',
+                  '--follow-tags',
+                  '-u',
+                  '--',
+                  publishTarget.remote,
+                  publishTarget.branchName
+              ],
+              contactsRemote: true
+          }
+}
+
+export interface TagRequest {
+    name: string
+    commitHash: string
+    // The message of an annotated tag, or null for a lightweight tag.
+    message: string | null
+}
+
+// An annotated tag's message goes through stdin, so git never opens an editor for it.
+export function createTagAction(request: TagRequest): GitAction {
+    const shortHash = shortHashOf(request.commitHash)
+    if (request.message === null) {
+        return {
+            typedArguments: ['tag', request.name, shortHash],
+            gitArguments: ['tag', '--end-of-options', request.name, request.commitHash]
+        }
+    }
+    return {
+        typedArguments: ['tag', '-a', request.name, '-m', request.message, shortHash],
+        gitArguments: ['tag', '-a', '-F', '-', '--end-of-options', request.name, request.commitHash],
+        stdin: `${request.message}\n`,
+        differsFromTyped: true
+    }
+}
+
+export function deleteTagAction(tagName: string): GitAction {
+    return {
+        typedArguments: ['tag', '-d', tagName],
+        gitArguments: ['tag', '-d', '--end-of-options', tagName]
+    }
+}
+
+// The full ref keeps git from picking a branch with the same name as the tag.
+export function pushTagAction(remote: string, tagName: string): GitAction {
+    return {
+        typedArguments: ['push', remote, 'tag', tagName],
+        gitArguments: ['push', '--', remote, `refs/tags/${tagName}:refs/tags/${tagName}`],
+        differsFromTyped: true,
+        contactsRemote: true
+    }
+}
+
+export function deleteRemoteTagAction(remote: string, tagName: string): GitAction {
+    return {
+        typedArguments: ['push', '--delete', remote, `refs/tags/${tagName}`],
+        gitArguments: ['push', '--delete', '--', remote, `refs/tags/${tagName}`],
+        contactsRemote: true
+    }
 }
 
 // A local branch, or a remote branch such as "origin/fix" to switch to through a new local branch that tracks it.

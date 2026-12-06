@@ -37,6 +37,7 @@ const api: GitlanternApi = {
     readBranches: () => ipcRenderer.invoke(IPC_CHANNELS.readBranches),
     readRemoteBranches: () => ipcRenderer.invoke(IPC_CHANNELS.readRemoteBranches),
     saveCollapsedBranchGroups: (groups) => ipcRenderer.invoke(IPC_CHANNELS.saveCollapsedBranchGroups, groups),
+    saveTagListCollapsed: (isCollapsed) => ipcRenderer.invoke(IPC_CHANNELS.saveTagListCollapsed, isCollapsed),
     readDiff: (change, staged, showLarge) =>
         ipcRenderer.invoke(IPC_CHANNELS.readDiff, change, staged, showLarge),
     readCommitLog: (scope, search, skip) =>
@@ -61,6 +62,12 @@ const api: GitlanternApi = {
     forcePush: (checkIncludes) => ipcRenderer.invoke(IPC_CHANNELS.forcePush, checkIncludes),
     readRemoteOnlyCommits: () => ipcRenderer.invoke(IPC_CHANNELS.readRemoteOnlyCommits),
     readAuthors: () => ipcRenderer.invoke(IPC_CHANNELS.readAuthors),
+    readTags: () => ipcRenderer.invoke(IPC_CHANNELS.readTags),
+    isValidTagName: (tagName) => ipcRenderer.invoke(IPC_CHANNELS.isValidTagName, tagName),
+    createTag: (request) => ipcRenderer.invoke(IPC_CHANNELS.createTag, request),
+    pushTag: (tagName) => ipcRenderer.invoke(IPC_CHANNELS.pushTag, tagName),
+    deleteTag: (tagName, alsoFromRemote) =>
+        ipcRenderer.invoke(IPC_CHANNELS.deleteTag, tagName, alsoFromRemote),
     saveIdentity: (name, email) => ipcRenderer.invoke(IPC_CHANNELS.saveIdentity, name, email),
     copyText: (text) => ipcRenderer.invoke(IPC_CHANNELS.copyText, text),
     setDialogOpen: (open) => ipcRenderer.invoke(IPC_CHANNELS.setDialogOpen, open),

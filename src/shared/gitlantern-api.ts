@@ -1,6 +1,6 @@
 import type { CommandRecord } from './command-record'
 import type { CommitRequest, LastCommit } from './commit-options'
-import type { PullMode, SwitchTarget } from './git-actions'
+import type { PullMode, SwitchTarget, TagRequest } from './git-actions'
 import type { CommitLogPage, LogScope } from './history-types'
 import type { Notification, Severity } from './notifications'
 import type { OpenSourceNotice } from './open-source-notices'
@@ -10,7 +10,8 @@ import type {
     FileDiff,
     RemoteBranch,
     RemoteOnlyCommits,
-    RepositoryStatus
+    RepositoryStatus,
+    Tag
 } from './repository-types'
 import type { SettingKey, Settings } from './settings'
 import type { UpdateStatus } from './update-types'
@@ -30,6 +31,7 @@ export interface OpenedRepository {
     name: string
     identity: Identity
     collapsedBranchGroups: string[]
+    isTagListCollapsed: boolean
 }
 
 export type RepositoryProgramSummary =
@@ -89,7 +91,17 @@ export interface GitlanternApi {
     readStatus(): Promise<RepositoryStatus>
     readBranches(): Promise<Branch[]>
     readRemoteBranches(): Promise<RemoteBranch[]>
+    /** Newest first. */
+    readTags(): Promise<Tag[]>
+    /** Whether git accepts `tagName` as the name of a tag; doesn't check whether the name is taken. */
+    isValidTagName(tagName: string): Promise<boolean>
+    createTag(request: TagRequest): Promise<CommandRecord>
+    /** Pushes one tag to the remote tagRemoteOf picks. */
+    pushTag(tagName: string): Promise<CommandRecord>
+    /** With `alsoFromRemote`, deletes the tag on the remote tagRemoteOf picks first, and keeps it here if that fails. */
+    deleteTag(tagName: string, alsoFromRemote: boolean): Promise<CommandRecord[]>
     saveCollapsedBranchGroups(groups: string[]): Promise<void>
+    saveTagListCollapsed(isCollapsed: boolean): Promise<void>
     readDiff(change: FileChange, staged: boolean, showLarge: boolean): Promise<FileDiff>
     readCommitLog(scope: LogScope, search: string, skip: number): Promise<CommitLogPage>
     readCommitFiles(commitHash: string): Promise<FileChange[]>
@@ -165,7 +177,13 @@ export const IPC_CHANNELS = {
     readStatus: 'repository:status',
     readBranches: 'repository:branches',
     readRemoteBranches: 'repository:remote-branches',
+    readTags: 'repository:tags',
+    isValidTagName: 'repository:is-valid-tag-name',
+    createTag: 'repository:create-tag',
+    pushTag: 'repository:push-tag',
+    deleteTag: 'repository:delete-tag',
     saveCollapsedBranchGroups: 'repository:save-collapsed-branch-groups',
+    saveTagListCollapsed: 'repository:save-tag-list-collapsed',
     readDiff: 'repository:diff',
     readCommitLog: 'repository:commit-log',
     readCommitFiles: 'repository:commit-files',

@@ -25,7 +25,9 @@ import {
     requireSeverity,
     requireString,
     requireStrings,
-    requireSwitchTarget
+    requireSwitchTarget,
+    requireTagName,
+    requireTagRequest
 } from './ipc-validation'
 import { logError, showLogFile } from './log'
 import { setDialogOpen } from './main-window'
@@ -93,6 +95,16 @@ export function registerIpcHandlers(
     handle(IPC_CHANNELS.readStatus, () => session.readStatus())
     handle(IPC_CHANNELS.readBranches, () => session.readBranches())
     handle(IPC_CHANNELS.readRemoteBranches, () => session.readRemoteBranches())
+    handle(IPC_CHANNELS.saveTagListCollapsed, (isCollapsed) =>
+        session.saveTagListCollapsed(requireBoolean(isCollapsed))
+    )
+    handle(IPC_CHANNELS.readTags, () => session.readTags())
+    handle(IPC_CHANNELS.isValidTagName, (tagName) => session.isValidTagName(requireString(tagName)))
+    handle(IPC_CHANNELS.createTag, (request) => session.createTag(requireTagRequest(request)))
+    handle(IPC_CHANNELS.pushTag, (tagName) => session.pushTag(requireTagName(tagName)))
+    handle(IPC_CHANNELS.deleteTag, (tagName, alsoFromRemote) =>
+        session.deleteTag(requireTagName(tagName), requireBoolean(alsoFromRemote))
+    )
     handle(IPC_CHANNELS.saveCollapsedBranchGroups, (groups) =>
         session.saveCollapsedBranchGroups(requireStrings(groups))
     )

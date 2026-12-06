@@ -46,6 +46,17 @@
 - The branch switcher opens under the sidebar's New button, or centered under the title bar with Ctrl+B (Cmd+B on macOS). It lists local branches, then remote branches that have no local branch, each newest first with the age of its last commit. The current branch is left out. Typing keeps the local and remote branches whose names loosely match, best match first, mixed in one list, and a name that isn't a local branch adds "Create branch from" the current branch, or the commit when no branch is checked out. Creating runs `git switch -c`, so the new branch is checked out right away. Picking a remote branch makes a local branch that tracks it. The command for the highlighted row shows at the bottom of the switcher.
 - When a switch would overwrite changed files, a dialog shows git's message and the commands that would get past the refusal, with Stay here and Stash and switch. The stash includes untracked files only when one of them is in the way, and it stays in the stash list after the switch. If the switch still fails, the stash this made is applied again and dropped.
 
+## Tags
+
+- A Tags section under the branches lists tags newest first. It collapses, and stays collapsed for that repository.
+- Clicking a tag selects its commit in History, showing all branches with the search cleared.
+- Right-clicking a commit in History, or the New button on Tags for the current commit, opens Create tag. The tag is annotated by default, which needs a message. Unticking Annotated makes a lightweight tag. The name is checked as it's typed, against existing tags and git's naming rules.
+- A tag that isn't on the remote shows ↑, and a Push button appears while the row is hovered or the button has keyboard focus. Push tag and Delete tag are also in the tag's right-click menu.
+- Which tags the remote has is read after each Fetch, Push, force push, tag push and remote tag delete, never on opening a repository, so ↑ shows only after one of those.
+- Push also sends the annotated tags on the commits it pushes.
+- Delete tag asks first. Also delete from origin (the tag's remote) is ticked when the tag is on it, and the remote copy is deleted first, so a failure there keeps the tag on this computer.
+- Tags go to the current branch's remote, or else origin, or else the first remote.
+
 ## Diffs
 
 - Diffs are unified by default. Buttons above the diff switch between Unified, Split and Words, and the last one picked stays for every file and the next launch.

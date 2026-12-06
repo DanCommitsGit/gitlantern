@@ -12,6 +12,8 @@ export interface RepositoryStatus {
     // null when not on a branch.
     branchName: string | null
     hasCommits: boolean
+    // The commit HEAD points to; null in a repository without commits.
+    headHash: string | null
     // The remote branch the current branch follows, such as "origin/main"; null when it follows none.
     upstream: string | null
     remotes: string[]
@@ -48,6 +50,20 @@ export interface RemoteBranch {
     name: string
     // Unix seconds of the tip commit.
     committedAt: number
+}
+
+export interface Tag {
+    name: string
+    // The commit the tag points to.
+    commitHash: string
+    // An annotated tag has a message, tagger and date of its own; a lightweight tag is only a name.
+    isAnnotated: boolean
+    // The annotated tag's first message line; empty for a lightweight tag.
+    subject: string
+    // Unix seconds the annotated tag was made, or of the commit for a lightweight tag.
+    createdAt: number
+    // Whether the tag remote has a tag of this name, as of the last fetch or push; null when not known.
+    isOnRemote: boolean | null
 }
 
 export interface DiffLine {

@@ -8,7 +8,9 @@ import {
     requireNonEmptyStrings,
     requireNonEmptyString,
     requireSeverity,
-    requireString
+    requireString,
+    requireTagName,
+    requireTagRequest
 } from './ipc-validation'
 
 describe('IPC validation', () => {
@@ -25,6 +27,20 @@ describe('IPC validation', () => {
             path: 'a',
             status: 'R',
             originalPath: 'b'
+        })
+    })
+
+    it('accepts lightweight and annotated tag requests', () => {
+        const commitHash = 'a'.repeat(40)
+        expect(requireTagRequest({ name: 'v1', commitHash, message: null })).toEqual({
+            name: 'v1',
+            commitHash,
+            message: null
+        })
+        expect(requireTagRequest({ name: 'v1', commitHash, message: 'Release', extra: 1 })).toEqual({
+            name: 'v1',
+            commitHash,
+            message: 'Release'
         })
     })
 
@@ -50,7 +66,21 @@ describe('IPC validation', () => {
         ['null as a change', () => requireFileChange(null)],
         ['an unknown status', () => requireFileChange({ path: 'a', status: 'X' })],
         ['a change without a path', () => requireFileChange({ status: 'M' })],
-        ['a non-string original path', () => requireFileChange({ path: 'a', status: 'R', originalPath: 1 })]
+        ['a non-string original path', () => requireFileChange({ path: 'a', status: 'R', originalPath: 1 })],
+        ['an option as a tag name', () => requireTagName('--delete')],
+        ['an empty tag name', () => requireTagName('')],
+        [
+            'a tag request without a message',
+            () => requireTagRequest({ name: 'v1', commitHash: 'a'.repeat(40) })
+        ],
+        [
+            'a blank tag message',
+            () => requireTagRequest({ name: 'v1', commitHash: 'a'.repeat(40), message: '  ' })
+        ],
+        [
+            'a tag on a short hash',
+            () => requireTagRequest({ name: 'v1', commitHash: 'abc1234', message: null })
+        ]
     ])('rejects %s', (_description, validate) => {
         expect(validate).toThrow(TypeError)
     })

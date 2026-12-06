@@ -1,11 +1,13 @@
+import { useEffect, useRef } from 'react'
 import type { Commit } from '../../../shared/history-types'
+import { shortHashOf } from '../../../shared/short-hash'
 import type { GraphRow } from '../commit-graph'
 import { formatDateAgo } from '../time-ago'
 import { CommitGraphCell } from './CommitGraphCell'
 import { RefLabels } from './RefLabels'
+import { RowMenu } from './RowMenu'
 import { HighlightedText } from '../search/SearchHighlight'
 
-const SHORT_HASH_LENGTH = 7
 const ROW_HEIGHT = 28
 const COMPACT_ROW_HEIGHT = 44
 
@@ -18,6 +20,7 @@ interface CommitRowProps {
     isCompact: boolean
     now: number
     onSelect(): void
+    onCreateTag(): void
 }
 
 export function CommitRow({
@@ -26,56 +29,65 @@ export function CommitRow({
     isSelected,
     isCompact,
     now,
-    onSelect
+    onSelect,
+    onCreateTag
 }: CommitRowProps): React.JSX.Element {
     const height = isCompact ? COMPACT_ROW_HEIGHT : ROW_HEIGHT
     const date = formatDateAgo(new Date(commit.authorDate).getTime(), now)
-    const shortHash = commit.hash.slice(0, SHORT_HASH_LENGTH)
+    const shortHash = shortHashOf(commit.hash)
+    const rowRef = useRef<HTMLLIElement>(null)
+
+    // Scrolls to a commit selected from outside the log, such as from a tag.
+    useEffect(() => {
+        if (isSelected) rowRef.current?.scrollIntoView({ block: 'nearest' })
+    }, [isSelected])
 
     return (
-        <li className="list-row pr-0" style={{ height }} data-selected={isSelected}>
-            <button
-                className="list-row-select self-stretch py-0 pr-3 pl-1 whitespace-nowrap"
-                type="button"
-                aria-current={isSelected}
-                onClick={onSelect}
-            >
-                {graph ? (
-                    <CommitGraphCell row={graph.row} columnCount={graph.columnCount} height={height} />
-                ) : (
-                    <span className="w-2 flex-none" />
-                )}
-                {isCompact ? (
-                    <span className="flex min-w-0 flex-1 flex-col">
-                        <span className="flex min-w-0 items-center gap-2">
+        <RowMenu items={[{ label: 'Create tag…', preview: null, onSelect: onCreateTag }]}>
+            <li ref={rowRef} className="list-row pr-0" style={{ height }} data-selected={isSelected}>
+                <button
+                    className="list-row-select self-stretch py-0 pr-3 pl-1 whitespace-nowrap"
+                    type="button"
+                    aria-current={isSelected}
+                    onClick={onSelect}
+                >
+                    {graph ? (
+                        <CommitGraphCell row={graph.row} columnCount={graph.columnCount} height={height} />
+                    ) : (
+                        <span className="w-2 flex-none" />
+                    )}
+                    {isCompact ? (
+                        <span className="flex min-w-0 flex-1 flex-col">
+                            <span className="flex min-w-0 items-center gap-2">
+                                <RefLabels commit={commit} />
+                                <span className="min-w-0 flex-1 truncate">
+                                    <HighlightedText text={commit.subject} />
+                                </span>
+                            </span>
+                            <span className="truncate text-small text-ink-2">
+                                <HighlightedText text={commit.authorName} />, {date}{' '}
+                                <span className="font-mono text-ink-3">
+                                    <HighlightedText text={shortHash} mode="prefix" />
+                                </span>
+                            </span>
+                        </span>
+                    ) : (
+                        <>
                             <RefLabels commit={commit} />
                             <span className="min-w-0 flex-1 truncate">
                                 <HighlightedText text={commit.subject} />
                             </span>
-                        </span>
-                        <span className="truncate text-small text-ink-2">
-                            <HighlightedText text={commit.authorName} />, {date}{' '}
-                            <span className="font-mono text-ink-3">
+                            <span className="w-30 flex-none truncate text-small text-ink-2">
+                                <HighlightedText text={commit.authorName} />
+                            </span>
+                            <span className="w-22.5 flex-none truncate text-small text-ink-2">{date}</span>
+                            <span className="w-16 flex-none font-mono text-code text-ink-3">
                                 <HighlightedText text={shortHash} mode="prefix" />
                             </span>
-                        </span>
-                    </span>
-                ) : (
-                    <>
-                        <RefLabels commit={commit} />
-                        <span className="min-w-0 flex-1 truncate">
-                            <HighlightedText text={commit.subject} />
-                        </span>
-                        <span className="w-30 flex-none truncate text-small text-ink-2">
-                            <HighlightedText text={commit.authorName} />
-                        </span>
-                        <span className="w-22.5 flex-none truncate text-small text-ink-2">{date}</span>
-                        <span className="w-16 flex-none font-mono text-code text-ink-3">
-                            <HighlightedText text={shortHash} mode="prefix" />
-                        </span>
-                    </>
-                )}
-            </button>
-        </li>
+                        </>
+                    )}
+                </button>
+            </li>
+        </RowMenu>
     )
 }

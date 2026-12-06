@@ -40,6 +40,7 @@ describe('readRepositoryStatus', () => {
         await expect(status()).resolves.toEqual({
             branchName: 'main',
             hasCommits: false,
+            headHash: null,
             upstream: null,
             remotes: [],
             unstaged: [],
@@ -53,6 +54,7 @@ describe('readRepositoryStatus', () => {
         await expect(status()).resolves.toEqual({
             branchName: 'main',
             hasCommits: true,
+            headHash: repository.git('rev-parse', 'HEAD').trim(),
             upstream: null,
             remotes: [],
             unstaged: [],
