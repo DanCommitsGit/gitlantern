@@ -7,7 +7,6 @@ import type { Branch, RemoteBranch } from '../../../shared/repository-types'
 import { createBranchPreview, switchPreview } from '../branch-previews'
 import { switcherGroups, type SwitcherGroup, type SwitcherItem } from '../branch-switcher-items'
 import { useSetCommandPreview, type CommandPreview } from '../command-preview'
-import { MILLISECONDS_PER_SECOND } from '../date-text'
 import { errorMessage } from '../error-message'
 import { raiseNotification } from '../notifications/raise-notification'
 import { HighlightedText, SearchHighlight } from '../search/SearchHighlight'
@@ -160,8 +159,7 @@ export function BranchSwitcher({
                                                                 </span>
                                                                 <span className="flex-none text-small text-ink-3">
                                                                     {formatDateAgo(
-                                                                        item.committedAt *
-                                                                            MILLISECONDS_PER_SECOND,
+                                                                        item.committedAt * 1000,
                                                                         Date.now()
                                                                     )}
                                                                 </span>
