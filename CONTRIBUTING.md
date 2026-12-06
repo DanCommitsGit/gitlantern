@@ -28,7 +28,7 @@ Releases are automated with [release-please](https://github.com/googleapis/relea
 
 1. Each `feat` or `fix` commit on `main` updates an open Release PR with the next version and changelog.
 2. Merging the Release PR tags the release and starts the Windows, macOS and Linux builds.
-3. The release is published as a prerelease once all three builds succeed. If a build fails, the release stays a draft until you use **Re-run failed jobs**. **Re-run all jobs** finds nothing new to release, so it skips the builds and publishing, and the run shows green with the draft still unpublished.
+3. The release is published once all three builds succeed. If a build fails, the release stays a draft until you use **Re-run failed jobs**. **Re-run all jobs** finds nothing new to release, so it skips the builds and publishing, and the run shows green with the draft still unpublished.
 
 When `dugite` is updated, change the versions and links in [src/main/git-source-offer.txt](src/main/git-source-offer.txt) to the new dugite-native release, and keep a copy of the sources that release builds from (the dugite-native tag, Git, Git for Windows and Git LFS) somewhere the maintainers can still reach in three years. The Git entry in the app's open source notices offers that source for three years after a version was last offered for download.
 

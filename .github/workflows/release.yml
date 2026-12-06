@@ -47,7 +47,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - run: gh release edit "$TAG_NAME" --draft=false --repo "$GITHUB_REPOSITORY" --prerelease
+      - run: gh release edit "$TAG_NAME" --draft=false --repo "$GITHUB_REPOSITORY"
         env:
           GH_TOKEN: ${{ github.token }}
           TAG_NAME: ${{ needs.release-please.outputs.tag_name }}
