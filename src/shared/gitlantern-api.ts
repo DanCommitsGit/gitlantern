@@ -110,6 +110,8 @@ export interface GitlanternApi {
     stageAll(): Promise<CommandRecord>
     unstageFiles(paths: string[]): Promise<CommandRecord>
     unstageAll(): Promise<CommandRecord>
+    /** Throws away the unstaged changes to `paths`; new files go to the trash. Null when git didn't run. */
+    restoreFiles(paths: string[]): Promise<CommandRecord | null>
     commit(request: CommitRequest): Promise<CommandRecord>
     /** The commit HEAD points to. Fails in a repository with no commits. */
     readLastCommit(): Promise<LastCommit>
@@ -192,6 +194,7 @@ export const IPC_CHANNELS = {
     stageAll: 'repository:stage-all',
     unstageFiles: 'repository:unstage-files',
     unstageAll: 'repository:unstage-all',
+    restoreFiles: 'repository:restore-files',
     commit: 'repository:commit',
     readLastCommit: 'repository:last-commit',
     readDate: 'git:read-date',

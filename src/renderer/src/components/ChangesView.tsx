@@ -1,5 +1,6 @@
+import { useState } from 'react'
 import type { Identity } from '../../../shared/gitlantern-api'
-import type { RepositoryStatus } from '../../../shared/repository-types'
+import type { FileChange, RepositoryStatus } from '../../../shared/repository-types'
 import { pathLabelOf } from '../changed-files'
 import { useSettings } from '../settings/settings-context'
 import type { RepositoryState } from '../use-repository-state'
@@ -9,6 +10,7 @@ import { DiffView } from './DiffView'
 import { FileChecklist } from './FileChecklist'
 import { FileLists } from './FileLists'
 import { IdentityForm } from './IdentityForm'
+import { RestoreDialog } from './RestoreDialog'
 
 interface ChangesViewProps {
     status: RepositoryStatus
@@ -25,6 +27,14 @@ export function ChangesView({
 }: ChangesViewProps): React.JSX.Element {
     const FileList = useSettings().settings.fileList === 'checkboxes' ? FileChecklist : FileLists
     const { selected } = state
+    // The files the Restore dialog is open for, or null when it's closed.
+    const [changesToRestore, setChangesToRestore] = useState<FileChange[] | null>(null)
+
+    function restore(changes: FileChange[]): void {
+        setChangesToRestore(null)
+        const paths = changes.map((change) => change.path)
+        void state.runCommand(() => window.api.restoreFiles(paths))
+    }
 
     return (
         <>
@@ -34,6 +44,7 @@ export function ChangesView({
                     selected={selected}
                     onSelect={state.select}
                     runCommand={(command) => void state.runCommand(command)}
+                    onRestore={setChangesToRestore}
                 />
                 {identity.name === null || identity.email === null ? (
                     <IdentityForm identity={identity} onSave={onSaveIdentity} />
@@ -67,6 +78,13 @@ export function ChangesView({
                     />
                 )}
             </DiffView>
+            {changesToRestore !== null && (
+                <RestoreDialog
+                    changes={changesToRestore}
+                    onRestore={() => restore(changesToRestore)}
+                    onCancel={() => setChangesToRestore(null)}
+                />
+            )}
         </>
     )
 }

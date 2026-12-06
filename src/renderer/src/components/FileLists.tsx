@@ -1,6 +1,7 @@
 import { Minus, Plus } from 'lucide-react'
 import type { CommandRecord } from '../../../shared/command-record'
 import type { FileChange, RepositoryStatus } from '../../../shared/repository-types'
+import { restorableChangesOf } from '../changed-files'
 import {
     pathsOf,
     stageAllPreview,
@@ -19,9 +20,17 @@ interface FileListsProps {
     selected: SelectedChange | null
     onSelect(selection: FileSelection): void
     runCommand(command: () => Promise<CommandRecord>): void
+    onRestore(changes: FileChange[]): void
 }
 
-export function FileLists({ status, selected, onSelect, runCommand }: FileListsProps): React.JSX.Element {
+export function FileLists({
+    status,
+    selected,
+    onSelect,
+    runCommand,
+    onRestore
+}: FileListsProps): React.JSX.Element {
+    const restorableChanges = restorableChangesOf(status)
     const isSelected = (change: FileChange, staged: boolean): boolean =>
         selected !== null && selected.staged === staged && selected.change.path === change.path
 
@@ -32,6 +41,15 @@ export function FileLists({ status, selected, onSelect, runCommand }: FileListsP
                     <Hint entry={GLOSSARY.unstaged}>Unstaged</Hint>
                 </span>
                 <span className="text-small text-ink-3">{status.unstaged.length}</span>
+                {restorableChanges.length > 0 && (
+                    <button
+                        className="button button-quiet"
+                        type="button"
+                        onClick={() => onRestore(restorableChanges)}
+                    >
+                        Restore all
+                    </button>
+                )}
                 {status.unstaged.length > 0 && (
                     <CommandButton
                         className="button button-quiet"
@@ -53,6 +71,7 @@ export function FileLists({ status, selected, onSelect, runCommand }: FileListsP
                         actionPreview={stageFilePreview(change.path)}
                         onSelect={() => onSelect({ path: change.path, staged: false })}
                         onAction={() => runCommand(() => window.api.stageFiles([change.path]))}
+                        onRestore={change.status === 'U' ? undefined : () => onRestore([change])}
                     />
                 ))}
             </ul>

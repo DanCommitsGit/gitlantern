@@ -24,7 +24,8 @@ export interface RepositoryState {
     select(selection: FileSelection): void
     showLargeDiff(): void
     reportError(error: unknown): void
-    runCommand(command: () => Promise<CommandRecord>): Promise<CommandRecord | null>
+    // A command that returns null ran no git command, so nothing is added to the command history.
+    runCommand(command: () => Promise<CommandRecord | null>): Promise<CommandRecord | null>
 }
 
 function reportError(error: unknown, source?: string): void {
@@ -113,11 +114,11 @@ export function useRepositoryState(onRecord: (record: CommandRecord) => void): R
     }, [selected, largeDiffPath])
 
     const runCommand = useCallback(
-        async (command: () => Promise<CommandRecord>) => {
+        async (command: () => Promise<CommandRecord | null>) => {
             runningCommandCount.current++
             try {
                 const record = await command()
-                onRecord(record)
+                if (record !== null) onRecord(record)
                 return record
             } catch (error) {
                 reportError(error)

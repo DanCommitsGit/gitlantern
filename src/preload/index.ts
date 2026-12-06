@@ -49,6 +49,7 @@ const api: GitlanternApi = {
     stageAll: () => ipcRenderer.invoke(IPC_CHANNELS.stageAll),
     unstageFiles: (paths) => ipcRenderer.invoke(IPC_CHANNELS.unstageFiles, paths),
     unstageAll: () => ipcRenderer.invoke(IPC_CHANNELS.unstageAll),
+    restoreFiles: (paths) => ipcRenderer.invoke(IPC_CHANNELS.restoreFiles, paths),
     commit: (request) => ipcRenderer.invoke(IPC_CHANNELS.commit, request),
     readLastCommit: () => ipcRenderer.invoke(IPC_CHANNELS.readLastCommit),
     readDate: (text) => ipcRenderer.invoke(IPC_CHANNELS.readDate, text),

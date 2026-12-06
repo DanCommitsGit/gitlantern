@@ -1,4 +1,4 @@
-import { app, BrowserWindow, nativeTheme } from 'electron'
+import { app, BrowserWindow, nativeTheme, shell } from 'electron'
 import serve from 'electron-serve'
 import { setApplicationMenu } from './app-menu'
 import { createAppUpdater } from './app-updater'
@@ -57,7 +57,8 @@ app.whenReady().then(() => {
         {
             onChange: () => sendToAllWindows(IPC_CHANNELS.repositoryChanged, null),
             onError: (error) => logError('Watching the repository failed', error)
-        }
+        },
+        (path) => shell.trashItem(path)
     )
     registerIpcHandlers(session, settingsStore, updater, notifications, rendererUrl)
     // A clone that is still running when the app quits is cancelled first, so its folder is removed.

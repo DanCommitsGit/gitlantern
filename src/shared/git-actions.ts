@@ -53,6 +53,14 @@ export function unstageAllAction(hasCommits: boolean): GitAction {
           }
 }
 
+// Without --staged, git restores the files from the staging area, so staged changes stay.
+export function restoreFilesAction(paths: string[]): GitAction {
+    return {
+        typedArguments: ['restore', ...paths],
+        gitArguments: [LITERAL_PATHS, 'restore', '--', ...paths]
+    }
+}
+
 export function commitAction(request: CommitRequest): GitAction {
     const optionArguments: string[] = []
     const environment: Record<string, string> = {}

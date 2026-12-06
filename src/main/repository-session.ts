@@ -59,6 +59,7 @@ import { isSupportedGitVersion } from './git/git-version'
 import { overwrittenPaths } from './git/overwritten-paths'
 import { findRepositoryPrograms, type RepositoryProgram } from './git/repository-trust'
 import { readRepositoryStatus } from './git/repository-status'
+import { restoreFiles, type MoveToTrash } from './git/restore-files'
 import { runAction } from './git/run-action'
 import { includedGit } from './git/included-git'
 import { runGit, type Git, type GitRepository } from './git/run-git'
@@ -115,6 +116,10 @@ async function readStashTip(repository: GitRepository): Promise<string> {
     return result.stdout.toString().trim()
 }
 
+async function refuseToTrash(): Promise<void> {
+    throw new Error('Moving files to the trash is not available')
+}
+
 export class RepositorySession {
     private git: Git | null = null
     private repositoryPath: string | null = null
@@ -132,7 +137,8 @@ export class RepositorySession {
     constructor(
         private readonly store: AppDataStore,
         private readonly settings: Pick<SettingsStore, 'get'>,
-        private readonly changeListener?: RepositoryChangeListener
+        private readonly changeListener?: RepositoryChangeListener,
+        private readonly moveToTrash: MoveToTrash = refuseToTrash
     ) {}
 
     /** Uses the git that the gitSource setting picks. If that git is missing or too old, no git is in use. */
@@ -443,6 +449,10 @@ export class RepositorySession {
     async unstageAll(): Promise<CommandRecord> {
         const { hasCommits } = await this.readStatus()
         return runAction(this.requireRepository(), unstageAllAction(hasCommits))
+    }
+
+    async restoreFiles(paths: string[]): Promise<CommandRecord | null> {
+        return restoreFiles(this.requireRepository(), await this.readStatus(), paths, this.moveToTrash)
     }
 
     async commit(request: CommitRequest): Promise<CommandRecord> {

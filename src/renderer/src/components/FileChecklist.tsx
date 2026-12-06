@@ -1,5 +1,5 @@
 import type { CommandRecord } from '../../../shared/command-record'
-import type { RepositoryStatus } from '../../../shared/repository-types'
+import type { FileChange, RepositoryStatus } from '../../../shared/repository-types'
 import { displayedChangeOf, listChangedFiles, stagedStateOf, type ChangedFile } from '../changed-files'
 import type { CommandPreview } from '../command-preview'
 import {
@@ -12,6 +12,7 @@ import {
 } from '../file-action-previews'
 import type { FileSelection, SelectedChange } from '../selected-change'
 import { CommandControl } from './CommandControl'
+import { RowMenu } from './RowMenu'
 import { StatusBadge } from './StatusBadge'
 
 interface FileChecklistProps {
@@ -19,13 +20,15 @@ interface FileChecklistProps {
     selected: SelectedChange | null
     onSelect(selection: FileSelection): void
     runCommand(command: () => Promise<CommandRecord>): void
+    onRestore(changes: FileChange[]): void
 }
 
 export function FileChecklist({
     status,
     selected,
     onSelect,
-    runCommand
+    runCommand,
+    onRestore
 }: FileChecklistProps): React.JSX.Element {
     const files = listChangedFiles(status)
     const stagedCount = files.filter((file) => stagedStateOf(file) === 'staged').length
@@ -84,7 +87,8 @@ export function FileChecklist({
                 {files.map((file) => {
                     const state = stagedStateOf(file)
                     const change = displayedChangeOf(file)
-                    return (
+                    const unstaged = file.unstaged
+                    const row = (
                         <li
                             key={file.path}
                             className="list-row pl-3"
@@ -123,6 +127,18 @@ export function FileChecklist({
                                 )}
                             </button>
                         </li>
+                    )
+                    return unstaged === undefined || unstaged.status === 'U' ? (
+                        row
+                    ) : (
+                        <RowMenu
+                            key={file.path}
+                            items={[
+                                { label: 'Restore…', preview: null, onSelect: () => onRestore([unstaged]) }
+                            ]}
+                        >
+                            {row}
+                        </RowMenu>
                     )
                 })}
             </ul>

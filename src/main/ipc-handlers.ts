@@ -128,6 +128,7 @@ export function registerIpcHandlers(
     handle(IPC_CHANNELS.stageAll, () => session.stageAll())
     handle(IPC_CHANNELS.unstageFiles, (paths) => session.unstageFiles(requireNonEmptyStrings(paths)))
     handle(IPC_CHANNELS.unstageAll, () => session.unstageAll())
+    handle(IPC_CHANNELS.restoreFiles, (paths) => session.restoreFiles(requireNonEmptyStrings(paths)))
     handle(IPC_CHANNELS.commit, (request) => session.commit(requireCommitRequest(request)))
     handle(IPC_CHANNELS.readLastCommit, () => session.readLastCommit())
     handle(IPC_CHANNELS.readDate, (text) => session.readDate(requireNonEmptyString(text)))

@@ -32,3 +32,8 @@ export function displayedChangeOf(file: ChangedFile): FileChange {
     if (file.unstaged?.status === 'D') return file.unstaged
     return (file.staged ?? file.unstaged) as FileChange
 }
+
+// Files in conflict (status 'U') can't be restored.
+export function restorableChangesOf(status: RepositoryStatus): FileChange[] {
+    return status.unstaged.filter((change) => change.status !== 'U')
+}

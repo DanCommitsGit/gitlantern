@@ -1,4 +1,4 @@
-import type { LucideIcon } from 'lucide-react'
+import { Undo2, type LucideIcon } from 'lucide-react'
 import type { FileChange } from '../../../shared/repository-types'
 import type { CommandPreview } from '../command-preview'
 import { CommandButton } from './CommandButton'
@@ -12,6 +12,8 @@ interface FileRowProps {
     actionPreview: CommandPreview
     onSelect(): void
     onAction(): void
+    // Opens the Restore dialog. Rows without this prop show no Restore button.
+    onRestore?(): void
 }
 
 export function FileRow({
@@ -21,7 +23,8 @@ export function FileRow({
     actionIcon: ActionIcon,
     actionPreview,
     onSelect,
-    onAction
+    onAction,
+    onRestore
 }: FileRowProps): React.JSX.Element {
     return (
         <li className="list-row group" data-selected={isSelected}>
@@ -35,6 +38,17 @@ export function FileRow({
                 <StatusBadge status={change.status} />
                 <span className="min-w-0 flex-1 truncate">{change.path}</span>
             </button>
+            {onRestore && (
+                <button
+                    className="button button-quiet button-icon invisible group-focus-within:visible group-hover:visible group-data-[selected=true]:visible"
+                    type="button"
+                    aria-label={`Restore ${change.path}`}
+                    title={`Restore ${change.path}`}
+                    onClick={onRestore}
+                >
+                    <Undo2 className="size-4 flex-none" />
+                </button>
+            )}
             <CommandButton
                 className="button button-quiet button-icon invisible group-focus-within:visible group-hover:visible group-data-[selected=true]:visible"
                 aria-label={`${actionLabel} ${change.path}`}
