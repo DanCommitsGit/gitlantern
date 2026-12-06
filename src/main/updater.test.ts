@@ -17,7 +17,12 @@ class FakeSource extends EventEmitter {
     })
 }
 
-function setUp({ automatic = true, canInstall = true, canCheck = true } = {}): {
+function setUp({
+    automatic = true,
+    canInstall = true,
+    canCheck = true,
+    installNeedsAdmin = Promise.resolve(false)
+} = {}): {
     source: FakeSource
     updater: Updater
     changes: UpdateStatus[]
@@ -30,6 +35,7 @@ function setUp({ automatic = true, canInstall = true, canCheck = true } = {}): {
         currentVersion: '1.0.0',
         canInstall,
         canCheck,
+        installNeedsAdmin,
         isAutomatic: () => automatic,
         openDownloadPage,
         onChange: (status) => changes.push(status),
@@ -89,6 +95,13 @@ describe('createUpdater', () => {
         updater.install()
 
         expect(source.quitAndInstall).not.toHaveBeenCalled()
+    })
+
+    it('reports when installing an update asks for administrator permission', async () => {
+        const { updater, changes } = setUp({ installNeedsAdmin: Promise.resolve(true) })
+
+        await vi.waitFor(() => expect(updater.status().installNeedsAdmin).toBe(true))
+        expect(changes.at(-1)?.installNeedsAdmin).toBe(true)
     })
 
     it('does not check where checking is unavailable', async () => {

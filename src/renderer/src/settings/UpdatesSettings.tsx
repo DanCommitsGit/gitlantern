@@ -1,9 +1,14 @@
+import { Info } from 'lucide-react'
 import { useId } from 'react'
 import type { UpdateState } from '../../../shared/update-types'
 import { useUpdateStatus } from '../updates/use-update-status'
 import { SETTING_TEXT } from './setting-text'
 import { useSettings } from './settings-context'
 import { HighlightedText } from '../search/SearchHighlight'
+import { TextTooltip } from '../components/TextTooltip'
+
+const ADMIN_UPDATE_EXPLANATION =
+    'GitLantern is installed for all users, so Windows asks for administrator permission to install each update.'
 
 function UpdateStateLine({ state }: { state: UpdateState }): React.JSX.Element | null {
     switch (state.kind) {
@@ -93,6 +98,17 @@ export function UpdatesSettings(): React.JSX.Element | null {
                         <span>Updates aren&apos;t available in development builds.</span>
                     )}
                 </div>
+                {status.installNeedsAdmin && (
+                    <div className="flex items-center gap-1.5 text-small text-ink-2">
+                        <span>Updates will ask for administrator permission.</span>
+                        <TextTooltip text={ADMIN_UPDATE_EXPLANATION}>
+                            <span className="cursor-help" tabIndex={0}>
+                                <Info className="size-4 flex-none" aria-hidden="true" />
+                                <span className="sr-only">{ADMIN_UPDATE_EXPLANATION}</span>
+                            </span>
+                        </TextTooltip>
+                    </div>
+                )}
             </div>
         </>
     )

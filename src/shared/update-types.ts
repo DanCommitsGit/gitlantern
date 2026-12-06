@@ -13,5 +13,7 @@ export interface UpdateStatus {
     canInstall: boolean
     /** False in development builds, where the updater is disabled. */
     canCheck: boolean
+    /** True when this copy was installed for all users on Windows, so installing an update asks for administrator permission. */
+    installNeedsAdmin: boolean
     state: UpdateState
 }

@@ -10,6 +10,7 @@ export interface UpdaterOptions {
     currentVersion: string
     canInstall: boolean
     canCheck: boolean
+    installNeedsAdmin: Promise<boolean>
     isAutomatic(): boolean
     openDownloadPage(version: string): void
     onChange(status: UpdateStatus): void
@@ -26,13 +27,20 @@ export interface Updater {
 export function createUpdater(source: UpdateSource, options: UpdaterOptions): Updater {
     const { currentVersion, canInstall, canCheck } = options
     let state: UpdateState = { kind: 'idle' }
+    let installNeedsAdmin = false
 
-    const status = (): UpdateStatus => ({ currentVersion, canInstall, canCheck, state })
+    const status = (): UpdateStatus => ({ currentVersion, canInstall, canCheck, installNeedsAdmin, state })
 
     function setState(nextState: UpdateState): void {
         state = nextState
         options.onChange(status())
     }
+
+    void options.installNeedsAdmin.then((needsAdmin) => {
+        if (!needsAdmin) return
+        installNeedsAdmin = true
+        options.onChange(status())
+    })
 
     source.on('checking-for-update', () => setState({ kind: 'checking' }))
     source.on('update-not-available', () => setState({ kind: 'up-to-date' }))
