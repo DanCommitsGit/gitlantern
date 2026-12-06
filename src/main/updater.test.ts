@@ -56,7 +56,7 @@ describe('createUpdater', () => {
 
         source.emit('update-downloaded', { version: '1.1.0' })
         updater.install()
-        expect(source.quitAndInstall).toHaveBeenCalledOnce()
+        expect(source.quitAndInstall).toHaveBeenCalledExactlyOnceWith(true, true)
     })
 
     it('waits for a download request when updates are not automatic', async () => {

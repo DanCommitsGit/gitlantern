@@ -64,7 +64,8 @@ export function createUpdater(source: UpdateSource, options: UpdaterOptions): Up
             await source.downloadUpdate().catch(() => setState({ kind: 'failed' }))
         },
         install() {
-            if (state.kind === 'ready') source.quitAndInstall()
+            // Install without the wizard pages, then reopen the app.
+            if (state.kind === 'ready') source.quitAndInstall(true, true)
         }
     }
 }
