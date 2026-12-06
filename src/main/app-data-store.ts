@@ -1,3 +1,6 @@
+import { app } from 'electron'
+import { existsSync, renameSync } from 'node:fs'
+import { join } from 'node:path'
 import { logError } from './log'
 import { createRepairedStore } from './repaired-store'
 import type { AppData, AppDataStore } from './repository-session'
@@ -62,7 +65,7 @@ function moveToMemoryWhenFileFails(fileStore: AppDataStore, onNotSaved: () => vo
     let memoryStore: AppDataStore | null = null
 
     function switchToMemory(error: unknown): AppDataStore {
-        logError('config.json stopped working, so changes last until the app closes', error)
+        logError('state.json stopped working, so changes last until the app closes', error)
         memoryStore = createMemoryAppDataStore(lastKnown)
         onNotSaved()
         return memoryStore
@@ -91,11 +94,23 @@ function moveToMemoryWhenFileFails(fileStore: AppDataStore, onNotSaved: () => vo
     }
 }
 
+// Older versions named this file config.json.
+function moveOldStateFile(folder: string): void {
+    const oldPath = join(folder, 'config.json')
+    const newPath = join(folder, 'state.json')
+    if (existsSync(oldPath) && !existsSync(newPath)) renameSync(oldPath, newPath)
+}
+
 /** `onNotSaved` runs once, when changes can no longer be saved to the file. */
-export function createAppDataStore(folder?: string, onNotSaved: () => void = () => {}): AppDataStore {
+export function createAppDataStore(
+    folder: string = app.getPath('userData'),
+    onNotSaved: () => void = () => {}
+): AppDataStore {
     try {
+        moveOldStateFile(folder)
         const fileStore = createRepairedStore<AppData>(
             {
+                name: 'state',
                 cwd: folder,
                 defaults: createAppDataDefaults(),
                 // Repository paths contain dots.
@@ -106,7 +121,7 @@ export function createAppDataStore(folder?: string, onNotSaved: () => void = () 
         return moveToMemoryWhenFileFails(fileStore, onNotSaved)
     } catch (error) {
         logError(
-            'Could not open config.json, so trust decisions and recent repositories last until the app closes',
+            'Could not open state.json, so trust decisions and recent repositories last until the app closes',
             error
         )
         onNotSaved()

@@ -21,7 +21,7 @@ const SETTING_REPAIRS: StoredDataRepairs<Settings> = {
     gitSource: (value) => (SETTING_CHECKS.gitSource(value) ? value : undefined)
 }
 
-// Kept apart from config.json, which holds the trust decisions.
+// Kept apart from state.json, which holds the trust decisions.
 // `onUnavailable` runs when the file can't be opened and the defaults are used instead.
 export function createSettingsStore(folder?: string, onUnavailable: () => void = () => {}): SettingsStore {
     try {

@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs'
 import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -8,11 +9,11 @@ import { logError } from './log'
 vi.mock('./log', () => ({ logError: vi.fn() }))
 
 let folder: string
-let configFile: string
+let stateFile: string
 
 beforeEach(async () => {
-    folder = await realpath(await mkdtemp(join(tmpdir(), 'gitlantern-config-')))
-    configFile = join(folder, 'config.json')
+    folder = await realpath(await mkdtemp(join(tmpdir(), 'gitlantern-state-')))
+    stateFile = join(folder, 'state.json')
 })
 
 afterEach(async () => {
@@ -22,32 +23,53 @@ afterEach(async () => {
 
 describe('createAppDataStore', () => {
     it('reads a saved file', async () => {
-        await writeFile(configFile, JSON.stringify({ recentRepositories: ['C:\\work\\site.v2'] }))
+        await writeFile(stateFile, JSON.stringify({ recentRepositories: ['C:\\work\\site.v2'] }))
 
         expect(createAppDataStore(folder).get('recentRepositories')).toEqual(['C:\\work\\site.v2'])
     })
 
+    it('renames an old config.json to state.json', async () => {
+        await writeFile(
+            join(folder, 'config.json'),
+            JSON.stringify({ recentRepositories: ['C:\\work\\site'] })
+        )
+
+        expect(createAppDataStore(folder).get('recentRepositories')).toEqual(['C:\\work\\site'])
+        expect(existsSync(join(folder, 'config.json'))).toBe(false)
+        expect(JSON.parse(await readFile(stateFile, 'utf8'))).toMatchObject({
+            recentRepositories: ['C:\\work\\site']
+        })
+    })
+
+    it('leaves config.json alone once state.json exists', async () => {
+        await writeFile(join(folder, 'config.json'), JSON.stringify({ recentRepositories: ['C:\\old'] }))
+        await writeFile(stateFile, JSON.stringify({ recentRepositories: ['C:\\work\\site'] }))
+
+        expect(createAppDataStore(folder).get('recentRepositories')).toEqual(['C:\\work\\site'])
+        expect(existsSync(join(folder, 'config.json'))).toBe(true)
+    })
+
     it('backs up a file that is not JSON, then resets it', async () => {
-        await writeFile(configFile, '{ recentRepositories: [')
+        await writeFile(stateFile, '{ recentRepositories: [')
 
         expect(createAppDataStore(folder).get('recentRepositories')).toEqual([])
-        expect(JSON.parse(await readFile(configFile, 'utf8'))).toMatchObject({ recentRepositories: [] })
-        expect(await readFile(`${configFile}.bak`, 'utf8')).toBe('{ recentRepositories: [')
+        expect(JSON.parse(await readFile(stateFile, 'utf8'))).toMatchObject({ recentRepositories: [] })
+        expect(await readFile(`${stateFile}.bak`, 'utf8')).toBe('{ recentRepositories: [')
     })
 
     it('keeps a key it does not know', async () => {
         await writeFile(
-            configFile,
+            stateFile,
             JSON.stringify({ recentRepositories: ['C:\\work\\site'], newerSetting: 'on' })
         )
 
         expect(createAppDataStore(folder).get('recentRepositories')).toEqual(['C:\\work\\site'])
-        expect(JSON.parse(await readFile(configFile, 'utf8'))).toMatchObject({ newerSetting: 'on' })
+        expect(JSON.parse(await readFile(stateFile, 'utf8'))).toMatchObject({ newerSetting: 'on' })
     })
 
     it('resets only the values that are wrong', async () => {
         await writeFile(
-            configFile,
+            stateFile,
             JSON.stringify({
                 recentRepositories: ['C:\\work\\site', 42],
                 trustedPrograms: { 'C:\\work\\site': 'fingerprint', 'C:\\work\\other': false },
@@ -69,11 +91,11 @@ describe('createAppDataStore', () => {
     })
 
     it('keeps changes in memory once saving fails', async () => {
-        await writeFile(configFile, JSON.stringify({ recentRepositories: ['C:\\work\\site'] }))
+        await writeFile(stateFile, JSON.stringify({ recentRepositories: ['C:\\work\\site'] }))
         const onNotSaved = vi.fn()
         const store = createAppDataStore(folder, onNotSaved)
-        await rm(configFile)
-        await mkdir(configFile)
+        await rm(stateFile)
+        await mkdir(stateFile)
 
         expect(onNotSaved).not.toHaveBeenCalled()
         store.set('gitLocation', 'C:\\Git\\cmd\\git.exe')
@@ -87,11 +109,11 @@ describe('createAppDataStore', () => {
     })
 
     it('keeps the last values it read once reading fails', async () => {
-        await writeFile(configFile, JSON.stringify({ recentRepositories: ['C:\\work\\site'] }))
+        await writeFile(stateFile, JSON.stringify({ recentRepositories: ['C:\\work\\site'] }))
         const onNotSaved = vi.fn()
         const store = createAppDataStore(folder, onNotSaved)
-        await rm(configFile)
-        await mkdir(configFile)
+        await rm(stateFile)
+        await mkdir(stateFile)
 
         expect(store.get('recentRepositories')).toEqual(['C:\\work\\site'])
         expect(logError).toHaveBeenCalledOnce()
@@ -99,7 +121,7 @@ describe('createAppDataStore', () => {
     })
 
     it('keeps changes in memory when the file cannot be opened', async () => {
-        await mkdir(configFile)
+        await mkdir(stateFile)
 
         const onNotSaved = vi.fn()
         const store = createAppDataStore(folder, onNotSaved)
