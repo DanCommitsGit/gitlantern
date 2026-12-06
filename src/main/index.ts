@@ -1,5 +1,6 @@
 import { app, BrowserWindow, nativeTheme, shell } from 'electron'
 import serve from 'electron-serve'
+import { APP_ID } from './app-id'
 import { setApplicationMenu } from './app-menu'
 import { createAppUpdater } from './app-updater'
 import { createAppDataStore } from './app-data-store'
@@ -30,7 +31,7 @@ serve({ directory: 'out/renderer' })
 restrictWebContents(rendererUrl)
 
 app.whenReady().then(() => {
-    app.setAppUserModelId('io.github.dancommitsgit.gitlantern')
+    app.setAppUserModelId(APP_ID)
 
     denyAllPermissions()
     setApplicationMenu()
