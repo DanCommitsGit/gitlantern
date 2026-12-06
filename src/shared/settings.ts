@@ -42,6 +42,7 @@ export interface Settings {
     theme: Theme
     startupPlace: StartupPlace
     commandCard: boolean
+    commandBar: boolean
     diffViewMode: DiffViewMode
     fileList: FileListStyle
     logStyle: LogStyle
@@ -60,6 +61,7 @@ export const DEFAULT_SETTINGS: Settings = {
     theme: 'system',
     startupPlace: 'last-repository',
     commandCard: false,
+    commandBar: false,
     diffViewMode: 'unified',
     fileList: 'two-lists',
     logStyle: 'graph',

@@ -24,7 +24,7 @@ export const SETTINGS_SECTIONS = [
     {
         id: 'hints-and-commands',
         name: 'Hints and commands',
-        settings: ['commandCard'],
+        settings: ['commandCard', 'commandBar'],
         Panel: HintsAndCommandsSettings
     },
     { id: 'changes', name: 'Changes', settings: ['fileList'], Panel: ChangesSettings },

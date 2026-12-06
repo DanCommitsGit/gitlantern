@@ -29,6 +29,11 @@ export const SETTING_TEXT = {
         label: 'Command card at each button',
         description: 'Shows the command and what it does when you point at a button.'
     },
+    commandBar: {
+        label: 'Command bar at the bottom',
+        description:
+            'Shows the last command you ran, the command for the button you point at, and your command history.'
+    },
     fileList: {
         label: 'Changed files',
         choices: [

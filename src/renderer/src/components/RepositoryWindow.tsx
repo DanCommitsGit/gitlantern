@@ -4,6 +4,7 @@ import type { CommandRecord } from '../../../shared/command-record'
 import type { Identity, OpenedRepository } from '../../../shared/gitlantern-api'
 import { tagRemoteOf } from '../../../shared/remote-choice'
 import { SetCommandPreviewContext, type CommandPreview } from '../command-preview'
+import { useSettings } from '../settings/settings-context'
 import { useBranchSwitching } from '../use-branch-switching'
 import { useRepositoryState } from '../use-repository-state'
 import { useTagActions } from '../use-tag-actions'
@@ -57,6 +58,7 @@ export function RepositoryWindow({
     const tagRemote = status && tagRemoteOf(status)
     const [switcherPlacement, setSwitcherPlacement] = useState<SwitcherPlacement | null>(null)
     const titleBarRef = useRef<HTMLElement>(null)
+    const { commandBar } = useSettings().settings
 
     useEffect(() => {
         const usesCommandKey = window.api.platform === 'darwin'
@@ -212,7 +214,7 @@ export function RepositoryWindow({
                         onCancel={tagActions.closeDialog}
                     />
                 )}
-                <CommandStrip preview={preview} records={records} />
+                {commandBar && <CommandStrip preview={preview} records={records} />}
             </div>
         </SetCommandPreviewContext>
     )

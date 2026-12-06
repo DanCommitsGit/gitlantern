@@ -33,6 +33,7 @@ export const SETTING_CHECKS: { [Key in SettingKey]: (value: unknown) => value is
     theme: (value): value is Theme => THEMES.includes(value as Theme),
     startupPlace: (value): value is StartupPlace => STARTUP_PLACES.includes(value as StartupPlace),
     commandCard: (value): value is boolean => typeof value === 'boolean',
+    commandBar: (value): value is boolean => typeof value === 'boolean',
     diffViewMode: (value): value is DiffViewMode => DIFF_VIEW_MODES.includes(value as DiffViewMode),
     fileList: (value): value is FileListStyle => FILE_LIST_STYLES.includes(value as FileListStyle),
     logStyle: (value): value is LogStyle => LOG_STYLES.includes(value as LogStyle),

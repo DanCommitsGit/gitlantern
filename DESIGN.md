@@ -11,7 +11,7 @@
 
 ## Commands
 
-- A one-line strip along the bottom shows the command for whatever you point at, and opens into a history. It's always on, so the commands can't be hidden by accident.
+- A setting adds a one-line strip along the bottom that shows the command for whatever you point at and opens into the command history, which has no other way in.
 - A setting adds a card at the button with the command and what it does.
 - When what you'd type differs from what ran, show both lines.
 - A click runs its command right away. Only actions that can lose work ask first.

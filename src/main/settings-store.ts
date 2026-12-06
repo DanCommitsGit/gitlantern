@@ -8,6 +8,7 @@ const SETTING_REPAIRS: StoredDataRepairs<Settings> = {
     theme: (value) => (SETTING_CHECKS.theme(value) ? value : undefined),
     startupPlace: (value) => (SETTING_CHECKS.startupPlace(value) ? value : undefined),
     commandCard: (value) => (SETTING_CHECKS.commandCard(value) ? value : undefined),
+    commandBar: (value) => (SETTING_CHECKS.commandBar(value) ? value : undefined),
     diffViewMode: (value) => (SETTING_CHECKS.diffViewMode(value) ? value : undefined),
     fileList: (value) => (SETTING_CHECKS.fileList(value) ? value : undefined),
     logStyle: (value) => (SETTING_CHECKS.logStyle(value) ? value : undefined),
