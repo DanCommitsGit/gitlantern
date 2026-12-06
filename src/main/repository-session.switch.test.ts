@@ -68,6 +68,13 @@ describe('switching and creating branches', () => {
         expect(currentBranch()).toBe('other')
     })
 
+    it('does not treat a branch named like --detach as an option', async () => {
+        const result = await session.switchBranch({ name: '--detach', isRemote: false })
+
+        expect(result.record.exitCode).not.toBe(0)
+        expect(currentBranch()).toBe('main')
+    })
+
     it('creates a branch at the current commit and switches to it', async () => {
         const record = await session.createBranch('fix/new')
 

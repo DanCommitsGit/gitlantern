@@ -133,10 +133,15 @@ export interface SwitchTarget {
 }
 
 export function switchAction(target: SwitchTarget): GitAction {
-    const gitArguments = target.isRemote ? ['switch', '--track', target.name] : ['switch', target.name]
-    return { typedArguments: gitArguments, gitArguments }
+    const typedArguments = target.isRemote ? ['switch', '--track', target.name] : ['switch', target.name]
+    return {
+        typedArguments,
+        gitArguments: [...typedArguments.slice(0, -1), '--end-of-options', target.name]
+    }
 }
 
+// The branch name is the value of -c, so --end-of-options can't precede the branch name. Names starting with "-" are
+// rejected by IPC validation and by git.
 export function createBranchAction(branchName: string): GitAction {
     const gitArguments = ['switch', '-c', branchName]
     return { typedArguments: gitArguments, gitArguments }

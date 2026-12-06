@@ -12,7 +12,7 @@ The app ships git through `dugite`, which downloads a relocatable git build for 
 
 The included git reads the same user settings as the installed git. When an installed git reports its system settings file through `git var GIT_CONFIG_SYSTEM`, the included git reads that file instead of its own, so system settings such as line endings and the credential helper match too.
 
-Only dugite's `setupEnvironment` is used, and every command still goes through `runGit` with the rules from [run-real-git-binary.md](run-real-git-binary.md): an absolute git path, the repository passed with `-C`, no shell, and `--end-of-options` before revision arguments.
+Only dugite's `setupEnvironment` is used, and every command still goes through `runGit` with the rules from [run-real-git-binary.md](run-real-git-binary.md): an absolute git path, the repository passed with `-C`, no shell, and `--end-of-options` before revision arguments. A new branch name is the value of `switch -c`, so `--end-of-options` can't go before it. Branch names starting with `-` are rejected by the main process's IPC validation and by git.
 
 ## Consequences
 

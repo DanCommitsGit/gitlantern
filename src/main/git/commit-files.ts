@@ -35,6 +35,7 @@ export async function readCommitFiles(repository: GitRepository, commitHash: str
             '--name-status',
             '-z',
             ...COMMIT_SHOW_OPTIONS,
+            '--end-of-options',
             commitHash
         ]
     })

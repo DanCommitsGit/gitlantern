@@ -1,3 +1,5 @@
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { FileDiff } from '../../shared/repository-types'
 import { readCommitFiles } from './commit-files'
@@ -167,6 +169,17 @@ describe('commit history', () => {
         expect(
             addedLines(await readCommitFileDiff(location(), merge, { path: 'side.txt', status: 'A' }, false))
         ).toEqual(['from side'])
+    })
+
+    it('rejects a commit that looks like an option without writing a file', async () => {
+        commitFile('a.txt', 'a\n')
+        const outputPath = join(repository.path, 'written.txt')
+
+        await expect(readCommitFiles(location(), `--output=${outputPath}`)).rejects.toThrow()
+        await expect(
+            readCommitFileDiff(location(), `--output=${outputPath}`, { path: 'a.txt', status: 'A' }, false)
+        ).rejects.toThrow()
+        expect(existsSync(outputPath)).toBe(false)
     })
 
     it('reads one file of a commit and whether the diff reaches the end of the file', async () => {

@@ -79,7 +79,7 @@ type Repository = GitRepository
 async function readBlob(repository: Repository, objectName: string): Promise<Buffer | null> {
     const result = await runGit({
         ...repository,
-        gitArguments: ['--no-optional-locks', 'cat-file', 'blob', objectName]
+        gitArguments: ['--no-optional-locks', 'cat-file', 'blob', '--end-of-options', objectName]
     })
     return result.exitCode === 0 ? result.stdout : null
 }
@@ -172,6 +172,7 @@ export async function readCommitFileDiff(
             '--format=',
             ...COMMON_DIFF_OPTIONS,
             ...COMMIT_SHOW_OPTIONS,
+            '--end-of-options',
             commitHash,
             '--',
             change.path,
