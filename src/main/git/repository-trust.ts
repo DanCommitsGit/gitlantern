@@ -55,9 +55,13 @@ function parseRepositorySettings(configOutput: string): { name: string; value: s
 async function listHookNames(hooksFolder: string): Promise<string[]> {
     try {
         const entries = await readdir(hooksFolder, { withFileTypes: true })
-        return entries
-            .filter((entry) => !entry.isDirectory() && !entry.name.endsWith('.sample'))
-            .map((entry) => entry.name)
+        return (
+            entries
+                .filter((entry) => !entry.isDirectory() && !entry.name.endsWith('.sample'))
+                .map((entry) => entry.name)
+                // The trust fingerprint hashes this list, and readdir order differs between filesystems.
+                .sort()
+        )
     } catch (error) {
         if ((error as NodeJS.ErrnoException).code === 'ENOENT') return []
         throw error

@@ -106,6 +106,18 @@ describe('findRepositoryPrograms', () => {
         await expect(programs()).resolves.toEqual([{ kind: 'hook', name: 'post-index-change' }])
     })
 
+    it('lists hooks in name order, whatever order the folder lists them in', async () => {
+        repository.writeFile('.git/hooks/pre-push', '#!/bin/sh\n')
+        repository.writeFile('.git/hooks/Post-merge', '#!/bin/sh\n')
+        repository.writeFile('.git/hooks/commit-msg', '#!/bin/sh\n')
+
+        await expect(programs()).resolves.toEqual([
+            { kind: 'hook', name: 'Post-merge' },
+            { kind: 'hook', name: 'commit-msg' },
+            { kind: 'hook', name: 'pre-push' }
+        ])
+    })
+
     it('does not flag settings outside the repository', async () => {
         const previousGlobalConfig = process.env['GIT_CONFIG_GLOBAL']
         const globalConfig = join(repository.path, '.git', 'test-global-config')
