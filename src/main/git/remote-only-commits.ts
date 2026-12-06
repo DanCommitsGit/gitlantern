@@ -1,11 +1,5 @@
 import type { RemoteOnlyCommits } from '../../shared/repository-types'
-import { runGit, type GitRepository } from './run-git'
-
-async function readGitOutput(repository: GitRepository, gitArguments: string[]): Promise<string> {
-    const result = await runGit({ ...repository, gitArguments })
-    if (result.exitCode !== 0) throw new Error(result.stderr.toString().trim())
-    return result.stdout.toString()
-}
+import { readGitOutput, type GitRepository } from './run-git'
 
 function lines(output: string): string[] {
     return output.split('\n').filter((line) => line !== '')
