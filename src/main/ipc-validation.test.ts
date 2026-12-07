@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
     requireBoolean,
     requireBranchAtRequest,
+    requireCommitReplay,
     requireCommitHash,
     requireCount,
     requireFileChange,
@@ -22,6 +23,7 @@ describe('IPC validation', () => {
         expect(requireNonEmptyStrings(['a', 'b'])).toEqual(['a', 'b'])
         expect(requireCount(0)).toBe(0)
         expect(requireCommitHash('a'.repeat(40))).toBe('a'.repeat(40))
+        expect(requireCommitReplay('revert')).toBe('revert')
         expect(requireLogScope('first-parent')).toBe('first-parent')
         expect(requireSeverity('warning')).toBe('warning')
         expect(requireNonEmptyString('a')).toBe('a')
@@ -83,6 +85,7 @@ describe('IPC validation', () => {
         ['a fraction as a count', () => requireCount(1.5)],
         ['a short hash', () => requireCommitHash('034eac8')],
         ['an option as a hash', () => requireCommitHash('--output=x')],
+        ['an unknown commit replay', () => requireCommitReplay('rebase')],
         ['an unknown log scope', () => requireLogScope('everything')],
         ['an unknown severity', () => requireSeverity('info')],
         ['an empty string as a non-empty string', () => requireNonEmptyString('')],

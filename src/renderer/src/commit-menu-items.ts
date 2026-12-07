@@ -1,13 +1,14 @@
-import type { SwitchTarget } from '../../shared/git-actions'
+import type { CommitReplay, SwitchTarget } from '../../shared/git-actions'
 import type { Commit } from '../../shared/history-types'
 import type { RowMenuItem } from './components/RowMenu'
-import { switchToCommitPreview } from './commit-previews'
+import { commitReplayPreview, switchToCommitPreview } from './commit-previews'
 
 export interface CommitMenuActions {
     // The commit HEAD points to; null in a repository without commits.
     headHash: string | null
     switchTo(target: SwitchTarget): void
     createBranch(commitHash: string): void
+    replay(replay: CommitReplay, commitHash: string): void
     createTag(commitHash: string): void
     copyText(text: string): void
 }
@@ -29,6 +30,8 @@ function withGroupBreaks(groups: RowMenuItem[][]): RowMenuItem[] {
 
 export function commitMenuItems(commit: Commit, actions: CommitMenuActions): RowMenuItem[] {
     const isHead = commit.hash === actions.headHash
+    // Replaying a merge needs the parent to compare with, which the menu doesn't offer.
+    const isMerge = commit.parentHashes.length > 1
     return withGroupBreaks([
         [
             {
@@ -43,6 +46,20 @@ export function commitMenuItems(commit: Commit, actions: CommitMenuActions): Row
                 onSelect: () => actions.createBranch(commit.hash)
             },
             { label: 'Create tag…', preview: null, onSelect: () => actions.createTag(commit.hash) }
+        ],
+        [
+            {
+                label: 'Cherry-pick',
+                preview: commitReplayPreview('cherry-pick', commit.hash),
+                disabled: isHead || isMerge,
+                onSelect: () => actions.replay('cherry-pick', commit.hash)
+            },
+            {
+                label: 'Revert',
+                preview: commitReplayPreview('revert', commit.hash),
+                disabled: isMerge,
+                onSelect: () => actions.replay('revert', commit.hash)
+            }
         ],
         [
             { label: 'Copy hash', preview: null, onSelect: () => actions.copyText(commit.hash) },

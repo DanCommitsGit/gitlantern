@@ -7,6 +7,8 @@ import {
     cloneAction,
     commitAction,
     createBranchAction,
+    abortCommitReplayAction,
+    commitReplayAction,
     createBranchAtAction,
     createTagAction,
     deleteRemoteTagAction,
@@ -27,6 +29,7 @@ import {
     type PullMode,
     type SwitchTarget,
     type BranchAtRequest,
+    type CommitReplay,
     type TagRequest
 } from '../shared/git-actions'
 import { tagRemoteOf } from '../shared/remote-choice'
@@ -34,7 +37,14 @@ import type { CommitRequest, LastCommit } from '../shared/commit-options'
 import { publishTargetOf } from '../shared/publish-target'
 import { stashBeforeSwitchAction } from '../shared/stash-before-switch'
 import type { CommandRecord } from '../shared/command-record'
-import type { CloneResult, GitCheck, Identity, OpenResult, SwitchResult } from '../shared/gitlantern-api'
+import type {
+    CloneResult,
+    CommitReplayResult,
+    GitCheck,
+    Identity,
+    OpenResult,
+    SwitchResult
+} from '../shared/gitlantern-api'
 import type { CommitLogPage, LogScope } from '../shared/history-types'
 import type {
     Branch,
@@ -45,6 +55,7 @@ import type {
     RepositoryStatus,
     Tag
 } from '../shared/repository-types'
+import { readReplayStop } from './git/commit-replay'
 import { isValidBranchName, readBranches, readRemoteBranches } from './git/branches'
 import { isValidTagName, readRemoteTagNames, readTags } from './git/tags'
 import { readCommitFiles } from './git/commit-files'
@@ -569,6 +580,17 @@ export class RepositorySession {
         if (!(await isValidBranchName(repository, request.name)))
             throw new Error(`${request.name} isn't a valid branch name`)
         return runAction(repository, createBranchAtAction(request))
+    }
+
+    async replayCommit(replay: CommitReplay, commitHash: string): Promise<CommitReplayResult> {
+        const repository = this.requireRepository()
+        const record = await runAction(repository, commitReplayAction(replay, commitHash))
+        if (record.exitCode === 0) return { record, isStopped: false, hasConflicts: false }
+        return { record, ...(await readReplayStop(repository, replay)) }
+    }
+
+    async abortCommitReplay(replay: CommitReplay): Promise<CommandRecord> {
+        return runAction(this.requireRepository(), abortCommitReplayAction(replay))
     }
 
     async forcePush(checkIncludes: boolean): Promise<CommandRecord> {

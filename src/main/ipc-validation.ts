@@ -5,8 +5,10 @@ import {
     type CommitRequest
 } from '../shared/commit-options'
 import {
+    COMMIT_REPLAYS,
     PULL_MODES,
     type BranchAtRequest,
+    type CommitReplay,
     type PullMode,
     type SwitchTarget,
     type TagRequest
@@ -40,6 +42,11 @@ export function requireCommitHash(value: unknown): string {
         throw new TypeError('Expected a commit hash')
     }
     return value
+}
+
+export function requireCommitReplay(value: unknown): CommitReplay {
+    if (!COMMIT_REPLAYS.includes(value as CommitReplay)) throw new TypeError('Unknown commit replay')
+    return value as CommitReplay
 }
 
 export function requireLogScope(value: unknown): LogScope {

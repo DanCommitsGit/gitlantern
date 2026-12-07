@@ -19,6 +19,7 @@ import { HistoryView, type CommitToShow } from './HistoryView'
 import { NotificationBanner } from './NotificationBanner'
 import { OverwrittenChangesDialog } from './OverwrittenChangesDialog'
 import { RepositorySidebar } from './RepositorySidebar'
+import { StoppedReplayDialog } from './StoppedReplayDialog'
 import { SyncButtons } from './SyncButtons'
 import { TagList } from './TagList'
 import { TitleBar } from './TitleBar'
@@ -177,6 +178,7 @@ export function RepositoryWindow({
                                         headHash: status.headHash,
                                         switchTo: branchSwitching.switchTo,
                                         createBranch: commitActions.openCreateBranch,
+                                        replay: commitActions.replay,
                                         createTag: tagActions.openCreateTag,
                                         copyText: (text) => window.api.copyText(text).catch(state.reportError)
                                     }}
@@ -201,6 +203,16 @@ export function RepositoryWindow({
                         status={status}
                         onStashAndSwitch={branchSwitching.stashAndSwitch}
                         onStay={branchSwitching.stayOnBranch}
+                    />
+                )}
+                {commitActions.stoppedReplay !== null && (
+                    <StoppedReplayDialog
+                        stoppedReplay={commitActions.stoppedReplay}
+                        onAbort={commitActions.abortReplay}
+                        onGoToChanges={() => {
+                            commitActions.closeStoppedReplay()
+                            showView('changes')
+                        }}
                     />
                 )}
                 {commitActions.createBranchCommitHash !== null && (

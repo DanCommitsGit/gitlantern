@@ -253,6 +253,31 @@ export function createBranchAtAction(request: BranchAtRequest): GitAction {
           }
 }
 
+// The commands that apply one commit's changes again: cherry-pick and revert.
+export const COMMIT_REPLAYS = ['cherry-pick', 'revert'] as const
+
+export type CommitReplay = (typeof COMMIT_REPLAYS)[number]
+
+// The ref git keeps while a replay that stopped is waiting to be finished or aborted.
+export const COMMIT_REPLAY_HEAD_REFS: Record<CommitReplay, string> = {
+    'cherry-pick': 'CHERRY_PICK_HEAD',
+    revert: 'REVERT_HEAD'
+}
+
+// --no-edit keeps git from opening an editor for the message of a revert.
+export function commitReplayAction(replay: CommitReplay, commitHash: string): GitAction {
+    const options = replay === 'revert' ? ['--no-edit'] : []
+    return {
+        typedArguments: [replay, ...options, shortHashOf(commitHash)],
+        gitArguments: [replay, ...options, '--end-of-options', commitHash],
+        differsFromTyped: true
+    }
+}
+
+export function abortCommitReplayAction(replay: CommitReplay): GitAction {
+    return { typedArguments: [replay, '--abort'], gitArguments: [replay, '--abort'] }
+}
+
 // --include-untracked stashes every untracked file, not only the ones in the way.
 export function stashAction(message: string, includeUntracked: boolean): GitAction {
     const gitArguments = [

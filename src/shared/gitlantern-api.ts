@@ -1,6 +1,6 @@
 import type { CommandRecord } from './command-record'
 import type { CommitRequest, LastCommit } from './commit-options'
-import type { BranchAtRequest, PullMode, SwitchTarget, TagRequest } from './git-actions'
+import type { BranchAtRequest, CommitReplay, PullMode, SwitchTarget, TagRequest } from './git-actions'
 import type { CommitLogPage, LogScope } from './history-types'
 import type { Notification, Severity } from './notifications'
 import type { OpenSourceNotice } from './open-source-notices'
@@ -44,6 +44,14 @@ export type OpenResult =
     | { kind: 'failed'; message: string }
     // Another window already shows the repository, so that window was brought forward instead.
     | { kind: 'shown-in-other-window' }
+
+export interface CommitReplayResult {
+    record: CommandRecord
+    // True when git stopped partway, so abortCommitReplay can undo it.
+    isStopped: boolean
+    // True when some files are left with conflicts.
+    hasConflicts: boolean
+}
 
 export interface SwitchResult {
     record: CommandRecord
@@ -134,6 +142,9 @@ export interface GitlanternApi {
     isValidBranchName(branchName: string): Promise<boolean>
     /** Creates a branch at a commit, and switches to it when `request.switchToBranch`. */
     createBranchAt(request: BranchAtRequest): Promise<CommandRecord>
+    /** Copies the commit's changes onto the current branch, or adds a commit that undoes them, with no edit of the message. */
+    replayCommit(replay: CommitReplay, commitHash: string): Promise<CommitReplayResult>
+    abortCommitReplay(replay: CommitReplay): Promise<CommandRecord>
     /** Replaces the upstream branch with the current one; see forcePushAction for what `checkIncludes` adds. */
     forcePush(checkIncludes: boolean): Promise<CommandRecord>
     /** What the upstream has that the current branch doesn't, as of the last fetch. */
@@ -215,6 +226,8 @@ export const IPC_CHANNELS = {
     createBranch: 'repository:create-branch',
     isValidBranchName: 'repository:is-valid-branch-name',
     createBranchAt: 'repository:create-branch-at',
+    replayCommit: 'repository:replay-commit',
+    abortCommitReplay: 'repository:abort-commit-replay',
     forcePush: 'repository:force-push',
     readRemoteOnlyCommits: 'repository:remote-only-commits',
     readAuthors: 'repository:authors',

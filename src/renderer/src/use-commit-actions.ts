@@ -1,18 +1,34 @@
 import { useState } from 'react'
 import type { CommandRecord } from '../../shared/command-record'
-import type { BranchAtRequest } from '../../shared/git-actions'
+import type { BranchAtRequest, CommitReplay } from '../../shared/git-actions'
 import { NOTIFICATION_SOURCES } from '../../shared/notifications'
+import type { CommitReplayResult } from '../../shared/gitlantern-api'
 import { raiseNotification, resolveNotifications } from './notifications/raise-notification'
+
+// A cherry-pick or revert that git stopped partway through.
+export interface StoppedReplay {
+    replay: CommitReplay
+    commitHash: string
+    // Git's message.
+    output: string
+    hasConflicts: boolean
+}
 
 export interface CommitActions {
     // True while a command from the commit menu runs.
     isRunning: boolean
     // The commit the Create branch dialog is open for, or null when it's closed.
     createBranchCommitHash: string | null
+    // The cherry-pick or revert whose stopped dialog is open, or null when it's closed.
+    stoppedReplay: StoppedReplay | null
     openCreateBranch(commitHash: string): void
     closeCreateBranch(): void
     // Closes the dialog and runs the command. A failure is reported as a notification.
     createBranch(request: BranchAtRequest): void
+    // A stop opens the stopped-replay dialog; any other failure is reported as a notification.
+    replay(replay: CommitReplay, commitHash: string): void
+    abortReplay(): void
+    closeStoppedReplay(): void
 }
 
 function reportOutcome(record: CommandRecord): void {
@@ -30,23 +46,52 @@ export function useCommitActions(
 ): CommitActions {
     const [isRunning, setIsRunning] = useState(false)
     const [createBranchCommitHash, setCreateBranchCommitHash] = useState<string | null>(null)
+    const [stoppedReplay, setStoppedReplay] = useState<StoppedReplay | null>(null)
 
-    async function run(command: () => Promise<CommandRecord>): Promise<void> {
+    async function run(command: () => Promise<CommandRecord>): Promise<CommandRecord | null> {
         setCreateBranchCommitHash(null)
+        setStoppedReplay(null)
         setIsRunning(true)
         try {
-            const record = await runCommand(command)
-            if (record !== null) reportOutcome(record)
+            return await runCommand(command)
         } finally {
             setIsRunning(false)
+        }
+    }
+
+    async function runAndReport(command: () => Promise<CommandRecord>): Promise<void> {
+        const record = await run(command)
+        if (record !== null) reportOutcome(record)
+    }
+
+    async function replay(replayToRun: CommitReplay, commitHash: string): Promise<void> {
+        let result: CommitReplayResult | null = null
+        const record = await run(async () => {
+            result = await window.api.replayCommit(replayToRun, commitHash)
+            return result.record
+        })
+        if (record === null || result === null) return
+        const { isStopped, hasConflicts } = result as CommitReplayResult
+        if (record.exitCode !== 0 && isStopped) {
+            resolveNotifications(NOTIFICATION_SOURCES.commitActions)
+            setStoppedReplay({ replay: replayToRun, commitHash, output: record.output, hasConflicts })
+        } else {
+            reportOutcome(record)
         }
     }
 
     return {
         isRunning,
         createBranchCommitHash,
+        stoppedReplay,
         openCreateBranch: setCreateBranchCommitHash,
         closeCreateBranch: () => setCreateBranchCommitHash(null),
-        createBranch: (request) => void run(() => window.api.createBranchAt(request))
+        createBranch: (request) => void runAndReport(() => window.api.createBranchAt(request)),
+        replay: (replayToRun, commitHash) => void replay(replayToRun, commitHash),
+        abortReplay: () => {
+            if (stoppedReplay !== null)
+                void runAndReport(() => window.api.abortCommitReplay(stoppedReplay.replay))
+        },
+        closeStoppedReplay: () => setStoppedReplay(null)
     }
 }
