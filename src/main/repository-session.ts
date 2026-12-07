@@ -61,6 +61,7 @@ import { overwrittenPaths } from './git/overwritten-paths'
 import { findRepositoryPrograms, type RepositoryProgram } from './git/repository-trust'
 import { readRepositoryStatus } from './git/repository-status'
 import { restoreFiles, type MoveToTrash } from './git/restore-files'
+import { existingPaths, resolveInsideFolder } from './repository-files'
 import { runAction } from './git/run-action'
 import { includedGit } from './git/included-git'
 import { runGit, type Git, type GitRepository } from './git/run-git'
@@ -506,6 +507,16 @@ export class RepositorySession {
 
     async restoreFiles(paths: string[]): Promise<CommandRecord | null> {
         return restoreFiles(this.requireRepository(), await this.readStatus(), paths, this.moveToTrash)
+    }
+
+    /** The full path of a file in the repository. Throws unless the path is inside the repository. */
+    fullPathOf(path: string): string {
+        return resolveInsideFolder(this.requireRepository().repositoryPath, path)
+    }
+
+    /** The paths in `paths` that are in the working tree now. */
+    existingPaths(paths: string[]): string[] {
+        return existingPaths(this.requireRepository().repositoryPath, paths)
     }
 
     async commit(request: CommitRequest): Promise<CommandRecord> {

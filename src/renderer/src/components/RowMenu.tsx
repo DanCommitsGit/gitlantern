@@ -1,13 +1,18 @@
 import { ContextMenu } from '@base-ui/react/context-menu'
-import type { ReactElement } from 'react'
+import { Fragment, type ReactElement } from 'react'
 import type { CommandPreview } from '../command-preview'
 import { CommandControl } from './CommandControl'
+import { TextTooltip } from './TextTooltip'
 
 export interface RowMenuItem {
     label: string
     // The command the item runs, shown in the command strip; null for an item that opens a dialog first.
     preview: CommandPreview | null
     disabled?: boolean
+    // Draws a line above the item, unless it is the first.
+    startsGroup?: boolean
+    // Shown on hover or highlight when preview is null.
+    tooltip?: string
     onSelect(): void
 }
 
@@ -17,6 +22,35 @@ interface RowMenuProps {
     children: ReactElement
 }
 
+const ITEM_CLASS = 'menu-item data-disabled:cursor-default data-disabled:text-ink-3'
+
+function MenuItems({ items }: { items: RowMenuItem[] }): React.JSX.Element {
+    return (
+        <>
+            {items.map((item, index) => {
+                let menuItem = (
+                    <ContextMenu.Item className={ITEM_CLASS} disabled={item.disabled} onClick={item.onSelect}>
+                        {item.label}
+                    </ContextMenu.Item>
+                )
+                if (item.preview !== null) {
+                    menuItem = <CommandControl preview={item.preview} render={menuItem} />
+                } else if (item.tooltip !== undefined) {
+                    menuItem = <TextTooltip text={item.tooltip}>{menuItem}</TextTooltip>
+                }
+                return (
+                    <Fragment key={item.label}>
+                        {item.startsGroup && index > 0 && (
+                            <ContextMenu.Separator className="my-1 h-px bg-line" />
+                        )}
+                        {menuItem}
+                    </Fragment>
+                )
+            })}
+        </>
+    )
+}
+
 export function RowMenu({ items, children }: RowMenuProps): React.JSX.Element {
     return (
         <ContextMenu.Root>
@@ -24,23 +58,7 @@ export function RowMenu({ items, children }: RowMenuProps): React.JSX.Element {
             <ContextMenu.Portal>
                 <ContextMenu.Positioner>
                     <ContextMenu.Popup className="popover-card w-auto min-w-40 gap-0 p-1">
-                        {items.map((item) => {
-                            const menuItem = (
-                                <ContextMenu.Item
-                                    key={item.label}
-                                    className="menu-item data-disabled:cursor-default data-disabled:text-ink-3"
-                                    disabled={item.disabled}
-                                    onClick={item.onSelect}
-                                >
-                                    {item.label}
-                                </ContextMenu.Item>
-                            )
-                            return item.preview === null ? (
-                                menuItem
-                            ) : (
-                                <CommandControl key={item.label} preview={item.preview} render={menuItem} />
-                            )
-                        })}
+                        <MenuItems items={items} />
                     </ContextMenu.Popup>
                 </ContextMenu.Positioner>
             </ContextMenu.Portal>

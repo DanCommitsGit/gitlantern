@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { Identity } from '../../../shared/gitlantern-api'
 import type { FileChange, RepositoryStatus } from '../../../shared/repository-types'
 import { pathLabelOf } from '../changed-files'
+import { changesFileMenuItems } from '../file-menu-items'
 import { useSettings } from '../settings/settings-context'
 import type { RepositoryState } from '../use-repository-state'
 import { CommitForm } from './CommitForm'
@@ -62,6 +63,16 @@ export function ChangesView({
                 title={
                     selected &&
                     `${pathLabelOf(selected.change)}${selected.staged ? ', staged' : ', unstaged'}`
+                }
+                titleMenuItems={
+                    selected === null
+                        ? []
+                        : changesFileMenuItems(
+                              selected.change,
+                              selected.staged || selected.change.status === 'U'
+                                  ? null
+                                  : () => setChangesToRestore([selected.change])
+                          )
                 }
                 diff={state.diff}
                 onShowLarge={state.showLargeDiff}

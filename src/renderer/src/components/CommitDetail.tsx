@@ -1,9 +1,14 @@
+import { useMemo } from 'react'
+import type { FileChange } from '../../../shared/repository-types'
 import type { Commit } from '../../../shared/history-types'
 import type { CommitDetailPlace } from '../../../shared/settings'
 import { pathLabelOf } from '../changed-files'
+import { historyFileMenuItems } from '../file-menu-items'
+import { useExistingPaths } from '../use-existing-paths'
 import { useCommitFiles } from '../use-commit-files'
 import { DiffMessage } from './DiffMessage'
 import { DiffView } from './DiffView'
+import { RowMenu, type RowMenuItem } from './RowMenu'
 import { CommitSummary } from './CommitSummary'
 import { StatusBadge } from './StatusBadge'
 
@@ -15,6 +20,10 @@ interface CommitDetailProps {
 export function CommitDetail({ commit, place }: CommitDetailProps): React.JSX.Element {
     const commitFiles = useCommitFiles(commit.hash)
     const { files, selectedFile } = commitFiles
+    const filePaths = useMemo(() => files?.map((file) => file.path) ?? null, [files])
+    const existingPaths = useExistingPaths(filePaths)
+    const menuItemsOf = (file: FileChange): RowMenuItem[] =>
+        historyFileMenuItems(file, existingPaths?.has(file.path) ?? false)
 
     const summaryAndFiles = (
         <>
@@ -27,22 +36,24 @@ export function CommitDetail({ commit, place }: CommitDetailProps): React.JSX.El
                 }
             >
                 {files?.map((file) => (
-                    <li
-                        key={file.path}
-                        className="list-row pr-0"
-                        data-selected={file.path === selectedFile?.path}
-                    >
-                        <button
-                            className="list-row-select"
-                            type="button"
-                            title={pathLabelOf(file)}
-                            aria-current={file.path === selectedFile?.path}
-                            onClick={() => commitFiles.selectFile(file.path)}
+                    <RowMenu key={file.path} items={menuItemsOf(file)}>
+                        <li
+                            key={file.path}
+                            className="list-row pr-0"
+                            data-selected={file.path === selectedFile?.path}
                         >
-                            <StatusBadge status={file.status} />
-                            <span className="min-w-0 flex-1 truncate">{file.path}</span>
-                        </button>
-                    </li>
+                            <button
+                                className="list-row-select"
+                                type="button"
+                                title={pathLabelOf(file)}
+                                aria-current={file.path === selectedFile?.path}
+                                onClick={() => commitFiles.selectFile(file.path)}
+                            >
+                                <StatusBadge status={file.status} />
+                                <span className="min-w-0 flex-1 truncate">{file.path}</span>
+                            </button>
+                        </li>
+                    </RowMenu>
                 ))}
             </ul>
         </>
@@ -51,6 +62,7 @@ export function CommitDetail({ commit, place }: CommitDetailProps): React.JSX.El
     const diffView = (
         <DiffView
             title={selectedFile && pathLabelOf(selectedFile)}
+            titleMenuItems={selectedFile === null ? [] : menuItemsOf(selectedFile)}
             diff={commitFiles.diff}
             onShowLarge={commitFiles.showLargeDiff}
         >

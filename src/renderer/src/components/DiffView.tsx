@@ -7,6 +7,7 @@ import { useElementWidth } from '../use-element-width'
 import { DiffHunks } from './DiffHunks'
 import { DiffMessage } from './DiffMessage'
 import { DiffViewButtons } from './DiffViewButtons'
+import { RowMenu, type RowMenuItem } from './RowMenu'
 
 function noContentChangeMessage(details: string): React.JSX.Element {
     const similarity = /similarity index (\d+)%/.exec(details)
@@ -73,12 +74,20 @@ function DiffContent({
 interface DiffViewProps {
     // null when nothing is selected, which shows the children instead.
     title: string | null
+    // The right-click menu of the file name above the diff.
+    titleMenuItems: RowMenuItem[]
     diff: FileDiff | null
     onShowLarge(): void
     children?: React.ReactNode
 }
 
-export function DiffView({ title, diff, onShowLarge, children }: DiffViewProps): React.JSX.Element {
+export function DiffView({
+    title,
+    titleMenuItems,
+    diff,
+    onShowLarge,
+    children
+}: DiffViewProps): React.JSX.Element {
     const paneRef = useRef<HTMLElement>(null)
     const paneWidth = useElementWidth(paneRef)
     const { settings, saveSetting } = useSettings()
@@ -97,7 +106,9 @@ export function DiffView({ title, diff, onShowLarge, children }: DiffViewProps):
             ) : (
                 <>
                     <div className="pane-head">
-                        <span className="min-w-0 flex-1 truncate font-mono text-code">{title}</span>
+                        <RowMenu items={titleMenuItems}>
+                            <span className="min-w-0 flex-1 truncate font-mono text-code">{title}</span>
+                        </RowMenu>
                         {diff?.kind === 'text' && (
                             <DiffViewButtons
                                 shownMode={shownMode}

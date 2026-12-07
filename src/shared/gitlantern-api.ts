@@ -138,6 +138,13 @@ export interface GitlanternApi {
     readAuthors(): Promise<string[]>
     saveIdentity(name: string, email: string): Promise<{ identity: Identity; records: CommandRecord[] }>
     copyText(text: string): Promise<void>
+    /** Copies the full path of a file in the repository and returns that path. */
+    copyFullPath(path: string): Promise<string>
+    /** Opens a file in the repository with the system's app, or shows it in its folder when `isOpenableFile` is false. */
+    openFile(path: string): Promise<void>
+    showFileInFolder(path: string): Promise<void>
+    /** The paths in `paths` that are in the working tree now. */
+    readExistingPaths(paths: string[]): Promise<string[]>
     /** Tints the window controls like the dialog scrim when `open` is true, and restores them when false. */
     setDialogOpen(open: boolean): Promise<void>
     /** The software that ships inside GitLantern, with each license. */
@@ -214,6 +221,10 @@ export const IPC_CHANNELS = {
     readAuthors: 'repository:authors',
     saveIdentity: 'git:save-identity',
     copyText: 'clipboard:copy-text',
+    copyFullPath: 'clipboard:copy-full-path',
+    openFile: 'repository:open-file',
+    showFileInFolder: 'repository:show-file-in-folder',
+    readExistingPaths: 'repository:existing-paths',
     setDialogOpen: 'window:set-dialog-open',
     readOpenSourceNotices: 'app:open-source-notices',
     readSettings: 'settings:read',

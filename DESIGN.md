@@ -36,6 +36,13 @@
 - More commits load as you scroll to the end of the log.
 - Selecting a commit shows its message, its changed files and the diff of one file, picked from the list as in Changes. A setting puts this under the log or to the right of it.
 
+## Files
+
+- Right-clicking a file in Changes (either layout) or in a commit in History, or the file name above a diff, opens the same menu for that file. On a file's unstaged changes, unless they are a conflict, it starts with Restore…. Then come Open and Show in folder, and then Copy relative path and Copy full path, with a line between the groups.
+- Open and Show in folder act on the working-tree file, and are greyed out when the file isn't there.
+- Open uses the system's app for the file's type. Only files of known document, media, data and source types are opened. Any other file, including one with no extension, is shown in its folder instead, since its app could run it. Hovering Open says why.
+- Copy relative path copies the path from the repository's top folder, with forward slashes. After a copy, a small popup at the bottom center shows what was copied and goes away after 4 seconds. It isn't kept with the notifications.
+
 ## Branches
 
 - The repository sidebar lists local branches in one list by default, with HEAD on the current one.

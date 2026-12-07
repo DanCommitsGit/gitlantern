@@ -2,6 +2,7 @@ import { Undo2, type LucideIcon } from 'lucide-react'
 import type { FileChange } from '../../../shared/repository-types'
 import type { CommandPreview } from '../command-preview'
 import { CommandButton } from './CommandButton'
+import { RowMenu, type RowMenuItem } from './RowMenu'
 import { StatusBadge } from './StatusBadge'
 
 interface FileRowProps {
@@ -14,6 +15,7 @@ interface FileRowProps {
     onAction(): void
     // Opens the Restore dialog. Rows without this prop show no Restore button.
     onRestore?(): void
+    menuItems: RowMenuItem[]
 }
 
 export function FileRow({
@@ -24,39 +26,42 @@ export function FileRow({
     actionPreview,
     onSelect,
     onAction,
-    onRestore
+    onRestore,
+    menuItems
 }: FileRowProps): React.JSX.Element {
     return (
-        <li className="list-row group" data-selected={isSelected}>
-            <button
-                className="list-row-select"
-                type="button"
-                title={change.originalPath ? `${change.originalPath} → ${change.path}` : change.path}
-                aria-current={isSelected}
-                onClick={onSelect}
-            >
-                <StatusBadge status={change.status} />
-                <span className="min-w-0 flex-1 truncate">{change.path}</span>
-            </button>
-            {onRestore && (
+        <RowMenu items={menuItems}>
+            <li className="list-row group" data-selected={isSelected}>
                 <button
-                    className="button button-quiet button-icon invisible group-focus-within:visible group-hover:visible group-data-[selected=true]:visible"
+                    className="list-row-select"
                     type="button"
-                    aria-label={`Restore ${change.path}`}
-                    title={`Restore ${change.path}`}
-                    onClick={onRestore}
+                    title={change.originalPath ? `${change.originalPath} → ${change.path}` : change.path}
+                    aria-current={isSelected}
+                    onClick={onSelect}
                 >
-                    <Undo2 className="size-4 flex-none" />
+                    <StatusBadge status={change.status} />
+                    <span className="min-w-0 flex-1 truncate">{change.path}</span>
                 </button>
-            )}
-            <CommandButton
-                className="button button-quiet button-icon invisible group-focus-within:visible group-hover:visible group-data-[selected=true]:visible"
-                aria-label={`${actionLabel} ${change.path}`}
-                preview={actionPreview}
-                onClick={onAction}
-            >
-                <ActionIcon className="size-4 flex-none" />
-            </CommandButton>
-        </li>
+                {onRestore && (
+                    <button
+                        className="button button-quiet button-icon invisible group-focus-within:visible group-hover:visible group-data-[selected=true]:visible"
+                        type="button"
+                        aria-label={`Restore ${change.path}`}
+                        title={`Restore ${change.path}`}
+                        onClick={onRestore}
+                    >
+                        <Undo2 className="size-4 flex-none" />
+                    </button>
+                )}
+                <CommandButton
+                    className="button button-quiet button-icon invisible group-focus-within:visible group-hover:visible group-data-[selected=true]:visible"
+                    aria-label={`${actionLabel} ${change.path}`}
+                    preview={actionPreview}
+                    onClick={onAction}
+                >
+                    <ActionIcon className="size-4 flex-none" />
+                </CommandButton>
+            </li>
+        </RowMenu>
     )
 }
