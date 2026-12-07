@@ -1,4 +1,5 @@
 import { ContextMenu } from '@base-ui/react/context-menu'
+import { ChevronRight } from 'lucide-react'
 import { Fragment, type ReactElement } from 'react'
 import type { CommandPreview } from '../command-preview'
 import { CommandControl } from './CommandControl'
@@ -13,7 +14,11 @@ export interface RowMenuItem {
     startsGroup?: boolean
     // Shown on hover or highlight when preview is null.
     tooltip?: string
-    onSelect(): void
+    // Shows the label in the code font, for literal text such as a path.
+    isCode?: boolean
+    // Items of a menu that opens beside this item. An item with a submenu has no onSelect.
+    submenu?: RowMenuItem[]
+    onSelect?(): void
 }
 
 interface RowMenuProps {
@@ -28,15 +33,39 @@ function MenuItems({ items }: { items: RowMenuItem[] }): React.JSX.Element {
     return (
         <>
             {items.map((item, index) => {
-                let menuItem = (
+                const label = item.isCode ? (
+                    <span className="font-mono text-code">{item.label}</span>
+                ) : (
+                    item.label
+                )
+                let menuItem = item.submenu ? (
+                    <ContextMenu.SubmenuRoot>
+                        <ContextMenu.SubmenuTrigger className={ITEM_CLASS} disabled={item.disabled}>
+                            <span className="flex-1">{label}</span>
+                            <ChevronRight className="size-4 flex-none text-ink-3" />
+                        </ContextMenu.SubmenuTrigger>
+                        <ContextMenu.Portal>
+                            <ContextMenu.Positioner>
+                                <ContextMenu.Popup className="popover-card w-auto min-w-40 gap-0 p-1">
+                                    <MenuItems items={item.submenu} />
+                                </ContextMenu.Popup>
+                            </ContextMenu.Positioner>
+                        </ContextMenu.Portal>
+                    </ContextMenu.SubmenuRoot>
+                ) : (
                     <ContextMenu.Item className={ITEM_CLASS} disabled={item.disabled} onClick={item.onSelect}>
-                        {item.label}
+                        {label}
                     </ContextMenu.Item>
                 )
                 if (item.preview !== null) {
                     menuItem = <CommandControl preview={item.preview} render={menuItem} />
                 } else if (item.tooltip !== undefined) {
-                    menuItem = <TextTooltip text={item.tooltip}>{menuItem}</TextTooltip>
+                    // Beside the item, so the text doesn't cover the item above.
+                    menuItem = (
+                        <TextTooltip text={item.tooltip} side="right">
+                            {menuItem}
+                        </TextTooltip>
+                    )
                 }
                 return (
                     <Fragment key={item.label}>

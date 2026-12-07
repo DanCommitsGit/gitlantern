@@ -1,3 +1,4 @@
+import { ignoreLinesOf } from '../../shared/gitignore-lines'
 import { isOpenableFile } from '../../shared/openable-files'
 import type { FileChange } from '../../shared/repository-types'
 import type { RowMenuItem } from './components/RowMenu'
@@ -49,8 +50,22 @@ function workingTreeItems(path: string, isInWorkingTree: boolean): RowMenuItem[]
 
 /** The right-click menu of a changed file in Changes. `onRestore` opens the Restore dialog; null leaves Restore… out. */
 export function changesFileMenuItems(change: FileChange, onRestore: (() => void) | null): RowMenuItem[] {
-    const items = workingTreeItems(change.path, change.status !== 'D')
-    return onRestore === null ? items : [{ label: 'Restore…', preview: null, onSelect: onRestore }, ...items]
+    const gitItems: RowMenuItem[] = []
+    if (onRestore !== null) gitItems.push({ label: 'Restore…', preview: null, onSelect: onRestore })
+    if (change.status === '?') {
+        gitItems.push({
+            label: 'Add to .gitignore',
+            preview: null,
+            submenu: ignoreLinesOf(change.path).map(({ line, description }) => ({
+                label: line,
+                preview: null,
+                isCode: true,
+                tooltip: description,
+                onSelect: () => reportFailure(window.api.addToGitignore(line))
+            }))
+        })
+    }
+    return [...gitItems, ...workingTreeItems(change.path, change.status !== 'D')]
 }
 
 /** The right-click menu of a file in a commit in History. */

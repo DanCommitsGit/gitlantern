@@ -76,6 +76,7 @@ const api: GitlanternApi = {
     openFile: (path) => ipcRenderer.invoke(IPC_CHANNELS.openFile, path),
     showFileInFolder: (path) => ipcRenderer.invoke(IPC_CHANNELS.showFileInFolder, path),
     readExistingPaths: (paths) => ipcRenderer.invoke(IPC_CHANNELS.readExistingPaths, paths),
+    addToGitignore: (line) => ipcRenderer.invoke(IPC_CHANNELS.addToGitignore, line),
     setDialogOpen: (open) => ipcRenderer.invoke(IPC_CHANNELS.setDialogOpen, open),
     readOpenSourceNotices: () => ipcRenderer.invoke(IPC_CHANNELS.readOpenSourceNotices),
     readSettings: () => ipcRenderer.invoke(IPC_CHANNELS.readSettings),

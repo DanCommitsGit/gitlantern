@@ -11,6 +11,7 @@ import {
 } from 'electron'
 import { existsSync } from 'node:fs'
 import { basename, join } from 'node:path'
+import { isIgnoreLine } from '../shared/gitignore-lines'
 import { IPC_CHANNELS } from '../shared/gitlantern-api'
 import { isOpenableFile } from '../shared/openable-files'
 import { APP_WIDE_NOTIFICATION_SOURCES } from '../shared/notifications'
@@ -213,6 +214,11 @@ export function registerIpcHandlers(
     handle(IPC_CHANNELS.showFileInFolder, ({ session }, path) => {
         const checkedPath = requireNonEmptyString(path)
         shell.showItemInFolder(requireExistingFile(session.fullPathOf(checkedPath), checkedPath))
+    })
+    handle(IPC_CHANNELS.addToGitignore, ({ session }, line) => {
+        if (typeof line !== 'string' || !isIgnoreLine(line))
+            throw new TypeError('Expected one line for .gitignore')
+        return session.addToGitignore(line)
     })
     handle(IPC_CHANNELS.readExistingPaths, ({ session }, paths) =>
         session.existingPaths(requireStrings(paths))

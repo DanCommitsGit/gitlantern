@@ -61,7 +61,7 @@ import { overwrittenPaths } from './git/overwritten-paths'
 import { findRepositoryPrograms, type RepositoryProgram } from './git/repository-trust'
 import { readRepositoryStatus } from './git/repository-status'
 import { restoreFiles, type MoveToTrash } from './git/restore-files'
-import { existingPaths, resolveInsideFolder } from './repository-files'
+import { appendToGitignore, existingPaths, resolveInsideFolder } from './repository-files'
 import { runAction } from './git/run-action'
 import { includedGit } from './git/included-git'
 import { runGit, type Git, type GitRepository } from './git/run-git'
@@ -517,6 +517,11 @@ export class RepositorySession {
     /** The paths in `paths` that are in the working tree now. */
     existingPaths(paths: string[]): string[] {
         return existingPaths(this.requireRepository().repositoryPath, paths)
+    }
+
+    /** Adds a line to the .gitignore in the repository's top folder. */
+    async addToGitignore(line: string): Promise<void> {
+        await appendToGitignore(this.requireRepository().repositoryPath, line)
     }
 
     async commit(request: CommitRequest): Promise<CommandRecord> {

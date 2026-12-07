@@ -145,6 +145,8 @@ export interface GitlanternApi {
     showFileInFolder(path: string): Promise<void>
     /** The paths in `paths` that are in the working tree now. */
     readExistingPaths(paths: string[]): Promise<string[]>
+    /** Adds one line to the .gitignore in the repository's top folder, creating the file if needed. */
+    addToGitignore(line: string): Promise<void>
     /** Tints the window controls like the dialog scrim when `open` is true, and restores them when false. */
     setDialogOpen(open: boolean): Promise<void>
     /** The software that ships inside GitLantern, with each license. */
@@ -225,6 +227,7 @@ export const IPC_CHANNELS = {
     openFile: 'repository:open-file',
     showFileInFolder: 'repository:show-file-in-folder',
     readExistingPaths: 'repository:existing-paths',
+    addToGitignore: 'repository:add-to-gitignore',
     setDialogOpen: 'window:set-dialog-open',
     readOpenSourceNotices: 'app:open-source-notices',
     readSettings: 'settings:read',
