@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { logError } from './log'
 import { createRepairedStore } from './repaired-store'
 import type { AppData, AppDataStore } from './repository-session'
-import { isPlainObject, type StoredDataRepairs } from './stored-data'
+import { isPlainObject, type StoredDataChange, type StoredDataRepairs } from './stored-data'
 
 const APP_DATA_REPAIRS: StoredDataRepairs<AppData> = {
     recentRepositories: (value) =>
@@ -16,7 +16,8 @@ const APP_DATA_REPAIRS: StoredDataRepairs<AppData> = {
               ) as Record<string, string>)
             : undefined,
     gitLocation: (value) => (typeof value === 'string' || value === null ? value : undefined),
-    lastOpenRepository: (value) => (typeof value === 'string' || value === null ? value : undefined),
+    openRepositories: (value) =>
+        Array.isArray(value) ? value.filter((path) => typeof path === 'string') : undefined,
     collapsedBranchGroups: (value) =>
         isPlainObject(value)
             ? (Object.fromEntries(
@@ -32,13 +33,25 @@ const APP_DATA_REPAIRS: StoredDataRepairs<AppData> = {
         Array.isArray(value) ? value.filter((path) => typeof path === 'string') : undefined
 }
 
+const APP_DATA_FORMAT_CHANGES: StoredDataChange[] = [
+    // One window's lastOpenRepository became a list with a repository for each window.
+    (stored) => {
+        if (!Object.hasOwn(stored, 'lastOpenRepository')) return
+        const lastOpenRepository = stored['lastOpenRepository']
+        if (!Object.hasOwn(stored, 'openRepositories')) {
+            stored['openRepositories'] = typeof lastOpenRepository === 'string' ? [lastOpenRepository] : []
+        }
+        delete stored['lastOpenRepository']
+    }
+]
+
 // A mapped type, unlike the AppData interface, fits electron-store's type for defaults.
 function createAppDataDefaults(): { [Key in keyof AppData]: AppData[Key] } {
     return {
         recentRepositories: [],
         trustedPrograms: {},
         gitLocation: null,
-        lastOpenRepository: null,
+        openRepositories: [],
         collapsedBranchGroups: {},
         collapsedTagLists: []
     }
@@ -58,7 +71,7 @@ function moveToMemoryWhenFileFails(fileStore: AppDataStore, onNotSaved: () => vo
         recentRepositories: fileStore.get('recentRepositories'),
         trustedPrograms: fileStore.get('trustedPrograms'),
         gitLocation: fileStore.get('gitLocation'),
-        lastOpenRepository: fileStore.get('lastOpenRepository'),
+        openRepositories: fileStore.get('openRepositories'),
         collapsedBranchGroups: fileStore.get('collapsedBranchGroups'),
         collapsedTagLists: fileStore.get('collapsedTagLists')
     }
@@ -113,6 +126,7 @@ export function createAppDataStore(
                 name: 'state',
                 cwd: folder,
                 defaults: createAppDataDefaults(),
+                formatChanges: APP_DATA_FORMAT_CHANGES,
                 // Repository paths contain dots.
                 accessPropertiesByDotNotation: false
             },

@@ -10,13 +10,13 @@ const THEME_COLORS = {
     dark: { background: '#141412', symbol: '#EDEDE8', scrim: { color: '#000000', opacity: 0.5 } }
 }
 
-let isDialogOpen = false
+const windowsWithDialogOpen = new WeakSet<BrowserWindow>()
 
-function currentThemeColors(): { background: string; symbol: string } {
+function currentThemeColors(window: BrowserWindow | null): { background: string; symbol: string } {
     const { background, symbol, scrim } = nativeTheme.shouldUseDarkColors
         ? THEME_COLORS.dark
         : THEME_COLORS.light
-    if (!isDialogOpen) return { background, symbol }
+    if (window === null || !windowsWithDialogOpen.has(window)) return { background, symbol }
     return {
         background: blendHex(background, scrim.color, scrim.opacity),
         symbol: blendHex(symbol, scrim.color, scrim.opacity)
@@ -34,17 +34,22 @@ function blendHex(base: string, overlay: string, opacity: number): string {
     return `#${channels.join('')}`
 }
 
-function titleBarOverlay(): { color: string; symbolColor: string; height: number } {
-    const { background, symbol } = currentThemeColors()
+function titleBarOverlay(window: BrowserWindow | null): {
+    color: string
+    symbolColor: string
+    height: number
+} {
+    const { background, symbol } = currentThemeColors(window)
     // One pixel short so the title bar's bottom border stays visible under the buttons.
     return { color: background, symbolColor: symbol, height: TITLE_BAR_HEIGHT - 1 }
 }
 
 /** Tints the window controls like the dialog scrim, because the page's scrim can't cover them. No-op on macOS. */
-export function setDialogOpen(open: boolean): void {
-    isDialogOpen = open
+export function setDialogOpen(window: BrowserWindow, open: boolean): void {
+    if (open) windowsWithDialogOpen.add(window)
+    else windowsWithDialogOpen.delete(window)
     if (process.platform === 'darwin') return
-    for (const window of BrowserWindow.getAllWindows()) window.setTitleBarOverlay(titleBarOverlay())
+    window.setTitleBarOverlay(titleBarOverlay(window))
 }
 
 export function createMainWindow(rendererUrl: string): BrowserWindow {
@@ -58,8 +63,8 @@ export function createMainWindow(rendererUrl: string): BrowserWindow {
         show: false,
         autoHideMenuBar: true,
         titleBarStyle: 'hidden',
-        ...(usesOverlay ? { titleBarOverlay: titleBarOverlay() } : {}),
-        backgroundColor: currentThemeColors().background,
+        ...(usesOverlay ? { titleBarOverlay: titleBarOverlay(null) } : {}),
+        backgroundColor: currentThemeColors(null).background,
         ...(process.platform === 'linux' ? { icon } : {}),
         webPreferences: {
             preload: join(__dirname, '../preload/index.js'),
@@ -68,8 +73,8 @@ export function createMainWindow(rendererUrl: string): BrowserWindow {
     })
 
     const applyTheme = (): void => {
-        window.setBackgroundColor(currentThemeColors().background)
-        if (usesOverlay) window.setTitleBarOverlay(titleBarOverlay())
+        window.setBackgroundColor(currentThemeColors(window).background)
+        if (usesOverlay) window.setTitleBarOverlay(titleBarOverlay(window))
     }
     nativeTheme.on('updated', applyTheme)
     window.on('closed', () => nativeTheme.off('updated', applyTheme))

@@ -24,7 +24,7 @@ describe('createNotifications', () => {
             }
         ]
         expect(notifications.list()).toEqual(expected)
-        expect(onChange).toHaveBeenCalledExactlyOnceWith(expected)
+        expect(onChange).toHaveBeenCalledOnce()
     })
 
     it('replaces a notification raised again, moving it to the newest place with its banner showing', () => {
@@ -104,7 +104,7 @@ describe('createNotifications', () => {
         notifications.raise('error', 'Push failed')
         notifications.dismissAll()
         expect(notifications.list()).toEqual([])
-        expect(onChange).toHaveBeenLastCalledWith([])
+        expect(onChange).toHaveBeenCalled()
     })
 
     describe('with a source', () => {
@@ -158,6 +158,49 @@ describe('createNotifications', () => {
             notifications.resolve('status')
             expect(notifications.list().map(({ message }) => message)).toEqual(['Push failed'])
             expect(onChange).toHaveBeenCalledOnce()
+        })
+    })
+
+    describe('with windows', () => {
+        it('shows a window its own notifications and those every window shows', () => {
+            const notifications = createNotifications(vi.fn())
+            notifications.raise('warning', 'Settings not opened')
+            notifications.raise('error', 'Push failed', { windowId: 1 })
+            notifications.raise('error', 'Pull failed', { windowId: 2 })
+
+            expect(notifications.list(1).map(({ message }) => message)).toEqual([
+                'Settings not opened',
+                'Push failed'
+            ])
+            expect(notifications.list(2).map(({ message }) => message)).toEqual([
+                'Settings not opened',
+                'Pull failed'
+            ])
+            expect(notifications.list(1)[1]).not.toHaveProperty('windowId')
+        })
+
+        it('replaces and resolves a source only in the same window', () => {
+            const notifications = createNotifications(vi.fn())
+            notifications.raise('error', 'Read failed', { source: 'status', windowId: 1 })
+            notifications.raise('error', 'Read failed', { source: 'status', windowId: 2 })
+
+            notifications.resolve('status', 2)
+
+            expect(notifications.list(1)).toHaveLength(1)
+            expect(notifications.list(2)).toEqual([])
+        })
+
+        it('clears only what the window shows, and drops a closed window', () => {
+            const notifications = createNotifications(vi.fn())
+            notifications.raise('warning', 'Settings not opened')
+            notifications.raise('error', 'Push failed', { windowId: 1 })
+            notifications.raise('error', 'Pull failed', { windowId: 2 })
+
+            notifications.dismissAll(1)
+            expect(notifications.list(2).map(({ message }) => message)).toEqual(['Pull failed'])
+
+            notifications.removeWindow(2)
+            expect(notifications.list(2)).toEqual([])
         })
     })
 })

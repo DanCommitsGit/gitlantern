@@ -1,22 +1,20 @@
-import { app, BrowserWindow, nativeTheme, shell } from 'electron'
+import { app, BrowserWindow, nativeTheme } from 'electron'
 import serve from 'electron-serve'
 import { APP_ID } from './app-id'
 import { keepDataFolderName } from './data-folder'
 import { setApplicationMenu } from './app-menu'
 import { createAppUpdater } from './app-updater'
 import { createAppDataStore } from './app-data-store'
-import { sendToAllWindows } from './broadcast'
 import { logCrashes } from './crash-logging'
 import { recoverFromCrashes } from './crash-recovery'
 import { IPC_CHANNELS } from '../shared/gitlantern-api'
 import { registerIpcHandlers } from './ipc-handlers'
+import { createAppWindows } from './app-windows'
 import { setGitReporter } from './git/git-reports'
-import { logError, logInfo, logWarning } from './log'
-import { createMainWindow } from './main-window'
+import { logInfo, logWarning } from './log'
 import { NOTIFICATION_SOURCES } from '../shared/notifications'
 import { createNotifications } from './notifications'
 import { APP_DATA_NOT_SAVED, SETTINGS_NOT_OPENED } from './notification-messages'
-import { RepositorySession } from './repository-session'
 import { createSettingsStore } from './settings-store'
 import { logStart } from './start-log'
 import { denyAllPermissions, restrictWebContents } from './window-security'
@@ -30,20 +28,42 @@ const rendererUrl =
         : SERVED_RENDERER_URL
 
 keepDataFolderName()
-logCrashes()
-setGitReporter({ info: logInfo, warning: logWarning })
-serve({ directory: 'out/renderer' })
-restrictWebContents(rendererUrl)
+// The lock is held in the data folder, so it must be taken after the folder is chosen. Launching the app again
+// while it runs opens a new window in the running app.
+if (!app.requestSingleInstanceLock()) {
+    app.quit()
+} else {
+    start()
+}
 
-app.whenReady().then(() => {
+function start(): void {
+    logCrashes()
+    setGitReporter({ info: logInfo, warning: logWarning })
+    serve({ directory: 'out/renderer' })
+    restrictWebContents(rendererUrl)
+
+    app.whenReady().then(whenReady)
+
+    app.on('window-all-closed', () => {
+        if (process.platform !== 'darwin') {
+            app.quit()
+        }
+    })
+}
+
+function whenReady(): void {
     app.setAppUserModelId(APP_ID)
     void logStart()
 
     denyAllPermissions()
-    setApplicationMenu()
-    const notifications = createNotifications((raised) =>
-        sendToAllWindows(IPC_CHANNELS.notificationsChanged, raised)
-    )
+    const notifications = createNotifications(() => {
+        for (const window of BrowserWindow.getAllWindows()) {
+            window.webContents.send(
+                IPC_CHANNELS.notificationsChanged,
+                notifications.list(window.webContents.id)
+            )
+        }
+    })
     recoverFromCrashes(notifications)
     const settingsStore = createSettingsStore(undefined, () =>
         notifications.raise('warning', SETTINGS_NOT_OPENED, {
@@ -53,40 +73,21 @@ app.whenReady().then(() => {
     )
     nativeTheme.themeSource = settingsStore.get('theme')
     const updater = createAppUpdater(settingsStore)
-    const session = new RepositorySession(
-        createAppDataStore(undefined, () =>
-            notifications.raise('warning', APP_DATA_NOT_SAVED, {
-                action: 'open-logs',
-                source: NOTIFICATION_SOURCES.appData
-            })
-        ),
-        settingsStore,
-        {
-            onChange: () => sendToAllWindows(IPC_CHANNELS.repositoryChanged, null),
-            onError: (error) => logError('Watching the repository failed', error)
-        },
-        (path) => shell.trashItem(path)
+    const appData = createAppDataStore(undefined, () =>
+        notifications.raise('warning', APP_DATA_NOT_SAVED, {
+            action: 'open-logs',
+            source: NOTIFICATION_SOURCES.appData
+        })
     )
-    registerIpcHandlers(session, settingsStore, updater, notifications, rendererUrl)
-    // A clone that is still running when the app quits is cancelled first, so its folder is removed.
-    app.on('will-quit', (event) => {
-        const stopping = session.stopClone()
-        if (stopping === null) return
+    const windows = createAppWindows(appData, settingsStore, notifications, rendererUrl)
+    setApplicationMenu(() => windows.open())
+    registerIpcHandlers(windows, settingsStore, updater, notifications, rendererUrl)
 
-        event.preventDefault()
-        void stopping.then(() => app.quit())
-    })
-
-    createMainWindow(rendererUrl)
+    windows.openStartupWindows()
     void updater.check()
 
+    app.on('second-instance', () => windows.open())
     app.on('activate', function () {
-        if (BrowserWindow.getAllWindows().length === 0) createMainWindow(rendererUrl)
+        if (BrowserWindow.getAllWindows().length === 0) windows.open()
     })
-})
-
-app.on('window-all-closed', () => {
-    if (process.platform !== 'darwin') {
-        app.quit()
-    }
-})
+}

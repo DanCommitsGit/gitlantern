@@ -32,6 +32,13 @@ export const NOTIFICATION_SOURCES = {
     windowCrash: 'window-crash'
 } as const
 
+/** The sources every window shows, because settings, app data and git are shared. Other notifications stay in their window. */
+export const APP_WIDE_NOTIFICATION_SOURCES: readonly string[] = [
+    NOTIFICATION_SOURCES.appData,
+    NOTIFICATION_SOURCES.settings,
+    NOTIFICATION_SOURCES.gitCheck
+]
+
 /** The most serious severity in the list, or null when it is empty. */
 export function worstSeverity(notifications: readonly Notification[]): Severity | null {
     if (notifications.length === 0) return null

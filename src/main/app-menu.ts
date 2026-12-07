@@ -1,10 +1,17 @@
 import { app, Menu, type MenuItemConstructorOptions } from 'electron'
 
 // Replaces Electron's default menu, whose reload and DevTools keys shouldn't reach a packaged app.
-export function setApplicationMenu(): void {
+export function setApplicationMenu(openNewWindow: () => void): void {
     const template: MenuItemConstructorOptions[] = [
         ...(process.platform === 'darwin' ? [{ role: 'appMenu' as const }] : []),
-        { role: 'fileMenu' },
+        {
+            label: 'File',
+            submenu: [
+                { label: 'New window', accelerator: 'CommandOrControl+Shift+N', click: openNewWindow },
+                { type: 'separator' },
+                process.platform === 'darwin' ? { role: 'close' } : { role: 'quit' }
+            ]
+        },
         { role: 'editMenu' },
         {
             label: 'View',

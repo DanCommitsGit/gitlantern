@@ -42,6 +42,8 @@ export type OpenResult =
     | { kind: 'not-a-repository'; folder: string; message: string }
     | { kind: 'needs-trust'; path: string; programs: RepositoryProgramSummary[] }
     | { kind: 'failed'; message: string }
+    // Another window already shows the repository, so that window was brought forward instead.
+    | { kind: 'shown-in-other-window' }
 
 export interface SwitchResult {
     record: CommandRecord

@@ -61,6 +61,11 @@ function App(): React.JSX.Element {
 
     useEffect(() => window.api.onGitCheck(setGitCheck), [])
 
+    // The taskbar and window switcher show this title, which tells windows apart.
+    useEffect(() => {
+        document.title = repository === null ? 'GitLantern' : `${repository.name} – GitLantern`
+    }, [repository])
+
     useEffect(() => {
         if (hasStarted) return
         hasStarted = true

@@ -74,8 +74,8 @@ export interface AppData {
     // Repository path to a fingerprint of the programs the user trusted.
     trustedPrograms: Record<string, string>
     gitLocation: string | null
-    // The repository that was open when the app last quit, or null when none was.
-    lastOpenRepository: string | null
+    // The repositories open in a window when the app last quit, one per window.
+    openRepositories: string[]
     // Repository path to the branch groups collapsed in the repository sidebar.
     collapsedBranchGroups: Record<string, string[]>
     // The repositories whose Tags section is collapsed in the repository sidebar.
@@ -90,6 +90,19 @@ export interface AppDataStore {
 export interface RepositoryChangeListener {
     onChange(): void
     onError(error: unknown): void
+}
+
+/** The git in use, shared by every session so a check or a new git location applies to every window. */
+export interface GitInUse {
+    git: Git | null
+}
+
+/** How a session reaches the other windows. */
+export interface WindowLink {
+    /** Brings forward another window that shows `repositoryPath` and returns true, or returns false when none does. */
+    showInOtherWindow(repositoryPath: string): boolean
+    /** Runs after this session opens or closes a repository. */
+    onRepositoryChanged(): void
 }
 
 function fingerprint(programs: RepositoryProgram[]): string {
@@ -127,7 +140,6 @@ async function refuseToTrash(): Promise<void> {
 }
 
 export class RepositorySession {
-    private git: Git | null = null
     private repositoryPath: string | null = null
     private pendingTrust: { path: string; programs: RepositoryProgram[] } | null = null
     // finished resolves after git stops and any removal of the clone's folder has been tried.
@@ -144,12 +156,21 @@ export class RepositorySession {
         private readonly store: AppDataStore,
         private readonly settings: Pick<SettingsStore, 'get'>,
         private readonly changeListener?: RepositoryChangeListener,
-        private readonly moveToTrash: MoveToTrash = refuseToTrash
+        private readonly moveToTrash: MoveToTrash = refuseToTrash,
+        private readonly gitInUse: GitInUse = { git: null },
+        private readonly windowLink?: WindowLink
     ) {}
+
+    openRepositoryPath(): string | null {
+        return this.repositoryPath
+    }
+
+    isCloning(): boolean {
+        return this.runningClone !== null
+    }
 
     /** Uses the git that the gitSource setting picks. If that git is missing or too old, no git is in use. */
     async checkGit(): Promise<GitCheck> {
-        this.git = null
         const installedGitPath = this.installedGitPath()
         const git =
             this.settings.get('gitSource') === 'included'
@@ -159,11 +180,12 @@ export class RepositorySession {
                   : { gitPath: installedGitPath }
         if (git === null) {
             reportGitInfo('No git was found')
+            this.gitInUse.git = null
             return { state: 'missing' }
         }
 
         const check = await checkGitAt(git)
-        if (check.state === 'ok') this.git = git
+        this.gitInUse.git = check.state === 'ok' ? git : null
         return check
     }
 
@@ -178,7 +200,7 @@ export class RepositorySession {
         const check = await checkGitAt({ gitPath })
         if (check.state === 'ok') {
             this.store.set('gitLocation', gitPath)
-            if (this.settings.get('gitSource') === 'installed') this.git = { gitPath }
+            if (this.settings.get('gitSource') === 'installed') this.gitInUse.git = { gitPath }
         }
         return check
     }
@@ -210,6 +232,7 @@ export class RepositorySession {
         }
 
         const repositoryPath = normalize(topLevelResult.stdout.toString().trim())
+        if (this.windowLink?.showInOtherWindow(repositoryPath)) return { kind: 'shown-in-other-window' }
         const programs = await findRepositoryPrograms({ ...git, repositoryPath })
         const isTrusted =
             programs.length === 0 ||
@@ -222,17 +245,13 @@ export class RepositorySession {
         return this.finishOpening(repositoryPath)
     }
 
-    /** Opens the repository that was open when the app last quit, or returns null when none was. */
-    async openLastRepository(): Promise<OpenResult | null> {
-        const lastOpenRepository = this.store.get('lastOpenRepository')
-        return lastOpenRepository === null ? null : this.open(lastOpenRepository)
-    }
-
     async trustPending(): Promise<OpenResult> {
         if (this.pendingTrust === null) throw new Error('No repository is waiting to be trusted')
 
         const { path, programs } = this.pendingTrust
         this.pendingTrust = null
+        // Another window may have opened the repository while this one waited for the answer.
+        if (this.windowLink?.showInOtherWindow(path)) return { kind: 'shown-in-other-window' }
         this.store.set('trustedPrograms', {
             ...this.store.get('trustedPrograms'),
             [path]: fingerprint(programs)
@@ -317,10 +336,23 @@ export class RepositorySession {
     }
 
     close(): void {
+        this.forgetRepository()
+        this.windowLink?.onRepositoryChanged()
+    }
+
+    /**
+     * Stops watching and cancels any clone, for a window that is closing. Unlike close, it leaves the saved list of
+     * open repositories alone. Resolves once the clone's cleanup is over.
+     */
+    dispose(): Promise<void> {
+        this.forgetRepository()
+        return this.stopClone() ?? Promise.resolve()
+    }
+
+    private forgetRepository(): void {
         this.repositoryPath = null
         this.pendingTrust = null
         this.remoteTags = null
-        this.store.set('lastOpenRepository', null)
         void this.updateWatcher()
     }
 
@@ -568,7 +600,7 @@ export class RepositorySession {
 
     private async finishOpening(repositoryPath: string): Promise<OpenResult> {
         this.repositoryPath = repositoryPath
-        this.store.set('lastOpenRepository', repositoryPath)
+        this.windowLink?.onRepositoryChanged()
         await this.updateWatcher()
         const recentPaths = this.store.get('recentRepositories').filter((path) => path !== repositoryPath)
         this.store.set(
@@ -597,8 +629,8 @@ export class RepositorySession {
     }
 
     private requireGit(): Git {
-        if (this.git === null) throw new Error('Git has not been found')
-        return this.git
+        if (this.gitInUse.git === null) throw new Error('Git has not been found')
+        return this.gitInUse.git
     }
 
     private requireRepository(): GitRepository {

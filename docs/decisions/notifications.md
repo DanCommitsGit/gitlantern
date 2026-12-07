@@ -1,6 +1,6 @@
 # Notifications for window-wide errors and warnings
 
-Status: Accepted
+Status: Superseded by [notifications-per-window.md](notifications-per-window.md)
 
 ## Context
 
