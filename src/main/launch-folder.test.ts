@@ -2,7 +2,23 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, parse } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
-import { folderOfLaunchData, launchFolderOf } from './launch-folder'
+import { folderOfLaunchData, launchFolderOf, programArgumentsOf } from './launch-folder'
+
+describe('programArgumentsOf', () => {
+    it('drops the program in a packaged build', () => {
+        expect(programArgumentsOf(['GitLantern.exe', 'C:\\repo'], false)).toEqual(['C:\\repo'])
+    })
+
+    it('drops the program and the script in dev, even after Electron flags', () => {
+        expect(programArgumentsOf(['electron.exe', '.', 'C:\\repo'], true)).toEqual(['C:\\repo'])
+        expect(
+            programArgumentsOf(
+                ['electron.exe', '--inspect=0', 'C:\\app', '--user-data-dir=C:\\profile'],
+                true
+            )
+        ).toEqual(['--user-data-dir=C:\\profile'])
+    })
+})
 
 describe('launchFolderOf', () => {
     const folder = mkdtempSync(join(tmpdir(), 'gitlantern-launch-'))
