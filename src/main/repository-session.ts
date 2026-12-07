@@ -41,9 +41,11 @@ import type {
     RemoteBranch,
     RemoteOnlyCommits,
     RepositoryStatus,
+    Stash,
     Tag
 } from '../shared/repository-types'
 import { readBranches, readRemoteBranches } from './git/branches'
+import { readStashes } from './git/stashes'
 import { isValidTagName, readRemoteTagNames, readTags } from './git/tags'
 import { readCommitFiles } from './git/commit-files'
 import { readCommitLog } from './git/commit-log'
@@ -80,6 +82,8 @@ export interface AppData {
     collapsedBranchGroups: Record<string, string[]>
     // The repositories whose Tags section is collapsed in the repository sidebar.
     collapsedTagLists: string[]
+    // The repositories whose Stashes section is collapsed in the repository sidebar.
+    collapsedStashLists: string[]
 }
 
 export interface AppDataStore {
@@ -415,6 +419,17 @@ export class RepositorySession {
         this.store.set('collapsedTagLists', isCollapsed ? [...otherPaths, repositoryPath] : otherPaths)
     }
 
+    saveStashListCollapsed(isCollapsed: boolean): void {
+        const { repositoryPath } = this.requireRepository()
+        const otherPaths = this.store.get('collapsedStashLists').filter((path) => path !== repositoryPath)
+        this.store.set('collapsedStashLists', isCollapsed ? [...otherPaths, repositoryPath] : otherPaths)
+    }
+
+    /** Newest first. */
+    async readStashes(): Promise<Stash[]> {
+        return readStashes(this.requireRepository())
+    }
+
     /** Newest first. */
     async readTags(): Promise<Tag[]> {
         const [tags, status] = await Promise.all([readTags(this.requireRepository()), this.readStatus()])
@@ -627,7 +642,8 @@ export class RepositorySession {
                 name: basename(repositoryPath),
                 identity: await this.readIdentity(this.requireRepository()),
                 collapsedBranchGroups: this.store.get('collapsedBranchGroups')[repositoryPath] ?? [],
-                isTagListCollapsed: this.store.get('collapsedTagLists').includes(repositoryPath)
+                isTagListCollapsed: this.store.get('collapsedTagLists').includes(repositoryPath),
+                isStashListCollapsed: this.store.get('collapsedStashLists').includes(repositoryPath)
             }
         }
     }

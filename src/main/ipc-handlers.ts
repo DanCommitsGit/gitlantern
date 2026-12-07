@@ -123,6 +123,10 @@ export function registerIpcHandlers(
     handle(IPC_CHANNELS.saveTagListCollapsed, ({ session }, isCollapsed) =>
         session.saveTagListCollapsed(requireBoolean(isCollapsed))
     )
+    handle(IPC_CHANNELS.saveStashListCollapsed, ({ session }, isCollapsed) =>
+        session.saveStashListCollapsed(requireBoolean(isCollapsed))
+    )
+    handle(IPC_CHANNELS.readStashes, ({ session }) => session.readStashes())
     handle(IPC_CHANNELS.readTags, ({ session }) => session.readTags())
     handle(IPC_CHANNELS.isValidTagName, ({ session }, tagName) =>
         session.isValidTagName(requireString(tagName))

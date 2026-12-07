@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { CommandRecord } from '../../../shared/command-record'
+import type { Commit } from '../../../shared/history-types'
+import type { Stash } from '../../../shared/repository-types'
 import { useSettings } from '../settings/settings-context'
 import { useCommitLog } from '../use-commit-log'
 import { CommitDetail } from './CommitDetail'
@@ -11,12 +13,34 @@ export interface CommitToShow {
     hash: string
 }
 
+// A stash to show in the commit detail. Each click makes a new object, so clicking the same stash again shows it again.
+export interface StashToShow {
+    stash: Stash
+}
+
+// The stash as the commit git made for it, which CommitDetail shows like any other.
+function commitOfStash(stash: Stash): Commit {
+    return {
+        hash: stash.hash,
+        parentHashes: [],
+        refs: [],
+        subject: stash.message,
+        body: '',
+        authorName: stash.authorName,
+        authorEmail: stash.authorEmail,
+        authorDate: stash.authorDate
+    }
+}
+
 interface HistoryViewProps {
     isShown: boolean
     hasCommits: boolean
     /** History reads the log again each time this changes. */
     refreshCount: number
     commitToShow: CommitToShow | null
+    stashToShow: StashToShow | null
+    // The repository's current stashes. A shown stash missing from this list stops being shown.
+    stashes: Stash[]
     onRecord(record: CommandRecord): void
     onCreateTag(commitHash: string): void
 }
@@ -25,6 +49,8 @@ function CommitHistory({
     isShown,
     refreshCount,
     commitToShow,
+    stashToShow,
+    stashes,
     onRecord,
     onCreateTag
 }: Omit<HistoryViewProps, 'hasCommits'>): React.JSX.Element {
@@ -32,6 +58,10 @@ function CommitHistory({
     const [selectedHash, setSelectedHash] = useState<string | null>(null)
     // The last commitToShow acted on.
     const [shownRequest, setShownRequest] = useState<CommitToShow | null>(null)
+    // The last stashToShow acted on.
+    const [shownStashRequest, setShownStashRequest] = useState<StashToShow | null>(null)
+    // Whether the detail shows the stash in shownStashRequest instead of the selected commit.
+    const [isStashShown, setIsStashShown] = useState(false)
     const { logStyle, commitDetailPlace } = useSettings().settings
     // Falls back to the newest commit, so there is always one to show.
     const selectedCommit =
@@ -45,8 +75,17 @@ function CommitHistory({
             log.setScope('all-branches')
             log.setSearch('')
             setSelectedHash(commitToShow.hash)
+            setIsStashShown(false)
         }
     }
+    if (stashToShow !== shownStashRequest) {
+        setShownStashRequest(stashToShow)
+        if (stashToShow !== null) setIsStashShown(true)
+    }
+    const shownStash =
+        isStashShown && shownStashRequest !== null
+            ? stashes.find((stash) => stash.hash === shownStashRequest.stash.hash)
+            : undefined
     // More pages load until the asked-for commit is listed, while it is still the one selected.
     const isLoadingShownCommit =
         shownRequest !== null &&
@@ -64,14 +103,18 @@ function CommitHistory({
     const commitLog = (
         <CommitLog
             log={log}
-            selectedHash={selectedCommit?.hash ?? null}
+            selectedHash={shownStash === undefined ? (selectedCommit?.hash ?? null) : null}
             showGraph={logStyle === 'graph'}
             isCompact={commitDetailPlace === 'right'}
-            onSelect={setSelectedHash}
+            onSelect={(hash) => {
+                setSelectedHash(hash)
+                setIsStashShown(false)
+            }}
             onCreateTag={onCreateTag}
         />
     )
-    const commitDetail = selectedCommit && <CommitDetail commit={selectedCommit} place={commitDetailPlace} />
+    const detailCommit = shownStash === undefined ? selectedCommit : commitOfStash(shownStash)
+    const commitDetail = detailCommit && <CommitDetail commit={detailCommit} place={commitDetailPlace} />
 
     return commitDetailPlace === 'under' ? (
         <section className="pane flex-1">

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { CommandRecord } from '../../../shared/command-record'
 import type { Identity, OpenedRepository } from '../../../shared/gitlantern-api'
 import { tagRemoteOf } from '../../../shared/remote-choice'
+import type { Stash } from '../../../shared/repository-types'
 import { SetCommandPreviewContext, type CommandPreview } from '../command-preview'
 import { useSettings } from '../settings/settings-context'
 import { useBranchSwitching } from '../use-branch-switching'
@@ -13,10 +14,11 @@ import { ChangesView } from './ChangesView'
 import { CreateTagDialog } from './CreateTagDialog'
 import { DeleteTagDialog } from './DeleteTagDialog'
 import { CommandStrip } from './CommandStrip'
-import { HistoryView, type CommitToShow } from './HistoryView'
+import { HistoryView, type CommitToShow, type StashToShow } from './HistoryView'
 import { NotificationBanner } from './NotificationBanner'
 import { OverwrittenChangesDialog } from './OverwrittenChangesDialog'
 import { RepositorySidebar } from './RepositorySidebar'
+import { StashList } from './StashList'
 import { SyncButtons } from './SyncButtons'
 import { TagList } from './TagList'
 import { TitleBar } from './TitleBar'
@@ -55,6 +57,7 @@ export function RepositoryWindow({
     const branchSwitching = useBranchSwitching(state.runCommand, onRecord)
     const tagActions = useTagActions(state.runCommand, onRecord)
     const [commitToShow, setCommitToShow] = useState<CommitToShow | null>(null)
+    const [stashToShow, setStashToShow] = useState<StashToShow | null>(null)
     const tagRemote = status && tagRemoteOf(status)
     const [switcherPlacement, setSwitcherPlacement] = useState<SwitcherPlacement | null>(null)
     const titleBarRef = useRef<HTMLElement>(null)
@@ -82,6 +85,11 @@ export function RepositoryWindow({
     function showCommit(commitHash: string): void {
         showView('history')
         setCommitToShow({ hash: commitHash })
+    }
+
+    function showStash(stash: Stash): void {
+        showView('history')
+        setStashToShow({ stash })
     }
 
     async function saveIdentity(name: string, email: string): Promise<void> {
@@ -152,6 +160,13 @@ export function RepositoryWindow({
                                     onDelete={tagActions.openDeleteTag}
                                 />
                             }
+                            stashList={
+                                <StashList
+                                    stashes={state.stashes}
+                                    initialIsCollapsed={repository.isStashListCollapsed}
+                                    onShow={showStash}
+                                />
+                            }
                         />
                         {/* Both views stay mounted, so a half-written commit message survives a look at History. */}
                         <div className={viewClassName(view === 'changes')}>
@@ -169,6 +184,8 @@ export function RepositoryWindow({
                                     hasCommits={status.hasCommits}
                                     refreshCount={state.refreshCount}
                                     commitToShow={commitToShow}
+                                    stashToShow={stashToShow}
+                                    stashes={state.stashes}
                                     onRecord={onRecord}
                                     onCreateTag={tagActions.openCreateTag}
                                 />

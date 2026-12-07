@@ -112,6 +112,22 @@ describe('RepositorySession', () => {
         expect(store.get('collapsedTagLists')).toEqual([])
     })
 
+    it('remembers a collapsed Stashes section for each repository', async () => {
+        await session.checkGit()
+        await session.open(repository.path)
+
+        session.saveStashListCollapsed(true)
+        session.close()
+
+        expect(await session.open(repository.path)).toMatchObject({
+            repository: { isStashListCollapsed: true }
+        })
+
+        session.saveStashListCollapsed(false)
+
+        expect(store.get('collapsedStashLists')).toEqual([])
+    })
+
     it('opens the top of a repository from one of its folders', async () => {
         repository.writeFile('folder/a.txt', 'a\n')
         await session.checkGit()

@@ -78,7 +78,8 @@ describe('createAppDataStore', () => {
                 gitLocation: 7,
                 openRepositories: ['C:\\work\\site', 7],
                 collapsedBranchGroups: { 'C:\\work\\site': ['feature', 3], 'C:\\work\\other': 'fix' },
-                collapsedTagLists: ['C:\\work\\site', null]
+                collapsedTagLists: ['C:\\work\\site', null],
+                collapsedStashLists: ['C:\\work\\site', 5]
             })
         )
 
@@ -90,6 +91,7 @@ describe('createAppDataStore', () => {
         expect(store.get('openRepositories')).toEqual(['C:\\work\\site'])
         expect(store.get('collapsedBranchGroups')).toEqual({ 'C:\\work\\site': ['feature'] })
         expect(store.get('collapsedTagLists')).toEqual(['C:\\work\\site'])
+        expect(store.get('collapsedStashLists')).toEqual(['C:\\work\\site'])
     })
 
     it.each([

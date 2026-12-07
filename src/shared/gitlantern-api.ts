@@ -11,6 +11,7 @@ import type {
     RemoteBranch,
     RemoteOnlyCommits,
     RepositoryStatus,
+    Stash,
     Tag
 } from './repository-types'
 import type { SettingKey, Settings } from './settings'
@@ -32,6 +33,7 @@ export interface OpenedRepository {
     identity: Identity
     collapsedBranchGroups: string[]
     isTagListCollapsed: boolean
+    isStashListCollapsed: boolean
 }
 
 export type RepositoryProgramSummary =
@@ -95,6 +97,9 @@ export interface GitlanternApi {
     readStatus(): Promise<RepositoryStatus>
     readBranches(): Promise<Branch[]>
     readRemoteBranches(): Promise<RemoteBranch[]>
+    /** Newest first. */
+    readStashes(): Promise<Stash[]>
+    saveStashListCollapsed(isCollapsed: boolean): Promise<void>
     /** Newest first. */
     readTags(): Promise<Tag[]>
     /** Whether git accepts `tagName` as the name of a tag; doesn't check whether the name is taken. */
@@ -184,6 +189,8 @@ export const IPC_CHANNELS = {
     readStatus: 'repository:status',
     readBranches: 'repository:branches',
     readRemoteBranches: 'repository:remote-branches',
+    readStashes: 'repository:stashes',
+    saveStashListCollapsed: 'repository:save-stash-list-collapsed',
     readTags: 'repository:tags',
     isValidTagName: 'repository:is-valid-tag-name',
     createTag: 'repository:create-tag',

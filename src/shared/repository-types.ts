@@ -66,6 +66,21 @@ export interface Tag {
     isOnRemote: boolean | null
 }
 
+export interface Stash {
+    // The stash's commit.
+    hash: string
+    // Position in `git stash list`; 0 is the newest stash.
+    index: number
+    // The message git saved, without its "On <branch>:" prefix. A stash made without a message reads "WIP <short hash> <subject>".
+    message: string
+    // The branch the stash was made on; null when git didn't record one or HEAD was detached.
+    branchName: string | null
+    authorName: string
+    authorEmail: string
+    // ISO 8601.
+    authorDate: string
+}
+
 export interface DiffLine {
     kind: 'context' | 'added' | 'removed' | 'no-newline'
     oldLineNumber: number | null
