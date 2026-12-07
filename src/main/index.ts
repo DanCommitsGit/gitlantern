@@ -8,16 +8,17 @@ import { createAppDataStore } from './app-data-store'
 import { logCrashes } from './crash-logging'
 import { recoverFromCrashes } from './crash-recovery'
 import { IPC_CHANNELS } from '../shared/gitlantern-api'
-import { registerIpcHandlers } from './ipc-handlers'
+import { registerIpcHandlers, versionCopiesFolder } from './ipc-handlers'
 import { folderOfLaunchData, launchFolderOf } from './launch-folder'
 import { createAppWindows } from './app-windows'
 import { setGitReporter } from './git/git-reports'
-import { logInfo, logWarning } from './log'
+import { logError, logInfo, logWarning } from './log'
 import { NOTIFICATION_SOURCES } from '../shared/notifications'
 import { createNotifications } from './notifications'
 import { APP_DATA_NOT_SAVED, SETTINGS_NOT_OPENED } from './notification-messages'
 import { createSettingsStore } from './settings-store'
 import { logStart } from './start-log'
+import { removeOldVersionCopies } from './version-copies'
 import { denyAllPermissions, restrictWebContents } from './window-security'
 
 // electron-serve's default scheme and hostname.
@@ -57,6 +58,9 @@ function start(): void {
 function whenReady(): void {
     app.setAppUserModelId(APP_ID)
     void logStart()
+    removeOldVersionCopies(versionCopiesFolder(), Date.now()).catch((error: unknown) =>
+        logError('Could not delete old copies from Open this version', error)
+    )
 
     denyAllPermissions()
     const notifications = createNotifications(() => {

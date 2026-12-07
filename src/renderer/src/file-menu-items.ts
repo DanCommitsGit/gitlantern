@@ -3,8 +3,11 @@ import { isOpenableFile } from '../../shared/openable-files'
 import type { FileChange } from '../../shared/repository-types'
 import type { RowMenuItem } from './components/RowMenu'
 import { errorMessage } from './error-message'
+import { openFileVersionPreview } from './file-action-previews'
 import { raiseNotification } from './notifications/raise-notification'
 import { showToast } from './toast'
+
+const RUN_RISK_NOTE = 'Shows this file in its folder, because opening it could run it.'
 
 function reportFailure(action: Promise<unknown>): void {
     action.catch((error: unknown) => raiseNotification('error', errorMessage(error)))
@@ -18,11 +21,7 @@ function workingTreeItems(path: string, isInWorkingTree: boolean): RowMenuItem[]
             preview: null,
             disabled: !isInWorkingTree,
             startsGroup: true,
-            ...(isOpenableFile(path)
-                ? {}
-                : {
-                      tooltip: 'Shows this file in its folder, because opening it could run it.'
-                  }),
+            ...(isOpenableFile(path) ? {} : { tooltip: RUN_RISK_NOTE }),
             onSelect: () => reportFailure(window.api.openFile(path))
         },
         {
@@ -69,6 +68,22 @@ export function changesFileMenuItems(change: FileChange, onRestore: (() => void)
 }
 
 /** The right-click menu of a file in a commit in History. */
-export function historyFileMenuItems(change: FileChange, isInWorkingTree: boolean): RowMenuItem[] {
-    return workingTreeItems(change.path, isInWorkingTree)
+export function historyFileMenuItems(
+    commitHash: string,
+    change: FileChange,
+    isInWorkingTree: boolean
+): RowMenuItem[] {
+    // A commit that deletes the file no longer has it, so its parent's version opens.
+    const fromParent = change.status === 'D'
+    return [
+        {
+            label: 'Open this version',
+            preview: openFileVersionPreview(commitHash, change.path, fromParent),
+            ...(isOpenableFile(change.path)
+                ? {}
+                : { tooltip: 'Shows the copy in its folder, because opening it could run it.' }),
+            onSelect: () => reportFailure(window.api.openFileVersion(commitHash, change.path, fromParent))
+        },
+        ...workingTreeItems(change.path, isInWorkingTree)
+    ]
 }

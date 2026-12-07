@@ -51,6 +51,11 @@ interface SendingWindow {
     session: RepositorySession
 }
 
+/** The folder Open this version writes its copies to. */
+export function versionCopiesFolder(): string {
+    return join(app.getPath('temp'), 'GitLantern', 'versions')
+}
+
 function requireExistingFile(fullPath: string, path: string): string {
     if (!existsSync(fullPath)) throw new Error(`${path} isn't in the working tree`)
     return fullPath
@@ -219,6 +224,16 @@ export function registerIpcHandlers(
         if (typeof line !== 'string' || !isIgnoreLine(line))
             throw new TypeError('Expected one line for .gitignore')
         return session.addToGitignore(line)
+    })
+    handle(IPC_CHANNELS.openFileVersion, async ({ session }, commitHash, path, fromParent) => {
+        const checkedPath = requireNonEmptyString(path)
+        const copyPath = await session.writeFileVersion(
+            requireCommitHash(commitHash),
+            checkedPath,
+            requireBoolean(fromParent),
+            versionCopiesFolder()
+        )
+        await openPath(copyPath, checkedPath)
     })
     handle(IPC_CHANNELS.readExistingPaths, ({ session }, paths) =>
         session.existingPaths(requireStrings(paths))

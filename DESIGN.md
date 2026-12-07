@@ -38,10 +38,11 @@
 
 ## Files
 
-- Right-clicking a file in Changes (either layout) or in a commit in History, or the file name above a diff, opens the same menu for that file. On a file's unstaged changes, unless they are a conflict, it starts with Restore…, and an untracked file also has Add to .gitignore. Then come Open and Show in folder, and then Copy relative path and Copy full path, with a line between the groups. Hover text in this menu shows to the right of the item.
+- Right-clicking a file in Changes (either layout) or in a commit in History, or the file name above a diff, opens the same menu for that file. On a file's unstaged changes, unless they are a conflict, it starts with Restore…, and an untracked file also has Add to .gitignore. In History it starts with Open this version. Then come Open and Show in folder, and then Copy relative path and Copy full path, with a line between the groups. Hover text in this menu shows to the right of the item.
 - Open and Show in folder act on the working-tree file, and are greyed out when the file isn't there.
 - Open uses the system's app for the file's type. Only files of known document, media, data and source types are opened. Any other file, including one with no extension, is shown in its folder instead, since its app could run it. Hovering Open says why.
 - Copy relative path copies the path from the repository's top folder, with forward slashes. After a copy, a small popup at the bottom center shows what was copied and goes away after 4 seconds. It isn't kept with the notifications.
+- Open this version writes a read-only copy of the file as it was in that commit, or just before it for a commit that deletes the file, and opens the copy the way Open opens a file. The copy's name has the source commit's short hash before the extension, such as `app.a1b2c3d.ts`, and it goes in a GitLantern folder in the system's temporary folder. Copies older than 7 days are deleted when GitLantern starts and each time it makes a copy.
 - Add to .gitignore opens a submenu of lines in the code font, such as `/src/debug.log` for the file, `*.log` for its extension and `/src/` for its folder. The extension line is left out for a file without one, and the folder line for a file in the top folder. Hovering a line says what it ignores. The line goes at the end of the .gitignore in the repository's top folder, and that file is created if needed. The change shows in Changes like any other edit.
 
 ## Branches

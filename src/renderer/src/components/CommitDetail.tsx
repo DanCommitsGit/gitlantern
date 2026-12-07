@@ -23,7 +23,7 @@ export function CommitDetail({ commit, place }: CommitDetailProps): React.JSX.El
     const filePaths = useMemo(() => files?.map((file) => file.path) ?? null, [files])
     const existingPaths = useExistingPaths(filePaths)
     const menuItemsOf = (file: FileChange): RowMenuItem[] =>
-        historyFileMenuItems(file, existingPaths?.has(file.path) ?? false)
+        historyFileMenuItems(commit.hash, file, existingPaths?.has(file.path) ?? false)
 
     const summaryAndFiles = (
         <>

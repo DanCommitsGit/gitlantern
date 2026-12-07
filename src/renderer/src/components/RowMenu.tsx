@@ -12,7 +12,7 @@ export interface RowMenuItem {
     disabled?: boolean
     // Draws a line above the item, unless it is the first.
     startsGroup?: boolean
-    // Shown on hover or highlight when preview is null.
+    // Shown to the right of the item on hover or highlight, inside its command card when that setting is on.
     tooltip?: string
     // Shows the label in the code font, for literal text such as a path.
     isCode?: boolean
@@ -58,7 +58,7 @@ function MenuItems({ items }: { items: RowMenuItem[] }): React.JSX.Element {
                     </ContextMenu.Item>
                 )
                 if (item.preview !== null) {
-                    menuItem = <CommandControl preview={item.preview} render={menuItem} />
+                    menuItem = <CommandControl preview={item.preview} render={menuItem} note={item.tooltip} />
                 } else if (item.tooltip !== undefined) {
                     // Beside the item, so the text doesn't cover the item above.
                     menuItem = (

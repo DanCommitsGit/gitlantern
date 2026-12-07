@@ -62,6 +62,8 @@ import { findRepositoryPrograms, type RepositoryProgram } from './git/repository
 import { readRepositoryStatus } from './git/repository-status'
 import { restoreFiles, type MoveToTrash } from './git/restore-files'
 import { appendToGitignore, existingPaths, resolveInsideFolder } from './repository-files'
+import { readFileVersion } from './git/file-version'
+import { removeOldVersionCopies, writeVersionCopy } from './version-copies'
 import { runAction } from './git/run-action'
 import { includedGit } from './git/included-git'
 import { runGit, type Git, type GitRepository } from './git/run-git'
@@ -517,6 +519,23 @@ export class RepositorySession {
     /** The paths in `paths` that are in the working tree now. */
     existingPaths(paths: string[]): string[] {
         return existingPaths(this.requireRepository().repositoryPath, paths)
+    }
+
+    /**
+     * Writes a read-only copy of a file as it was in a commit, or with `fromParent` just before it, under
+     * `copiesFolder`, and returns the copy's full path. Old copies there are deleted first.
+     */
+    async writeFileVersion(
+        commitHash: string,
+        path: string,
+        fromParent: boolean,
+        copiesFolder: string
+    ): Promise<string> {
+        const repository = this.requireRepository()
+        resolveInsideFolder(repository.repositoryPath, path)
+        const version = await readFileVersion(repository, commitHash, path, fromParent)
+        await removeOldVersionCopies(copiesFolder, Date.now())
+        return writeVersionCopy(copiesFolder, path, version.shortHash, version.contents)
     }
 
     /** Adds a line to the .gitignore in the repository's top folder. */
