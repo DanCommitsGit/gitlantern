@@ -1,8 +1,9 @@
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import type { Operation } from '../../shared/repository-types'
+import type { Operation, OperationKind, ShortCommit } from '../../shared/repository-types'
 import { shortHashOf } from '../../shared/short-hash'
 import { readGitFolders } from './git-folders'
+import { splitCommitMessage } from './last-commit'
 import { readGitOutput, type GitRepository } from './run-git'
 
 async function readGitFile(gitFolder: string, name: string): Promise<string | null> {
@@ -25,6 +26,54 @@ async function nameOfCommit(repository: GitRepository, commitHash: string): Prom
     return output.split('\n').find((name) => name !== '') ?? shortHashOf(commitHash)
 }
 
+async function readShortCommit(repository: GitRepository, commitHash: string): Promise<ShortCommit> {
+    const [shortHash, summary] = (
+        await readGitOutput(repository, [
+            '--no-optional-locks',
+            'show',
+            '-s',
+            '--format=%h%x00%s',
+            commitHash
+        ])
+    )
+        .trim()
+        .split('\0')
+    return { shortHash, summary }
+}
+
+/** The file in the git folder holding the message `--continue` commits with. */
+export function messageFileOf(kind: OperationKind): string {
+    return kind === 'rebase' ? join('rebase-merge', 'message') : 'MERGE_MSG'
+}
+
+// shortcut: assumes core.commentChar is "#", read it with `git config core.commentChar` if someone changes it.
+async function readMessage(gitFolder: string, kind: OperationKind): Promise<Operation['message']> {
+    const message = (await readGitFile(gitFolder, messageFileOf(kind))) ?? ''
+    return splitCommitMessage(
+        message
+            .split('\n')
+            .filter((line) => !line.startsWith('#'))
+            .join('\n')
+    )
+}
+
+// AUTO_MERGE is the tree git wrote when it stopped, conflict markers included.
+async function readChangedSinceStopCount(
+    repository: GitRepository,
+    gitFolder: string
+): Promise<number | null> {
+    if ((await readGitFile(gitFolder, 'AUTO_MERGE')) === null) return null
+    const output = await readGitOutput(repository, [
+        '--no-optional-locks',
+        'diff',
+        '--name-only',
+        '-z',
+        'AUTO_MERGE',
+        '--'
+    ])
+    return output.split('\0').filter((path) => path !== '').length
+}
+
 /**
  * The operation git stopped in the middle of, read from the files git keeps in the git folder while it waits.
  * Conflicts left by `git stash pop`, `git am` or a rebase with the apply backend have none.
@@ -36,25 +85,39 @@ export async function readOperation(
     const [gitFolder] = await readGitFolders(repository)
     const currentName = async (): Promise<string> =>
         branchName ?? shortHashOf(await readGitOutput(repository, ['rev-parse', 'HEAD']))
+    const operationOf = async (
+        kind: OperationKind,
+        sides: { oursName: string; theirsName: string },
+        stoppedHash: string | null
+    ): Promise<Operation> => ({
+        kind,
+        ...sides,
+        stoppedAt: stoppedHash === null ? null : await readShortCommit(repository, stoppedHash),
+        message: await readMessage(gitFolder, kind),
+        changedSinceStopCount: await readChangedSinceStopCount(repository, gitFolder)
+    })
 
     const rebasedBranch = await readGitFile(gitFolder, join('rebase-merge', 'head-name'))
     if (rebasedBranch !== null) {
         const onto = await readGitFile(gitFolder, join('rebase-merge', 'onto'))
         const origHead = await readGitFile(gitFolder, join('rebase-merge', 'orig-head'))
-        return {
-            kind: 'rebase',
-            oursName: onto === null ? 'HEAD' : await nameOfCommit(repository, onto),
-            theirsName: rebasedBranch.startsWith('refs/heads/')
-                ? rebasedBranch.slice('refs/heads/'.length)
-                : shortHashOf(origHead ?? '')
-        }
+        return operationOf(
+            'rebase',
+            {
+                oursName: onto === null ? 'HEAD' : await nameOfCommit(repository, onto),
+                theirsName: rebasedBranch.startsWith('refs/heads/')
+                    ? rebasedBranch.slice('refs/heads/'.length)
+                    : shortHashOf(origHead ?? '')
+            },
+            await readGitFile(gitFolder, join('rebase-merge', 'stopped-sha'))
+        )
     }
 
     const mergeHead = await readGitFile(gitFolder, 'MERGE_HEAD')
     if (mergeHead !== null) {
         // MERGE_HEAD lists one commit per line, several for an octopus merge.
         const theirsName = await nameOfCommit(repository, mergeHead.split('\n')[0])
-        return { kind: 'merge', oursName: await currentName(), theirsName }
+        return operationOf('merge', { oursName: await currentName(), theirsName }, null)
     }
 
     for (const [kind, file] of [
@@ -63,7 +126,11 @@ export async function readOperation(
     ] as const) {
         const commitHash = await readGitFile(gitFolder, file)
         if (commitHash !== null)
-            return { kind, oursName: await currentName(), theirsName: shortHashOf(commitHash) }
+            return operationOf(
+                kind,
+                { oursName: await currentName(), theirsName: shortHashOf(commitHash) },
+                commitHash
+            )
     }
     return null
 }

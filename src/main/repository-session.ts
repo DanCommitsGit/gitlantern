@@ -1,11 +1,14 @@
 import { createHash } from 'node:crypto'
 import { existsSync } from 'node:fs'
-import { rm } from 'node:fs/promises'
-import { basename, isAbsolute, normalize, sep } from 'node:path'
+import { rm, writeFile } from 'node:fs/promises'
+import { basename, isAbsolute, join, normalize, sep } from 'node:path'
 import { cloneDestination } from '../shared/clone-destination'
 import {
+    abortOperationAction,
     cloneAction,
     commitAction,
+    commitMessageText,
+    continueOperationAction,
     createBranchAction,
     createTagAction,
     deleteRemoteTagAction,
@@ -37,6 +40,7 @@ import { stashBeforeSwitchAction } from '../shared/stash-before-switch'
 import type { CommandRecord } from '../shared/command-record'
 import type {
     CloneResult,
+    ContinueResult,
     GitCheck,
     Identity,
     OpenResult,
@@ -48,6 +52,7 @@ import type {
     Branch,
     FileChange,
     FileDiff,
+    Operation,
     RemoteBranch,
     RemoteOnlyCommits,
     RepositoryStatus,
@@ -61,6 +66,7 @@ import { workingFilePath } from './git/file-contents'
 import { findPathsWithConflictMarkers } from './git/conflict-markers'
 import { readCommitLog } from './git/commit-log'
 import { readGitFolders } from './git/git-folders'
+import { messageFileOf } from './git/operation'
 import { readCommitFileDiff, readFileDiff } from './git/file-diff'
 import { readAuthors } from './git/authors'
 import { readLastCommit } from './git/last-commit'
@@ -529,6 +535,29 @@ export class RepositorySession {
 
     async removeFiles(paths: string[]): Promise<CommandRecord> {
         return runAction(this.requireRepository(), removeFilesAction(paths))
+    }
+
+    private async requireOperation(): Promise<Operation> {
+        const { operation } = await this.readStatus()
+        if (operation === null) throw new Error('No merge, rebase, cherry-pick or revert is stopped')
+        return operation
+    }
+
+    async continueOperation(summary: string, description: string): Promise<ContinueResult> {
+        const repository = this.requireRepository()
+        const { kind } = await this.requireOperation()
+        const [gitFolder] = await readGitFolders(repository)
+        await writeFile(join(gitFolder, messageFileOf(kind)), commitMessageText(summary, description))
+        const record = await runAction(repository, continueOperationAction(kind))
+        const hasNewConflicts =
+            record.exitCode !== 0 &&
+            (await this.readStatus()).unstaged.some((change) => change.status === 'U')
+        return { record, hasNewConflicts }
+    }
+
+    async abortOperation(): Promise<CommandRecord> {
+        const { kind } = await this.requireOperation()
+        return runAction(this.requireRepository(), abortOperationAction(kind))
     }
 
     async conflictFilePath(path: string): Promise<string> {

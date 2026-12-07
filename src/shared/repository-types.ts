@@ -33,6 +33,12 @@ export interface Operation {
     oursName: string
     // What git calls theirs: the branch being merged or rebased, or the commit being picked or reverted.
     theirsName: string
+    // The commit git stopped at, or null, as for a merge.
+    stoppedAt: ShortCommit | null
+    // The message git prepared for the commit `--continue` makes.
+    message: { summary: string; description: string }
+    // How many files differ from what git left when it stopped; null if unknown.
+    changedSinceStopCount: number | null
 }
 
 export interface ShortCommit {

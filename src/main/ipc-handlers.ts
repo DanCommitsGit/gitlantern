@@ -176,6 +176,10 @@ export function registerIpcHandlers(
         const failure = await shell.openPath(fullPath)
         return failure === '' ? null : failure
     })
+    handle(IPC_CHANNELS.continueOperation, ({ session }, summary, description) =>
+        session.continueOperation(requireString(summary), requireString(description))
+    )
+    handle(IPC_CHANNELS.abortOperation, ({ session }) => session.abortOperation())
     handle(IPC_CHANNELS.unstageFiles, ({ session }, paths) =>
         session.unstageFiles(requireNonEmptyStrings(paths))
     )

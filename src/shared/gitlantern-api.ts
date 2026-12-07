@@ -56,6 +56,12 @@ export type CloneResult =
     | { kind: 'failed'; message: string }
     | { kind: 'cancelled' }
 
+// Continuing can stop again at new conflicts, which git reports as a failure.
+export interface ContinueResult {
+    record: CommandRecord
+    hasNewConflicts: boolean
+}
+
 export type StageResult =
     | { kind: 'staged'; record: CommandRecord }
     // Nothing was staged, because these files still have conflict markers.
@@ -130,6 +136,9 @@ export interface GitlanternApi {
      * with null, or with why the file didn't open. Rejects for a file without a conflict.
      */
     openConflictFile(path: string): Promise<string | null>
+    /** Commits the resolved files with this message and continues the operation git stopped in. */
+    continueOperation(summary: string, description: string): Promise<ContinueResult>
+    abortOperation(): Promise<CommandRecord>
     unstageFiles(paths: string[]): Promise<CommandRecord>
     unstageAll(): Promise<CommandRecord>
     /** Throws away the unstaged changes to `paths`; new files go to the trash. Null when git didn't run. */
@@ -219,6 +228,8 @@ export const IPC_CHANNELS = {
     checkoutConflictSide: 'repository:checkout-conflict-side',
     removeFiles: 'repository:remove-files',
     openConflictFile: 'repository:open-conflict-file',
+    continueOperation: 'repository:continue-operation',
+    abortOperation: 'repository:abort-operation',
     unstageFiles: 'repository:unstage-files',
     unstageAll: 'repository:unstage-all',
     restoreFiles: 'repository:restore-files',

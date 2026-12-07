@@ -121,7 +121,7 @@ describe('conflicts in a repository session', () => {
 
     it('names the sides of each operation', async () => {
         makeConflict('merge')
-        expect((await session.readStatus()).operation).toEqual({
+        expect((await session.readStatus()).operation).toMatchObject({
             kind: 'merge',
             oursName: 'main',
             theirsName: 'feature'
@@ -130,7 +130,7 @@ describe('conflicts in a repository session', () => {
 
         repository.git('switch', '-q', 'feature')
         expect(() => repository.git('rebase', 'main')).toThrow()
-        expect((await session.readStatus()).operation).toEqual({
+        expect((await session.readStatus()).operation).toMatchObject({
             kind: 'rebase',
             oursName: 'main',
             theirsName: 'feature'
@@ -141,5 +141,59 @@ describe('conflicts in a repository session', () => {
         makeConflict(command)
 
         expect((await session.readStatus()).operation).toMatchObject({ kind: command, oursName: 'main' })
+    })
+
+    it('reads where a rebase stopped, its message and the files changed since', async () => {
+        makeConflict('merge')
+        repository.git('merge', '--abort')
+        repository.git('switch', '-q', 'feature')
+        expect(() => repository.git('rebase', 'main')).toThrow()
+
+        expect((await session.readStatus()).operation).toMatchObject({
+            stoppedAt: { summary: 'Change on feature' },
+            message: { summary: 'Change on feature', description: '' },
+            changedSinceStopCount: 0
+        })
+        repository.writeFile('f.txt', 'a\nboth\nc\n')
+        expect((await session.readStatus()).operation).toMatchObject({ changedSinceStopCount: 1 })
+    })
+
+    it('continues a merge with the message given', async () => {
+        makeConflict('merge')
+        await session.writeConflictFile('f.txt', 'a\nboth\nc\n')
+        await session.stageFiles(['f.txt'], false)
+
+        const result = await session.continueOperation('Merge feature', 'Kept both lines.')
+
+        expect(result).toMatchObject({ record: { exitCode: 0 }, hasNewConflicts: false })
+        expect((await session.readStatus()).operation).toBeNull()
+        expect(repository.git('log', '-1', '--format=%B')).toBe('Merge feature\n\nKept both lines.\n\n')
+    })
+
+    it('tells new conflicts apart from a failure when a rebase stops again', async () => {
+        makeConflict('merge')
+        repository.git('merge', '--abort')
+        repository.git('switch', '-q', 'feature')
+        repository.writeFile('f.txt', 'a\nfeature again\nc\n')
+        repository.git('commit', '-q', '-am', 'Change feature again')
+        expect(() => repository.git('rebase', 'main')).toThrow()
+        await session.writeConflictFile('f.txt', 'a\nboth\nc\n')
+        await session.stageFiles(['f.txt'], false)
+
+        const result = await session.continueOperation('Change on feature', '')
+
+        expect(result.hasNewConflicts).toBe(true)
+        expect((await session.readStatus()).operation).toMatchObject({
+            kind: 'rebase',
+            stoppedAt: { summary: 'Change feature again' }
+        })
+    })
+
+    it('aborts the operation', async () => {
+        makeConflict('cherry-pick')
+
+        await expect(session.abortOperation()).resolves.toMatchObject({ exitCode: 0 })
+        expect((await session.readStatus()).operation).toBeNull()
+        await expect(session.abortOperation()).rejects.toThrow('No merge')
     })
 })

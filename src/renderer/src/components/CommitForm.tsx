@@ -2,14 +2,16 @@ import { TriangleAlert } from 'lucide-react'
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import type { CommandRecord } from '../../../shared/command-record'
 import { hasCommitOption, isDryRun, type CommitRequest } from '../../../shared/commit-options'
-import { commitAction } from '../../../shared/git-actions'
+import { commitAction, continueOperationAction } from '../../../shared/git-actions'
 import type { Identity } from '../../../shared/gitlantern-api'
+import type { Operation } from '../../../shared/repository-types'
 import { previewAction } from '../command-preview'
 import { errorMessage } from '../error-message'
 import { useSettings } from '../settings/settings-context'
 import { GLOSSARY } from '../glossary'
 import { splitPerson } from '../../../shared/person'
-import { useAmend } from '../use-amend'
+import { continueOperation } from '../operation-actions'
+import { useAmend, type CommitMessage } from '../use-amend'
 import { useCommitOptions } from '../use-commit-options'
 import { CommandButton } from './CommandButton'
 import { CommitOptionList } from './CommitOptionList'
@@ -33,6 +35,11 @@ interface CommitFormProps {
     stagedCount: number
     hasCommits: boolean
     identity: Identity
+    message: CommitMessage
+    onMessageChange(message: CommitMessage): void
+    // While git is stopped in an operation, the button continues it instead of committing.
+    operation: Operation | null
+    conflictCount: number
     runCommand(command: () => Promise<CommandRecord>): Promise<CommandRecord | null>
 }
 
@@ -41,9 +48,12 @@ export function CommitForm({
     stagedCount,
     hasCommits,
     identity,
+    message,
+    onMessageChange: setMessage,
+    operation,
+    conflictCount,
     runCommand
 }: CommitFormProps): React.JSX.Element {
-    const [message, setMessage] = useState({ summary: '', description: '' })
     const [failureMessage, setFailureMessage] = useState<string | null>(null)
     const { fileListStyle } = useSettings().settings
     const amendState = useAmend(message, setMessage)
@@ -64,10 +74,15 @@ export function CommitForm({
         (trimmedSummary !== '' || hasCommitOption(request.options, '--allow-empty-message')) &&
         (!amend || lastCommit !== null) &&
         optionsState.complete
+    const canContinue = conflictCount === 0 && trimmedSummary !== ''
     const authorOption = optionsState.added.find((option) => option.definition.name === '--author')
     const shortcutLabel = window.api.platform === 'darwin' ? 'Cmd+Enter' : 'Ctrl+Enter'
 
     async function commit(): Promise<void> {
+        if (operation !== null) {
+            if (canContinue) await continueOperation(runCommand, message)
+            return
+        }
         if (!canCommit) return
 
         const record = await runCommand(() => window.api.commit(request))
@@ -139,7 +154,7 @@ export function CommitForm({
                     <input
                         type="checkbox"
                         checked={amend}
-                        disabled={!hasCommits}
+                        disabled={!hasCommits || operation !== null}
                         onChange={(event) => setAmend(event.target.checked)}
                     />
                     Amend last commit
@@ -157,33 +172,49 @@ export function CommitForm({
                 </div>
             )}
             {failureMessage !== null && <div className="banner banner-danger">{failureMessage}</div>}
-            {branchName === null && (
+            {branchName === null && operation === null && (
                 <p className="text-small text-attn">
                     You&apos;re not on a branch. New commits here won&apos;t belong to any branch.
                 </p>
             )}
-            <CommandButton
-                className="button button-primary min-h-8.5 px-3.5"
-                disabled={!canCommit}
-                preview={previewAction(
-                    commitAction(request),
-                    amend
-                        ? 'Replaces the last commit with one that has this message and the staged changes'
-                        : 'Saves the staged changes as a new point in history'
-                )}
-                onClick={() => void commit()}
-            >
-                {amend && lastCommit !== null
-                    ? `Amend ${lastCommit.shortHash}`
-                    : commitButtonLabel(branchName, fileListStyle === 'checkboxes' ? stagedCount : 0)}
-            </CommandButton>
+            {operation === null ? (
+                <CommandButton
+                    className="button button-primary min-h-8.5 px-3.5"
+                    disabled={!canCommit}
+                    preview={previewAction(
+                        commitAction(request),
+                        amend
+                            ? 'Replaces the last commit with one that has this message and the staged changes'
+                            : 'Saves the staged changes as a new point in history'
+                    )}
+                    onClick={() => void commit()}
+                >
+                    {amend && lastCommit !== null
+                        ? `Amend ${lastCommit.shortHash}`
+                        : commitButtonLabel(branchName, fileListStyle === 'checkboxes' ? stagedCount : 0)}
+                </CommandButton>
+            ) : (
+                <CommandButton
+                    className="button button-primary min-h-8.5 px-3.5"
+                    disabled={!canContinue}
+                    preview={previewAction(
+                        continueOperationAction(operation.kind),
+                        `Commits with this message and continues the ${operation.kind}`
+                    )}
+                    onClick={() => void commit()}
+                >
+                    Continue {operation.kind}
+                </CommandButton>
+            )}
             <div className="flex items-center justify-between gap-2">
                 <span className="min-w-0 truncate text-small text-ink-3">
-                    {!hasSomethingToCommit
-                        ? 'Stage a file to commit it.'
-                        : authorOption !== undefined && authorOption.value.trim() !== ''
-                          ? `As ${authorName(authorOption.value)}`
-                          : `As ${identity.name}, ${identity.email}`}
+                    {operation !== null && conflictCount > 0
+                        ? 'Resolve every conflict to continue.'
+                        : operation === null && !hasSomethingToCommit
+                          ? 'Stage a file to commit it.'
+                          : authorOption !== undefined && authorOption.value.trim() !== ''
+                            ? `As ${authorName(authorOption.value)}`
+                            : `As ${identity.name}, ${identity.email}`}
                 </span>
                 <span className="flex-none text-small text-ink-3">{shortcutLabel}</span>
             </div>

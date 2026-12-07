@@ -4,6 +4,7 @@ import type { FileChange, RepositoryStatus } from '../../../shared/repository-ty
 import { pathLabelOf } from '../changed-files'
 import { conflictSidesOf } from '../conflict-sides'
 import { useSettings } from '../settings/settings-context'
+import type { CommitMessage } from '../use-amend'
 import type { RepositoryState } from '../use-repository-state'
 import { StagingContext, useStagingState } from '../use-staging'
 import { CommitForm } from './CommitForm'
@@ -22,13 +23,17 @@ interface ChangesViewProps {
     state: RepositoryState
     identity: Identity
     onSaveIdentity(name: string, email: string): void
+    commitMessage: CommitMessage
+    onCommitMessageChange(message: CommitMessage): void
 }
 
 export function ChangesView({
     status,
     state,
     identity,
-    onSaveIdentity
+    onSaveIdentity,
+    commitMessage,
+    onCommitMessageChange
 }: ChangesViewProps): React.JSX.Element {
     const FileList = useSettings().settings.fileListStyle === 'checkboxes' ? FileChecklist : FileLists
     const { selected } = state
@@ -77,6 +82,10 @@ export function ChangesView({
                         stagedCount={status.staged.length}
                         hasCommits={status.hasCommits}
                         identity={identity}
+                        message={commitMessage}
+                        onMessageChange={onCommitMessageChange}
+                        operation={status.operation}
+                        conflictCount={conflicts.length}
                         runCommand={state.runCommand}
                     />
                 )}

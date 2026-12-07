@@ -6,6 +6,7 @@ import { tagRemoteOf } from '../../../shared/remote-choice'
 import { SetCommandPreviewContext, type CommandPreview } from '../command-preview'
 import { useSettings } from '../settings/settings-context'
 import { useBranchSwitching } from '../use-branch-switching'
+import { useCommitMessage } from '../use-commit-message'
 import { useRepositoryState } from '../use-repository-state'
 import { useTagActions } from '../use-tag-actions'
 import { BranchSwitcher, type SwitcherPlacement } from './BranchSwitcher'
@@ -15,6 +16,7 @@ import { DeleteTagDialog } from './DeleteTagDialog'
 import { CommandStrip } from './CommandStrip'
 import { HistoryView, type CommitToShow } from './HistoryView'
 import { NotificationBanner } from './NotificationBanner'
+import { OperationBanner } from './OperationBanner'
 import { OverwrittenChangesDialog } from './OverwrittenChangesDialog'
 import { RepositorySidebar } from './RepositorySidebar'
 import { SyncButtons } from './SyncButtons'
@@ -59,6 +61,8 @@ export function RepositoryWindow({
     const [switcherPlacement, setSwitcherPlacement] = useState<SwitcherPlacement | null>(null)
     const titleBarRef = useRef<HTMLElement>(null)
     const { commandBar } = useSettings().settings
+    // The commit form and the banner's Continue both use this message.
+    const [commitMessage, setCommitMessage] = useCommitMessage(status?.operation ?? null)
 
     useEffect(() => {
         const usesCommandKey = window.api.platform === 'darwin'
@@ -127,6 +131,9 @@ export function RepositoryWindow({
                         ))}
                     </nav>
                 </TitleBar>
+                {status && (
+                    <OperationBanner status={status} message={commitMessage} runCommand={state.runCommand} />
+                )}
                 <NotificationBanner />
                 {status && (
                     <div className="flex min-h-0 flex-1">
@@ -160,6 +167,8 @@ export function RepositoryWindow({
                                 state={state}
                                 identity={identity}
                                 onSaveIdentity={(name, email) => void saveIdentity(name, email)}
+                                commitMessage={commitMessage}
+                                onCommitMessageChange={setCommitMessage}
                             />
                         </div>
                         {hasOpenedHistory && (
