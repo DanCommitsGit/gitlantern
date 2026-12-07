@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { Commit } from '../../shared/history-types'
+import type { RowMenuItem } from './components/RowMenu'
 import { commitMenuItems, type CommitMenuActions } from './commit-menu-items'
 
 const commit: Commit = {
@@ -18,6 +19,7 @@ function actionsWith(overrides: Partial<CommitMenuActions> = {}): CommitMenuActi
         headHash: commit.hash,
         switchTo: vi.fn(),
         createBranch: vi.fn(),
+        reset: vi.fn(),
         replay: vi.fn(),
         createTag: vi.fn(),
         copyText: vi.fn(),
@@ -39,6 +41,7 @@ describe('commitMenuItems', () => {
             'Create tag…',
             'Cherry-pick',
             'Revert',
+            'Reset branch to here…',
             'Copy hash',
             'Copy message'
         ])
@@ -48,6 +51,7 @@ describe('commitMenuItems', () => {
             false,
             true,
             false,
+            true,
             true,
             false
         ])
@@ -63,6 +67,22 @@ describe('commitMenuItems', () => {
         expect(disabledOf(commit, commit.hash)).toEqual([true, false])
         expect(disabledOf(commit, 'd'.repeat(40))).toEqual([false, false])
         expect(disabledOf(merge, 'd'.repeat(40))).toEqual([true, true])
+    })
+
+    it('greys out Reset branch to here… on the commit HEAD points to', () => {
+        const resetItem = (headHash: string): RowMenuItem =>
+            commitMenuItems(commit, actionsWith({ headHash }))[5]
+
+        expect(resetItem(commit.hash).disabled).toBe(true)
+        expect(resetItem('d'.repeat(40)).disabled).toBe(false)
+    })
+
+    it('opens the reset dialog for the commit', () => {
+        const actions = actionsWith({ headHash: 'd'.repeat(40) })
+
+        commitMenuItems(commit, actions)[5].onSelect()
+
+        expect(actions.reset).toHaveBeenCalledWith(commit.hash)
     })
 
     it('replays the commit', () => {
@@ -94,7 +114,7 @@ describe('commitMenuItems', () => {
 
     it('copies the full hash and the whole message', () => {
         const actions = actionsWith()
-        const [, , , , , copyHash, copyMessage] = commitMenuItems(commit, actions)
+        const [, , , , , , copyHash, copyMessage] = commitMenuItems(commit, actions)
 
         copyHash.onSelect()
         copyMessage.onSelect()
@@ -106,7 +126,7 @@ describe('commitMenuItems', () => {
     it('copies only the subject of a commit with no body', () => {
         const actions = actionsWith()
 
-        commitMenuItems({ ...commit, body: '' }, actions)[6].onSelect()
+        commitMenuItems({ ...commit, body: '' }, actions)[7].onSelect()
 
         expect(actions.copyText).toHaveBeenCalledWith('Fix login')
     })

@@ -3,6 +3,7 @@ import {
     requireBoolean,
     requireBranchAtRequest,
     requireCommitReplay,
+    requireResetRequest,
     requireCommitHash,
     requireCount,
     requireFileChange,
@@ -69,6 +70,14 @@ describe('IPC validation', () => {
         })
     })
 
+    it('accepts a reset request', () => {
+        const commitHash = 'a'.repeat(40)
+        expect(requireResetRequest({ mode: 'hard', commitHash, extra: 1 })).toEqual({
+            mode: 'hard',
+            commitHash
+        })
+    })
+
     it('drops properties a file change does not have', () => {
         expect(requireFileChange({ path: 'a', status: 'M', extra: 'x' })).toEqual({
             path: 'a',
@@ -85,6 +94,8 @@ describe('IPC validation', () => {
         ['a fraction as a count', () => requireCount(1.5)],
         ['a short hash', () => requireCommitHash('034eac8')],
         ['an option as a hash', () => requireCommitHash('--output=x')],
+        ['an unknown reset mode', () => requireResetRequest({ mode: 'keep', commitHash: 'a'.repeat(40) })],
+        ['a reset to a short hash', () => requireResetRequest({ mode: 'soft', commitHash: 'abc1234' })],
         ['an unknown commit replay', () => requireCommitReplay('rebase')],
         ['an unknown log scope', () => requireLogScope('everything')],
         ['an unknown severity', () => requireSeverity('info')],

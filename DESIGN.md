@@ -15,7 +15,7 @@
 - A setting adds a card at the button with the command and what it does.
 - When what you'd type differs from what ran, show both lines.
 - A click runs its command right away. Only actions that can lose work ask first.
-- Cherry-pick and Revert in the History menu run right away. A cherry-pick or revert that stops partway asks what to do next, with Abort cherry-pick or Abort revert.
+- Reset branch to here… in the History menu asks first, and shows the files a hard reset would lose. Cherry-pick and Revert in the History menu run right away. A cherry-pick or revert that stops partway asks what to do next, with Abort cherry-pick or Abort revert.
 - Push on a branch that has diverged from its remote branch asks first. When every commit only the remote has was replaced here, as after an amend, it asks to confirm a force push that names the commits being replaced. Otherwise it offers to rebase or merge and then push, with overwriting the remote as a quieter choice that asks again.
 
 ## Changes
@@ -35,9 +35,10 @@
 - The log is a table of commits with a lane graph beside it, the way `git log --graph` draws one. A setting hides the graph and leaves the plain table.
 - Buttons above the log show all branches, this branch, or first parents only, and a search box matches the message, author or commit.
 - More commits load as you scroll to the end of the log.
-- Right-clicking a commit opens a menu with a line between the groups of items. Switch to this commit, Create branch here… and Create tag… are in the first group, Cherry-pick and Revert are in the second, and Copy hash and Copy message are in the last. Copy hash and Copy message copy the full hash and the whole message with no confirmation. Cherry-pick is greyed out on the commit HEAD points to, and Cherry-pick and Revert are greyed out on a merge commit.
+- Right-clicking a commit opens a menu with a line between the groups of items. Switch to this commit, Create branch here… and Create tag… are in the first group, Cherry-pick and Revert are in the second, Reset branch to here… is in the third, and Copy hash and Copy message are in the last. Copy hash and Copy message copy the full hash and the whole message with no confirmation. Cherry-pick and Reset branch to here… are greyed out on the commit HEAD points to, and Cherry-pick and Revert are greyed out on a merge commit.
 - Switch to this commit runs `git switch --detach`, which leaves you on no branch, and is greyed out on the commit HEAD points to. When changed files are in the way, it opens the same dialog as switching branches, with Stay here and Stash and switch.
 - Cherry-pick runs `git cherry-pick <commit>` and Revert runs `git revert --no-edit <commit>`, both right away. When git stops partway, a dialog titled with the operation and the commit, such as "Cherry-pick of a1b2c3d stopped on a conflict", shows git's message and the abort command. Abort cherry-pick or Abort revert runs it, and Go to Changes closes the dialog and opens Changes, and closing the dialog any other way does the same. When git refuses before it starts, as when changed files are in the way, the message shows as a notification.
+- Reset branch to here… opens a dialog titled with the branch and the commit, such as "Reset main to a1b2c3d". It offers Soft, Mixed and Hard as radio buttons, with Mixed picked, each with one sentence and its command. Hard lists the tracked files with staged or unstaged changes that it would discard. While Hard is picked and that list isn't empty, the dialog's button is red and says "Reset and lose changes to 2 files". Otherwise the button says Reset.
 - Create branch here… opens a dialog with a name field and a ticked Switch to the new branch checkbox. The name is checked as it's typed, against existing branches and git's naming rules. Ticked runs `git switch -c <name> <commit>`, and unticked runs `git branch <name> <commit>`. The dialog shows the command.
 - Selecting a commit shows its message, its changed files and the diff of one file, picked from the list as in Changes. A setting puts this under the log or to the right of it.
 

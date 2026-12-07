@@ -1,6 +1,13 @@
 import type { CommandRecord } from './command-record'
 import type { CommitRequest, LastCommit } from './commit-options'
-import type { BranchAtRequest, CommitReplay, PullMode, SwitchTarget, TagRequest } from './git-actions'
+import type {
+    BranchAtRequest,
+    CommitReplay,
+    PullMode,
+    ResetRequest,
+    SwitchTarget,
+    TagRequest
+} from './git-actions'
 import type { CommitLogPage, LogScope } from './history-types'
 import type { Notification, Severity } from './notifications'
 import type { OpenSourceNotice } from './open-source-notices'
@@ -145,6 +152,8 @@ export interface GitlanternApi {
     /** Copies the commit's changes onto the current branch, or adds a commit that undoes them, with no edit of the message. */
     replayCommit(replay: CommitReplay, commitHash: string): Promise<CommitReplayResult>
     abortCommitReplay(replay: CommitReplay): Promise<CommandRecord>
+    /** Moves the current branch to the commit. Soft keeps everything staged, mixed unstages everything, and hard discards all changes to tracked files. */
+    resetBranch(request: ResetRequest): Promise<CommandRecord>
     /** Replaces the upstream branch with the current one; see forcePushAction for what `checkIncludes` adds. */
     forcePush(checkIncludes: boolean): Promise<CommandRecord>
     /** What the upstream has that the current branch doesn't, as of the last fetch. */
@@ -228,6 +237,7 @@ export const IPC_CHANNELS = {
     createBranchAt: 'repository:create-branch-at',
     replayCommit: 'repository:replay-commit',
     abortCommitReplay: 'repository:abort-commit-replay',
+    resetBranch: 'repository:reset-branch',
     forcePush: 'repository:force-push',
     readRemoteOnlyCommits: 'repository:remote-only-commits',
     readAuthors: 'repository:authors',

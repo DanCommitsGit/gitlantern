@@ -278,6 +278,24 @@ export function abortCommitReplayAction(replay: CommitReplay): GitAction {
     return { typedArguments: [replay, '--abort'], gitArguments: [replay, '--abort'] }
 }
 
+export const RESET_MODES = ['soft', 'mixed', 'hard'] as const
+
+export type ResetMode = (typeof RESET_MODES)[number]
+
+export interface ResetRequest {
+    mode: ResetMode
+    commitHash: string
+}
+
+// Moves the current branch to the commit. The trailing -- keeps the commit from being read as a path.
+export function resetAction(request: ResetRequest): GitAction {
+    return {
+        typedArguments: ['reset', `--${request.mode}`, shortHashOf(request.commitHash)],
+        gitArguments: ['reset', `--${request.mode}`, request.commitHash, '--'],
+        differsFromTyped: true
+    }
+}
+
 // --include-untracked stashes every untracked file, not only the ones in the way.
 export function stashAction(message: string, includeUntracked: boolean): GitAction {
     const gitArguments = [

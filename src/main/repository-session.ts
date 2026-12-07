@@ -8,6 +8,7 @@ import {
     commitAction,
     createBranchAction,
     abortCommitReplayAction,
+    resetAction,
     commitReplayAction,
     createBranchAtAction,
     createTagAction,
@@ -30,6 +31,7 @@ import {
     type SwitchTarget,
     type BranchAtRequest,
     type CommitReplay,
+    type ResetRequest,
     type TagRequest
 } from '../shared/git-actions'
 import { tagRemoteOf } from '../shared/remote-choice'
@@ -591,6 +593,10 @@ export class RepositorySession {
 
     async abortCommitReplay(replay: CommitReplay): Promise<CommandRecord> {
         return runAction(this.requireRepository(), abortCommitReplayAction(replay))
+    }
+
+    async resetBranch(request: ResetRequest): Promise<CommandRecord> {
+        return runAction(this.requireRepository(), resetAction(request))
     }
 
     async forcePush(checkIncludes: boolean): Promise<CommandRecord> {

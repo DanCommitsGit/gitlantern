@@ -28,6 +28,7 @@ import {
     requireStrings,
     requireBranchAtRequest,
     requireCommitReplay,
+    requireResetRequest,
     requireSwitchTarget,
     requireTagName,
     requireTagRequest
@@ -188,6 +189,9 @@ export function registerIpcHandlers(
     )
     handle(IPC_CHANNELS.abortCommitReplay, ({ session }, replay) =>
         session.abortCommitReplay(requireCommitReplay(replay))
+    )
+    handle(IPC_CHANNELS.resetBranch, ({ session }, request) =>
+        session.resetBranch(requireResetRequest(request))
     )
     handle(IPC_CHANNELS.forcePush, ({ session }, checkIncludes) =>
         session.forcePush(requireBoolean(checkIncludes))

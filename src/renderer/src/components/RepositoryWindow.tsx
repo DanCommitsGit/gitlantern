@@ -20,6 +20,7 @@ import { NotificationBanner } from './NotificationBanner'
 import { OverwrittenChangesDialog } from './OverwrittenChangesDialog'
 import { RepositorySidebar } from './RepositorySidebar'
 import { StoppedReplayDialog } from './StoppedReplayDialog'
+import { ResetBranchDialog } from './ResetBranchDialog'
 import { SyncButtons } from './SyncButtons'
 import { TagList } from './TagList'
 import { TitleBar } from './TitleBar'
@@ -179,6 +180,7 @@ export function RepositoryWindow({
                                         switchTo: branchSwitching.switchTo,
                                         createBranch: commitActions.openCreateBranch,
                                         replay: commitActions.replay,
+                                        reset: commitActions.openReset,
                                         createTag: tagActions.openCreateTag,
                                         copyText: (text) => window.api.copyText(text).catch(state.reportError)
                                     }}
@@ -203,6 +205,15 @@ export function RepositoryWindow({
                         status={status}
                         onStashAndSwitch={branchSwitching.stashAndSwitch}
                         onStay={branchSwitching.stayOnBranch}
+                    />
+                )}
+                {status && commitActions.resetCommitHash !== null && (
+                    <ResetBranchDialog
+                        commitHash={commitActions.resetCommitHash}
+                        branchName={status.branchName}
+                        status={status}
+                        onReset={commitActions.reset}
+                        onCancel={commitActions.closeReset}
                     />
                 )}
                 {commitActions.stoppedReplay !== null && (

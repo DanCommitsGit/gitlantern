@@ -8,6 +8,7 @@ export interface CommitMenuActions {
     headHash: string | null
     switchTo(target: SwitchTarget): void
     createBranch(commitHash: string): void
+    reset(commitHash: string): void
     replay(replay: CommitReplay, commitHash: string): void
     createTag(commitHash: string): void
     copyText(text: string): void
@@ -59,6 +60,14 @@ export function commitMenuItems(commit: Commit, actions: CommitMenuActions): Row
                 preview: commitReplayPreview('revert', commit.hash),
                 disabled: isMerge,
                 onSelect: () => actions.replay('revert', commit.hash)
+            }
+        ],
+        [
+            {
+                label: 'Reset branch to here…',
+                preview: null,
+                disabled: isHead,
+                onSelect: () => actions.reset(commit.hash)
             }
         ],
         [
