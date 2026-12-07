@@ -75,6 +75,13 @@ export const SETTING_TEXT = {
         description:
             'Starts the Merge dialog with Fast-forward if possible ticked, so a merge that can fast-forward makes no merge commit.'
     },
+    squashMessage: {
+        label: 'Message after a squash',
+        choices: [
+            { value: 'commit-subjects', label: 'Branch name, then a list of its commit subjects' },
+            { value: 'git', label: "Git's squash message, with each commit in full" }
+        ]
+    },
     refreshTrigger: {
         label: 'Refresh automatically',
         description: 'GitLantern always refreshes after commands you run in it.',

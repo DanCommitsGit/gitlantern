@@ -37,7 +37,7 @@ export const SETTINGS_SECTIONS = [
     {
         id: 'branches',
         name: 'Branches',
-        settings: ['branchListStyle', 'branchOrder', 'fastForwardMerges'],
+        settings: ['branchListStyle', 'branchOrder', 'fastForwardMerges', 'squashMessage'],
         Panel: BranchesSettings
     },
     {

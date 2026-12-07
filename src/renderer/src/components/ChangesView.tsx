@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { Identity } from '../../../shared/gitlantern-api'
 import type { FileChange, RepositoryStatus } from '../../../shared/repository-types'
 import { pathLabelOf } from '../changed-files'
+import type { CommitFormRequest } from '../commit-form-request'
 import { useSettings } from '../settings/settings-context'
 import type { RepositoryState } from '../use-repository-state'
 import { CommitForm } from './CommitForm'
@@ -16,6 +17,7 @@ interface ChangesViewProps {
     status: RepositoryStatus
     state: RepositoryState
     identity: Identity
+    commitFormRequest: CommitFormRequest | null
     onSaveIdentity(name: string, email: string): void
 }
 
@@ -23,6 +25,7 @@ export function ChangesView({
     status,
     state,
     identity,
+    commitFormRequest,
     onSaveIdentity
 }: ChangesViewProps): React.JSX.Element {
     const FileList = useSettings().settings.fileListStyle === 'checkboxes' ? FileChecklist : FileLists
@@ -54,6 +57,7 @@ export function ChangesView({
                         stagedCount={status.staged.length}
                         hasCommits={status.hasCommits}
                         identity={identity}
+                        formRequest={commitFormRequest}
                         runCommand={state.runCommand}
                     />
                 )}

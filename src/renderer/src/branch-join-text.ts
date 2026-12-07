@@ -5,11 +5,11 @@ export function currentBranchLabel(branchName: string | null): string {
     return branchName ?? 'HEAD'
 }
 
-// "Merge of fix" or "Rebase of main onto fix".
+// "Merge of fix", "Squash of fix" or "Rebase of main onto fix".
 export function joinTitle(request: BranchJoinRequest, currentName: string): string {
     return request.join === 'rebase'
         ? `Rebase of ${currentName} onto ${request.branchName}`
-        : `Merge of ${request.branchName}`
+        : `${request.join === 'merge' ? 'Merge' : 'Squash'} of ${request.branchName}`
 }
 
 export function refusedJoinTitle(request: BranchJoinRequest, currentName: string): string {

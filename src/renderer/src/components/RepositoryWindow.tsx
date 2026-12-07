@@ -5,6 +5,7 @@ import type { Identity, OpenedRepository } from '../../../shared/gitlantern-api'
 import { tagRemoteOf } from '../../../shared/remote-choice'
 import { currentBranchLabel } from '../branch-join-text'
 import { SetCommandPreviewContext, type CommandPreview } from '../command-preview'
+import type { CommitFormRequest } from '../commit-form-request'
 import { useSettings } from '../settings/settings-context'
 import { useBranchJoining } from '../use-branch-joining'
 import { useBranchSwitching } from '../use-branch-switching'
@@ -59,7 +60,11 @@ export function RepositoryWindow({
     const { status } = state
     const branchSwitching = useBranchSwitching(state.runCommand, onRecord)
     const tagActions = useTagActions(state.runCommand, onRecord)
-    const branchJoining = useBranchJoining(state.runCommand, onRecord)
+    const [commitFormRequest, setCommitFormRequest] = useState<CommitFormRequest | null>(null)
+    const branchJoining = useBranchJoining(state.runCommand, onRecord, (summary, description) => {
+        setCommitFormRequest({ kind: 'message', summary, description })
+        showView('changes')
+    })
     const [commitToShow, setCommitToShow] = useState<CommitToShow | null>(null)
     const tagRemote = status && tagRemoteOf(status)
     const [switcherPlacement, setSwitcherPlacement] = useState<SwitcherPlacement | null>(null)
@@ -146,6 +151,7 @@ export function RepositoryWindow({
                                 hasCommits: status.hasCommits,
                                 isRunning: branchJoining.isRunning,
                                 onMerge: branchJoining.openMerge,
+                                onSquash: (branchName) => branchJoining.join({ join: 'squash', branchName }),
                                 onRebase: (branchName) => branchJoining.join({ join: 'rebase', branchName })
                             }}
                             onSwitch={branchSwitching.switchTo}
@@ -172,6 +178,7 @@ export function RepositoryWindow({
                                 status={status}
                                 state={state}
                                 identity={identity}
+                                commitFormRequest={commitFormRequest}
                                 onSaveIdentity={(name, email) => void saveIdentity(name, email)}
                             />
                         </div>

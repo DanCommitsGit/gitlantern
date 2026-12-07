@@ -6,16 +6,18 @@ const menu: BranchJoinMenu = {
     hasCommits: true,
     isRunning: false,
     onMerge: () => {},
+    onSquash: () => {},
     onRebase: () => {}
 }
 
 describe('branchJoinMenuItems', () => {
-    it('offers merge and rebase with the current branch named', () => {
+    it('offers merge, rebase and squash with the current branch named', () => {
         const items = branchJoinMenuItems('fix', menu)
 
         expect(items.map((item) => [item.label, item.preview?.typedCommand ?? null, item.disabled])).toEqual([
             ['Merge into main…', null, false],
-            ['Rebase main onto fix', 'git rebase fix', false]
+            ['Rebase main onto fix', 'git rebase fix', false],
+            ['Squash into main', 'git merge --squash fix', false]
         ])
     })
 

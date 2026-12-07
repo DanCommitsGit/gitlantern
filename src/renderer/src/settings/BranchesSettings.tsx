@@ -9,6 +9,7 @@ export function BranchesSettings(): React.JSX.Element {
             <div className="panel px-3.5 py-3">
                 <CheckSetting settingKey="fastForwardMerges" />
             </div>
+            <ChoiceSetting settingKey="squashMessage" />
         </div>
     )
 }

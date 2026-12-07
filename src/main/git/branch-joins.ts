@@ -1,5 +1,8 @@
 import { existsSync } from 'node:fs'
+import { readFile } from 'node:fs/promises'
 import type { MergePreview } from '../../shared/gitlantern-api'
+import type { SquashMessage } from '../../shared/settings'
+import { splitCommitMessage } from './last-commit'
 import { readGitOutput, runGit, type GitRepository } from './run-git'
 
 function branchRef(branchName: string): string {
@@ -66,7 +69,8 @@ async function gitPath(repository: GitRepository, name: string): Promise<string>
     ).trim()
 }
 
-// Whether a merge or rebase stopped partway, leaving files to resolve or a step to finish or abort.
+// Whether a merge, squash or rebase stopped partway, leaving files to resolve or a step to finish or abort. A stopped
+// squash leaves conflicted files but no MERGE_HEAD.
 export async function readJoinStop(
     repository: GitRepository
 ): Promise<{ isStopped: boolean; hasConflicts: boolean }> {
@@ -85,4 +89,29 @@ export async function readJoinStop(
         existsSync(await gitPath(repository, 'rebase-merge')) ||
         existsSync(await gitPath(repository, 'rebase-apply'))
     return { isStopped: hasConflicts || mergeHead.exitCode === 0 || isRebasing, hasConflicts }
+}
+
+// Read after git merge --squash, which leaves HEAD where it was, so HEAD..branch is what was squashed.
+export async function readSquashMessage(
+    repository: GitRepository,
+    branchName: string,
+    style: SquashMessage
+): Promise<{ summary: string; description: string }> {
+    if (style === 'git')
+        return splitCommitMessage(await readFile(await gitPath(repository, 'SQUASH_MSG'), 'utf8'))
+    const subjects = await readGitOutput(repository, [
+        'log',
+        '--no-show-signature',
+        '--reverse',
+        '--format=%s',
+        `HEAD..${branchRef(branchName)}`
+    ])
+    return {
+        summary: branchName,
+        description: subjects
+            .split('\n')
+            .filter((subject) => subject !== '')
+            .map((subject) => `- ${subject}`)
+            .join('\n')
+    }
 }

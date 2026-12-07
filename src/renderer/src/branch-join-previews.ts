@@ -13,6 +13,13 @@ export function rebasePreview(branchName: string, currentName: string): CommandP
     )
 }
 
+export function squashPreview(branchName: string, currentName: string): CommandPreview {
+    return previewAction(
+        branchJoinAction({ join: 'squash', branchName }),
+        `Stages everything ${branchName} changed, for one commit on ${currentName}`
+    )
+}
+
 export function mergePreview(
     request: Extract<BranchJoinRequest, { join: 'merge' }>,
     currentName: string
@@ -27,6 +34,7 @@ export function mergePreview(
 
 const ABORT_EXPLANATIONS: Record<BranchJoin, string> = {
     merge: 'Stops the merge and puts your branch and files back as they were before it',
+    squash: 'Stops the squash and puts your files back as they were before it',
     rebase: 'Stops the rebase and puts your branch and files back as they were before it'
 }
 

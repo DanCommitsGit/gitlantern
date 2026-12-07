@@ -5,7 +5,7 @@ import type { BranchJoinResult } from '../../shared/gitlantern-api'
 import { NOTIFICATION_SOURCES } from '../../shared/notifications'
 import { raiseNotification, resolveNotifications } from './notifications/raise-notification'
 
-// A merge or rebase that git stopped partway through.
+// A merge, squash or rebase that git stopped partway through.
 export interface StoppedJoin {
     request: BranchJoinRequest
     // Git's message.
@@ -13,7 +13,7 @@ export interface StoppedJoin {
     hasConflicts: boolean
 }
 
-// A merge or rebase git refused to start because of changed files.
+// A merge, squash or rebase git refused to start because of changed files.
 export interface BlockedJoin {
     request: BranchJoinRequest
     // Git's message.
@@ -22,7 +22,7 @@ export interface BlockedJoin {
 }
 
 export interface BranchJoining {
-    // True while a merge, rebase or abort runs.
+    // True while a merge, squash, rebase or abort runs.
     isRunning: boolean
     // The branch the Merge dialog is open for, or null when it's closed.
     mergeBranchName: string | null
@@ -50,7 +50,9 @@ function reportOutcome(record: CommandRecord): void {
 
 export function useBranchJoining(
     runCommand: (command: () => Promise<CommandRecord>) => Promise<CommandRecord | null>,
-    onRecord: (record: CommandRecord) => void
+    onRecord: (record: CommandRecord) => void,
+    // Called after a squash that worked, with the message for the commit that finishes it.
+    onSquashed: (summary: string, description: string) => void
 ): BranchJoining {
     const [isRunning, setIsRunning] = useState(false)
     const [mergeBranchName, setMergeBranchName] = useState<string | null>(null)
@@ -73,6 +75,8 @@ export function useBranchJoining(
         const { record } = result
         if (record.exitCode === 0) {
             resolveNotifications(NOTIFICATION_SOURCES.branchJoin)
+            if (result.squashMessage)
+                onSquashed(result.squashMessage.summary, result.squashMessage.description)
         } else if (result.isStopped) {
             resolveNotifications(NOTIFICATION_SOURCES.branchJoin)
             setStoppedJoin({ request, output: record.output, hasConflicts: result.hasConflicts })

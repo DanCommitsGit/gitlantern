@@ -1,4 +1,4 @@
-import { rebasePreview } from './branch-join-previews'
+import { rebasePreview, squashPreview } from './branch-join-previews'
 import { currentBranchLabel } from './branch-join-text'
 import type { RowMenuItem } from './components/RowMenu'
 
@@ -7,6 +7,7 @@ export interface BranchJoinMenu {
     hasCommits: boolean
     isRunning: boolean
     onMerge(branchName: string): void
+    onSquash(branchName: string): void
     onRebase(branchName: string): void
 }
 
@@ -27,6 +28,12 @@ export function branchJoinMenuItems(branchName: string, menu: BranchJoinMenu): R
             preview: rebasePreview(branchName, currentName),
             disabled,
             onSelect: () => menu.onRebase(branchName)
+        },
+        {
+            label: `Squash into ${currentName}`,
+            preview: squashPreview(branchName, currentName),
+            disabled,
+            onSelect: () => menu.onSquash(branchName)
         }
     ]
 }

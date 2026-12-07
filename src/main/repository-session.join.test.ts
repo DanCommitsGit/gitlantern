@@ -6,7 +6,7 @@ import { createTestRepository, isolateGitEnvironment, type TestRepository } from
 import { RepositorySession } from './repository-session'
 import { createMemorySettingsStore } from './test-settings-store'
 
-describe('merging and rebasing branches', () => {
+describe('merging, squashing and rebasing branches', () => {
     let repository: TestRepository
     let session: RepositorySession
 
@@ -27,6 +27,15 @@ describe('merging and rebasing branches', () => {
             .filter((line) => line !== '').length
     }
 
+    async function openSession(squashMessage: 'commit-subjects' | 'git' = 'commit-subjects'): Promise<void> {
+        session = new RepositorySession(
+            createMemoryAppDataStore(),
+            createMemorySettingsStore({ gitSource: 'installed', squashMessage })
+        )
+        await session.checkGit()
+        await session.open(repository.path)
+    }
+
     beforeAll(() => {
         isolateGitEnvironment()
     })
@@ -39,12 +48,7 @@ describe('merging and rebasing branches', () => {
         commitFile('one.txt', 'one\n', 'Add one')
         commitFile('two.txt', 'two\n', 'Add two')
         repository.git('switch', '-q', 'main')
-        session = new RepositorySession(
-            createMemoryAppDataStore(),
-            createMemorySettingsStore({ gitSource: 'installed' })
-        )
-        await session.checkGit()
-        await session.open(repository.path)
+        await openSession()
     })
 
     afterEach(() => {
@@ -127,6 +131,27 @@ describe('merging and rebasing branches', () => {
         expect(subjects()).toEqual(['Start'])
     })
 
+    it('squashes the branch into staged changes, with its commit subjects as the message', async () => {
+        const result = await session.joinBranch({ join: 'squash', branchName: 'feature' })
+
+        expect(result.record).toMatchObject({ typedCommand: 'git merge --squash feature', exitCode: 0 })
+        expect(result.squashMessage).toEqual({ summary: 'feature', description: '- Add one\n- Add two' })
+        expect(repository.git('diff', '--cached', '--name-only').trim().split('\n')).toEqual([
+            'one.txt',
+            'two.txt'
+        ])
+        expect(subjects()).toEqual(['Start'])
+    })
+
+    it("uses git's squash message when that setting is picked", async () => {
+        await openSession('git')
+
+        const result = await session.joinBranch({ join: 'squash', branchName: 'feature' })
+
+        expect(result.squashMessage?.summary).toBe('Squashed commit of the following:')
+        expect(result.squashMessage?.description).toContain('    Add one')
+    })
+
     it('rebases the current branch onto the branch', async () => {
         commitFile('main.txt', 'main\n', 'Add main')
 
@@ -152,6 +177,15 @@ describe('merging and rebasing branches', () => {
             expect(result).toMatchObject({ isStopped: true, hasConflicts: true, isBlockedByChanges: false })
             const abort = await session.abortBranchJoin('merge')
             expect(abort).toMatchObject({ typedCommand: 'git merge --abort', exitCode: 0 })
+            expect(repository.git('status', '--porcelain')).toBe('')
+        })
+
+        it('reports a stopped squash, which git reset --merge undoes', async () => {
+            const result = await session.joinBranch({ join: 'squash', branchName: 'feature' })
+
+            expect(result).toMatchObject({ isStopped: true, hasConflicts: true })
+            const abort = await session.abortBranchJoin('squash')
+            expect(abort).toMatchObject({ typedCommand: 'git reset --merge', exitCode: 0 })
             expect(repository.git('status', '--porcelain')).toBe('')
         })
 

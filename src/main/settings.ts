@@ -10,6 +10,7 @@ import {
     GIT_SOURCES,
     LOG_STYLES,
     REFRESH_TRIGGERS,
+    SQUASH_MESSAGES,
     STARTUP_PLACES,
     THEMES,
     type CommitDetailPlace,
@@ -19,6 +20,7 @@ import {
     type LogStyle,
     type RefreshTrigger,
     type SettingKey,
+    type SquashMessage,
     type Settings,
     type StartupPlace,
     type Theme
@@ -43,6 +45,7 @@ export const SETTING_CHECKS: { [Key in SettingKey]: (value: unknown) => value is
         BRANCH_LIST_STYLES.includes(value as BranchListStyle),
     branchOrder: (value): value is BranchOrder => BRANCH_ORDERS.includes(value as BranchOrder),
     fastForwardMerges: (value): value is boolean => typeof value === 'boolean',
+    squashMessage: (value): value is SquashMessage => SQUASH_MESSAGES.includes(value as SquashMessage),
     refreshTrigger: (value): value is RefreshTrigger => REFRESH_TRIGGERS.includes(value as RefreshTrigger),
     refreshOnlyWhenFocused: (value): value is boolean => typeof value === 'boolean',
     autoUpdate: (value): value is boolean => typeof value === 'boolean',

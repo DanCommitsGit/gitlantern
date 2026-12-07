@@ -4,6 +4,7 @@ import type { CommandRecord } from '../../../shared/command-record'
 import { hasCommitOption, isDryRun, type CommitRequest } from '../../../shared/commit-options'
 import { commitAction } from '../../../shared/git-actions'
 import type { Identity } from '../../../shared/gitlantern-api'
+import type { CommitFormRequest } from '../commit-form-request'
 import { previewAction } from '../command-preview'
 import { errorMessage } from '../error-message'
 import { useSettings } from '../settings/settings-context'
@@ -33,6 +34,7 @@ interface CommitFormProps {
     stagedCount: number
     hasCommits: boolean
     identity: Identity
+    formRequest: CommitFormRequest | null
     runCommand(command: () => Promise<CommandRecord>): Promise<CommandRecord | null>
 }
 
@@ -41,6 +43,7 @@ export function CommitForm({
     stagedCount,
     hasCommits,
     identity,
+    formRequest,
     runCommand
 }: CommitFormProps): React.JSX.Element {
     const [message, setMessage] = useState({ summary: '', description: '' })
@@ -85,6 +88,16 @@ export function CommitForm({
 
     function setAmend(nextAmend: boolean): void {
         amendState.setAmend(nextAmend).catch((error: unknown) => setFailureMessage(errorMessage(error)))
+    }
+
+    // The formRequest from the previous render.
+    const [shownFormRequest, setShownFormRequest] = useState<CommitFormRequest | null>(null)
+    if (formRequest !== shownFormRequest) {
+        setShownFormRequest(formRequest)
+        if (formRequest !== null) {
+            amendState.clear()
+            setMessage({ summary: formRequest.summary, description: formRequest.description })
+        }
     }
 
     // The Amend checkbox applies to the branch it was ticked on, so switching branches clears it.

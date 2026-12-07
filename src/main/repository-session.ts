@@ -55,7 +55,7 @@ import type {
     RepositoryStatus,
     Tag
 } from '../shared/repository-types'
-import { readJoinStop, readMergePreview } from './git/branch-joins'
+import { readJoinStop, readMergePreview, readSquashMessage } from './git/branch-joins'
 import { readBranches, readRemoteBranches } from './git/branches'
 import { isValidTagName, readRemoteTagNames, readTags } from './git/tags'
 import { readCommitFiles } from './git/commit-files'
@@ -555,7 +555,18 @@ export class RepositorySession {
             isBlockedByChanges: false,
             overwrittenPaths: []
         }
-        if (record.exitCode === 0) return result
+        if (record.exitCode === 0) {
+            return request.join === 'squash'
+                ? {
+                      ...result,
+                      squashMessage: await readSquashMessage(
+                          repository,
+                          request.branchName,
+                          this.settings.get('squashMessage')
+                      )
+                  }
+                : result
+        }
         const stop = await readJoinStop(repository)
         if (stop.isStopped) return { ...result, ...stop }
         // Git's messages can be in any language, so any changed files are taken as the reason.
