@@ -57,6 +57,7 @@ import { readBranches, readRemoteBranches } from './git/branches'
 import { isValidTagName, readRemoteTagNames, readTags } from './git/tags'
 import { readCommitFiles } from './git/commit-files'
 import { writeConflictFile } from './git/conflict-file'
+import { workingFilePath } from './git/file-contents'
 import { findPathsWithConflictMarkers } from './git/conflict-markers'
 import { readCommitLog } from './git/commit-log'
 import { readGitFolders } from './git/git-folders'
@@ -528,6 +529,15 @@ export class RepositorySession {
 
     async removeFiles(paths: string[]): Promise<CommandRecord> {
         return runAction(this.requireRepository(), removeFilesAction(paths))
+    }
+
+    async conflictFilePath(path: string): Promise<string> {
+        const { unstaged } = await this.readStatus()
+        if (!unstaged.some((change) => change.path === path && change.status === 'U'))
+            throw new Error(`${path} has no conflict`)
+        const fullPath = workingFilePath(this.requireRepository(), path)
+        if (fullPath === null) throw new Error(`${path} is outside the repository`)
+        return fullPath
     }
 
     async unstageFiles(paths: string[]): Promise<CommandRecord> {

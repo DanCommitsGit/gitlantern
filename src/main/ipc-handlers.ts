@@ -5,6 +5,7 @@ import {
     dialog,
     ipcMain,
     nativeTheme,
+    shell,
     type IpcMainInvokeEvent,
     type OpenDialogOptions
 } from 'electron'
@@ -35,6 +36,7 @@ import { logError, logInfo, showLogFile } from './log'
 import { setDialogOpen } from './main-window'
 import type { Notifications } from './notifications'
 import { readOpenSourceNotices } from './open-source-notices'
+import { runsWhenOpened } from './program-files'
 import type { RepositorySession } from './repository-session'
 import { readSettings, saveSetting, type SettingsStore } from './settings'
 import type { Updater } from './updater'
@@ -167,6 +169,13 @@ export function registerIpcHandlers(
     handle(IPC_CHANNELS.removeFiles, ({ session }, paths) =>
         session.removeFiles(requireNonEmptyStrings(paths))
     )
+    handle(IPC_CHANNELS.openConflictFile, async ({ session }, path) => {
+        const fullPath = await session.conflictFilePath(requireNonEmptyString(path))
+        if (await runsWhenOpened(fullPath))
+            return `${basename(fullPath)} would run as a program instead of opening in an editor.`
+        const failure = await shell.openPath(fullPath)
+        return failure === '' ? null : failure
+    })
     handle(IPC_CHANNELS.unstageFiles, ({ session }, paths) =>
         session.unstageFiles(requireNonEmptyStrings(paths))
     )

@@ -5,7 +5,7 @@ import { CommandControl } from './CommandControl'
 
 export interface RowMenuItem {
     label: string
-    // The command the item runs, shown in the command strip; null for an item that opens a dialog first.
+    // The command the item runs, shown in the command strip; null when there is none to show.
     preview: CommandPreview | null
     disabled?: boolean
     onSelect(): void

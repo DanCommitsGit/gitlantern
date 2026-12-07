@@ -125,6 +125,11 @@ export interface GitlanternApi {
     checkoutConflictSide(paths: string[], side: ConflictSide): Promise<CommandRecord>
     /** Deletes files and stages their deletion. */
     removeFiles(paths: string[]): Promise<CommandRecord>
+    /**
+     * Opens a conflicted file in the system's app for its type, unless the system would run the file. Resolves
+     * with null, or with why the file didn't open. Rejects for a file without a conflict.
+     */
+    openConflictFile(path: string): Promise<string | null>
     unstageFiles(paths: string[]): Promise<CommandRecord>
     unstageAll(): Promise<CommandRecord>
     /** Throws away the unstaged changes to `paths`; new files go to the trash. Null when git didn't run. */
@@ -213,6 +218,7 @@ export const IPC_CHANNELS = {
     writeConflictFile: 'repository:write-conflict-file',
     checkoutConflictSide: 'repository:checkout-conflict-side',
     removeFiles: 'repository:remove-files',
+    openConflictFile: 'repository:open-conflict-file',
     unstageFiles: 'repository:unstage-files',
     unstageAll: 'repository:unstage-all',
     restoreFiles: 'repository:restore-files',

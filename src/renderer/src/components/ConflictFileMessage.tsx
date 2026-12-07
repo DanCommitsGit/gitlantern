@@ -1,13 +1,9 @@
 import type { CommandRecord } from '../../../shared/command-record'
-import {
-    checkoutSideAction,
-    removeFilesAction,
-    stageFilesAction,
-    type ConflictSide
-} from '../../../shared/git-actions'
+import { removeFilesAction, stageFilesAction, type ConflictSide } from '../../../shared/git-actions'
 import type { ConflictFile } from '../../../shared/repository-types'
-import { previewAction, previewActions } from '../command-preview'
+import { previewAction } from '../command-preview'
 import { sideNameOf, type ConflictSides } from '../conflict-sides'
+import { keepSidePreview, useKeepSide } from '../use-keep-side'
 import { useStaging } from '../use-staging'
 import { CommandButton } from './CommandButton'
 import { DiffMessage } from './DiffMessage'
@@ -33,11 +29,7 @@ export function ConflictFileMessage({
     runCommand
 }: ConflictFileMessageProps): React.JSX.Element {
     const staging = useStaging()
-
-    async function keepSide(side: ConflictSide): Promise<void> {
-        const record = await runCommand(() => window.api.checkoutConflictSide([path], side))
-        if (record?.exitCode === 0) staging.stageFiles([path])
-    }
+    const keepSide = useKeepSide(runCommand)
 
     const deleteButton = (
         <CommandButton
@@ -63,11 +55,8 @@ export function ConflictFileMessage({
                         <CommandButton
                             key={side}
                             className="button"
-                            preview={previewActions(
-                                [checkoutSideAction(side, [path]), stageFilesAction([path])],
-                                `Keeps the version from ${sideNameOf(sides, side)} and marks the conflict as resolved`
-                            )}
-                            onClick={() => void keepSide(side)}
+                            preview={keepSidePreview(sides, side, path)}
+                            onClick={() => void keepSide(path, side)}
                         >
                             Use {sideNameOf(sides, side)}
                         </CommandButton>

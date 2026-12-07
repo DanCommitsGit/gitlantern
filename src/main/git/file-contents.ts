@@ -11,7 +11,7 @@ export async function readBlob(repository: GitRepository, objectName: string): P
 }
 
 // The full path of a file in the working tree; null when `path` leads outside it.
-function workingFilePath(repository: GitRepository, path: string): string | null {
+export function workingFilePath(repository: GitRepository, path: string): string | null {
     const repositoryRoot = resolve(repository.repositoryPath)
     const filePath = resolve(repositoryRoot, path)
     return filePath.startsWith(repositoryRoot + sep) ? filePath : null

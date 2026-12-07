@@ -52,6 +52,7 @@ const api: GitlanternApi = {
     writeConflictFile: (path, text) => ipcRenderer.invoke(IPC_CHANNELS.writeConflictFile, path, text),
     checkoutConflictSide: (paths, side) => ipcRenderer.invoke(IPC_CHANNELS.checkoutConflictSide, paths, side),
     removeFiles: (paths) => ipcRenderer.invoke(IPC_CHANNELS.removeFiles, paths),
+    openConflictFile: (path) => ipcRenderer.invoke(IPC_CHANNELS.openConflictFile, path),
     unstageFiles: (paths) => ipcRenderer.invoke(IPC_CHANNELS.unstageFiles, paths),
     unstageAll: () => ipcRenderer.invoke(IPC_CHANNELS.unstageAll),
     restoreFiles: (paths) => ipcRenderer.invoke(IPC_CHANNELS.restoreFiles, paths),

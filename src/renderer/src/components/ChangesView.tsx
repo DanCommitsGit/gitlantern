@@ -36,6 +36,7 @@ export function ChangesView({
     const [changesToRestore, setChangesToRestore] = useState<FileChange[] | null>(null)
     const stagingState = useStagingState(state.runCommand)
     const conflicts = status.unstaged.filter((change) => change.status === 'U')
+    const sides = conflictSidesOf(status)
     // Conflicted files have their own list, so the file lists leave them out.
     const statusWithoutConflicts = {
         ...status,
@@ -52,7 +53,14 @@ export function ChangesView({
         <StagingContext value={stagingState.staging}>
             <section className="pane w-80 flex-none">
                 {conflicts.length > 0 && (
-                    <ConflictList conflicts={conflicts} selected={selected} onSelect={state.select} />
+                    <ConflictList
+                        conflicts={conflicts}
+                        selected={selected}
+                        sides={sides}
+                        onSelect={state.select}
+                        runCommand={state.runCommand}
+                        reportError={state.reportError}
+                    />
                 )}
                 <FileList
                     status={statusWithoutConflicts}
@@ -77,7 +85,7 @@ export function ChangesView({
                 <ConflictResolver
                     path={selected.change.path}
                     conflict={state.diff.conflict}
-                    sides={conflictSidesOf(status)}
+                    sides={sides}
                     runCommand={state.runCommand}
                     reportError={state.reportError}
                 />
