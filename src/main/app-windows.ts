@@ -3,7 +3,7 @@ import { IPC_CHANNELS } from '../shared/gitlantern-api'
 import { logError } from './log'
 import { createMainWindow } from './main-window'
 import type { Notifications } from './notifications'
-import { RepositorySession, type AppDataStore, type GitInUse } from './repository-session'
+import { readRepositoryTop, RepositorySession, type AppDataStore, type GitInUse } from './repository-session'
 import type { SettingsStore } from './settings'
 import { WindowSessions } from './window-sessions'
 
@@ -11,8 +11,16 @@ export interface AppWindows {
     sessions: WindowSessions<RepositorySession>
     /** Opens a window that starts on `startupRepository`, or on the welcome screen when it is null. */
     open(startupRepository?: string | null): BrowserWindow
-    /** Opens the windows the app starts with: those open at the last quit, or one on the welcome screen. */
-    openStartupWindows(): void
+    /**
+     * Brings forward the window that shows the repository `folder` is in, or opens a window that starts on `folder`
+     * when none does.
+     */
+    openFolder(folder: string): Promise<void>
+    /**
+     * Opens the windows the app starts with: one on `launchFolder` when it isn't null, or else those open at the last
+     * quit, or one on the welcome screen.
+     */
+    openStartupWindows(launchFolder: string | null): void
     /**
      * Asks in each window with a running clone whether to cancel it. Resolves true when there is no clone or every
      * answer is to cancel, and later close and quit prompts are then skipped.
@@ -96,6 +104,15 @@ export function createAppWindows(
         return window
     }
 
+    async function openFolder(folder: string): Promise<void> {
+        // Until a window has checked git, no window shows a repository.
+        const top =
+            gitInUse.git === null ? null : await readRepositoryTop(gitInUse.git, folder).catch(() => null)
+        const shownWindowId = top?.kind === 'repository' ? sessions.windowShowing(top.path) : null
+        if (shownWindowId === null) open(folder)
+        else showWindow(shownWindowId)
+    }
+
     function cloningWindows(): BrowserWindow[] {
         return sessions
             .windowIds()
@@ -135,7 +152,12 @@ export function createAppWindows(
         sessions,
         open,
         confirmQuit,
-        openStartupWindows: () => {
+        openFolder,
+        openStartupWindows: (launchFolder) => {
+            if (launchFolder !== null) {
+                open(launchFolder)
+                return
+            }
             const startupRepositories =
                 settingsStore.get('startupPlace') === 'last-repository'
                     ? [...new Set(store.get('openRepositories'))]

@@ -105,6 +105,29 @@ export interface WindowLink {
     onRepositoryChanged(): void
 }
 
+/** The top folder of the repository that `folder` is in, or why there is none. */
+export async function readRepositoryTop(
+    git: Git,
+    folder: string
+): Promise<
+    { kind: 'repository'; path: string } | Extract<OpenResult, { kind: 'not-a-repository' | 'failed' }>
+> {
+    // Git's messages are translated, and this one is matched below.
+    const topLevelResult = await runGit({
+        ...git,
+        repositoryPath: folder,
+        gitArguments: ['rev-parse', '--show-toplevel'],
+        environment: { LC_ALL: 'C' }
+    })
+    if (topLevelResult.exitCode !== 0) {
+        const message = topLevelResult.stderr.toString().trim()
+        return message.includes('not a git repository')
+            ? { kind: 'not-a-repository', folder, message }
+            : { kind: 'failed', message }
+    }
+    return { kind: 'repository', path: normalize(topLevelResult.stdout.toString().trim()) }
+}
+
 function fingerprint(programs: RepositoryProgram[]): string {
     return createHash('sha256').update(JSON.stringify(programs)).digest('hex')
 }
@@ -217,21 +240,10 @@ export class RepositorySession {
         const git = this.requireGit()
         this.close()
 
-        // Git's messages are translated, and this one is matched below.
-        const topLevelResult = await runGit({
-            ...git,
-            repositoryPath: folder,
-            gitArguments: ['rev-parse', '--show-toplevel'],
-            environment: { LC_ALL: 'C' }
-        })
-        if (topLevelResult.exitCode !== 0) {
-            const message = topLevelResult.stderr.toString().trim()
-            return message.includes('not a git repository')
-                ? { kind: 'not-a-repository', folder, message }
-                : { kind: 'failed', message }
-        }
+        const top = await readRepositoryTop(git, folder)
+        if (top.kind !== 'repository') return top
 
-        const repositoryPath = normalize(topLevelResult.stdout.toString().trim())
+        const repositoryPath = top.path
         if (this.windowLink?.showInOtherWindow(repositoryPath)) return { kind: 'shown-in-other-window' }
         const programs = await findRepositoryPrograms({ ...git, repositoryPath })
         const isTrusted =

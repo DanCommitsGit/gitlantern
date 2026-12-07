@@ -36,7 +36,7 @@ export class WindowSessions<Session extends WindowSession> {
     }
 
     /** The id of a window other than `exceptWindowId` whose open repository is `repositoryPath`, or null when none is. */
-    windowShowing(repositoryPath: string, exceptWindowId: number): number | null {
+    windowShowing(repositoryPath: string, exceptWindowId: number | null = null): number | null {
         for (const [windowId, session] of this.sessions) {
             if (windowId !== exceptWindowId && session.openRepositoryPath() === repositoryPath)
                 return windowId

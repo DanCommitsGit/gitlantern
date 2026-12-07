@@ -1,17 +1,48 @@
-; Changes to electron-builder's Windows installer: relabels the who-to-install-for page and adds a page for choosing shortcuts.
+; Changes to electron-builder's Windows installer: relabels the who-to-install-for page, adds a page for choosing shortcuts
+; and the "Open in GitLantern" entry in the Explorer right-click menu for folders and drives, and removes that entry on
+; uninstall.
+
+; Runs MACRO for each Explorer menu key under ROOT. Their root is SHELL_CONTEXT: HKCU for an install for one user, HKLM
+; for all users.
+!macro forEachExplorerMenuKey MACRO ROOT
+  !insertmacro ${MACRO} ${ROOT} "Software\Classes\Directory\shell\${PRODUCT_NAME}"
+  !insertmacro ${MACRO} ${ROOT} "Software\Classes\Directory\Background\shell\${PRODUCT_NAME}"
+  !insertmacro ${MACRO} ${ROOT} "Software\Classes\Drive\shell\${PRODUCT_NAME}"
+!macroend
+
+!macro deleteExplorerMenuKey ROOT KEY
+  DeleteRegKey ${ROOT} "${KEY}"
+!macroend
+
+; The uninstaller that runs during an update keeps the entry, because updates never show the page that sets it.
+!macro customUnInstall
+  ${ifNot} ${isUpdated}
+    !insertmacro forEachExplorerMenuKey deleteExplorerMenuKey SHELL_CONTEXT
+  ${endIf}
+!macroend
 
 !ifndef BUILD_UNINSTALLER
   !include nsDialogs.nsh
 
-  ; "1" while the matching box is ticked. Silent installs never show the page, so they create both shortcuts.
+  ; "1" while the matching box is ticked. Silent installs never show the page, so they add everything.
   Var createDesktopShortcut
   Var desktopShortcutCheckbox
   Var createStartMenuShortcut
   Var startMenuShortcutCheckbox
+  Var addExplorerMenu
+  Var explorerMenuCheckbox
 
   !macro customInit
     StrCpy $createDesktopShortcut "1"
     StrCpy $createStartMenuShortcut "1"
+    StrCpy $addExplorerMenu "1"
+  !macroend
+
+  !macro writeExplorerMenuKey ROOT KEY
+    WriteRegStr ${ROOT} "${KEY}" "" "Open in ${PRODUCT_NAME}"
+    WriteRegStr ${ROOT} "${KEY}" "Icon" "$appExe"
+    ; Explorer replaces %V with the folder's path.
+    WriteRegStr ${ROOT} "${KEY}\command" "" '"$appExe" "%V"'
   !macroend
 
   ; electron-builder inserts this hook just before the who-to-install-for page, so the SHOW callback set here applies to
@@ -47,6 +78,11 @@
       ${if} $createStartMenuShortcut == "1"
         ${NSD_Check} $startMenuShortcutCheckbox
       ${endIf}
+      ${NSD_CreateCheckbox} 0 32u 100% 12u "Add $\"Open in ${PRODUCT_NAME}$\" to the folder right-click menu"
+      Pop $explorerMenuCheckbox
+      ${if} $addExplorerMenu == "1"
+        ${NSD_Check} $explorerMenuCheckbox
+      ${endIf}
       nsDialogs::Show
     FunctionEnd
 
@@ -63,6 +99,12 @@
       ${else}
         StrCpy $createStartMenuShortcut "0"
       ${endIf}
+      ${NSD_GetState} $explorerMenuCheckbox $0
+      ${if} $0 == ${BST_CHECKED}
+        StrCpy $addExplorerMenu "1"
+      ${else}
+        StrCpy $addExplorerMenu "0"
+      ${endIf}
     FunctionEnd
   !macroend
 
@@ -77,6 +119,20 @@
       Delete "$newStartMenuLink"
       ; electron-builder starts the app through the Start menu shortcut when it exists, and the program otherwise.
       StrCpy $launchLink "$INSTDIR\${APP_EXECUTABLE_FILENAME}"
+    ${endIf}
+
+    ; On update the entry is left as the user chose it.
+    ${ifNot} ${isUpdated}
+      ${if} $addExplorerMenu == "1"
+        !insertmacro forEachExplorerMenuKey writeExplorerMenuKey SHELL_CONTEXT
+      ${else}
+        !insertmacro forEachExplorerMenuKey deleteExplorerMenuKey SHELL_CONTEXT
+      ${endIf}
+      ; Switching from an install for one user to one for all users leaves the old per-user entry. It points at the
+      ; removed program, and HKCU entries override HKLM ones.
+      ${if} $installMode == "all"
+        !insertmacro forEachExplorerMenuKey deleteExplorerMenuKey HKEY_CURRENT_USER
+      ${endIf}
     ${endIf}
   !macroend
 !endif

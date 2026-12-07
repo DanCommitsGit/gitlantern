@@ -9,6 +9,7 @@ import { logCrashes } from './crash-logging'
 import { recoverFromCrashes } from './crash-recovery'
 import { IPC_CHANNELS } from '../shared/gitlantern-api'
 import { registerIpcHandlers } from './ipc-handlers'
+import { folderOfLaunchData, launchFolderOf } from './launch-folder'
 import { createAppWindows } from './app-windows'
 import { setGitReporter } from './git/git-reports'
 import { logInfo, logWarning } from './log'
@@ -28,9 +29,11 @@ const rendererUrl =
         : SERVED_RENDERER_URL
 
 keepDataFolderName()
+// In dev, argv[1] is the app's script, so the folder comes after it.
+const launchFolder = launchFolderOf(process.argv.slice(process.defaultApp ? 2 : 1))
 // The lock is held in the data folder, so it must be taken after the folder is chosen. Launching the app again
-// while it runs opens a new window in the running app.
-if (!app.requestSingleInstanceLock()) {
+// while it runs opens a new window in the running app. The running app gets the folder from the lock's additionalData.
+if (!app.requestSingleInstanceLock({ launchFolder })) {
     app.quit()
 } else {
     start()
@@ -83,10 +86,14 @@ function whenReady(): void {
     setApplicationMenu(() => windows.open())
     registerIpcHandlers(windows, settingsStore, updater, notifications, rendererUrl)
 
-    windows.openStartupWindows()
+    windows.openStartupWindows(launchFolder)
     void updater.check()
 
-    app.on('second-instance', () => windows.open())
+    app.on('second-instance', (_event, _argv, _workingDirectory, additionalData) => {
+        const folder = folderOfLaunchData(additionalData)
+        if (folder === null) windows.open()
+        else void windows.openFolder(folder)
+    })
     app.on('activate', function () {
         if (BrowserWindow.getAllWindows().length === 0) windows.open()
     })
