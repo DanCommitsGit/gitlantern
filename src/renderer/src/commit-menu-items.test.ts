@@ -14,7 +14,14 @@ const commit: Commit = {
 }
 
 function actionsWith(overrides: Partial<CommitMenuActions> = {}): CommitMenuActions {
-    return { headHash: commit.hash, switchTo: vi.fn(), createTag: vi.fn(), copyText: vi.fn(), ...overrides }
+    return {
+        headHash: commit.hash,
+        switchTo: vi.fn(),
+        createBranch: vi.fn(),
+        createTag: vi.fn(),
+        copyText: vi.fn(),
+        ...overrides
+    }
 }
 
 function labels(items: ReturnType<typeof commitMenuItems>): string[] {
@@ -25,8 +32,14 @@ describe('commitMenuItems', () => {
     it('lists the switch and tag items, then the copy items in their own group', () => {
         const items = commitMenuItems(commit, actionsWith())
 
-        expect(labels(items)).toEqual(['Switch to this commit', 'Create tag…', 'Copy hash', 'Copy message'])
-        expect(items.map((item) => item.startsGroup ?? false)).toEqual([false, false, true, false])
+        expect(labels(items)).toEqual([
+            'Switch to this commit',
+            'Create branch here…',
+            'Create tag…',
+            'Copy hash',
+            'Copy message'
+        ])
+        expect(items.map((item) => item.startsGroup ?? false)).toEqual([false, false, false, true, false])
     })
 
     it('greys out Switch to this commit on the commit HEAD points to', () => {
@@ -47,7 +60,7 @@ describe('commitMenuItems', () => {
 
     it('copies the full hash and the whole message', () => {
         const actions = actionsWith()
-        const [, , copyHash, copyMessage] = commitMenuItems(commit, actions)
+        const [, , , copyHash, copyMessage] = commitMenuItems(commit, actions)
 
         copyHash.onSelect()
         copyMessage.onSelect()
@@ -59,15 +72,23 @@ describe('commitMenuItems', () => {
     it('copies only the subject of a commit with no body', () => {
         const actions = actionsWith()
 
-        commitMenuItems({ ...commit, body: '' }, actions)[3].onSelect()
+        commitMenuItems({ ...commit, body: '' }, actions)[4].onSelect()
 
         expect(actions.copyText).toHaveBeenCalledWith('Fix login')
+    })
+
+    it('opens the branch dialog for the commit', () => {
+        const actions = actionsWith()
+
+        commitMenuItems(commit, actions)[1].onSelect()
+
+        expect(actions.createBranch).toHaveBeenCalledWith(commit.hash)
     })
 
     it('opens the tag dialog for the commit', () => {
         const actions = actionsWith()
 
-        commitMenuItems(commit, actions)[1].onSelect()
+        commitMenuItems(commit, actions)[2].onSelect()
 
         expect(actions.createTag).toHaveBeenCalledWith(commit.hash)
     })

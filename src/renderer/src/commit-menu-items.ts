@@ -7,6 +7,7 @@ export interface CommitMenuActions {
     // The commit HEAD points to; null in a repository without commits.
     headHash: string | null
     switchTo(target: SwitchTarget): void
+    createBranch(commitHash: string): void
     createTag(commitHash: string): void
     copyText(text: string): void
 }
@@ -35,6 +36,11 @@ export function commitMenuItems(commit: Commit, actions: CommitMenuActions): Row
                 preview: switchToCommitPreview(commit.hash),
                 disabled: isHead,
                 onSelect: () => actions.switchTo({ name: commit.hash, isRemote: false, isCommit: true })
+            },
+            {
+                label: 'Create branch here…',
+                preview: null,
+                onSelect: () => actions.createBranch(commit.hash)
             },
             { label: 'Create tag…', preview: null, onSelect: () => actions.createTag(commit.hash) }
         ],

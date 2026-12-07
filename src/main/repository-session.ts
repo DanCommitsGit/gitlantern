@@ -7,6 +7,7 @@ import {
     cloneAction,
     commitAction,
     createBranchAction,
+    createBranchAtAction,
     createTagAction,
     deleteRemoteTagAction,
     deleteTagAction,
@@ -25,6 +26,7 @@ import {
     unstageFilesAction,
     type PullMode,
     type SwitchTarget,
+    type BranchAtRequest,
     type TagRequest
 } from '../shared/git-actions'
 import { tagRemoteOf } from '../shared/remote-choice'
@@ -43,7 +45,7 @@ import type {
     RepositoryStatus,
     Tag
 } from '../shared/repository-types'
-import { readBranches, readRemoteBranches } from './git/branches'
+import { isValidBranchName, readBranches, readRemoteBranches } from './git/branches'
 import { isValidTagName, readRemoteTagNames, readTags } from './git/tags'
 import { readCommitFiles } from './git/commit-files'
 import { readCommitLog } from './git/commit-log'
@@ -556,6 +558,17 @@ export class RepositorySession {
 
     async createBranch(branchName: string): Promise<CommandRecord> {
         return runAction(this.requireRepository(), createBranchAction(branchName))
+    }
+
+    async isValidBranchName(branchName: string): Promise<boolean> {
+        return isValidBranchName(this.requireRepository(), branchName)
+    }
+
+    async createBranchAt(request: BranchAtRequest): Promise<CommandRecord> {
+        const repository = this.requireRepository()
+        if (!(await isValidBranchName(repository, request.name)))
+            throw new Error(`${request.name} isn't a valid branch name`)
+        return runAction(repository, createBranchAtAction(request))
     }
 
     async forcePush(checkIncludes: boolean): Promise<CommandRecord> {

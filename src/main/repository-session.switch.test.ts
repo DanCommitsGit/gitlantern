@@ -110,6 +110,51 @@ describe('switching and creating branches', () => {
         expect(repository.git('rev-parse', 'fix/new')).toBe(repository.git('rev-parse', 'main'))
     })
 
+    it('creates a branch at another commit and switches to it', async () => {
+        const otherHash = repository.git('rev-parse', 'other').trim()
+
+        const record = await session.createBranchAt({
+            name: 'from-other',
+            commitHash: otherHash,
+            switchToBranch: true
+        })
+
+        expect(record).toMatchObject({
+            typedCommand: `git switch -c from-other ${otherHash.slice(0, 7)}`,
+            exitCode: 0
+        })
+        expect(currentBranch()).toBe('from-other')
+        expect(repository.git('rev-parse', 'HEAD').trim()).toBe(otherHash)
+    })
+
+    it('creates a branch at another commit and stays on the current branch', async () => {
+        const otherHash = repository.git('rev-parse', 'other').trim()
+
+        const record = await session.createBranchAt({
+            name: 'from-other',
+            commitHash: otherHash,
+            switchToBranch: false
+        })
+
+        expect(record).toMatchObject({
+            typedCommand: `git branch from-other ${otherHash.slice(0, 7)}`,
+            exitCode: 0
+        })
+        expect(currentBranch()).toBe('main')
+        expect(repository.git('rev-parse', 'from-other').trim()).toBe(otherHash)
+    })
+
+    it('does not make a branch from a name git rejects', async () => {
+        const mainHash = repository.git('rev-parse', 'main').trim()
+
+        expect(await session.isValidBranchName('fix/new')).toBe(true)
+        expect(await session.isValidBranchName('bad name')).toBe(false)
+        expect(await session.isValidBranchName('--detach')).toBe(false)
+        await expect(
+            session.createBranchAt({ name: 'bad..name', commitHash: mainHash, switchToBranch: false })
+        ).rejects.toThrow("isn't a valid branch name")
+    })
+
     it('switches to a remote branch through a new local branch that tracks it, when two remotes have it', async () => {
         const remotes = [createBareRemote(), createBareRemote()]
         try {

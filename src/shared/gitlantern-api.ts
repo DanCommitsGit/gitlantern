@@ -1,6 +1,6 @@
 import type { CommandRecord } from './command-record'
 import type { CommitRequest, LastCommit } from './commit-options'
-import type { PullMode, SwitchTarget, TagRequest } from './git-actions'
+import type { BranchAtRequest, PullMode, SwitchTarget, TagRequest } from './git-actions'
 import type { CommitLogPage, LogScope } from './history-types'
 import type { Notification, Severity } from './notifications'
 import type { OpenSourceNotice } from './open-source-notices'
@@ -130,6 +130,10 @@ export interface GitlanternApi {
     stashAndSwitch(target: SwitchTarget, overwrittenPaths: string[]): Promise<CommandRecord[]>
     /** Creates a branch at the current commit and switches to it. */
     createBranch(branchName: string): Promise<CommandRecord>
+    /** Whether `branchName` is allowed as a branch name: not empty, not starting with "-", and accepted by `git check-ref-format`. Doesn't check whether the name is taken. */
+    isValidBranchName(branchName: string): Promise<boolean>
+    /** Creates a branch at a commit, and switches to it when `request.switchToBranch`. */
+    createBranchAt(request: BranchAtRequest): Promise<CommandRecord>
     /** Replaces the upstream branch with the current one; see forcePushAction for what `checkIncludes` adds. */
     forcePush(checkIncludes: boolean): Promise<CommandRecord>
     /** What the upstream has that the current branch doesn't, as of the last fetch. */
@@ -209,6 +213,8 @@ export const IPC_CHANNELS = {
     switchBranch: 'repository:switch-branch',
     stashAndSwitch: 'repository:stash-and-switch',
     createBranch: 'repository:create-branch',
+    isValidBranchName: 'repository:is-valid-branch-name',
+    createBranchAt: 'repository:create-branch-at',
     forcePush: 'repository:force-push',
     readRemoteOnlyCommits: 'repository:remote-only-commits',
     readAuthors: 'repository:authors',

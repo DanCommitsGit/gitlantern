@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
     requireBoolean,
+    requireBranchAtRequest,
     requireCommitHash,
     requireCount,
     requireFileChange,
@@ -57,6 +58,15 @@ describe('IPC validation', () => {
         })
     })
 
+    it('accepts a branch request', () => {
+        const commitHash = 'a'.repeat(40)
+        expect(requireBranchAtRequest({ name: 'fix', commitHash, switchToBranch: false, extra: 1 })).toEqual({
+            name: 'fix',
+            commitHash,
+            switchToBranch: false
+        })
+    })
+
     it('drops properties a file change does not have', () => {
         expect(requireFileChange({ path: 'a', status: 'M', extra: 'x' })).toEqual({
             path: 'a',
@@ -87,6 +97,15 @@ describe('IPC validation', () => {
         [
             'a remote commit target',
             () => requireSwitchTarget({ name: 'a'.repeat(40), isRemote: true, isCommit: true })
+        ],
+        [
+            'an option as a branch name',
+            () =>
+                requireBranchAtRequest({ name: '--force', commitHash: 'a'.repeat(40), switchToBranch: true })
+        ],
+        [
+            'a branch request without the switch choice',
+            () => requireBranchAtRequest({ name: 'fix', commitHash: 'a'.repeat(40) })
         ],
         ['an option as a tag name', () => requireTagName('--delete')],
         ['an empty tag name', () => requireTagName('')],

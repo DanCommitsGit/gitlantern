@@ -24,6 +24,15 @@ export function parseBranches(output: string): Branch[] {
         })
 }
 
+export async function isValidBranchName(repository: GitRepository, branchName: string): Promise<boolean> {
+    if (branchName === '' || branchName.startsWith('-')) return false
+    const result = await runGit({
+        ...repository,
+        gitArguments: ['check-ref-format', `refs/heads/${branchName}`]
+    })
+    return result.exitCode === 0
+}
+
 export async function readBranches(repository: GitRepository): Promise<Branch[]> {
     const result = await runGit({
         ...repository,

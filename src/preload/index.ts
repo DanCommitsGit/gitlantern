@@ -61,6 +61,8 @@ const api: GitlanternApi = {
     stashAndSwitch: (target, overwrittenPaths) =>
         ipcRenderer.invoke(IPC_CHANNELS.stashAndSwitch, target, overwrittenPaths),
     createBranch: (branchName) => ipcRenderer.invoke(IPC_CHANNELS.createBranch, branchName),
+    isValidBranchName: (branchName) => ipcRenderer.invoke(IPC_CHANNELS.isValidBranchName, branchName),
+    createBranchAt: (request) => ipcRenderer.invoke(IPC_CHANNELS.createBranchAt, request),
     forcePush: (checkIncludes) => ipcRenderer.invoke(IPC_CHANNELS.forcePush, checkIncludes),
     readRemoteOnlyCommits: () => ipcRenderer.invoke(IPC_CHANNELS.readRemoteOnlyCommits),
     readAuthors: () => ipcRenderer.invoke(IPC_CHANNELS.readAuthors),

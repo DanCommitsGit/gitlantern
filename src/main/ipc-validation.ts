@@ -4,7 +4,13 @@ import {
     type CommitOption,
     type CommitRequest
 } from '../shared/commit-options'
-import { PULL_MODES, type PullMode, type SwitchTarget, type TagRequest } from '../shared/git-actions'
+import {
+    PULL_MODES,
+    type BranchAtRequest,
+    type PullMode,
+    type SwitchTarget,
+    type TagRequest
+} from '../shared/git-actions'
 import { LOG_SCOPES, type LogScope } from '../shared/history-types'
 import { SEVERITIES, type Severity } from '../shared/notifications'
 import type { FileChange, FileStatus } from '../shared/repository-types'
@@ -72,6 +78,16 @@ export function requireTagRequest(value: unknown): TagRequest {
         name: requireTagName(request.name),
         commitHash: requireCommitHash(request.commitHash),
         message: request.message ?? null
+    }
+}
+
+export function requireBranchAtRequest(value: unknown): BranchAtRequest {
+    const request = value as Partial<BranchAtRequest> | null
+    if (request === null || typeof request !== 'object') throw new TypeError('Expected a branch request')
+    return {
+        name: requireBranchName(request.name),
+        commitHash: requireCommitHash(request.commitHash),
+        switchToBranch: requireBoolean(request.switchToBranch)
     }
 }
 

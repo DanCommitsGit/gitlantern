@@ -230,6 +230,29 @@ export function createBranchAction(branchName: string): GitAction {
     return { typedArguments: gitArguments, gitArguments }
 }
 
+export interface BranchAtRequest {
+    name: string
+    commitHash: string
+    // True runs `git switch -c`, which also checks out the new branch. False runs `git branch`, which only creates it.
+    switchToBranch: boolean
+}
+
+// With switchToBranch, the name is the value of -c, so --end-of-options goes after the name and before the commit.
+export function createBranchAtAction(request: BranchAtRequest): GitAction {
+    const shortHash = shortHashOf(request.commitHash)
+    return request.switchToBranch
+        ? {
+              typedArguments: ['switch', '-c', request.name, shortHash],
+              gitArguments: ['switch', '-c', request.name, '--end-of-options', request.commitHash],
+              differsFromTyped: true
+          }
+        : {
+              typedArguments: ['branch', request.name, shortHash],
+              gitArguments: ['branch', '--end-of-options', request.name, request.commitHash],
+              differsFromTyped: true
+          }
+}
+
 // --include-untracked stashes every untracked file, not only the ones in the way.
 export function stashAction(message: string, includeUntracked: boolean): GitAction {
     const gitArguments = [

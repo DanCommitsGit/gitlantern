@@ -5,11 +5,13 @@ import type { Identity, OpenedRepository } from '../../../shared/gitlantern-api'
 import { tagRemoteOf } from '../../../shared/remote-choice'
 import { SetCommandPreviewContext, type CommandPreview } from '../command-preview'
 import { useSettings } from '../settings/settings-context'
+import { useCommitActions } from '../use-commit-actions'
 import { useBranchSwitching } from '../use-branch-switching'
 import { useRepositoryState } from '../use-repository-state'
 import { useTagActions } from '../use-tag-actions'
 import { BranchSwitcher, type SwitcherPlacement } from './BranchSwitcher'
 import { ChangesView } from './ChangesView'
+import { CreateBranchDialog } from './CreateBranchDialog'
 import { CreateTagDialog } from './CreateTagDialog'
 import { DeleteTagDialog } from './DeleteTagDialog'
 import { CommandStrip } from './CommandStrip'
@@ -54,6 +56,7 @@ export function RepositoryWindow({
     const { status } = state
     const branchSwitching = useBranchSwitching(state.runCommand, onRecord)
     const tagActions = useTagActions(state.runCommand, onRecord)
+    const commitActions = useCommitActions(state.runCommand)
     const [commitToShow, setCommitToShow] = useState<CommitToShow | null>(null)
     const tagRemote = status && tagRemoteOf(status)
     const [switcherPlacement, setSwitcherPlacement] = useState<SwitcherPlacement | null>(null)
@@ -173,6 +176,7 @@ export function RepositoryWindow({
                                     commitActions={{
                                         headHash: status.headHash,
                                         switchTo: branchSwitching.switchTo,
+                                        createBranch: commitActions.openCreateBranch,
                                         createTag: tagActions.openCreateTag,
                                         copyText: (text) => window.api.copyText(text).catch(state.reportError)
                                     }}
@@ -197,6 +201,14 @@ export function RepositoryWindow({
                         status={status}
                         onStashAndSwitch={branchSwitching.stashAndSwitch}
                         onStay={branchSwitching.stayOnBranch}
+                    />
+                )}
+                {commitActions.createBranchCommitHash !== null && (
+                    <CreateBranchDialog
+                        commitHash={commitActions.createBranchCommitHash}
+                        branches={state.branches}
+                        onCreate={commitActions.createBranch}
+                        onCancel={commitActions.closeCreateBranch}
                     />
                 )}
                 {tagActions.createTagCommitHash !== null && (

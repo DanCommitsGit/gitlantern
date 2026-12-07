@@ -26,6 +26,7 @@ import {
     requireSeverity,
     requireString,
     requireStrings,
+    requireBranchAtRequest,
     requireSwitchTarget,
     requireTagName,
     requireTagRequest
@@ -174,6 +175,12 @@ export function registerIpcHandlers(
     )
     handle(IPC_CHANNELS.createBranch, ({ session }, branchName) =>
         session.createBranch(requireBranchName(branchName))
+    )
+    handle(IPC_CHANNELS.isValidBranchName, ({ session }, branchName) =>
+        session.isValidBranchName(requireString(branchName))
+    )
+    handle(IPC_CHANNELS.createBranchAt, ({ session }, request) =>
+        session.createBranchAt(requireBranchAtRequest(request))
     )
     handle(IPC_CHANNELS.forcePush, ({ session }, checkIncludes) =>
         session.forcePush(requireBoolean(checkIncludes))
