@@ -52,6 +52,17 @@
   !macroend
 
   !macro customPageAfterChangeDir
+    ; Disables Back (control 3) in the elevated installer, where "Choose install location" is the first page and Back
+    ; would only close it. NSIS calls this on every change to the folder text, including when the page opens.
+    Function .onVerifyInstDir
+      ${if} ${UAC_IsInnerInstance}
+        Push $0
+        GetDlgItem $0 $HWNDPARENT 3
+        EnableWindow $0 0
+        Pop $0
+      ${endIf}
+    FunctionEnd
+
     ; Defined here because $MultiUser.InstallModePage.CurrentUser is declared after customWelcomePage is inserted.
     Function installModePageShow
       SendMessage $MultiUser.InstallModePage.CurrentUser ${WM_SETTEXT} 0 "STR:Only for &me (recommended)"
