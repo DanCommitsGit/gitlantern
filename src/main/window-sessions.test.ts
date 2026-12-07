@@ -148,6 +148,18 @@ describe('WindowSessions', () => {
         expect(second.openRepositoryPath()).toBeNull()
     })
 
+    it('keeps its own repository open when another window comes forward instead', async () => {
+        const first = await addWindow(1)
+        const second = await addWindow(2)
+        await first.open(repositories[0].path)
+        await second.open(repositories[1].path)
+
+        const result = await second.open(repositories[0].path)
+
+        expect(result).toEqual({ kind: 'shown-in-other-window' })
+        expect(second.openRepositoryPath()).toBe(pathOf(1))
+    })
+
     it('matches a repository opened from one of its folders', async () => {
         repositories[0].writeFile('folder/a.txt', 'a\n')
         const first = await addWindow(1)

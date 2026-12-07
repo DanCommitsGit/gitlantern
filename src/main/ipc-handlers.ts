@@ -5,10 +5,11 @@ import {
     dialog,
     ipcMain,
     nativeTheme,
+    shell,
     type IpcMainInvokeEvent,
     type OpenDialogOptions
 } from 'electron'
-import { basename, join } from 'node:path'
+import { join } from 'node:path'
 import { IPC_CHANNELS } from '../shared/gitlantern-api'
 import { APP_WIDE_NOTIFICATION_SOURCES } from '../shared/notifications'
 import { sendToAllWindows } from './broadcast'
@@ -94,8 +95,15 @@ export function registerIpcHandlers(
         const gitPath = await choosePath(window, { properties: ['openFile'] })
         return gitPath === null ? null : session.useGitLocation(gitPath)
     })
-    handle(IPC_CHANNELS.recentRepositories, ({ session }) =>
-        session.recentRepositories().map((path) => ({ path, name: basename(path) }))
+    handle(IPC_CHANNELS.recentRepositories, ({ session }) => session.recentRepositories())
+    handle(IPC_CHANNELS.readRecentRepositoryStatus, ({ session }, path) =>
+        session.readRecentStatus(requireString(path))
+    )
+    handle(IPC_CHANNELS.removeRecentRepository, ({ session }, path) =>
+        session.removeRecent(requireString(path))
+    )
+    handle(IPC_CHANNELS.showRecentRepositoryFolder, ({ session }, path) =>
+        shell.showItemInFolder(session.requireRecent(requireString(path)))
     )
     handle(IPC_CHANNELS.chooseFolder, ({ window }) =>
         choosePath(window, { properties: ['openDirectory', 'createDirectory'] })

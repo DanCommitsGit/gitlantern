@@ -1,7 +1,7 @@
 import { ChevronDown } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { CommandRecord } from '../../../shared/command-record'
-import type { Identity, OpenedRepository } from '../../../shared/gitlantern-api'
+import type { Identity, OpenedRepository, OpenResult } from '../../../shared/gitlantern-api'
 import { tagRemoteOf } from '../../../shared/remote-choice'
 import { SetCommandPreviewContext, type CommandPreview } from '../command-preview'
 import { useSettings } from '../settings/settings-context'
@@ -17,6 +17,7 @@ import { HistoryView, type CommitToShow } from './HistoryView'
 import { NotificationBanner } from './NotificationBanner'
 import { OverwrittenChangesDialog } from './OverwrittenChangesDialog'
 import { RepositorySidebar } from './RepositorySidebar'
+import { RepositorySwitcher } from './RepositorySwitcher'
 import { SyncButtons } from './SyncButtons'
 import { TagList } from './TagList'
 import { TitleBar } from './TitleBar'
@@ -37,13 +38,19 @@ interface RepositoryWindowProps {
     records: CommandRecord[]
     onRecord(record: CommandRecord): void
     onClose(): void
+    onOpen(folder: string): void
+    onCreate(folder: string): void
+    onCloned(result: OpenResult, record: CommandRecord): void
 }
 
 export function RepositoryWindow({
     repository,
     records,
     onRecord,
-    onClose
+    onClose,
+    onOpen,
+    onCreate,
+    onCloned
 }: RepositoryWindowProps): React.JSX.Element {
     const [preview, setPreview] = useState<CommandPreview | null>(null)
     const [identity, setIdentity] = useState<Identity>(repository.identity)
@@ -57,6 +64,9 @@ export function RepositoryWindow({
     const [commitToShow, setCommitToShow] = useState<CommitToShow | null>(null)
     const tagRemote = status && tagRemoteOf(status)
     const [switcherPlacement, setSwitcherPlacement] = useState<SwitcherPlacement | null>(null)
+    const [repositorySwitcherPlacement, setRepositorySwitcherPlacement] = useState<SwitcherPlacement | null>(
+        null
+    )
     const titleBarRef = useRef<HTMLElement>(null)
     const { commandBar } = useSettings().settings
 
@@ -66,9 +76,13 @@ export function RepositoryWindow({
             const hasModifier = usesCommandKey
                 ? event.metaKey && !event.ctrlKey
                 : event.ctrlKey && !event.metaKey
-            if (!hasModifier || event.altKey || event.shiftKey || event.key.toLowerCase() !== 'b') return
+            if (!hasModifier || event.altKey || event.shiftKey) return
+            const openSwitcher = { b: setSwitcherPlacement, o: setRepositorySwitcherPlacement }[
+                event.key.toLowerCase()
+            ]
+            if (openSwitcher === undefined) return
             event.preventDefault()
-            setSwitcherPlacement({ anchor: titleBarRef.current, align: 'center' })
+            openSwitcher({ anchor: titleBarRef.current, align: 'center' })
         }
         window.addEventListener('keydown', openSwitcherOnShortcut)
         return () => window.removeEventListener('keydown', openSwitcherOnShortcut)
@@ -109,7 +123,13 @@ export function RepositoryWindow({
                         )
                     }
                 >
-                    <button className="button button-quiet" type="button" onClick={onClose}>
+                    <button
+                        className="button button-quiet"
+                        type="button"
+                        onClick={(event) =>
+                            setRepositorySwitcherPlacement({ anchor: event.currentTarget, align: 'start' })
+                        }
+                    >
                         {repository.name}
                         <ChevronDown className="size-4 flex-none" />
                     </button>
@@ -186,6 +206,15 @@ export function RepositoryWindow({
                         onCreate={branchSwitching.createBranch}
                     />
                 )}
+                <RepositorySwitcher
+                    placement={repositorySwitcherPlacement}
+                    currentPath={repository.path}
+                    onClose={() => setRepositorySwitcherPlacement(null)}
+                    onOpen={onOpen}
+                    onCreate={onCreate}
+                    onCloned={onCloned}
+                    onCloseRepository={onClose}
+                />
                 {status && branchSwitching.blockedSwitch && (
                     <OverwrittenChangesDialog
                         blockedSwitch={branchSwitching.blockedSwitch}

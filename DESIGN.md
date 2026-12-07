@@ -46,6 +46,15 @@
 - The branch switcher opens under the sidebar's New button, or centered under the title bar with Ctrl+B (Cmd+B on macOS). It lists local branches, then remote branches that have no local branch, each newest first with the age of its last commit. The current branch is left out. Typing keeps the local and remote branches whose names loosely match, best match first, mixed in one list, and a name that isn't a local branch adds "Create branch from" the current branch, or the commit when no branch is checked out. Creating runs `git switch -c`, so the new branch is checked out right away. Picking a remote branch makes a local branch that tracks it. The command for the highlighted row shows at the bottom of the switcher.
 - When a switch would overwrite changed files, a dialog shows git's message and the commands that would get past the refusal, with Stay here and Stash and switch. The stash includes untracked files only when one of them is in the way, and it stays in the stash list after the switch. If the switch still fails, the stash this made is applied again and dropped.
 
+## Repositories
+
+- The repository name in the title bar opens the repository switcher, and so does Ctrl+O (Cmd+O on macOS). It lists recent repositories, most recently opened first, leaving out the one that is open. Typing keeps the repositories whose names loosely match, best match first.
+- Each row shows the repository's name, how long ago it was opened, its current branch, a gold dot when it has uncommitted changes, ↑ and a count when it has commits not yet pushed, and its folder. The branch and changes are read each time the switcher opens, and each row fills in when its own read finishes. A repository git can't read, or with programs that haven't been trusted, shows no branch or changes. A row whose folder is gone says Folder not found and doesn't open.
+- Picking a row opens the repository in this window, and Ctrl+click (Cmd+click on macOS) opens it in a new window. When another window already has it open, that window comes forward instead and this one keeps its repository.
+- Under the list are Open…, Create…, Clone… and Close repository, which goes back to the welcome screen.
+- Right-clicking a recent repository, in the switcher or on the welcome screen, offers Open in new window, Show in folder and Remove from list.
+- The recent list keeps the last 20 repositories.
+
 ## Tags
 
 - A Tags section under the branches lists tags newest first. It collapses, and stays collapsed for that repository.
@@ -95,7 +104,7 @@
 
 - The app follows the system's light or dark theme unless the theme setting in the Appearance section is set to light or dark.
 - Text is IBM Plex Sans and code is IBM Plex Mono, both bundled with the app.
-- Search boxes match loosely, so typos and missing letters still find things. Author, Co-author and the branch switcher list the best matches first. History matches a commit's message and author loosely, and its hash by the start only. While a search box has focus, the matching parts of the results have a tinted background. When focus leaves the box, the results stay filtered and the highlights go away.
+- Search boxes match loosely, so typos and missing letters still find things. Author, Co-author, the branch switcher and the repository switcher list the best matches first. History matches a commit's message and author loosely, and its hash by the start only. While a search box has focus, the matching parts of the results have a tinted background. When focus leaves the box, the results stay filtered and the highlights go away.
 
 ## Logo
 

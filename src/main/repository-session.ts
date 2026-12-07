@@ -32,7 +32,15 @@ import type { CommitRequest, LastCommit } from '../shared/commit-options'
 import { publishTargetOf } from '../shared/publish-target'
 import { stashBeforeSwitchAction } from '../shared/stash-before-switch'
 import type { CommandRecord } from '../shared/command-record'
-import type { CloneResult, GitCheck, Identity, OpenResult, SwitchResult } from '../shared/gitlantern-api'
+import type {
+    CloneResult,
+    GitCheck,
+    Identity,
+    OpenResult,
+    RecentRepository,
+    RecentRepositoryStatus,
+    SwitchResult
+} from '../shared/gitlantern-api'
 import type { CommitLogPage, LogScope } from '../shared/history-types'
 import type {
     Branch,
@@ -60,6 +68,7 @@ import { reportGitInfo } from './git/git-reports'
 import { overwrittenPaths } from './git/overwritten-paths'
 import { findRepositoryPrograms, type RepositoryProgram } from './git/repository-trust'
 import { readRepositoryStatus } from './git/repository-status'
+import { readStatusSummary } from './git/status-summary'
 import { restoreFiles, type MoveToTrash } from './git/restore-files'
 import { runAction } from './git/run-action'
 import { includedGit } from './git/included-git'
@@ -67,10 +76,13 @@ import { runGit, type Git, type GitRepository } from './git/run-git'
 import { watchFolders } from './repository-watcher'
 import type { SettingsStore } from './settings'
 
-const MAX_RECENT_REPOSITORIES = 10
+const MAX_RECENT_REPOSITORIES = 20
 
 export interface AppData {
+    // Most recently opened first.
     recentRepositories: string[]
+    // Repository path to when it was last opened, in milliseconds since 1970.
+    recentOpenTimes: Record<string, number>
     // Repository path to a fingerprint of the programs the user trusted.
     trustedPrograms: Record<string, string>
     gitLocation: string | null
@@ -232,24 +244,72 @@ export class RepositorySession {
         return this.store.get('gitLocation') ?? findGitPath()
     }
 
-    recentRepositories(): string[] {
-        return this.store.get('recentRepositories')
+    recentRepositories(): RecentRepository[] {
+        const openTimes = this.store.get('recentOpenTimes')
+        return this.store
+            .get('recentRepositories')
+            .map((path) => ({ path, name: basename(path), openedAt: openTimes[path] ?? null }))
+    }
+
+    /** Returns `path` when it is in the recent list, and throws otherwise. */
+    requireRecent(path: string): string {
+        if (!this.store.get('recentRepositories').includes(path)) throw new Error('Not a recent repository')
+        return path
+    }
+
+    async readRecentStatus(path: string): Promise<RecentRepositoryStatus> {
+        const repositoryPath = this.requireRecent(path)
+        if (!existsSync(repositoryPath)) return { kind: 'missing' }
+        const repository = { ...this.requireGit(), repositoryPath }
+        try {
+            // git status can run programs from the repository's settings, such as core.fsmonitor.
+            if (!this.isTrusted(repositoryPath, await findRepositoryPrograms(repository))) {
+                return { kind: 'unknown' }
+            }
+            return { kind: 'read', summary: await readStatusSummary(repository) }
+        } catch {
+            return { kind: 'unknown' }
+        }
+    }
+
+    removeRecent(path: string): void {
+        this.saveRecent(this.store.get('recentRepositories').filter((recentPath) => recentPath !== path))
+    }
+
+    private saveRecent(paths: string[], openedPath: string | null = null): void {
+        const openTimes = this.store.get('recentOpenTimes')
+        this.store.set('recentRepositories', paths)
+        this.store.set(
+            'recentOpenTimes',
+            Object.fromEntries(
+                paths.flatMap((path) => {
+                    const openedAt = path === openedPath ? Date.now() : openTimes[path]
+                    return openedAt === undefined ? [] : [[path, openedAt]]
+                })
+            )
+        )
+    }
+
+    private isTrusted(repositoryPath: string, programs: RepositoryProgram[]): boolean {
+        return (
+            programs.length === 0 ||
+            this.store.get('trustedPrograms')[repositoryPath] === fingerprint(programs)
+        )
     }
 
     async open(folder: string): Promise<OpenResult> {
         const git = this.requireGit()
-        this.close()
-
         const top = await readRepositoryTop(git, folder)
+        // This window keeps its repository when another window comes forward instead.
+        if (top.kind === 'repository' && this.windowLink?.showInOtherWindow(top.path)) {
+            return { kind: 'shown-in-other-window' }
+        }
+        this.close()
         if (top.kind !== 'repository') return top
 
         const repositoryPath = top.path
-        if (this.windowLink?.showInOtherWindow(repositoryPath)) return { kind: 'shown-in-other-window' }
         const programs = await findRepositoryPrograms({ ...git, repositoryPath })
-        const isTrusted =
-            programs.length === 0 ||
-            this.store.get('trustedPrograms')[repositoryPath] === fingerprint(programs)
-        if (!isTrusted) {
+        if (!this.isTrusted(repositoryPath, programs)) {
             this.pendingTrust = { path: repositoryPath, programs }
             return { kind: 'needs-trust', path: repositoryPath, programs }
         }
@@ -615,10 +675,7 @@ export class RepositorySession {
         this.windowLink?.onRepositoryChanged()
         await this.updateWatcher()
         const recentPaths = this.store.get('recentRepositories').filter((path) => path !== repositoryPath)
-        this.store.set(
-            'recentRepositories',
-            [repositoryPath, ...recentPaths].slice(0, MAX_RECENT_REPOSITORIES)
-        )
+        this.saveRecent([repositoryPath, ...recentPaths].slice(0, MAX_RECENT_REPOSITORIES), repositoryPath)
 
         return {
             kind: 'opened',

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { CommandRecord } from '../../../shared/command-record'
 import type { OpenResult, RecentRepository } from '../../../shared/gitlantern-api'
+import { recentRepositoryMenuItems } from '../recent-repository-menu'
 import { CloneDialog } from './CloneDialog'
 import { RowMenu } from './RowMenu'
 import { WelcomeAction } from './WelcomeAction'
@@ -28,11 +29,13 @@ export function WelcomeScreen({
     const [recentRepositories, setRecentRepositories] = useState<RecentRepository[]>([])
     const [isCloneDialogOpen, setIsCloneDialogOpen] = useState(false)
 
-    useEffect(() => {
-        void window.api.recentRepositories().then(setRecentRepositories, (error: unknown) => {
+    function readRecentRepositories(): void {
+        window.api.recentRepositories().then(setRecentRepositories, (error: unknown) => {
             console.error('Could not read the recent repositories', error)
         })
-    }, [])
+    }
+
+    useEffect(readRecentRepositories, [])
 
     async function chooseFolderThen(onChosen: (folder: string) => void): Promise<void> {
         try {
@@ -41,10 +44,6 @@ export function WelcomeScreen({
         } catch (error) {
             onFailure(error)
         }
-    }
-
-    function openInNewWindow(folder: string): void {
-        window.api.openRepositoryInNewWindow(folder).catch(onFailure)
     }
 
     return (
@@ -110,13 +109,11 @@ export function WelcomeScreen({
                             {recentRepositories.map((repository) => (
                                 <li key={repository.path}>
                                     <RowMenu
-                                        items={[
-                                            {
-                                                label: 'Open in new window',
-                                                preview: null,
-                                                onSelect: () => openInNewWindow(repository.path)
-                                            }
-                                        ]}
+                                        items={recentRepositoryMenuItems(
+                                            repository.path,
+                                            readRecentRepositories,
+                                            onFailure
+                                        )}
                                     >
                                         <button
                                             className="flex min-h-7 w-full cursor-pointer items-center gap-2 px-3 py-0.5 text-left hover:bg-hover focus-visible:-outline-offset-2"
