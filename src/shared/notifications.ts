@@ -29,6 +29,7 @@ export const NOTIFICATION_SOURCES = {
     sync: 'sync',
     branchSwitch: 'branch-switch',
     tags: 'tags',
+    stashes: 'stashes',
     windowCrash: 'window-crash'
 } as const
 

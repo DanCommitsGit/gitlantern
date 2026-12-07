@@ -6,7 +6,10 @@ import { cloneDestination } from '../shared/clone-destination'
 import {
     cloneAction,
     commitAction,
+    applyStashAction,
+    branchFromStashAction,
     createBranchAction,
+    dropStashAction,
     createTagAction,
     deleteRemoteTagAction,
     deleteTagAction,
@@ -42,10 +45,11 @@ import type {
     RemoteOnlyCommits,
     RepositoryStatus,
     Stash,
+    StashReference,
     Tag
 } from '../shared/repository-types'
-import { readBranches, readRemoteBranches } from './git/branches'
-import { readStashes } from './git/stashes'
+import { isValidBranchName, readBranches, readRemoteBranches } from './git/branches'
+import { readStashes, readStashHashAt } from './git/stashes'
 import { isValidTagName, readRemoteTagNames, readTags } from './git/tags'
 import { readCommitFiles } from './git/commit-files'
 import { readCommitLog } from './git/commit-log'
@@ -430,6 +434,30 @@ export class RepositorySession {
         return readStashes(this.requireRepository())
     }
 
+    async applyStash(stash: StashReference): Promise<CommandRecord> {
+        const repository = await this.requireUnchangedStash(stash)
+        return runAction(repository, applyStashAction(stash.index))
+    }
+
+    async popStash(stash: StashReference): Promise<CommandRecord> {
+        const repository = await this.requireUnchangedStash(stash)
+        return runAction(repository, popStashAction(stash.index))
+    }
+
+    async dropStash(stash: StashReference): Promise<CommandRecord> {
+        const repository = await this.requireUnchangedStash(stash)
+        return runAction(repository, dropStashAction(stash.index))
+    }
+
+    async branchFromStash(stash: StashReference, branchName: string): Promise<CommandRecord> {
+        const repository = await this.requireUnchangedStash(stash)
+        return runAction(repository, branchFromStashAction(branchName, stash.index))
+    }
+
+    async isValidBranchName(branchName: string): Promise<boolean> {
+        return isValidBranchName(this.requireRepository(), branchName)
+    }
+
     /** Newest first. */
     async readTags(): Promise<Tag[]> {
         const [tags, status] = await Promise.all([readTags(this.requireRepository()), this.readStatus()])
@@ -617,6 +645,15 @@ export class RepositorySession {
         } catch {
             this.remoteTags = null
         }
+    }
+
+    // Another program or window adding or dropping a stash shifts the older stashes' indexes, so an index can end up pointing at a different stash.
+    private async requireUnchangedStash(stash: StashReference): Promise<GitRepository> {
+        const repository = this.requireRepository()
+        if ((await readStashHashAt(repository, stash.index)) !== stash.hash) {
+            throw new Error('The stashes changed since the list was read. Try again.')
+        }
+        return repository
     }
 
     private async requireTagRemote(): Promise<string> {

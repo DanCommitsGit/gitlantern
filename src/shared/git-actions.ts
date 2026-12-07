@@ -229,8 +229,31 @@ export function stashAction(message: string, includeUntracked: boolean): GitActi
     return { typedArguments: gitArguments, gitArguments }
 }
 
-export function popStashAction(): GitAction {
-    return { typedArguments: ['stash', 'pop'], gitArguments: ['stash', 'pop'] }
+// How git names the stash at `index` in `git stash list`.
+export function stashNameOf(index: number): string {
+    return `stash@{${index}}`
+}
+
+// Without an index, pops the newest stash.
+export function popStashAction(index?: number): GitAction {
+    const gitArguments = index === undefined ? ['stash', 'pop'] : ['stash', 'pop', stashNameOf(index)]
+    return { typedArguments: gitArguments, gitArguments }
+}
+
+export function applyStashAction(index: number): GitAction {
+    const gitArguments = ['stash', 'apply', stashNameOf(index)]
+    return { typedArguments: gitArguments, gitArguments }
+}
+
+export function dropStashAction(index: number): GitAction {
+    const gitArguments = ['stash', 'drop', stashNameOf(index)]
+    return { typedArguments: gitArguments, gitArguments }
+}
+
+// Switches to the new branch and applies the stash there. Git drops the stash only if that succeeds.
+export function branchFromStashAction(branchName: string, index: number): GitAction {
+    const gitArguments = ['stash', 'branch', branchName, stashNameOf(index)]
+    return { typedArguments: gitArguments, gitArguments }
 }
 
 // Replaces the upstream branch with this one. --force-with-lease refuses when the upstream moved since the last fetch,

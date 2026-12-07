@@ -8,11 +8,14 @@ import { SetCommandPreviewContext, type CommandPreview } from '../command-previe
 import { useSettings } from '../settings/settings-context'
 import { useBranchSwitching } from '../use-branch-switching'
 import { useRepositoryState } from '../use-repository-state'
+import { useStashActions } from '../use-stash-actions'
 import { useTagActions } from '../use-tag-actions'
 import { BranchSwitcher, type SwitcherPlacement } from './BranchSwitcher'
 import { ChangesView } from './ChangesView'
+import { CreateBranchFromStashDialog } from './CreateBranchFromStashDialog'
 import { CreateTagDialog } from './CreateTagDialog'
 import { DeleteTagDialog } from './DeleteTagDialog'
+import { DropStashDialog } from './DropStashDialog'
 import { CommandStrip } from './CommandStrip'
 import { HistoryView, type CommitToShow, type StashToShow } from './HistoryView'
 import { NotificationBanner } from './NotificationBanner'
@@ -56,6 +59,7 @@ export function RepositoryWindow({
     const { status } = state
     const branchSwitching = useBranchSwitching(state.runCommand, onRecord)
     const tagActions = useTagActions(state.runCommand, onRecord)
+    const stashActions = useStashActions(state.runCommand)
     const [commitToShow, setCommitToShow] = useState<CommitToShow | null>(null)
     const [stashToShow, setStashToShow] = useState<StashToShow | null>(null)
     const tagRemote = status && tagRemoteOf(status)
@@ -164,7 +168,12 @@ export function RepositoryWindow({
                                 <StashList
                                     stashes={state.stashes}
                                     initialIsCollapsed={repository.isStashListCollapsed}
+                                    isRunning={stashActions.isRunning}
                                     onShow={showStash}
+                                    onApply={stashActions.apply}
+                                    onPop={stashActions.pop}
+                                    onCreateBranch={stashActions.openBranch}
+                                    onDrop={stashActions.openDrop}
                                 />
                             }
                         />
@@ -229,6 +238,24 @@ export function RepositoryWindow({
                             tagActions.deleteTag(tagActions.tagToDelete.name, alsoFromRemote)
                         }
                         onCancel={tagActions.closeDialog}
+                    />
+                )}
+                {stashActions.stashToDrop !== null && (
+                    <DropStashDialog
+                        stash={stashActions.stashToDrop}
+                        onDrop={() => stashActions.stashToDrop && stashActions.drop(stashActions.stashToDrop)}
+                        onCancel={stashActions.closeDialog}
+                    />
+                )}
+                {stashActions.stashToBranch !== null && (
+                    <CreateBranchFromStashDialog
+                        stash={stashActions.stashToBranch}
+                        branches={state.branches}
+                        onCreate={(branchName) =>
+                            stashActions.stashToBranch &&
+                            stashActions.createBranch(stashActions.stashToBranch, branchName)
+                        }
+                        onCancel={stashActions.closeDialog}
                     />
                 )}
                 {commandBar && <CommandStrip preview={preview} records={records} />}

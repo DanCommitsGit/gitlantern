@@ -81,6 +81,9 @@ export interface Stash {
     authorDate: string
 }
 
+// Names a stash by its position and its commit, so an action can tell when the list changed since it was read.
+export type StashReference = Pick<Stash, 'hash' | 'index'>
+
 export interface DiffLine {
     kind: 'context' | 'added' | 'removed' | 'no-newline'
     oldLineNumber: number | null

@@ -6,10 +6,24 @@ import { StashRow } from './StashRow'
 interface StashListProps {
     stashes: Stash[]
     initialIsCollapsed: boolean
+    isRunning: boolean
     onShow(stash: Stash): void
+    onApply(stash: Stash): void
+    onPop(stash: Stash): void
+    onCreateBranch(stash: Stash): void
+    onDrop(stash: Stash): void
 }
 
-export function StashList({ stashes, initialIsCollapsed, onShow }: StashListProps): React.JSX.Element {
+export function StashList({
+    stashes,
+    initialIsCollapsed,
+    isRunning,
+    onShow,
+    onApply,
+    onPop,
+    onCreateBranch,
+    onDrop
+}: StashListProps): React.JSX.Element {
     const [isCollapsed, setIsCollapsed] = useState(initialIsCollapsed)
     const Chevron = isCollapsed ? ChevronRight : ChevronDown
 
@@ -36,7 +50,16 @@ export function StashList({ stashes, initialIsCollapsed, onShow }: StashListProp
             )}
             {!isCollapsed &&
                 stashes.map((stash) => (
-                    <StashRow key={stash.hash} stash={stash} onShow={() => onShow(stash)} />
+                    <StashRow
+                        key={stash.hash}
+                        stash={stash}
+                        isRunning={isRunning}
+                        onShow={() => onShow(stash)}
+                        onApply={() => onApply(stash)}
+                        onPop={() => onPop(stash)}
+                        onCreateBranch={() => onCreateBranch(stash)}
+                        onDrop={() => onDrop(stash)}
+                    />
                 ))}
         </>
     )

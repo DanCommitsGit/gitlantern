@@ -7,7 +7,7 @@ import {
 import { PULL_MODES, type PullMode, type SwitchTarget, type TagRequest } from '../shared/git-actions'
 import { LOG_SCOPES, type LogScope } from '../shared/history-types'
 import { SEVERITIES, type Severity } from '../shared/notifications'
-import type { FileChange, FileStatus } from '../shared/repository-types'
+import type { FileChange, FileStatus, StashReference } from '../shared/repository-types'
 
 const FILE_STATUSES = new Set<FileStatus>(['M', 'A', 'D', 'R', 'C', 'T', 'U', '?'])
 
@@ -73,6 +73,12 @@ export function requireTagRequest(value: unknown): TagRequest {
         commitHash: requireCommitHash(request.commitHash),
         message: request.message ?? null
     }
+}
+
+export function requireStashReference(value: unknown): StashReference {
+    const stash = value as Partial<StashReference> | null
+    if (stash === null || typeof stash !== 'object') throw new TypeError('Expected a stash')
+    return { hash: requireCommitHash(stash.hash), index: requireCount(stash.index) }
 }
 
 export function requireSwitchTarget(value: unknown): SwitchTarget {

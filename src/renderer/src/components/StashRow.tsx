@@ -1,23 +1,73 @@
 import { useState } from 'react'
 import type { Stash } from '../../../shared/repository-types'
+import {
+    applyStashPreview,
+    branchFromStashPreview,
+    dropStashPreview,
+    popStashPreview
+} from '../stash-previews'
 import { formatDateAgo } from '../time-ago'
+import { CommandButton } from './CommandButton'
+import { RowMenu, type RowMenuItem } from './RowMenu'
 
 interface StashRowProps {
     stash: Stash
+    isRunning: boolean
     onShow(): void
+    onApply(): void
+    onPop(): void
+    onCreateBranch(): void
+    onDrop(): void
 }
 
-export function StashRow({ stash, onShow }: StashRowProps): React.JSX.Element {
+export function StashRow({
+    stash,
+    isRunning,
+    onShow,
+    onApply,
+    onPop,
+    onCreateBranch,
+    onDrop
+}: StashRowProps): React.JSX.Element {
     const [now] = useState(() => Date.now())
     const age = formatDateAgo(Date.parse(stash.authorDate), now)
     const details = stash.branchName !== null ? `${stash.branchName} · ${age}` : age
+    const menuItems: RowMenuItem[] = [
+        { label: 'Apply', preview: applyStashPreview(stash.index), disabled: isRunning, onSelect: onApply },
+        { label: 'Pop', preview: popStashPreview(stash.index), disabled: isRunning, onSelect: onPop },
+        {
+            label: 'Create branch from stash…',
+            preview: branchFromStashPreview('<name>', stash.index),
+            disabled: isRunning,
+            onSelect: onCreateBranch
+        },
+        { label: 'Drop…', preview: dropStashPreview(stash.index), disabled: isRunning, onSelect: onDrop }
+    ]
 
     return (
-        <div className="flex min-h-9 flex-col justify-center py-0.5 pr-3 pl-8.5">
-            <button className="min-w-0 cursor-pointer truncate text-left" type="button" onClick={onShow}>
-                {stash.message}
-            </button>
-            <span className="truncate text-small text-ink-2">{details}</span>
-        </div>
+        <RowMenu items={menuItems}>
+            <div className="group flex min-h-9 items-center gap-2 py-0.5 pr-3 pl-8.5">
+                <div className="flex min-w-0 flex-1 flex-col">
+                    <button
+                        className="min-w-0 cursor-pointer truncate text-left"
+                        type="button"
+                        onClick={onShow}
+                    >
+                        {stash.message}
+                    </button>
+                    <span className="truncate text-small text-ink-2">{details}</span>
+                </div>
+                {/* Hidden until the row is hovered or the button has keyboard focus, so Tab still reaches it. */}
+                <CommandButton
+                    className="button button-quiet min-h-6 flex-none px-1.5 opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+                    preview={popStashPreview(stash.index)}
+                    disabled={isRunning}
+                    aria-label={`Pop ${stash.message}`}
+                    onClick={onPop}
+                >
+                    Pop
+                </CommandButton>
+            </div>
+        </RowMenu>
     )
 }

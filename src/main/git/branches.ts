@@ -66,3 +66,12 @@ export async function readRemoteBranches(repository: GitRepository): Promise<Rem
 
     return parseRemoteBranches(result.stdout.toString())
 }
+
+export async function isValidBranchName(repository: GitRepository, branchName: string): Promise<boolean> {
+    if (branchName === '' || branchName.startsWith('-')) return false
+    const result = await runGit({
+        ...repository,
+        gitArguments: ['check-ref-format', `refs/heads/${branchName}`]
+    })
+    return result.exitCode === 0
+}

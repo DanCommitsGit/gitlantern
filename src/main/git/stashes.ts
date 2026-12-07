@@ -1,4 +1,5 @@
 import type { Stash } from '../../shared/repository-types'
+import { stashNameOf } from '../../shared/git-actions'
 import { runGit, type GitRepository } from './run-git'
 
 const STASH_FIELDS = ['%H', '%gd', '%gs', '%an', '%ae', '%aI']
@@ -32,6 +33,15 @@ export function parseStashes(output: string): Stash[] {
                 authorDate
             }
         })
+}
+
+/** The commit of the stash at `index` in the list, or an empty string when the list is shorter. */
+export async function readStashHashAt(repository: GitRepository, index: number): Promise<string> {
+    const result = await runGit({
+        ...repository,
+        gitArguments: ['--no-optional-locks', 'rev-parse', '--quiet', '--verify', stashNameOf(index)]
+    })
+    return result.stdout.toString().trim()
 }
 
 /** Newest first, as `git stash list` prints them. */

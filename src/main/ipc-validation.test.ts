@@ -10,6 +10,7 @@ import {
     requireSeverity,
     requireString,
     requireTagName,
+    requireStashReference,
     requireTagRequest
 } from './ipc-validation'
 
@@ -42,6 +43,14 @@ describe('IPC validation', () => {
             commitHash,
             message: 'Release'
         })
+    })
+
+    it('accepts a stash by its position and commit, and nothing else', () => {
+        const hash = 'a'.repeat(40)
+        expect(requireStashReference({ hash, index: 1, extra: 1 })).toEqual({ hash, index: 1 })
+        expect(() => requireStashReference({ hash: 'stash@{0}', index: 0 })).toThrow()
+        expect(() => requireStashReference({ hash, index: -1 })).toThrow()
+        expect(() => requireStashReference(null)).toThrow()
     })
 
     it('drops properties a file change does not have', () => {

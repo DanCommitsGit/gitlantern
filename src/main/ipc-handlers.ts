@@ -15,6 +15,7 @@ import { sendToAllWindows } from './broadcast'
 import {
     requireBoolean,
     requireBranchName,
+    requireStashReference,
     requireCommitHash,
     requireCommitRequest,
     requireCount,
@@ -127,6 +128,15 @@ export function registerIpcHandlers(
         session.saveStashListCollapsed(requireBoolean(isCollapsed))
     )
     handle(IPC_CHANNELS.readStashes, ({ session }) => session.readStashes())
+    handle(IPC_CHANNELS.applyStash, ({ session }, stash) => session.applyStash(requireStashReference(stash)))
+    handle(IPC_CHANNELS.popStash, ({ session }, stash) => session.popStash(requireStashReference(stash)))
+    handle(IPC_CHANNELS.dropStash, ({ session }, stash) => session.dropStash(requireStashReference(stash)))
+    handle(IPC_CHANNELS.branchFromStash, ({ session }, stash, branchName) =>
+        session.branchFromStash(requireStashReference(stash), requireBranchName(branchName))
+    )
+    handle(IPC_CHANNELS.isValidBranchName, ({ session }, branchName) =>
+        session.isValidBranchName(requireString(branchName))
+    )
     handle(IPC_CHANNELS.readTags, ({ session }) => session.readTags())
     handle(IPC_CHANNELS.isValidTagName, ({ session }, tagName) =>
         session.isValidTagName(requireString(tagName))

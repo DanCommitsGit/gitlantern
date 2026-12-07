@@ -12,6 +12,7 @@ import type {
     RemoteOnlyCommits,
     RepositoryStatus,
     Stash,
+    StashReference,
     Tag
 } from './repository-types'
 import type { SettingKey, Settings } from './settings'
@@ -100,6 +101,15 @@ export interface GitlanternApi {
     /** Newest first. */
     readStashes(): Promise<Stash[]>
     saveStashListCollapsed(isCollapsed: boolean): Promise<void>
+    /** `applyStash`, `popStash`, `dropStash` and `branchFromStash` fail when the list no longer has `stash.hash` at `stash.index`. */
+    applyStash(stash: StashReference): Promise<CommandRecord>
+    /** Git keeps the stash when popping it stops on a conflict. */
+    popStash(stash: StashReference): Promise<CommandRecord>
+    dropStash(stash: StashReference): Promise<CommandRecord>
+    /** Switches to the new branch and applies the stash there. Git drops the stash only if that succeeds. */
+    branchFromStash(stash: StashReference, branchName: string): Promise<CommandRecord>
+    /** Whether git accepts `branchName` as the name of a branch; doesn't check whether the name is taken. */
+    isValidBranchName(branchName: string): Promise<boolean>
     /** Newest first. */
     readTags(): Promise<Tag[]>
     /** Whether git accepts `tagName` as the name of a tag; doesn't check whether the name is taken. */
@@ -191,6 +201,11 @@ export const IPC_CHANNELS = {
     readRemoteBranches: 'repository:remote-branches',
     readStashes: 'repository:stashes',
     saveStashListCollapsed: 'repository:save-stash-list-collapsed',
+    applyStash: 'repository:apply-stash',
+    popStash: 'repository:pop-stash',
+    dropStash: 'repository:drop-stash',
+    branchFromStash: 'repository:branch-from-stash',
+    isValidBranchName: 'repository:is-valid-branch-name',
     readTags: 'repository:tags',
     isValidTagName: 'repository:is-valid-tag-name',
     createTag: 'repository:create-tag',
