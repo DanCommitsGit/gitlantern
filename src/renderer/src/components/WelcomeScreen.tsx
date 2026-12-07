@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { CommandRecord } from '../../../shared/command-record'
 import type { OpenResult, RecentRepository } from '../../../shared/gitlantern-api'
 import { CloneDialog } from './CloneDialog'
+import { RowMenu } from './RowMenu'
 import { WelcomeAction } from './WelcomeAction'
 import { Wordmark } from './Wordmark'
 
@@ -40,6 +41,10 @@ export function WelcomeScreen({
         } catch (error) {
             onFailure(error)
         }
+    }
+
+    function openInNewWindow(folder: string): void {
+        window.api.openRepositoryInNewWindow(folder).catch(onFailure)
     }
 
     return (
@@ -104,16 +109,26 @@ export function WelcomeScreen({
                         <ul className="panel">
                             {recentRepositories.map((repository) => (
                                 <li key={repository.path}>
-                                    <button
-                                        className="flex min-h-7 w-full cursor-pointer items-center gap-2 px-3 py-0.5 text-left hover:bg-hover focus-visible:-outline-offset-2"
-                                        type="button"
-                                        onClick={() => onOpenFolder(repository.path)}
+                                    <RowMenu
+                                        items={[
+                                            {
+                                                label: 'Open in new window',
+                                                preview: null,
+                                                onSelect: () => openInNewWindow(repository.path)
+                                            }
+                                        ]}
                                     >
-                                        <span className="flex-none font-semibold">{repository.name}</span>
-                                        <span className="min-w-0 truncate font-mono text-small text-ink-2">
-                                            {repository.path}
-                                        </span>
-                                    </button>
+                                        <button
+                                            className="flex min-h-7 w-full cursor-pointer items-center gap-2 px-3 py-0.5 text-left hover:bg-hover focus-visible:-outline-offset-2"
+                                            type="button"
+                                            onClick={() => onOpenFolder(repository.path)}
+                                        >
+                                            <span className="flex-none font-semibold">{repository.name}</span>
+                                            <span className="min-w-0 truncate font-mono text-small text-ink-2">
+                                                {repository.path}
+                                            </span>
+                                        </button>
+                                    </RowMenu>
                                 </li>
                             ))}
                         </ul>

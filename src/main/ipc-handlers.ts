@@ -101,6 +101,9 @@ export function registerIpcHandlers(
         choosePath(window, { properties: ['openDirectory', 'createDirectory'] })
     )
     handle(IPC_CHANNELS.openRepository, ({ session }, folder) => session.open(requireString(folder)))
+    handle(IPC_CHANNELS.openRepositoryInNewWindow, (_sender, folder) =>
+        windows.openFolder(requireString(folder))
+    )
     handle(IPC_CHANNELS.openStartupRepository, ({ windowId, session }) => {
         const startupRepository = sessions.takeStartupRepository(windowId)
         return startupRepository === null ? null : session.open(startupRepository)

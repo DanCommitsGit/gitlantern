@@ -74,6 +74,8 @@ export interface GitlanternApi {
     recentRepositories(): Promise<RecentRepository[]>
     chooseFolder(): Promise<string | null>
     openRepository(folder: string): Promise<OpenResult>
+    /** Opens a window on the repository `folder` is in, or brings forward the window that already shows it. */
+    openRepositoryInNewWindow(folder: string): Promise<void>
     /** Null when the app should start on the welcome screen. */
     openStartupRepository(): Promise<OpenResult | null>
     trustPendingRepository(): Promise<OpenResult>
@@ -170,6 +172,7 @@ export const IPC_CHANNELS = {
     recentRepositories: 'repository:recent',
     chooseFolder: 'repository:choose-folder',
     openRepository: 'repository:open',
+    openRepositoryInNewWindow: 'repository:open-in-new-window',
     openStartupRepository: 'repository:open-startup',
     trustPendingRepository: 'repository:trust-pending',
     createRepository: 'repository:create',
