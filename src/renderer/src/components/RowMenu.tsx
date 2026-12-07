@@ -1,5 +1,5 @@
 import { ContextMenu } from '@base-ui/react/context-menu'
-import type { ReactElement } from 'react'
+import { Fragment, type ReactElement } from 'react'
 import type { CommandPreview } from '../command-preview'
 import { CommandControl } from './CommandControl'
 
@@ -8,6 +8,8 @@ export interface RowMenuItem {
     // The command the item runs, shown in the command strip; null for an item that opens a dialog first.
     preview: CommandPreview | null
     disabled?: boolean
+    // Draws a line above the item.
+    startsGroup?: boolean
     onSelect(): void
 }
 
@@ -27,7 +29,6 @@ export function RowMenu({ items, children }: RowMenuProps): React.JSX.Element {
                         {items.map((item) => {
                             const menuItem = (
                                 <ContextMenu.Item
-                                    key={item.label}
                                     className="menu-item data-disabled:cursor-default data-disabled:text-ink-3"
                                     disabled={item.disabled}
                                     onClick={item.onSelect}
@@ -35,10 +36,17 @@ export function RowMenu({ items, children }: RowMenuProps): React.JSX.Element {
                                     {item.label}
                                 </ContextMenu.Item>
                             )
-                            return item.preview === null ? (
-                                menuItem
-                            ) : (
-                                <CommandControl key={item.label} preview={item.preview} render={menuItem} />
+                            return (
+                                <Fragment key={item.label}>
+                                    {item.startsGroup && (
+                                        <ContextMenu.Separator className="my-1 h-px bg-line" />
+                                    )}
+                                    {item.preview === null ? (
+                                        menuItem
+                                    ) : (
+                                        <CommandControl preview={item.preview} render={menuItem} />
+                                    )}
+                                </Fragment>
                             )
                         })}
                     </ContextMenu.Popup>

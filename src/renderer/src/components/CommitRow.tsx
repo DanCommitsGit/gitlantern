@@ -5,7 +5,7 @@ import type { GraphRow } from '../commit-graph'
 import { formatDateAgo } from '../time-ago'
 import { CommitGraphCell } from './CommitGraphCell'
 import { RefLabels } from './RefLabels'
-import { RowMenu } from './RowMenu'
+import { RowMenu, type RowMenuItem } from './RowMenu'
 import { HighlightedText } from '../search/SearchHighlight'
 
 const ROW_HEIGHT = 28
@@ -20,7 +20,7 @@ interface CommitRowProps {
     isCompact: boolean
     now: number
     onSelect(): void
-    onCreateTag(): void
+    menuItems: RowMenuItem[]
 }
 
 export function CommitRow({
@@ -30,7 +30,7 @@ export function CommitRow({
     isCompact,
     now,
     onSelect,
-    onCreateTag
+    menuItems
 }: CommitRowProps): React.JSX.Element {
     const height = isCompact ? COMPACT_ROW_HEIGHT : ROW_HEIGHT
     const date = formatDateAgo(new Date(commit.authorDate).getTime(), now)
@@ -43,7 +43,7 @@ export function CommitRow({
     }, [isSelected])
 
     return (
-        <RowMenu items={[{ label: 'Create tag…', preview: null, onSelect: onCreateTag }]}>
+        <RowMenu items={menuItems}>
             <li ref={rowRef} className="list-row pr-0" style={{ height }} data-selected={isSelected}>
                 <button
                     className="list-row-select self-stretch py-0 pr-3 pl-1 whitespace-nowrap"

@@ -34,6 +34,7 @@
 - The log is a table of commits with a lane graph beside it, the way `git log --graph` draws one. A setting hides the graph and leaves the plain table.
 - Buttons above the log show all branches, this branch, or first parents only, and a search box matches the message, author or commit.
 - More commits load as you scroll to the end of the log.
+- Right-clicking a commit opens a menu with a line between its two groups. Create tag… is in the first group. Copy hash and Copy message are in the second, and copy the full hash and the whole message with no confirmation.
 - Selecting a commit shows its message, its changed files and the diff of one file, picked from the list as in Changes. A setting puts this under the log or to the right of it.
 
 ## Branches

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { CommandRecord } from '../../../shared/command-record'
+import type { CommitMenuActions } from '../commit-menu-items'
 import { useSettings } from '../settings/settings-context'
 import { useCommitLog } from '../use-commit-log'
 import { CommitDetail } from './CommitDetail'
@@ -18,7 +19,7 @@ interface HistoryViewProps {
     refreshCount: number
     commitToShow: CommitToShow | null
     onRecord(record: CommandRecord): void
-    onCreateTag(commitHash: string): void
+    commitActions: CommitMenuActions
 }
 
 function CommitHistory({
@@ -26,7 +27,7 @@ function CommitHistory({
     refreshCount,
     commitToShow,
     onRecord,
-    onCreateTag
+    commitActions
 }: Omit<HistoryViewProps, 'hasCommits'>): React.JSX.Element {
     const log = useCommitLog(isShown, refreshCount, onRecord)
     const [selectedHash, setSelectedHash] = useState<string | null>(null)
@@ -68,7 +69,7 @@ function CommitHistory({
             showGraph={logStyle === 'graph'}
             isCompact={commitDetailPlace === 'right'}
             onSelect={setSelectedHash}
-            onCreateTag={onCreateTag}
+            commitActions={commitActions}
         />
     )
     const commitDetail = selectedCommit && <CommitDetail commit={selectedCommit} place={commitDetailPlace} />

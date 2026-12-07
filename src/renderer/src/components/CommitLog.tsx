@@ -2,6 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { LOG_SCOPES, type LogScope } from '../../../shared/history-types'
 import { graphColumnCount, layoutCommitGraph } from '../commit-graph'
 import type { CommitLog as CommitLogState } from '../use-commit-log'
+import { commitMenuItems, type CommitMenuActions } from '../commit-menu-items'
 import { graphWidth } from '../graph-drawing'
 import { SearchHighlight } from '../search/SearchHighlight'
 import { useSearchFocus } from '../search/use-search-focus'
@@ -21,7 +22,7 @@ interface CommitLogProps {
     // Two lines per commit and no column headings, for a narrow log.
     isCompact: boolean
     onSelect(commitHash: string): void
-    onCreateTag(commitHash: string): void
+    commitActions: CommitMenuActions
 }
 
 export function CommitLog({
@@ -30,7 +31,7 @@ export function CommitLog({
     showGraph,
     isCompact,
     onSelect,
-    onCreateTag
+    commitActions
 }: CommitLogProps): React.JSX.Element {
     const searchId = useId()
     const { isSearchFocused, focusHandlers } = useSearchFocus()
@@ -125,7 +126,7 @@ export function CommitLog({
                                     isCompact={isCompact}
                                     now={now}
                                     onSelect={() => onSelect(commit.hash)}
-                                    onCreateTag={() => onCreateTag(commit.hash)}
+                                    menuItems={commitMenuItems(commit, commitActions)}
                                 />
                             ))}
                             {hasMore && <li className="h-px" ref={listEndRef} />}

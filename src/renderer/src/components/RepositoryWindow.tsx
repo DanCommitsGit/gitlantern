@@ -170,7 +170,10 @@ export function RepositoryWindow({
                                     refreshCount={state.refreshCount}
                                     commitToShow={commitToShow}
                                     onRecord={onRecord}
-                                    onCreateTag={tagActions.openCreateTag}
+                                    commitActions={{
+                                        createTag: tagActions.openCreateTag,
+                                        copyText: (text) => window.api.copyText(text).catch(state.reportError)
+                                    }}
                                 />
                             </div>
                         )}
