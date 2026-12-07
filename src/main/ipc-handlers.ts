@@ -193,6 +193,7 @@ export function registerIpcHandlers(
     handle(IPC_CHANNELS.resetBranch, ({ session }, request) =>
         session.resetBranch(requireResetRequest(request))
     )
+    handle(IPC_CHANNELS.softResetLastCommit, ({ session }) => session.softResetLastCommit())
     handle(IPC_CHANNELS.forcePush, ({ session }, checkIncludes) =>
         session.forcePush(requireBoolean(checkIncludes))
     )

@@ -5,6 +5,7 @@ import type { Identity, OpenedRepository } from '../../../shared/gitlantern-api'
 import { tagRemoteOf } from '../../../shared/remote-choice'
 import { SetCommandPreviewContext, type CommandPreview } from '../command-preview'
 import { useSettings } from '../settings/settings-context'
+import type { CommitFormRequest } from '../commit-form-request'
 import { useCommitActions } from '../use-commit-actions'
 import { useBranchSwitching } from '../use-branch-switching'
 import { useRepositoryState } from '../use-repository-state'
@@ -19,6 +20,7 @@ import { HistoryView, type CommitToShow } from './HistoryView'
 import { NotificationBanner } from './NotificationBanner'
 import { OverwrittenChangesDialog } from './OverwrittenChangesDialog'
 import { RepositorySidebar } from './RepositorySidebar'
+import { SoftResetPushedDialog } from './SoftResetPushedDialog'
 import { StoppedReplayDialog } from './StoppedReplayDialog'
 import { ResetBranchDialog } from './ResetBranchDialog'
 import { SyncButtons } from './SyncButtons'
@@ -58,7 +60,11 @@ export function RepositoryWindow({
     const { status } = state
     const branchSwitching = useBranchSwitching(state.runCommand, onRecord)
     const tagActions = useTagActions(state.runCommand, onRecord)
-    const commitActions = useCommitActions(state.runCommand)
+    const [commitFormRequest, setCommitFormRequest] = useState<CommitFormRequest | null>(null)
+    const commitActions = useCommitActions(state.runCommand, (summary, description) => {
+        setCommitFormRequest({ kind: 'message', summary, description })
+        showView('changes')
+    })
     const [commitToShow, setCommitToShow] = useState<CommitToShow | null>(null)
     const tagRemote = status && tagRemoteOf(status)
     const [switcherPlacement, setSwitcherPlacement] = useState<SwitcherPlacement | null>(null)
@@ -164,6 +170,7 @@ export function RepositoryWindow({
                                 status={status}
                                 state={state}
                                 identity={identity}
+                                commitFormRequest={commitFormRequest}
                                 onSaveIdentity={(name, email) => void saveIdentity(name, email)}
                             />
                         </div>
@@ -181,6 +188,11 @@ export function RepositoryWindow({
                                         createBranch: commitActions.openCreateBranch,
                                         replay: commitActions.replay,
                                         reset: commitActions.openReset,
+                                        amend: () => {
+                                            setCommitFormRequest({ kind: 'amend' })
+                                            showView('changes')
+                                        },
+                                        softResetLastCommit: commitActions.softResetLastCommit,
                                         createTag: tagActions.openCreateTag,
                                         copyText: (text) => window.api.copyText(text).catch(state.reportError)
                                     }}
@@ -214,6 +226,16 @@ export function RepositoryWindow({
                         status={status}
                         onReset={commitActions.reset}
                         onCancel={commitActions.closeReset}
+                    />
+                )}
+                {commitActions.pushedCommitToUndo?.pushedTo != null && (
+                    <SoftResetPushedDialog
+                        lastCommit={{
+                            ...commitActions.pushedCommitToUndo,
+                            pushedTo: commitActions.pushedCommitToUndo.pushedTo
+                        }}
+                        onSoftReset={commitActions.confirmSoftReset}
+                        onCancel={commitActions.closeSoftReset}
                     />
                 )}
                 {commitActions.stoppedReplay !== null && (

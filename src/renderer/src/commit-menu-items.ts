@@ -1,7 +1,7 @@
 import type { CommitReplay, SwitchTarget } from '../../shared/git-actions'
 import type { Commit } from '../../shared/history-types'
 import type { RowMenuItem } from './components/RowMenu'
-import { commitReplayPreview, switchToCommitPreview } from './commit-previews'
+import { commitReplayPreview, softResetLastCommitPreview, switchToCommitPreview } from './commit-previews'
 
 export interface CommitMenuActions {
     // The commit HEAD points to; null in a repository without commits.
@@ -9,6 +9,8 @@ export interface CommitMenuActions {
     switchTo(target: SwitchTarget): void
     createBranch(commitHash: string): void
     reset(commitHash: string): void
+    amend(): void
+    softResetLastCommit(): void
     replay(replay: CommitReplay, commitHash: string): void
     createTag(commitHash: string): void
     copyText(text: string): void
@@ -34,6 +36,18 @@ export function commitMenuItems(commit: Commit, actions: CommitMenuActions): Row
     // Replaying a merge needs the parent to compare with, which the menu doesn't offer.
     const isMerge = commit.parentHashes.length > 1
     return withGroupBreaks([
+        isHead
+            ? [
+                  { label: 'Amend…', preview: null, onSelect: actions.amend },
+                  {
+                      label: 'Soft reset last commit',
+                      preview: softResetLastCommitPreview(),
+                      // The first commit has no commit before it to go back to.
+                      disabled: commit.parentHashes.length === 0,
+                      onSelect: actions.softResetLastCommit
+                  }
+              ]
+            : [],
         [
             {
                 label: 'Switch to this commit',

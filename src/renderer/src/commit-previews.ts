@@ -1,4 +1,9 @@
-import { commitReplayAction, switchAction, type CommitReplay } from '../../shared/git-actions'
+import {
+    commitReplayAction,
+    softResetLastCommitAction,
+    switchAction,
+    type CommitReplay
+} from '../../shared/git-actions'
 import { previewAction, type CommandPreview } from './command-preview'
 
 export function switchToCommitPreview(commitHash: string): CommandPreview {
@@ -15,4 +20,8 @@ const REPLAY_EXPLANATIONS: Record<CommitReplay, string> = {
 
 export function commitReplayPreview(replay: CommitReplay, commitHash: string): CommandPreview {
     return previewAction(commitReplayAction(replay, commitHash), REPLAY_EXPLANATIONS[replay])
+}
+
+export function softResetLastCommitPreview(): CommandPreview {
+    return previewAction(softResetLastCommitAction(), 'Undoes the last commit and keeps its changes staged')
 }

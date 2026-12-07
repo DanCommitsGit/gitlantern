@@ -16,15 +16,23 @@ const commit: Commit = {
 
 function actionsWith(overrides: Partial<CommitMenuActions> = {}): CommitMenuActions {
     return {
-        headHash: commit.hash,
+        headHash: 'd'.repeat(40),
         switchTo: vi.fn(),
         createBranch: vi.fn(),
         reset: vi.fn(),
+        amend: vi.fn(),
+        softResetLastCommit: vi.fn(),
         replay: vi.fn(),
         createTag: vi.fn(),
         copyText: vi.fn(),
         ...overrides
     }
+}
+
+function itemLabeled(items: RowMenuItem[], label: string): RowMenuItem {
+    const item = items.find((candidate) => candidate.label === label)
+    if (item === undefined) throw new Error(`No menu item ${label}`)
+    return item
 }
 
 function labels(items: ReturnType<typeof commitMenuItems>): string[] {
@@ -59,9 +67,10 @@ describe('commitMenuItems', () => {
 
     it('greys out Cherry-pick on the commit HEAD points to, and Cherry-pick and Revert on a merge', () => {
         const disabledOf = (target: Commit, headHash: string): boolean[] =>
-            commitMenuItems(target, actionsWith({ headHash }))
-                .slice(3, 5)
-                .map((item) => item.disabled ?? false)
+            ['Cherry-pick', 'Revert'].map(
+                (label) =>
+                    itemLabeled(commitMenuItems(target, actionsWith({ headHash })), label).disabled ?? false
+            )
         const merge = { ...commit, parentHashes: ['b'.repeat(40), 'c'.repeat(40)] }
 
         expect(disabledOf(commit, commit.hash)).toEqual([true, false])
@@ -71,16 +80,16 @@ describe('commitMenuItems', () => {
 
     it('greys out Reset branch to here… on the commit HEAD points to', () => {
         const resetItem = (headHash: string): RowMenuItem =>
-            commitMenuItems(commit, actionsWith({ headHash }))[5]
+            itemLabeled(commitMenuItems(commit, actionsWith({ headHash })), 'Reset branch to here…')
 
         expect(resetItem(commit.hash).disabled).toBe(true)
         expect(resetItem('d'.repeat(40)).disabled).toBe(false)
     })
 
     it('opens the reset dialog for the commit', () => {
-        const actions = actionsWith({ headHash: 'd'.repeat(40) })
+        const actions = actionsWith()
 
-        commitMenuItems(commit, actions)[5].onSelect()
+        itemLabeled(commitMenuItems(commit, actions), 'Reset branch to here…').onSelect()
 
         expect(actions.reset).toHaveBeenCalledWith(commit.hash)
     })
@@ -96,11 +105,52 @@ describe('commitMenuItems', () => {
         expect(actions.replay).toHaveBeenNthCalledWith(2, 'revert', commit.hash)
     })
 
+    describe('on the commit HEAD points to', () => {
+        const onHead = (target: Commit = commit): RowMenuItem[] =>
+            commitMenuItems(target, actionsWith({ headHash: target.hash }))
+
+        it('starts with Amend… and Soft reset last commit in their own group', () => {
+            const items = onHead()
+
+            expect(items.slice(0, 3).map((item) => item.label)).toEqual([
+                'Amend…',
+                'Soft reset last commit',
+                'Switch to this commit'
+            ])
+            expect(items.map((item) => item.startsGroup ?? false).slice(0, 3)).toEqual([false, false, true])
+        })
+
+        it('runs the amend and soft reset actions', () => {
+            const actions = actionsWith({ headHash: commit.hash })
+            const items = commitMenuItems(commit, actions)
+
+            items[0].onSelect()
+            items[1].onSelect()
+
+            expect(actions.amend).toHaveBeenCalledOnce()
+            expect(actions.softResetLastCommit).toHaveBeenCalledOnce()
+        })
+
+        it('greys out Soft reset last commit on the first commit', () => {
+            const firstCommit = { ...commit, parentHashes: [] }
+
+            expect(onHead()[1].disabled).toBe(false)
+            expect(onHead(firstCommit)[1].disabled).toBe(true)
+        })
+    })
+
+    it('leaves out Amend… and Soft reset last commit on any other commit', () => {
+        expect(labels(commitMenuItems(commit, actionsWith()))).not.toContain('Amend…')
+        expect(labels(commitMenuItems(commit, actionsWith()))).not.toContain('Soft reset last commit')
+    })
+
     it('greys out Switch to this commit on the commit HEAD points to', () => {
-        const onHead = commitMenuItems(commit, actionsWith())[0]
+        const onHead = commitMenuItems(commit, actionsWith({ headHash: commit.hash })).find(
+            (item) => item.label === 'Switch to this commit'
+        )
         const elsewhere = commitMenuItems(commit, actionsWith({ headHash: 'c'.repeat(40) }))[0]
 
-        expect(onHead.disabled).toBe(true)
+        expect(onHead?.disabled).toBe(true)
         expect(elsewhere.disabled).toBe(false)
     })
 

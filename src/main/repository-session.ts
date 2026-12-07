@@ -9,6 +9,7 @@ import {
     createBranchAction,
     abortCommitReplayAction,
     resetAction,
+    softResetLastCommitAction,
     commitReplayAction,
     createBranchAtAction,
     createTagAction,
@@ -597,6 +598,10 @@ export class RepositorySession {
 
     async resetBranch(request: ResetRequest): Promise<CommandRecord> {
         return runAction(this.requireRepository(), resetAction(request))
+    }
+
+    async softResetLastCommit(): Promise<CommandRecord> {
+        return runAction(this.requireRepository(), softResetLastCommitAction())
     }
 
     async forcePush(checkIncludes: boolean): Promise<CommandRecord> {

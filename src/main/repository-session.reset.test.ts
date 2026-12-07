@@ -68,4 +68,21 @@ describe('resetting the current branch', () => {
         expect(repository.git('rev-parse', 'HEAD').trim()).toBe(firstHash)
         expect(repository.git('status', '--porcelain').trim()).toBe('?? scratch.txt')
     })
+
+    it('undoes the last commit and keeps its changes staged', async () => {
+        const record = await session.softResetLastCommit()
+
+        expect(record).toMatchObject({ typedCommand: 'git reset --soft HEAD~1', exitCode: 0 })
+        expect(repository.git('rev-parse', 'HEAD').trim()).toBe(firstHash)
+        expect(repository.git('show', ':notes.txt')).toBe('staged\n')
+    })
+
+    it('does not undo the first commit', async () => {
+        await session.resetBranch({ mode: 'hard', commitHash: firstHash })
+
+        const record = await session.softResetLastCommit()
+
+        expect(record.exitCode).not.toBe(0)
+        expect(repository.git('rev-parse', 'HEAD').trim()).toBe(firstHash)
+    })
 })

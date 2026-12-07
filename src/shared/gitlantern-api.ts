@@ -154,6 +154,8 @@ export interface GitlanternApi {
     abortCommitReplay(replay: CommitReplay): Promise<CommandRecord>
     /** Moves the current branch to the commit. Soft keeps everything staged, mixed unstages everything, and hard discards all changes to tracked files. */
     resetBranch(request: ResetRequest): Promise<CommandRecord>
+    /** Undoes the last commit and keeps its changes staged. Fails when the last commit is the first commit. */
+    softResetLastCommit(): Promise<CommandRecord>
     /** Replaces the upstream branch with the current one; see forcePushAction for what `checkIncludes` adds. */
     forcePush(checkIncludes: boolean): Promise<CommandRecord>
     /** What the upstream has that the current branch doesn't, as of the last fetch. */
@@ -238,6 +240,7 @@ export const IPC_CHANNELS = {
     replayCommit: 'repository:replay-commit',
     abortCommitReplay: 'repository:abort-commit-replay',
     resetBranch: 'repository:reset-branch',
+    softResetLastCommit: 'repository:soft-reset-last-commit',
     forcePush: 'repository:force-push',
     readRemoteOnlyCommits: 'repository:remote-only-commits',
     readAuthors: 'repository:authors',

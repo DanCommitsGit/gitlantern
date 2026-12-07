@@ -278,6 +278,12 @@ export function abortCommitReplayAction(replay: CommitReplay): GitAction {
     return { typedArguments: [replay, '--abort'], gitArguments: [replay, '--abort'] }
 }
 
+// Undoes the last commit and keeps its changes staged.
+export function softResetLastCommitAction(): GitAction {
+    const gitArguments = ['reset', '--soft', 'HEAD~1']
+    return { typedArguments: gitArguments, gitArguments }
+}
+
 export const RESET_MODES = ['soft', 'mixed', 'hard'] as const
 
 export type ResetMode = (typeof RESET_MODES)[number]
@@ -352,7 +358,9 @@ export function saveIdentityActions(name: string, email: string): GitAction[] {
 }
 
 function quoteForDisplay(argument: string): string {
-    return /^[\w@%+=:,./-]+$/.test(argument) ? argument : `"${argument.replace(/(["\\$`])/g, '\\$1')}"`
+    return /^[\w@%+=:,./-][\w@%+=:,./~-]*$/.test(argument)
+        ? argument
+        : `"${argument.replace(/(["\\$`])/g, '\\$1')}"`
 }
 
 // Quotes only the value of `--name=value`, as you'd type it.
