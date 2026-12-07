@@ -11,6 +11,7 @@ import {
     LOG_STYLES,
     REFRESH_TRIGGERS,
     STARTUP_PLACES,
+    STASH_LIST_STYLES,
     THEMES,
     type CommitDetailPlace,
     type DiffViewMode,
@@ -21,6 +22,7 @@ import {
     type SettingKey,
     type Settings,
     type StartupPlace,
+    type StashListStyle,
     type Theme
 } from '../shared/settings'
 
@@ -42,6 +44,7 @@ export const SETTING_CHECKS: { [Key in SettingKey]: (value: unknown) => value is
     branchListStyle: (value): value is BranchListStyle =>
         BRANCH_LIST_STYLES.includes(value as BranchListStyle),
     branchOrder: (value): value is BranchOrder => BRANCH_ORDERS.includes(value as BranchOrder),
+    stashListStyle: (value): value is StashListStyle => STASH_LIST_STYLES.includes(value as StashListStyle),
     refreshTrigger: (value): value is RefreshTrigger => REFRESH_TRIGGERS.includes(value as RefreshTrigger),
     refreshOnlyWhenFocused: (value): value is boolean => typeof value === 'boolean',
     autoUpdate: (value): value is boolean => typeof value === 'boolean',

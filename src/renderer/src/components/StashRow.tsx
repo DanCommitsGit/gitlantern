@@ -12,6 +12,8 @@ import { RowMenu, type RowMenuItem } from './RowMenu'
 
 interface StashRowProps {
     stash: Stash
+    // Under a heading with the branch name, so the second line leaves the branch out.
+    isGrouped: boolean
     isRunning: boolean
     onShow(): void
     onApply(): void
@@ -22,6 +24,7 @@ interface StashRowProps {
 
 export function StashRow({
     stash,
+    isGrouped,
     isRunning,
     onShow,
     onApply,
@@ -31,7 +34,7 @@ export function StashRow({
 }: StashRowProps): React.JSX.Element {
     const [now] = useState(() => Date.now())
     const age = formatDateAgo(Date.parse(stash.authorDate), now)
-    const details = stash.branchName !== null ? `${stash.branchName} · ${age}` : age
+    const details = stash.branchName !== null && !isGrouped ? `${stash.branchName} · ${age}` : age
     const menuItems: RowMenuItem[] = [
         { label: 'Apply', preview: applyStashPreview(stash.index), disabled: isRunning, onSelect: onApply },
         { label: 'Pop', preview: popStashPreview(stash.index), disabled: isRunning, onSelect: onPop },
@@ -46,7 +49,9 @@ export function StashRow({
 
     return (
         <RowMenu items={menuItems}>
-            <div className="group flex min-h-9 items-center gap-2 py-0.5 pr-3 pl-8.5">
+            <div
+                className={`group flex min-h-9 items-center gap-2 py-0.5 pr-3 ${isGrouped ? 'pl-14' : 'pl-8.5'}`}
+            >
                 <div className="flex min-w-0 flex-1 flex-col">
                     <button
                         className="min-w-0 cursor-pointer truncate text-left"
