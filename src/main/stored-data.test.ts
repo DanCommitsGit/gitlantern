@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { MAX_STORED_DATA_LENGTH, repairStoredData, type StoredDataRepairs } from './stored-data'
+import {
+    MAX_STORED_DATA_LENGTH,
+    renameStoredKey,
+    repairStoredData,
+    type StoredDataChange,
+    type StoredDataRepairs
+} from './stored-data'
 
 interface Example {
     enabled: boolean
@@ -13,32 +19,45 @@ const REPAIRS: StoredDataRepairs<Example> = {
     name: (value) => (typeof value === 'string' || value === null ? value : undefined)
 }
 
+// Format 1 renamed "active" to "enabled", and format 2 renamed "title" to "name".
+const CHANGES: StoredDataChange[] = [
+    (stored) => renameStoredKey(stored, 'active', 'enabled'),
+    (stored) => renameStoredKey(stored, 'title', 'name')
+]
+
 function repair(text: string): ReturnType<typeof repairStoredData<Example>> {
     return repairStoredData(text, DEFAULTS, REPAIRS)
 }
 
+function repairWithChanges(text: string): ReturnType<typeof repairStoredData<Example>> {
+    return repairStoredData(text, DEFAULTS, REPAIRS, CHANGES)
+}
+
 describe('repairStoredData', () => {
     it('keeps valid data unchanged', () => {
-        expect(repair('{"enabled":true,"name":"site"}')).toEqual({
-            data: { enabled: true, name: 'site' },
+        expect(repair('{"enabled":true,"name":"site","formatVersion":0}')).toEqual({
+            data: { enabled: true, name: 'site', formatVersion: 0 },
             changed: false,
-            resets: []
+            resets: [],
+            formatChange: null
         })
     })
 
     it('resets only the key with a wrong value', () => {
-        expect(repair('{"enabled":"yes","name":"site"}')).toEqual({
-            data: { enabled: false, name: 'site' },
+        expect(repair('{"enabled":"yes","name":"site","formatVersion":0}')).toEqual({
+            data: { enabled: false, name: 'site', formatVersion: 0 },
             changed: true,
-            resets: [{ key: 'enabled', storedValue: 'yes' }]
+            resets: [{ key: 'enabled', storedValue: 'yes' }],
+            formatChange: null
         })
     })
 
     it('keeps unknown keys', () => {
-        expect(repair('{"enabled":true,"name":"site","newerSetting":[1]}')).toEqual({
-            data: { enabled: true, name: 'site', newerSetting: [1] },
+        expect(repair('{"enabled":true,"name":"site","newerSetting":[1],"formatVersion":0}')).toEqual({
+            data: { enabled: true, name: 'site', newerSetting: [1], formatVersion: 0 },
             changed: false,
-            resets: []
+            resets: [],
+            formatChange: null
         })
     })
 
@@ -46,49 +65,99 @@ describe('repairStoredData', () => {
         expect(repair('{"enabled":"yes","newerSetting":[1]}').data).toEqual({
             enabled: false,
             name: null,
-            newerSetting: [1]
+            newerSetting: [1],
+            formatVersion: 0
         })
     })
 
     it('fills in missing keys', () => {
-        expect(repair('{"enabled":true}')).toEqual({
-            data: { enabled: true, name: null },
+        expect(repair('{"enabled":true,"formatVersion":0}')).toEqual({
+            data: { enabled: true, name: null, formatVersion: 0 },
             changed: true,
-            resets: []
+            resets: [],
+            formatChange: null
         })
     })
 
-    it('moves a value stored under a previous key name', () => {
-        expect(repairStoredData('{"active":true}', DEFAULTS, REPAIRS, { enabled: 'active' })).toEqual({
-            data: { enabled: true, name: null },
+    it('runs every change on a file without a format', () => {
+        expect(repairWithChanges('{"active":true,"title":"site"}')).toEqual({
+            data: { enabled: true, name: 'site', formatVersion: 2 },
             changed: true,
-            resets: []
+            resets: [],
+            formatChange: { from: 0, to: 2 }
+        })
+    })
+
+    it('runs only the changes newer than the file', () => {
+        expect(
+            repairWithChanges('{"active":true,"enabled":false,"title":"site","formatVersion":1}').data
+        ).toEqual({
+            active: true,
+            enabled: false,
+            name: 'site',
+            formatVersion: 2
+        })
+    })
+
+    it('runs no change on a file in the current format', () => {
+        expect(repairWithChanges('{"enabled":true,"name":null,"title":"site","formatVersion":2}')).toEqual({
+            data: { enabled: true, name: null, title: 'site', formatVersion: 2 },
+            changed: false,
+            resets: [],
+            formatChange: null
+        })
+    })
+
+    it('keeps the format of a file from a newer version and runs no change', () => {
+        expect(repairWithChanges('{"active":true,"enabled":false,"name":null,"formatVersion":3}')).toEqual({
+            data: { active: true, enabled: false, name: null, formatVersion: 3 },
+            changed: false,
+            resets: [],
+            formatChange: null
+        })
+    })
+
+    it.each([['"2"'], ['-1'], ['1.5']])('treats a format of %s as no format', (format) => {
+        expect(repairWithChanges(`{"active":true,"formatVersion":${format}}`).formatChange).toEqual({
+            from: 0,
+            to: 2
         })
     })
 
     it('keeps the value under the new key name when both names hold one', () => {
-        expect(
-            repairStoredData('{"active":false,"enabled":true}', DEFAULTS, REPAIRS, { enabled: 'active' }).data
-        ).toEqual({ enabled: true, name: null })
+        expect(repairWithChanges('{"active":false,"enabled":true}').data).toEqual({
+            enabled: true,
+            name: null,
+            formatVersion: 2
+        })
     })
 
     it('reports a reset of the whole file when it is not an object', () => {
-        expect(repair('[1]').resets).toEqual([{ key: null, storedValue: [1] }])
+        expect(repairWithChanges('[1]')).toMatchObject({
+            data: { ...DEFAULTS, formatVersion: 2 },
+            resets: [{ key: null, storedValue: [1] }],
+            formatChange: null
+        })
     })
 
     it('ignores a byte order mark', () => {
-        expect(repair('\uFEFF{"enabled":true,"name":"site"}').data).toEqual({
+        expect(repair('﻿{"enabled":true,"name":"site"}').data).toEqual({
             enabled: true,
-            name: 'site'
+            name: 'site',
+            formatVersion: 0
         })
     })
 
     it.each([['[true]'], ['"text"'], ['null']])('uses the defaults for %s', (text) => {
-        expect(repair(text).data).toEqual(DEFAULTS)
+        expect(repair(text).data).toEqual({ ...DEFAULTS, formatVersion: 0 })
     })
 
     it('treats a key named after an object property as unknown', () => {
-        expect(repair('{"constructor":true}').data).toEqual({ ...DEFAULTS, constructor: true })
+        expect(repair('{"constructor":true}').data).toEqual({
+            ...DEFAULTS,
+            constructor: true,
+            formatVersion: 0
+        })
     })
 
     it('throws a SyntaxError for text that is not JSON', () => {

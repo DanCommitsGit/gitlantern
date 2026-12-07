@@ -2,7 +2,7 @@ import { DEFAULT_SETTINGS, type Settings } from '../shared/settings'
 import { logError } from './log'
 import { createRepairedStore } from './repaired-store'
 import { SETTING_CHECKS, type SettingsStore } from './settings'
-import type { StoredDataPreviousKeys, StoredDataRepairs } from './stored-data'
+import { renameStoredKey, type StoredDataChange, type StoredDataRepairs } from './stored-data'
 
 const SETTING_REPAIRS: StoredDataRepairs<Settings> = {
     theme: (value) => (SETTING_CHECKS.theme(value) ? value : undefined),
@@ -21,10 +21,12 @@ const SETTING_REPAIRS: StoredDataRepairs<Settings> = {
     gitSource: (value) => (SETTING_CHECKS.gitSource(value) ? value : undefined)
 }
 
-const SETTING_PREVIOUS_KEYS: StoredDataPreviousKeys<Settings> = {
-    fileListStyle: 'fileList',
-    branchListStyle: 'branchList'
-}
+const SETTING_FORMAT_CHANGES: StoredDataChange[] = [
+    (stored) => {
+        renameStoredKey(stored, 'fileList', 'fileListStyle')
+        renameStoredKey(stored, 'branchList', 'branchListStyle')
+    }
+]
 
 // Kept apart from state.json, which holds the trust decisions.
 // `onUnavailable` runs when the file can't be opened and the defaults are used instead.
@@ -35,7 +37,7 @@ export function createSettingsStore(folder?: string, onUnavailable: () => void =
                 name: 'settings',
                 cwd: folder,
                 defaults: DEFAULT_SETTINGS,
-                previousKeys: SETTING_PREVIOUS_KEYS
+                formatChanges: SETTING_FORMAT_CHANGES
             },
             SETTING_REPAIRS
         )

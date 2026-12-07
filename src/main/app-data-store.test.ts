@@ -7,7 +7,7 @@ import { createAppDataStore } from './app-data-store'
 import { logError, logWarning } from './log'
 import { readBackups } from './test-backups'
 
-vi.mock('./log', () => ({ logError: vi.fn(), logWarning: vi.fn() }))
+vi.mock('./log', () => ({ logError: vi.fn(), logInfo: vi.fn(), logWarning: vi.fn() }))
 
 let folder: string
 let stateFile: string

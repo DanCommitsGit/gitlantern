@@ -9,6 +9,10 @@ export function logError(context: string, error: unknown): void {
     log.error(context, error)
 }
 
+export function logInfo(message: string): void {
+    log.info(message)
+}
+
 export function logWarning(message: string): void {
     log.warn(message)
 }

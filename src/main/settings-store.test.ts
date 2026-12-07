@@ -3,13 +3,16 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_SETTINGS } from '../shared/settings'
-import { logError, logWarning } from './log'
+import { logError, logInfo, logWarning } from './log'
 import { readSettings, saveSetting } from './settings'
 import { createSettingsStore } from './settings-store'
 import { MAX_STORED_DATA_LENGTH } from './stored-data'
 import { readBackups } from './test-backups'
 
-vi.mock('./log', () => ({ logError: vi.fn(), logWarning: vi.fn() }))
+vi.mock('./log', () => ({ logError: vi.fn(), logInfo: vi.fn(), logWarning: vi.fn() }))
+
+// What settings.json holds when every setting has its default.
+const SAVED_DEFAULTS = { ...DEFAULT_SETTINGS, formatVersion: 1 }
 
 let folder: string
 let settingsFile: string
@@ -21,6 +24,7 @@ beforeEach(async () => {
 
 afterEach(async () => {
     vi.mocked(logError).mockClear()
+    vi.mocked(logInfo).mockClear()
     vi.mocked(logWarning).mockClear()
     await rm(folder, { recursive: true, force: true, maxRetries: 5 })
 })
@@ -43,7 +47,7 @@ describe('createSettingsStore', () => {
         await writeFile(settingsFile, JSON.stringify({ [key]: value }))
 
         expect(readSettings(createSettingsStore(folder))).toEqual(DEFAULT_SETTINGS)
-        expect(JSON.parse(await readFile(settingsFile, 'utf8'))).toEqual(DEFAULT_SETTINGS)
+        expect(JSON.parse(await readFile(settingsFile, 'utf8'))).toEqual(SAVED_DEFAULTS)
     })
 
     it.each([
@@ -53,10 +57,18 @@ describe('createSettingsStore', () => {
         await writeFile(settingsFile, JSON.stringify({ [previousKey]: value }))
 
         expect(readSettings(createSettingsStore(folder))).toEqual({ ...DEFAULT_SETTINGS, [key]: value })
+        expect(logInfo).toHaveBeenCalledExactlyOnceWith(`Updated ${settingsFile} from format 0 to 1`)
         expect(JSON.parse(await readFile(settingsFile, 'utf8'))).toEqual({
-            ...DEFAULT_SETTINGS,
+            ...SAVED_DEFAULTS,
             [key]: value
         })
+    })
+
+    it('starts a new file at the current format', async () => {
+        readSettings(createSettingsStore(folder))
+
+        expect(JSON.parse(await readFile(settingsFile, 'utf8'))).toEqual(SAVED_DEFAULTS)
+        expect(logInfo).not.toHaveBeenCalled()
     })
 
     it('keeps a key it does not know', async () => {
@@ -67,7 +79,7 @@ describe('createSettingsStore', () => {
             commandCard: true
         })
         expect(JSON.parse(await readFile(settingsFile, 'utf8'))).toEqual({
-            ...DEFAULT_SETTINGS,
+            ...SAVED_DEFAULTS,
             commandCard: true,
             newerSetting: 'on'
         })
@@ -80,7 +92,7 @@ describe('createSettingsStore', () => {
         await writeFile(settingsFile, contents)
 
         expect(readSettings(createSettingsStore(folder))).toEqual(DEFAULT_SETTINGS)
-        expect(JSON.parse(await readFile(settingsFile, 'utf8'))).toEqual(DEFAULT_SETTINGS)
+        expect(JSON.parse(await readFile(settingsFile, 'utf8'))).toEqual(SAVED_DEFAULTS)
         expect(await readBackups(folder, 'settings.json')).toEqual([contents])
         expect(logError).toHaveBeenCalledOnce()
     })
