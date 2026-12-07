@@ -10,7 +10,8 @@ function status(unstaged: FileChange[], staged: FileChange[]): RepositoryStatus 
         upstream: null,
         remotes: [],
         unstaged,
-        staged
+        staged,
+        operation: null
     }
 }
 

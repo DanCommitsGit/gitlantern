@@ -211,9 +211,23 @@ describe('readFileDiff', () => {
         expect(lines).toEqual([{ kind: 'removed', oldLineNumber: 1, newLineNumber: null, text: 'bye' }])
     })
 
-    it('reports a conflicted file without reading a diff', async () => {
+    it('reads a conflicted file for the resolver instead of a diff', async () => {
+        commitFile('a.txt', 'start\n')
+        repository.git('switch', '-q', '-c', 'feature')
+        commitFile('a.txt', 'feature\n')
+        repository.git('switch', '-q', 'main')
+        commitFile('a.txt', 'main\n')
+        expect(() => repository.git('merge', 'feature')).toThrow()
+
         await expect(diff({ path: 'a.txt', status: 'U' }, false)).resolves.toEqual({
-            kind: 'conflict'
+            kind: 'conflict',
+            conflict: {
+                kind: 'text',
+                text: '<<<<<<< HEAD\nmain\n=======\nfeature\n>>>>>>> feature\n',
+                markerSize: 7,
+                ours: 'main\n',
+                theirs: 'feature\n'
+            }
         })
     })
 

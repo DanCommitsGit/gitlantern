@@ -4,7 +4,13 @@ import {
     type CommitOption,
     type CommitRequest
 } from '../shared/commit-options'
-import { PULL_MODES, type PullMode, type SwitchTarget, type TagRequest } from '../shared/git-actions'
+import {
+    PULL_MODES,
+    type ConflictSide,
+    type PullMode,
+    type SwitchTarget,
+    type TagRequest
+} from '../shared/git-actions'
 import { LOG_SCOPES, type LogScope } from '../shared/history-types'
 import { SEVERITIES, type Severity } from '../shared/notifications'
 import type { FileChange, FileStatus } from '../shared/repository-types'
@@ -79,6 +85,11 @@ export function requireSwitchTarget(value: unknown): SwitchTarget {
     const target = value as Partial<SwitchTarget> | null
     if (target === null || typeof target !== 'object') throw new TypeError('Expected a branch to switch to')
     return { name: requireBranchName(target.name), isRemote: requireBoolean(target.isRemote) }
+}
+
+export function requireConflictSide(value: unknown): ConflictSide {
+    if (value !== 'ours' && value !== 'theirs') throw new TypeError('Expected ours or theirs')
+    return value
 }
 
 export function requireSeverity(value: unknown): Severity {

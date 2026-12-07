@@ -18,11 +18,14 @@ import {
     pushAction,
     pushTagAction,
     saveIdentityActions,
+    checkoutSideAction,
+    removeFilesAction,
     stageAllAction,
     stageFilesAction,
     switchAction,
     unstageAllAction,
     unstageFilesAction,
+    type ConflictSide,
     type PullMode,
     type SwitchTarget,
     type TagRequest
@@ -32,7 +35,14 @@ import type { CommitRequest, LastCommit } from '../shared/commit-options'
 import { publishTargetOf } from '../shared/publish-target'
 import { stashBeforeSwitchAction } from '../shared/stash-before-switch'
 import type { CommandRecord } from '../shared/command-record'
-import type { CloneResult, GitCheck, Identity, OpenResult, SwitchResult } from '../shared/gitlantern-api'
+import type {
+    CloneResult,
+    GitCheck,
+    Identity,
+    OpenResult,
+    StageResult,
+    SwitchResult
+} from '../shared/gitlantern-api'
 import type { CommitLogPage, LogScope } from '../shared/history-types'
 import type {
     Branch,
@@ -46,6 +56,8 @@ import type {
 import { readBranches, readRemoteBranches } from './git/branches'
 import { isValidTagName, readRemoteTagNames, readTags } from './git/tags'
 import { readCommitFiles } from './git/commit-files'
+import { writeConflictFile } from './git/conflict-file'
+import { findPathsWithConflictMarkers } from './git/conflict-markers'
 import { readCommitLog } from './git/commit-log'
 import { readGitFolders } from './git/git-folders'
 import { readCommitFileDiff, readFileDiff } from './git/file-diff'
@@ -486,12 +498,36 @@ export class RepositorySession {
         return readCommitFileDiff(this.requireRepository(), commitHash, change, showLarge)
     }
 
-    async stageFiles(paths: string[]): Promise<CommandRecord> {
-        return runAction(this.requireRepository(), stageFilesAction(paths))
+    async stageFiles(paths: string[], allowConflictMarkers: boolean): Promise<StageResult> {
+        const markerPaths = allowConflictMarkers ? [] : await this.findConflictMarkers(paths)
+        if (markerPaths.length > 0) return { kind: 'has-conflict-markers', paths: markerPaths }
+        return { kind: 'staged', record: await runAction(this.requireRepository(), stageFilesAction(paths)) }
     }
 
-    async stageAll(): Promise<CommandRecord> {
-        return runAction(this.requireRepository(), stageAllAction())
+    async stageAll(allowConflictMarkers: boolean): Promise<StageResult> {
+        const markerPaths = allowConflictMarkers ? [] : await this.findConflictMarkers(null)
+        if (markerPaths.length > 0) return { kind: 'has-conflict-markers', paths: markerPaths }
+        return { kind: 'staged', record: await runAction(this.requireRepository(), stageAllAction()) }
+    }
+
+    // Only conflicted files are checked, so marker-like lines in other files, such as a Markdown underline, pass.
+    private async findConflictMarkers(paths: string[] | null): Promise<string[]> {
+        const conflictedPaths = (await this.readStatus()).unstaged
+            .filter((change) => change.status === 'U' && (paths === null || paths.includes(change.path)))
+            .map((change) => change.path)
+        return findPathsWithConflictMarkers(this.requireRepository(), conflictedPaths)
+    }
+
+    async writeConflictFile(path: string, text: string): Promise<void> {
+        return writeConflictFile(this.requireRepository(), path, text)
+    }
+
+    async checkoutConflictSide(paths: string[], side: ConflictSide): Promise<CommandRecord> {
+        return runAction(this.requireRepository(), checkoutSideAction(side, paths))
+    }
+
+    async removeFiles(paths: string[]): Promise<CommandRecord> {
+        return runAction(this.requireRepository(), removeFilesAction(paths))
     }
 
     async unstageFiles(paths: string[]): Promise<CommandRecord> {

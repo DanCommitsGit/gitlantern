@@ -6,6 +6,7 @@ import {
     type BranchOrder,
     DEFAULT_SETTINGS,
     DIFF_VIEW_MODES,
+    CONFLICT_LAYOUTS,
     FILE_LIST_STYLES,
     GIT_SOURCES,
     LOG_STYLES,
@@ -14,6 +15,7 @@ import {
     THEMES,
     type CommitDetailPlace,
     type DiffViewMode,
+    type ConflictLayout,
     type FileListStyle,
     type GitSource,
     type LogStyle,
@@ -36,6 +38,7 @@ export const SETTING_CHECKS: { [Key in SettingKey]: (value: unknown) => value is
     commandBar: (value): value is boolean => typeof value === 'boolean',
     diffViewMode: (value): value is DiffViewMode => DIFF_VIEW_MODES.includes(value as DiffViewMode),
     fileListStyle: (value): value is FileListStyle => FILE_LIST_STYLES.includes(value as FileListStyle),
+    conflictLayout: (value): value is ConflictLayout => CONFLICT_LAYOUTS.includes(value as ConflictLayout),
     logStyle: (value): value is LogStyle => LOG_STYLES.includes(value as LogStyle),
     commitDetailPlace: (value): value is CommitDetailPlace =>
         COMMIT_DETAIL_PLACES.includes(value as CommitDetailPlace),

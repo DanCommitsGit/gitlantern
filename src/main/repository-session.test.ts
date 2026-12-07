@@ -241,13 +241,13 @@ describe('RepositorySession', () => {
         await session.checkGit()
         await session.open(repository.path)
 
-        await session.stageFiles(['a.txt'])
+        await session.stageFiles(['a.txt'], false)
         expect((await session.readStatus()).staged).toHaveLength(1)
 
         await session.unstageFiles(['a.txt'])
         expect((await session.readStatus()).staged).toHaveLength(0)
 
-        await session.stageAll()
+        await session.stageAll(false)
         const record = await session.commit({
             summary: 'First commit',
             description: '',
@@ -260,7 +260,8 @@ describe('RepositorySession', () => {
         expect(await session.readStatus()).toMatchObject({
             hasCommits: true,
             unstaged: [],
-            staged: []
+            staged: [],
+            operation: null
         })
     })
 })

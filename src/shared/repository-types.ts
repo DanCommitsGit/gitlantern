@@ -19,6 +19,20 @@ export interface RepositoryStatus {
     remotes: string[]
     unstaged: FileChange[]
     staged: FileChange[]
+    // The merge, rebase, cherry-pick or revert git stopped in the middle of, or null; see readOperation.
+    operation: Operation | null
+}
+
+export const OPERATION_KINDS = ['merge', 'rebase', 'cherry-pick', 'revert'] as const
+
+export type OperationKind = (typeof OPERATION_KINDS)[number]
+
+export interface Operation {
+    kind: OperationKind
+    // What git calls ours: the current branch, or during a rebase the branch being rebased onto.
+    oursName: string
+    // What git calls theirs: the branch being merged or rebased, or the commit being picked or reverted.
+    theirsName: string
 }
 
 export interface ShortCommit {
@@ -84,4 +98,10 @@ export type FileDiff =
     | { kind: 'binary'; details: string }
     | { kind: 'no-content-change'; details: string }
     | { kind: 'too-large'; lineCount: number }
-    | { kind: 'conflict' }
+    | { kind: 'conflict'; conflict: ConflictFile }
+
+export type ConflictFile =
+    // ours and theirs are the two versions git merged, null when one isn't text.
+    | { kind: 'text'; text: string; markerSize: number; ours: string | null; theirs: string | null }
+    | { kind: 'binary' }
+    | { kind: 'deleted'; deletedBy: 'ours' | 'theirs' | 'both' }

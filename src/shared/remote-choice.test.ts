@@ -11,6 +11,7 @@ function status(overrides: Partial<RepositoryStatus>): RepositoryStatus {
         remotes: ['origin'],
         unstaged: [],
         staged: [],
+        operation: null,
         ...overrides
     }
 }

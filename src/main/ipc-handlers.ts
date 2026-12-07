@@ -17,6 +17,7 @@ import {
     requireBranchName,
     requireCommitHash,
     requireCommitRequest,
+    requireConflictSide,
     requireCount,
     requireFileChange,
     requireLogScope,
@@ -151,8 +152,21 @@ export function registerIpcHandlers(
             requireBoolean(showLarge)
         )
     )
-    handle(IPC_CHANNELS.stageFiles, ({ session }, paths) => session.stageFiles(requireNonEmptyStrings(paths)))
-    handle(IPC_CHANNELS.stageAll, ({ session }) => session.stageAll())
+    handle(IPC_CHANNELS.stageFiles, ({ session }, paths, allowConflictMarkers) =>
+        session.stageFiles(requireNonEmptyStrings(paths), requireBoolean(allowConflictMarkers))
+    )
+    handle(IPC_CHANNELS.stageAll, ({ session }, allowConflictMarkers) =>
+        session.stageAll(requireBoolean(allowConflictMarkers))
+    )
+    handle(IPC_CHANNELS.writeConflictFile, ({ session }, path, text) =>
+        session.writeConflictFile(requireNonEmptyString(path), requireString(text))
+    )
+    handle(IPC_CHANNELS.checkoutConflictSide, ({ session }, paths, side) =>
+        session.checkoutConflictSide(requireNonEmptyStrings(paths), requireConflictSide(side))
+    )
+    handle(IPC_CHANNELS.removeFiles, ({ session }, paths) =>
+        session.removeFiles(requireNonEmptyStrings(paths))
+    )
     handle(IPC_CHANNELS.unstageFiles, ({ session }, paths) =>
         session.unstageFiles(requireNonEmptyStrings(paths))
     )

@@ -41,6 +41,13 @@ export const SETTING_TEXT = {
             { value: 'checkboxes', label: 'One list with checkboxes' }
         ]
     },
+    conflictLayout: {
+        label: 'Files with conflicts',
+        choices: [
+            { value: 'blocks', label: 'Each conflict in place in the file' },
+            { value: 'three-panes', label: 'Three panes: ours, result and theirs' }
+        ]
+    },
     logStyle: {
         label: 'Commit log',
         choices: [

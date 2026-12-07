@@ -28,6 +28,23 @@ export function stageAllAction(): GitAction {
     return { typedArguments: ['add', '--all'], gitArguments: ['add', '--all'] }
 }
 
+export type ConflictSide = 'ours' | 'theirs'
+
+// Replaces a conflicted file with one side's whole version.
+export function checkoutSideAction(side: ConflictSide, paths: string[]): GitAction {
+    return {
+        typedArguments: ['checkout', `--${side}`, ...paths],
+        gitArguments: [LITERAL_PATHS, 'checkout', `--${side}`, '--', ...paths]
+    }
+}
+
+export function removeFilesAction(paths: string[]): GitAction {
+    return {
+        typedArguments: ['rm', ...paths],
+        gitArguments: [LITERAL_PATHS, 'rm', '--quiet', '--', ...paths]
+    }
+}
+
 // `git restore --staged` needs a commit to restore from, so a repository without one uses `git rm --cached`.
 export function unstageFilesAction(paths: string[], hasCommits: boolean): GitAction {
     return hasCommits

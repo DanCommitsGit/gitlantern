@@ -2,9 +2,14 @@ import { useState } from 'react'
 import type { Identity } from '../../../shared/gitlantern-api'
 import type { FileChange, RepositoryStatus } from '../../../shared/repository-types'
 import { pathLabelOf } from '../changed-files'
+import { conflictSidesOf } from '../conflict-sides'
 import { useSettings } from '../settings/settings-context'
 import type { RepositoryState } from '../use-repository-state'
+import { StagingContext, useStagingState } from '../use-staging'
 import { CommitForm } from './CommitForm'
+import { ConflictList } from './ConflictList'
+import { ConflictMarkersDialog } from './ConflictMarkersDialog'
+import { ConflictResolver } from './ConflictResolver'
 import { DiffMessage } from './DiffMessage'
 import { DiffView } from './DiffView'
 import { FileChecklist } from './FileChecklist'
@@ -29,6 +34,13 @@ export function ChangesView({
     const { selected } = state
     // The files the Restore dialog is open for, or null when it's closed.
     const [changesToRestore, setChangesToRestore] = useState<FileChange[] | null>(null)
+    const stagingState = useStagingState(state.runCommand)
+    const conflicts = status.unstaged.filter((change) => change.status === 'U')
+    // Conflicted files have their own list, so the file lists leave them out.
+    const statusWithoutConflicts = {
+        ...status,
+        unstaged: status.unstaged.filter((change) => change.status !== 'U')
+    }
 
     function restore(changes: FileChange[]): void {
         setChangesToRestore(null)
@@ -37,10 +49,13 @@ export function ChangesView({
     }
 
     return (
-        <>
+        <StagingContext value={stagingState.staging}>
             <section className="pane w-80 flex-none">
+                {conflicts.length > 0 && (
+                    <ConflictList conflicts={conflicts} selected={selected} onSelect={state.select} />
+                )}
                 <FileList
-                    status={status}
+                    status={statusWithoutConflicts}
                     selected={selected}
                     onSelect={state.select}
                     runCommand={(command) => void state.runCommand(command)}
@@ -58,26 +73,42 @@ export function ChangesView({
                     />
                 )}
             </section>
-            <DiffView
-                title={
-                    selected &&
-                    `${pathLabelOf(selected.change)}${selected.staged ? ', staged' : ', unstaged'}`
-                }
-                diff={state.diff}
-                onShowLarge={state.showLargeDiff}
-            >
-                {status.hasCommits ? (
-                    <DiffMessage
-                        title="Nothing to commit"
-                        message="Your files match the last commit. Edit something and it will show up here."
-                    />
-                ) : (
-                    <DiffMessage
-                        title="No commits yet"
-                        message="This repository is empty. Add a file, stage it and make your first commit."
-                    />
-                )}
-            </DiffView>
+            {selected && state.diff?.kind === 'conflict' ? (
+                <ConflictResolver
+                    path={selected.change.path}
+                    conflict={state.diff.conflict}
+                    sides={conflictSidesOf(status)}
+                    runCommand={state.runCommand}
+                    reportError={state.reportError}
+                />
+            ) : (
+                <DiffView
+                    title={
+                        selected &&
+                        `${pathLabelOf(selected.change)}${selected.staged ? ', staged' : ', unstaged'}`
+                    }
+                    diff={state.diff}
+                    onShowLarge={state.showLargeDiff}
+                >
+                    {status.hasCommits ? (
+                        <DiffMessage
+                            title="Nothing to commit"
+                            message="Your files match the last commit. Edit something and it will show up here."
+                        />
+                    ) : (
+                        <DiffMessage
+                            title="No commits yet"
+                            message="This repository is empty. Add a file, stage it and make your first commit."
+                        />
+                    )}
+                </DiffView>
+            )}
+            {stagingState.blocked !== null && (
+                <ConflictMarkersDialog
+                    blocked={stagingState.blocked}
+                    onKeepEditing={stagingState.keepEditing}
+                />
+            )}
             {changesToRestore !== null && (
                 <RestoreDialog
                     changes={changesToRestore}
@@ -85,6 +116,6 @@ export function ChangesView({
                     onCancel={() => setChangesToRestore(null)}
                 />
             )}
-        </>
+        </StagingContext>
     )
 }

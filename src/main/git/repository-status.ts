@@ -1,4 +1,5 @@
 import type { FileChange, FileStatus, RepositoryStatus } from '../../shared/repository-types'
+import { readOperation } from './operation'
 import { runGit, type GitRepository } from './run-git'
 
 // Number of space-separated fields before the path in each porcelain v2 entry type.
@@ -16,7 +17,8 @@ export function parseStatus(statusOutput: string): RepositoryStatus {
         upstream: null,
         remotes: [],
         unstaged: [],
-        staged: []
+        staged: [],
+        operation: null
     }
 
     function addChange(codes: string, change: Omit<FileChange, 'status'>): void {
@@ -77,8 +79,10 @@ export async function readRepositoryStatus(repository: GitRepository): Promise<R
     const remotesResult = await runGit({ ...repository, gitArguments: ['remote'] })
     if (remotesResult.exitCode !== 0) throw new Error(remotesResult.stderr.toString().trim())
 
+    const status = parseStatus(result.stdout.toString())
     return {
-        ...parseStatus(result.stdout.toString()),
+        ...status,
+        operation: await readOperation(repository, status.branchName),
         remotes: remotesResult.stdout
             .toString()
             .split('\n')

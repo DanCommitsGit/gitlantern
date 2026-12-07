@@ -1,6 +1,6 @@
 import type { CommandRecord } from './command-record'
 import type { CommitRequest, LastCommit } from './commit-options'
-import type { PullMode, SwitchTarget, TagRequest } from './git-actions'
+import type { ConflictSide, PullMode, SwitchTarget, TagRequest } from './git-actions'
 import type { CommitLogPage, LogScope } from './history-types'
 import type { Notification, Severity } from './notifications'
 import type { OpenSourceNotice } from './open-source-notices'
@@ -56,6 +56,11 @@ export type CloneResult =
     | { kind: 'failed'; message: string }
     | { kind: 'cancelled' }
 
+export type StageResult =
+    | { kind: 'staged'; record: CommandRecord }
+    // Nothing was staged, because these files still have conflict markers.
+    | { kind: 'has-conflict-markers'; paths: string[] }
+
 export interface RecentRepository {
     path: string
     name: string
@@ -110,8 +115,16 @@ export interface GitlanternApi {
     readCommitLog(scope: LogScope, search: string, skip: number): Promise<CommitLogPage>
     readCommitFiles(commitHash: string): Promise<FileChange[]>
     readCommitDiff(commitHash: string, change: FileChange, showLarge: boolean): Promise<FileDiff>
-    stageFiles(paths: string[]): Promise<CommandRecord>
-    stageAll(): Promise<CommandRecord>
+    /** Unless `allowConflictMarkers`, stages nothing when a conflicted file among `paths` still has conflict markers. */
+    stageFiles(paths: string[], allowConflictMarkers: boolean): Promise<StageResult>
+    /** Unless `allowConflictMarkers`, stages nothing when a conflicted file still has conflict markers. */
+    stageAll(allowConflictMarkers: boolean): Promise<StageResult>
+    /** Saves text over a file that has a conflict, without staging it. */
+    writeConflictFile(path: string, text: string): Promise<void>
+    /** Replaces conflicted files with one side's version, without staging them. */
+    checkoutConflictSide(paths: string[], side: ConflictSide): Promise<CommandRecord>
+    /** Deletes files and stages their deletion. */
+    removeFiles(paths: string[]): Promise<CommandRecord>
     unstageFiles(paths: string[]): Promise<CommandRecord>
     unstageAll(): Promise<CommandRecord>
     /** Throws away the unstaged changes to `paths`; new files go to the trash. Null when git didn't run. */
@@ -197,6 +210,9 @@ export const IPC_CHANNELS = {
     readCommitDiff: 'repository:commit-diff',
     stageFiles: 'repository:stage-files',
     stageAll: 'repository:stage-all',
+    writeConflictFile: 'repository:write-conflict-file',
+    checkoutConflictSide: 'repository:checkout-conflict-side',
+    removeFiles: 'repository:remove-files',
     unstageFiles: 'repository:unstage-files',
     unstageAll: 'repository:unstage-all',
     restoreFiles: 'repository:restore-files',

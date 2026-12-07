@@ -46,8 +46,12 @@ const api: GitlanternApi = {
     readCommitFiles: (commitHash) => ipcRenderer.invoke(IPC_CHANNELS.readCommitFiles, commitHash),
     readCommitDiff: (commitHash, change, showLarge) =>
         ipcRenderer.invoke(IPC_CHANNELS.readCommitDiff, commitHash, change, showLarge),
-    stageFiles: (paths) => ipcRenderer.invoke(IPC_CHANNELS.stageFiles, paths),
-    stageAll: () => ipcRenderer.invoke(IPC_CHANNELS.stageAll),
+    stageFiles: (paths, allowConflictMarkers) =>
+        ipcRenderer.invoke(IPC_CHANNELS.stageFiles, paths, allowConflictMarkers),
+    stageAll: (allowConflictMarkers) => ipcRenderer.invoke(IPC_CHANNELS.stageAll, allowConflictMarkers),
+    writeConflictFile: (path, text) => ipcRenderer.invoke(IPC_CHANNELS.writeConflictFile, path, text),
+    checkoutConflictSide: (paths, side) => ipcRenderer.invoke(IPC_CHANNELS.checkoutConflictSide, paths, side),
+    removeFiles: (paths) => ipcRenderer.invoke(IPC_CHANNELS.removeFiles, paths),
     unstageFiles: (paths) => ipcRenderer.invoke(IPC_CHANNELS.unstageFiles, paths),
     unstageAll: () => ipcRenderer.invoke(IPC_CHANNELS.unstageAll),
     restoreFiles: (paths) => ipcRenderer.invoke(IPC_CHANNELS.restoreFiles, paths),

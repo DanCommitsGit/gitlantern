@@ -1,8 +1,8 @@
-import { lstat, readFile } from 'node:fs/promises'
-import { resolve, sep } from 'node:path'
 import parseDiff from 'parse-diff'
 import type { DiffHunk, DiffLine, FileChange, FileDiff } from '../../shared/repository-types'
 import { COMMIT_SHOW_OPTIONS } from './commit-files'
+import { readConflictFile } from './conflict-file'
+import { readBlob, readWorkingFile } from './file-contents'
 import { runGit, type GitRepository } from './run-git'
 
 const LARGE_DIFF_LINE_COUNT = 5000
@@ -74,27 +74,6 @@ function countLines(output: Buffer): number {
     return lineCount
 }
 
-async function readBlob(repository: GitRepository, objectName: string): Promise<Buffer | null> {
-    const result = await runGit({
-        ...repository,
-        gitArguments: ['--no-optional-locks', 'cat-file', 'blob', '--end-of-options', objectName]
-    })
-    return result.exitCode === 0 ? result.stdout : null
-}
-
-async function readWorkingFile(repository: GitRepository, path: string): Promise<Buffer | null> {
-    const repositoryRoot = resolve(repository.repositoryPath)
-    const filePath = resolve(repositoryRoot, path)
-    if (!filePath.startsWith(repositoryRoot + sep)) return null
-    try {
-        // Git diffs a symbolic link's target path, not the file it points to.
-        if ((await lstat(filePath)).isSymbolicLink()) return null
-        return await readFile(filePath)
-    } catch {
-        return null
-    }
-}
-
 // Counts a last line that has no line break.
 function fileLineCount(contents: Buffer): number {
     const endsWithoutLineBreak = contents.length > 0 && contents[contents.length - 1] !== 0x0a
@@ -141,7 +120,8 @@ export async function readFileDiff(
     showLarge: boolean
 ): Promise<FileDiff> {
     // Git prints a combined diff for a conflicted file, which has its own view.
-    if (change.status === 'U') return { kind: 'conflict' }
+    if (change.status === 'U')
+        return { kind: 'conflict', conflict: await readConflictFile(repository, change.path) }
 
     const result = await runGit({ ...repository, gitArguments: diffArguments(change, staged) })
 

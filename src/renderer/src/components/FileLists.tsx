@@ -10,6 +10,7 @@ import {
     unstageFilePreview
 } from '../file-action-previews'
 import { GLOSSARY } from '../glossary'
+import { useStaging } from '../use-staging'
 import type { FileSelection, SelectedChange } from '../selected-change'
 import { CommandButton } from './CommandButton'
 import { FileRow } from './FileRow'
@@ -30,6 +31,7 @@ export function FileLists({
     runCommand,
     onRestore
 }: FileListsProps): React.JSX.Element {
+    const staging = useStaging()
     const restorableChanges = restorableChangesOf(status)
     const isSelected = (change: FileChange, staged: boolean): boolean =>
         selected !== null && selected.staged === staged && selected.change.path === change.path
@@ -54,7 +56,7 @@ export function FileLists({
                     <CommandButton
                         className="button button-quiet"
                         preview={stageAllPreview()}
-                        onClick={() => runCommand(() => window.api.stageAll())}
+                        onClick={() => staging.stageAll()}
                     >
                         Stage all
                     </CommandButton>
@@ -70,7 +72,7 @@ export function FileLists({
                         actionIcon={Plus}
                         actionPreview={stageFilePreview(change.path)}
                         onSelect={() => onSelect({ path: change.path, staged: false })}
-                        onAction={() => runCommand(() => window.api.stageFiles([change.path]))}
+                        onAction={() => staging.stageFiles([change.path])}
                         onRestore={change.status === 'U' ? undefined : () => onRestore([change])}
                     />
                 ))}

@@ -2,6 +2,10 @@ export const FILE_LIST_STYLES = ['two-lists', 'checkboxes'] as const
 
 export type FileListStyle = (typeof FILE_LIST_STYLES)[number]
 
+export const CONFLICT_LAYOUTS = ['blocks', 'three-panes'] as const
+
+export type ConflictLayout = (typeof CONFLICT_LAYOUTS)[number]
+
 export const LOG_STYLES = ['graph', 'plain'] as const
 
 export type LogStyle = (typeof LOG_STYLES)[number]
@@ -45,6 +49,7 @@ export interface Settings {
     commandBar: boolean
     diffViewMode: DiffViewMode
     fileListStyle: FileListStyle
+    conflictLayout: ConflictLayout
     logStyle: LogStyle
     commitDetailPlace: CommitDetailPlace
     branchListStyle: BranchListStyle
@@ -64,6 +69,7 @@ export const DEFAULT_SETTINGS: Settings = {
     commandBar: false,
     diffViewMode: 'unified',
     fileListStyle: 'two-lists',
+    conflictLayout: 'blocks',
     logStyle: 'graph',
     commitDetailPlace: 'under',
     branchListStyle: 'one-list',

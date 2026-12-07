@@ -5,6 +5,16 @@ export interface GlossaryEntry {
 }
 
 export const GLOSSARY = {
+    conflicts: {
+        term: 'Conflicts',
+        explanation: "Files git couldn't combine. Pick what to keep in each file, then mark it as resolved.",
+        command: 'git status'
+    },
+    sidesInRebase: {
+        term: 'Ours and theirs in a rebase',
+        explanation:
+            'A rebase replays your commits on top of another branch, so ours is that branch and theirs is your own commit.'
+    },
     unstaged: {
         term: 'Unstaged',
         explanation: "Changes on your disk that you haven't picked for the next commit.",

@@ -1,5 +1,10 @@
 import { ChoiceSetting } from './ChoiceSetting'
 
 export function ChangesSettings(): React.JSX.Element {
-    return <ChoiceSetting settingKey="fileListStyle" />
+    return (
+        <div className="flex flex-col gap-3">
+            <ChoiceSetting settingKey="fileListStyle" />
+            <ChoiceSetting settingKey="conflictLayout" />
+        </div>
+    )
 }

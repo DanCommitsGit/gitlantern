@@ -27,7 +27,7 @@ export const SETTINGS_SECTIONS = [
         settings: ['commandCard', 'commandBar'],
         Panel: HintsAndCommandsSettings
     },
-    { id: 'changes', name: 'Changes', settings: ['fileListStyle'], Panel: ChangesSettings },
+    { id: 'changes', name: 'Changes', settings: ['fileListStyle', 'conflictLayout'], Panel: ChangesSettings },
     {
         id: 'history',
         name: 'History',

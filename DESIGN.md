@@ -29,6 +29,15 @@
 - Date sets the author date. Committer date is a separate option. Under each, the form shows the date git understood.
 - After each commit, except a dry run, the form clears everything, including Amend and the options.
 
+## Conflicts
+
+- Files with a conflict get their own Conflicts list above the changed files. Selecting one opens the resolver where the diff goes.
+- By default each conflict shows in place in the file, with Use ours, Use theirs and Use both above it. A setting shows three panes instead, ours, the result and theirs, which scroll together. The result is editable in either layout.
+- Each side is named by its branch or commit with git's term after it, such as "main (ours)". Ours is blue and theirs is violet. During a rebase a hint explains that ours is the branch being rebased onto.
+- Mark as resolved saves the file as shown and stages it.
+- A file deleted on one side says which side deleted it, with Keep the file and Delete. A binary file, or one that isn't UTF-8 text, offers each side's whole version.
+- Staging a conflicted file that still has conflict marker lines asks once, listing every such file, with Keep editing and Stage anyway. Files without a conflict aren't checked.
+
 ## History
 
 - The log is a table of commits with a lane graph beside it, the way `git log --graph` draws one. A setting hides the graph and leaves the plain table.

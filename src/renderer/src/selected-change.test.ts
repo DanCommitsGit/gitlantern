@@ -13,7 +13,8 @@ function status(unstaged: (typeof a)[], staged: (typeof a)[]): RepositoryStatus 
         upstream: null,
         remotes: [],
         unstaged,
-        staged
+        staged,
+        operation: null
     }
 }
 

@@ -17,6 +17,16 @@ export function previewAction(action: GitAction, explanation: string): CommandPr
     }
 }
 
+// For a button that runs its commands one after another.
+export function previewActions(actions: GitAction[], explanation: string): CommandPreview {
+    return {
+        typedCommand: actions
+            .map((action) => formatCommand(action.typedArguments, action.environment))
+            .join(' && '),
+        explanation
+    }
+}
+
 export const SetCommandPreviewContext = createContext<(preview: CommandPreview | null) => void>(() => {})
 
 export function useSetCommandPreview(): (preview: CommandPreview | null) => void {
