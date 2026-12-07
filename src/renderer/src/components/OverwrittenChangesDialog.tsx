@@ -1,14 +1,15 @@
 import { AlertDialog } from '@base-ui/react/alert-dialog'
-import { formatCommand, switchAction } from '../../../shared/git-actions'
+import { formatCommand, switchAction, switchTargetLabel } from '../../../shared/git-actions'
 import type { RepositoryStatus } from '../../../shared/repository-types'
 import { stashBeforeSwitchAction } from '../../../shared/stash-before-switch'
 import type { BlockedSwitch } from '../use-branch-switching'
 import { DimWindowControls } from './DimWindowControls'
 
 function overwriteSentence({ target, overwrittenPaths }: BlockedSwitch): string {
+    const targetLabel = switchTargetLabel(target)
     return overwrittenPaths.length === 1
-        ? `${target.name} has a different ${overwrittenPaths[0]}, and you've changed that file.`
-        : `${target.name} has different versions of ${overwrittenPaths.length} files you've changed.`
+        ? `${targetLabel} has a different ${overwrittenPaths[0]}, and you've changed that file.`
+        : `${targetLabel} has different versions of ${overwrittenPaths.length} files you've changed.`
 }
 
 interface OverwrittenChangesDialogProps {

@@ -34,7 +34,8 @@
 - The log is a table of commits with a lane graph beside it, the way `git log --graph` draws one. A setting hides the graph and leaves the plain table.
 - Buttons above the log show all branches, this branch, or first parents only, and a search box matches the message, author or commit.
 - More commits load as you scroll to the end of the log.
-- Right-clicking a commit opens a menu with a line between its two groups. Create tag… is in the first group. Copy hash and Copy message are in the second, and copy the full hash and the whole message with no confirmation.
+- Right-clicking a commit opens a menu with a line between the groups of items. Switch to this commit and Create tag… are in the first group, and Copy hash and Copy message are in the last. They copy the full hash and the whole message with no confirmation.
+- Switch to this commit runs `git switch --detach`, which leaves you on no branch, and is greyed out on the commit HEAD points to. When changed files are in the way, it opens the same dialog as switching branches, with Stay here and Stash and switch.
 - Selecting a commit shows its message, its changed files and the diff of one file, picked from the list as in Changes. A setting puts this under the log or to the right of it.
 
 ## Branches

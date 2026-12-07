@@ -9,6 +9,7 @@ import {
     requireNonEmptyString,
     requireSeverity,
     requireString,
+    requireSwitchTarget,
     requireTagName,
     requireTagRequest
 } from './ipc-validation'
@@ -44,6 +45,18 @@ describe('IPC validation', () => {
         })
     })
 
+    it('accepts a branch and a commit to switch to', () => {
+        expect(requireSwitchTarget({ name: 'main', isRemote: false })).toEqual({
+            name: 'main',
+            isRemote: false
+        })
+        expect(requireSwitchTarget({ name: 'a'.repeat(40), isRemote: false, isCommit: true })).toEqual({
+            name: 'a'.repeat(40),
+            isRemote: false,
+            isCommit: true
+        })
+    })
+
     it('drops properties a file change does not have', () => {
         expect(requireFileChange({ path: 'a', status: 'M', extra: 'x' })).toEqual({
             path: 'a',
@@ -67,6 +80,14 @@ describe('IPC validation', () => {
         ['an unknown status', () => requireFileChange({ path: 'a', status: 'X' })],
         ['a change without a path', () => requireFileChange({ status: 'M' })],
         ['a non-string original path', () => requireFileChange({ path: 'a', status: 'R', originalPath: 1 })],
+        [
+            'a commit target on a short hash',
+            () => requireSwitchTarget({ name: 'abc1234', isRemote: false, isCommit: true })
+        ],
+        [
+            'a remote commit target',
+            () => requireSwitchTarget({ name: 'a'.repeat(40), isRemote: true, isCommit: true })
+        ],
         ['an option as a tag name', () => requireTagName('--delete')],
         ['an empty tag name', () => requireTagName('')],
         [

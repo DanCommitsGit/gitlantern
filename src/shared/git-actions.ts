@@ -196,13 +196,26 @@ export function deleteRemoteTagAction(remote: string, tagName: string): GitActio
     }
 }
 
-// A local branch, or a remote branch such as "origin/fix" to switch to through a new local branch that tracks it.
+// What to switch to: a local branch, a remote branch such as "origin/fix" (switched to through a new local branch that tracks it), or a commit.
 export interface SwitchTarget {
     name: string
     isRemote: boolean
+    // True when name is a commit hash. The switch leaves HEAD detached.
+    isCommit?: boolean
+}
+
+export function switchTargetLabel(target: SwitchTarget): string {
+    return target.isCommit ? shortHashOf(target.name) : target.name
 }
 
 export function switchAction(target: SwitchTarget): GitAction {
+    if (target.isCommit) {
+        return {
+            typedArguments: ['switch', '--detach', shortHashOf(target.name)],
+            gitArguments: ['switch', '--detach', '--end-of-options', target.name],
+            differsFromTyped: true
+        }
+    }
     const typedArguments = target.isRemote ? ['switch', '--track', target.name] : ['switch', target.name]
     return {
         typedArguments,

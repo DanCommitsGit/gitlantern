@@ -171,6 +171,8 @@ export function RepositoryWindow({
                                     commitToShow={commitToShow}
                                     onRecord={onRecord}
                                     commitActions={{
+                                        headHash: status.headHash,
+                                        switchTo: branchSwitching.switchTo,
                                         createTag: tagActions.openCreateTag,
                                         copyText: (text) => window.api.copyText(text).catch(state.reportError)
                                     }}

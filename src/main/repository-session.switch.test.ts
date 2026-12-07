@@ -68,6 +68,33 @@ describe('switching and creating branches', () => {
         expect(currentBranch()).toBe('other')
     })
 
+    it('switches to a commit with no branch', async () => {
+        const otherHash = repository.git('rev-parse', 'other').trim()
+
+        const result = await session.switchBranch({ name: otherHash, isRemote: false, isCommit: true })
+
+        expect(result.record).toMatchObject({
+            typedCommand: `git switch --detach ${otherHash.slice(0, 7)}`,
+            exitCode: 0
+        })
+        expect(currentBranch()).toBe('')
+        expect(repository.git('rev-parse', 'HEAD').trim()).toBe(otherHash)
+    })
+
+    it('names the files a switch to a commit would overwrite', async () => {
+        repository.writeFile('notes.txt', 'changed on main\n')
+
+        const result = await session.switchBranch({
+            name: repository.git('rev-parse', 'other').trim(),
+            isRemote: false,
+            isCommit: true
+        })
+
+        expect(result.record.exitCode).not.toBe(0)
+        expect(result.overwrittenPaths).toEqual(['notes.txt'])
+        expect(currentBranch()).toBe('main')
+    })
+
     it('does not treat a branch named like --detach as an option', async () => {
         const result = await session.switchBranch({ name: '--detach', isRemote: false })
 
