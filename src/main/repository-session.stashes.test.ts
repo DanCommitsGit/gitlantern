@@ -38,6 +38,38 @@ describe('stashes in a repository session', () => {
         repository.remove()
     })
 
+    it('stashes the changes with the message it was given', async () => {
+        repository.writeFile('notes.txt', 'two\n')
+
+        const record = await session.pushStash('Try this', false)
+
+        expect(record.typedCommand).toBe('git stash push -m "Try this"')
+        expect(record.exitCode).toBe(0)
+        expect(stashMessages()).toEqual(['On main: Try this'])
+        expect(repository.git('status', '--porcelain').trim()).toBe('')
+    })
+
+    it('leaves the message to git when it is empty', async () => {
+        repository.writeFile('notes.txt', 'two\n')
+
+        const record = await session.pushStash('', false)
+
+        expect(record.typedCommand).toBe('git stash push')
+        expect(stashMessages()).toEqual([expect.stringMatching(/^WIP on main: [0-9a-f]+ First$/)])
+    })
+
+    it('stashes untracked files only when asked to', async () => {
+        repository.writeFile('added.txt', 'new\n')
+        repository.writeFile('notes.txt', 'two\n')
+
+        await session.pushStash('Tracked only', false)
+        expect(repository.git('status', '--porcelain').trim()).toBe('?? added.txt')
+
+        repository.writeFile('notes.txt', 'three\n')
+        await session.pushStash('Everything', true)
+        expect(repository.git('status', '--porcelain').trim()).toBe('')
+    })
+
     it('applies a stash and keeps it', async () => {
         stashNew('two\n', 'older')
         stashNew('three\n', 'newer')

@@ -101,6 +101,8 @@ export interface GitlanternApi {
     /** Newest first. */
     readStashes(): Promise<Stash[]>
     saveStashListCollapsed(isCollapsed: boolean): Promise<void>
+    /** Stashes staged and unstaged changes, plus untracked files when `includeUntracked`. With an empty `message`, git writes one. */
+    pushStash(message: string, includeUntracked: boolean): Promise<CommandRecord>
     /** `applyStash`, `popStash`, `dropStash` and `branchFromStash` fail when the list no longer has `stash.hash` at `stash.index`. */
     applyStash(stash: StashReference): Promise<CommandRecord>
     /** Git keeps the stash when popping it stops on a conflict. */
@@ -201,6 +203,7 @@ export const IPC_CHANNELS = {
     readRemoteBranches: 'repository:remote-branches',
     readStashes: 'repository:stashes',
     saveStashListCollapsed: 'repository:save-stash-list-collapsed',
+    pushStash: 'repository:push-stash',
     applyStash: 'repository:apply-stash',
     popStash: 'repository:pop-stash',
     dropStash: 'repository:drop-stash',

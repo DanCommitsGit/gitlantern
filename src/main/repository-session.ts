@@ -18,6 +18,7 @@ import {
     initAction,
     popStashAction,
     pullAction,
+    stashAction,
     pushAction,
     pushTagAction,
     saveIdentityActions,
@@ -432,6 +433,10 @@ export class RepositorySession {
     /** Newest first. */
     async readStashes(): Promise<Stash[]> {
         return readStashes(this.requireRepository())
+    }
+
+    async pushStash(message: string, includeUntracked: boolean): Promise<CommandRecord> {
+        return runAction(this.requireRepository(), stashAction(message, includeUntracked))
     }
 
     async applyStash(stash: StashReference): Promise<CommandRecord> {

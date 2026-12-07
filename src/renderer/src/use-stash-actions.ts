@@ -10,6 +10,7 @@ export interface StashActions {
     stashToDrop: Stash | null
     // The stash being branched from while its dialog is open, or null.
     stashToBranch: Stash | null
+    push(message: string, includeUntracked: boolean): void
     openDrop(stash: Stash): void
     openBranch(stash: Stash): void
     closeDialog(): void
@@ -57,6 +58,7 @@ export function useStashActions(
         openDrop: setStashToDrop,
         openBranch: setStashToBranch,
         closeDialog,
+        push: (message, includeUntracked) => void run(() => window.api.pushStash(message, includeUntracked)),
         apply: (stash) => void run(() => window.api.applyStash(stash)),
         pop: (stash) => void run(() => window.api.popStash(stash)),
         drop: (stash) => void run(() => window.api.dropStash(stash)),

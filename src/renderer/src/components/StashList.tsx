@@ -1,12 +1,16 @@
 import { ChevronDown, ChevronRight } from 'lucide-react'
 import { useState } from 'react'
 import type { Stash } from '../../../shared/repository-types'
+import { NewStashPopover } from './NewStashPopover'
 import { StashRow } from './StashRow'
 
 interface StashListProps {
     stashes: Stash[]
     initialIsCollapsed: boolean
     isRunning: boolean
+    // Whether there is anything for git to stash.
+    canStash: boolean
+    onStash(message: string, includeUntracked: boolean): void
     onShow(stash: Stash): void
     onApply(stash: Stash): void
     onPop(stash: Stash): void
@@ -18,6 +22,8 @@ export function StashList({
     stashes,
     initialIsCollapsed,
     isRunning,
+    canStash,
+    onStash,
     onShow,
     onApply,
     onPop,
@@ -44,6 +50,7 @@ export function StashList({
                     <Chevron className="size-4 flex-none" aria-hidden="true" />
                     Stashes
                 </button>
+                <NewStashPopover canStash={canStash} isRunning={isRunning} onStash={onStash} />
             </div>
             {!isCollapsed && stashes.length === 0 && (
                 <p className="py-0.5 pr-3 pl-8.5 text-small text-ink-2">No stashes</p>

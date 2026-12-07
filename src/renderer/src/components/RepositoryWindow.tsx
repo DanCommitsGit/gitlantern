@@ -169,6 +169,10 @@ export function RepositoryWindow({
                                     stashes={state.stashes}
                                     initialIsCollapsed={repository.isStashListCollapsed}
                                     isRunning={stashActions.isRunning}
+                                    canStash={
+                                        status.hasCommits && status.unstaged.length + status.staged.length > 0
+                                    }
+                                    onStash={stashActions.push}
                                     onShow={showStash}
                                     onApply={stashActions.apply}
                                     onPop={stashActions.pop}

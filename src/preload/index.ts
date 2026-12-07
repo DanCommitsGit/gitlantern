@@ -67,6 +67,8 @@ const api: GitlanternApi = {
     saveStashListCollapsed: (isCollapsed) =>
         ipcRenderer.invoke(IPC_CHANNELS.saveStashListCollapsed, isCollapsed),
     readStashes: () => ipcRenderer.invoke(IPC_CHANNELS.readStashes),
+    pushStash: (message, includeUntracked) =>
+        ipcRenderer.invoke(IPC_CHANNELS.pushStash, message, includeUntracked),
     applyStash: (stash) => ipcRenderer.invoke(IPC_CHANNELS.applyStash, stash),
     popStash: (stash) => ipcRenderer.invoke(IPC_CHANNELS.popStash, stash),
     dropStash: (stash) => ipcRenderer.invoke(IPC_CHANNELS.dropStash, stash),

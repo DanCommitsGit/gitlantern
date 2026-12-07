@@ -1,5 +1,6 @@
 import {
     applyStashAction,
+    stashAction,
     branchFromStashAction,
     dropStashAction,
     popStashAction
@@ -22,5 +23,12 @@ export function branchFromStashPreview(branchName: string, index: number): Comma
     return previewAction(
         branchFromStashAction(branchName, index),
         "Makes a branch, puts this stash's changes on it and removes the stash unless there's a conflict"
+    )
+}
+
+export function pushStashPreview(message: string, includeUntracked: boolean): CommandPreview {
+    return previewAction(
+        stashAction(message, includeUntracked),
+        'Saves your uncommitted changes in a stash and reverts the files to the last commit'
     )
 }

@@ -128,6 +128,9 @@ export function registerIpcHandlers(
         session.saveStashListCollapsed(requireBoolean(isCollapsed))
     )
     handle(IPC_CHANNELS.readStashes, ({ session }) => session.readStashes())
+    handle(IPC_CHANNELS.pushStash, ({ session }, message, includeUntracked) =>
+        session.pushStash(requireString(message), requireBoolean(includeUntracked))
+    )
     handle(IPC_CHANNELS.applyStash, ({ session }, stash) => session.applyStash(requireStashReference(stash)))
     handle(IPC_CHANNELS.popStash, ({ session }, stash) => session.popStash(requireStashReference(stash)))
     handle(IPC_CHANNELS.dropStash, ({ session }, stash) => session.dropStash(requireStashReference(stash)))

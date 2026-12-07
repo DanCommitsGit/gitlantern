@@ -217,14 +217,13 @@ export function createBranchAction(branchName: string): GitAction {
     return { typedArguments: gitArguments, gitArguments }
 }
 
-// --include-untracked stashes every untracked file, not only the ones in the way.
+// An empty message leaves git to write its own.
 export function stashAction(message: string, includeUntracked: boolean): GitAction {
     const gitArguments = [
         'stash',
         'push',
         ...(includeUntracked ? ['--include-untracked'] : []),
-        '-m',
-        message
+        ...(message === '' ? [] : ['-m', message])
     ]
     return { typedArguments: gitArguments, gitArguments }
 }
