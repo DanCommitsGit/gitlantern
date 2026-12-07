@@ -29,7 +29,7 @@ import {
     requireTagName,
     requireTagRequest
 } from './ipc-validation'
-import { logError, showLogFile } from './log'
+import { logError, logInfo, showLogFile } from './log'
 import { setDialogOpen } from './main-window'
 import type { Notifications } from './notifications'
 import { readOpenSourceNotices } from './open-source-notices'
@@ -160,6 +160,8 @@ export function registerIpcHandlers(
         const previousGitSource = settingsStore.get('gitSource')
         const previousRefreshTrigger = settingsStore.get('refreshTrigger')
         const savedSettings = saveSetting(settingsStore, key, value)
+        // Safe to log: saveSetting has checked the key and value, and every setting value is a fixed choice or a boolean.
+        logInfo(`Changed the ${String(key)} setting to ${JSON.stringify(value)}`)
         nativeTheme.themeSource = savedSettings.theme
         if (savedSettings.refreshTrigger !== previousRefreshTrigger) await session.updateWatcher()
         if (savedSettings.gitSource !== previousGitSource) {

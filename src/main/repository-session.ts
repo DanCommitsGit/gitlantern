@@ -56,6 +56,7 @@ import { readUpstreamTarget } from './git/upstream-target'
 import { readGitDate } from './git/read-date'
 import { findGitPath } from './git/find-git'
 import { isSupportedGitVersion } from './git/git-version'
+import { reportGitInfo } from './git/git-reports'
 import { overwrittenPaths } from './git/overwritten-paths'
 import { findRepositoryPrograms, type RepositoryProgram } from './git/repository-trust'
 import { readRepositoryStatus } from './git/repository-status'
@@ -100,9 +101,14 @@ async function checkGitAt(git: Git): Promise<GitCheck> {
         const result = await runGit({ ...git, gitArguments: ['--version'] })
         const versionOutput = result.stdout.toString().trim()
         const version = versionOutput.replace(/^git version /, '')
-        if (!isSupportedGitVersion(versionOutput)) return { state: 'too-old', version }
+        if (!isSupportedGitVersion(versionOutput)) {
+            reportGitInfo(`Git ${version} at ${git.gitPath} is too old`)
+            return { state: 'too-old', version }
+        }
+        reportGitInfo(`Git ${version} at ${git.gitPath} works`)
         return { state: 'ok', version, path: git.gitPath }
     } catch {
+        reportGitInfo(`Git at ${git.gitPath} could not be run`)
         return { state: 'missing' }
     }
 }
@@ -151,7 +157,10 @@ export class RepositorySession {
                 : installedGitPath === null
                   ? null
                   : { gitPath: installedGitPath }
-        if (git === null) return { state: 'missing' }
+        if (git === null) {
+            reportGitInfo('No git was found')
+            return { state: 'missing' }
+        }
 
         const check = await checkGitAt(git)
         if (check.state === 'ok') this.git = git

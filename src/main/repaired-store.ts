@@ -1,6 +1,7 @@
 import Store, { type Options } from 'electron-store'
 import { writeFileSync } from 'node:fs'
 import { logError, logInfo, logWarning } from './log'
+import { shortenForLog } from './log-text'
 import {
     FORMAT_VERSION_KEY,
     repairStoredData,
@@ -31,10 +32,7 @@ function backUpUnreadableFile(path: string, text: string, readError: unknown): v
 
 function describeReset(path: string, reset: StoredDataReset): string {
     const storedText = JSON.stringify(reset.storedValue) ?? String(reset.storedValue)
-    const shownValue =
-        storedText.length > MAX_LOGGED_VALUE_LENGTH
-            ? `${storedText.slice(0, MAX_LOGGED_VALUE_LENGTH)}…`
-            : storedText
+    const shownValue = shortenForLog(storedText, MAX_LOGGED_VALUE_LENGTH)
     return reset.key === null
         ? `${path} held ${shownValue} instead of an object, so every value was reset`
         : `${path} held an invalid ${reset.key}, so it was repaired. The stored value was ${shownValue}`

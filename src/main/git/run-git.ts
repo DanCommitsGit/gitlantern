@@ -1,7 +1,9 @@
 import { existsSync } from 'node:fs'
 import { StringDecoder } from 'node:string_decoder'
 import { execa } from 'execa'
+import { withoutUrlCredentials } from '../log-text'
 import { closeOutputAfterStop } from './close-output-after-stop'
+import { reportGitWarning } from './git-reports'
 
 const DEFAULT_TIMEOUT_MILLISECONDS = 30_000
 const MAX_OUTPUT_BYTES = 64 * 1024 * 1024
@@ -85,7 +87,14 @@ export async function runGit(command: GitCommand): Promise<GitResult> {
     if (result.failed) {
         command.signal?.throwIfAborted()
         // Git didn't start, hit a limit, or was ended by a signal.
-        if (result.timedOut || result.isMaxBuffer || result.exitCode === undefined) throw result
+        if (result.timedOut || result.isMaxBuffer || result.exitCode === undefined) {
+            reportGitWarning(
+                withoutUrlCredentials(
+                    result.shortMessage ?? `git ${fullArguments.join(' ')} was stopped or did not run`
+                )
+            )
+            throw result
+        }
     }
     return {
         fullArguments,

@@ -1,7 +1,12 @@
 import { formatCommand, type GitAction } from '../../shared/git-actions'
 import type { CommandRecord } from '../../shared/command-record'
 import { createProgressLines, withoutOverwrittenText } from './progress-lines'
+import { shortenForLog, withoutUrlCredentials } from '../log-text'
+import { reportGitWarning } from './git-reports'
 import { runGit, type Git } from './run-git'
+
+// Enough for git's message, without the pages of output a failed hook can print.
+const MAX_LOGGED_OUTPUT_LENGTH = 2000
 
 // Hooks during a commit, and slow remotes during fetch, pull and push, can run for a while.
 const ACTION_TIMEOUT_MILLISECONDS = 10 * 60 * 1000
@@ -33,13 +38,24 @@ export async function runAction(
         }
     })
 
+    const exactCommand = formatCommand(result.fullArguments, action.environment)
+    // Git prints some failures, such as "nothing to commit", to stdout.
+    const output = withoutOverwrittenText(`${result.stdout.toString()}${result.stderr.toString()}`).trim()
+    if (result.exitCode !== 0) {
+        reportGitWarning(
+            withoutUrlCredentials(
+                `${exactCommand} exited with ${result.exitCode}: ${shortenForLog(output, MAX_LOGGED_OUTPUT_LENGTH)}`
+            )
+        )
+    }
+
     return {
         typedCommand: formatCommand(action.typedArguments, action.environment),
         ranCommand: formatCommand(action.gitArguments, action.environment),
-        exactCommand: formatCommand(result.fullArguments, action.environment),
+        exactCommand,
         differsFromTyped: action.differsFromTyped === true,
         exitCode: result.exitCode,
-        output: withoutOverwrittenText(`${result.stdout.toString()}${result.stderr.toString()}`).trim(),
+        output,
         finishedAt: Date.now()
     }
 }

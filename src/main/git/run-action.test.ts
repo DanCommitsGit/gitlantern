@@ -1,6 +1,6 @@
 import { rmSync } from 'node:fs'
 import { join } from 'node:path'
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
     commitAction,
     formatCommand,
@@ -9,6 +9,7 @@ import {
     unstageAllAction,
     unstageFilesAction
 } from '../../shared/git-actions'
+import { setGitReporter } from './git-reports'
 import { readRepositoryStatus } from './repository-status'
 import { runAction } from './run-action'
 import {
@@ -184,6 +185,20 @@ describe('git actions', () => {
 
         expect(record.exitCode).not.toBe(0)
         expect(record.output).not.toBe('')
+    })
+
+    it('reports a failure with the command, exit code and output', async () => {
+        const warning = vi.fn()
+        setGitReporter({ info: () => {}, warning })
+        try {
+            const record = await run(commitAction(commitRequest('Nothing staged', '')))
+
+            expect(warning).toHaveBeenCalledExactlyOnceWith(
+                `${record.exactCommand} exited with ${record.exitCode}: ${record.output}`
+            )
+        } finally {
+            setGitReporter({ info: () => {}, warning: () => {} })
+        }
     })
 
     it('formats commands for display', () => {

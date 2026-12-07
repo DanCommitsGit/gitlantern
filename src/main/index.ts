@@ -10,13 +10,15 @@ import { logCrashes } from './crash-logging'
 import { recoverFromCrashes } from './crash-recovery'
 import { IPC_CHANNELS } from '../shared/gitlantern-api'
 import { registerIpcHandlers } from './ipc-handlers'
-import { logError } from './log'
+import { setGitReporter } from './git/git-reports'
+import { logError, logInfo, logWarning } from './log'
 import { createMainWindow } from './main-window'
 import { NOTIFICATION_SOURCES } from '../shared/notifications'
 import { createNotifications } from './notifications'
 import { APP_DATA_NOT_SAVED, SETTINGS_NOT_OPENED } from './notification-messages'
 import { RepositorySession } from './repository-session'
 import { createSettingsStore } from './settings-store'
+import { logStart } from './start-log'
 import { denyAllPermissions, restrictWebContents } from './window-security'
 
 // electron-serve's default scheme and hostname.
@@ -29,11 +31,13 @@ const rendererUrl =
 
 keepDataFolderName()
 logCrashes()
+setGitReporter({ info: logInfo, warning: logWarning })
 serve({ directory: 'out/renderer' })
 restrictWebContents(rendererUrl)
 
 app.whenReady().then(() => {
     app.setAppUserModelId(APP_ID)
+    void logStart()
 
     denyAllPermissions()
     setApplicationMenu()
