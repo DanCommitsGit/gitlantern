@@ -3,12 +3,13 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_SETTINGS } from '../shared/settings'
-import { logError } from './log'
+import { logError, logWarning } from './log'
 import { readSettings, saveSetting } from './settings'
 import { createSettingsStore } from './settings-store'
 import { MAX_STORED_DATA_LENGTH } from './stored-data'
+import { readBackups } from './test-backups'
 
-vi.mock('./log', () => ({ logError: vi.fn() }))
+vi.mock('./log', () => ({ logError: vi.fn(), logWarning: vi.fn() }))
 
 let folder: string
 let settingsFile: string
@@ -20,6 +21,7 @@ beforeEach(async () => {
 
 afterEach(async () => {
     vi.mocked(logError).mockClear()
+    vi.mocked(logWarning).mockClear()
     await rm(folder, { recursive: true, force: true, maxRetries: 5 })
 })
 
@@ -79,7 +81,7 @@ describe('createSettingsStore', () => {
 
         expect(readSettings(createSettingsStore(folder))).toEqual(DEFAULT_SETTINGS)
         expect(JSON.parse(await readFile(settingsFile, 'utf8'))).toEqual(DEFAULT_SETTINGS)
-        expect(await readFile(`${settingsFile}.bak`, 'utf8')).toBe(contents)
+        expect(await readBackups(folder, 'settings.json')).toEqual([contents])
         expect(logError).toHaveBeenCalledOnce()
     })
 
@@ -89,7 +91,28 @@ describe('createSettingsStore', () => {
         await writeFile(settingsFile, '{ commandCard: tru')
 
         expect(readSettings(store)).toEqual(DEFAULT_SETTINGS)
-        expect(await readFile(`${settingsFile}.bak`, 'utf8')).toBe('{ commandCard: tru')
+        expect(await readBackups(folder, 'settings.json')).toEqual(['{ commandCard: tru'])
+    })
+
+    it('keeps every backup when the file breaks again', async () => {
+        await writeFile(settingsFile, '{ commandCard: tru')
+        const store = createSettingsStore(folder)
+        // Backup names hold the time to the millisecond.
+        await new Promise((resolve) => setTimeout(resolve, 5))
+        await writeFile(settingsFile, '{ theme: dar')
+
+        expect(readSettings(store)).toEqual(DEFAULT_SETTINGS)
+        expect(await readBackups(folder, 'settings.json')).toEqual(['{ commandCard: tru', '{ theme: dar'])
+    })
+
+    it('logs an invalid value once, with the value that was stored', async () => {
+        await writeFile(settingsFile, JSON.stringify({ fileListStyle: 'grid' }))
+        const store = createSettingsStore(folder)
+        readSettings(store)
+
+        expect(logWarning).toHaveBeenCalledExactlyOnceWith(
+            `${settingsFile} held an invalid fileListStyle, so it was repaired. The stored value was "grid"`
+        )
     })
 
     it('uses the defaults and refuses changes when the file cannot be opened', async () => {

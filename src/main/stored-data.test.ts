@@ -21,21 +21,24 @@ describe('repairStoredData', () => {
     it('keeps valid data unchanged', () => {
         expect(repair('{"enabled":true,"name":"site"}')).toEqual({
             data: { enabled: true, name: 'site' },
-            changed: false
+            changed: false,
+            resets: []
         })
     })
 
     it('resets only the key with a wrong value', () => {
         expect(repair('{"enabled":"yes","name":"site"}')).toEqual({
             data: { enabled: false, name: 'site' },
-            changed: true
+            changed: true,
+            resets: [{ key: 'enabled', storedValue: 'yes' }]
         })
     })
 
     it('keeps unknown keys', () => {
         expect(repair('{"enabled":true,"name":"site","newerSetting":[1]}')).toEqual({
             data: { enabled: true, name: 'site', newerSetting: [1] },
-            changed: false
+            changed: false,
+            resets: []
         })
     })
 
@@ -50,14 +53,16 @@ describe('repairStoredData', () => {
     it('fills in missing keys', () => {
         expect(repair('{"enabled":true}')).toEqual({
             data: { enabled: true, name: null },
-            changed: true
+            changed: true,
+            resets: []
         })
     })
 
     it('moves a value stored under a previous key name', () => {
         expect(repairStoredData('{"active":true}', DEFAULTS, REPAIRS, { enabled: 'active' })).toEqual({
             data: { enabled: true, name: null },
-            changed: true
+            changed: true,
+            resets: []
         })
     })
 
@@ -65,6 +70,10 @@ describe('repairStoredData', () => {
         expect(
             repairStoredData('{"active":false,"enabled":true}', DEFAULTS, REPAIRS, { enabled: 'active' }).data
         ).toEqual({ enabled: true, name: null })
+    })
+
+    it('reports a reset of the whole file when it is not an object', () => {
+        expect(repair('[1]').resets).toEqual([{ key: null, storedValue: [1] }])
     })
 
     it('ignores a byte order mark', () => {

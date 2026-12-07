@@ -9,6 +9,10 @@ export function logError(context: string, error: unknown): void {
     log.error(context, error)
 }
 
+export function logWarning(message: string): void {
+    log.warn(message)
+}
+
 export function showLogFile(): void {
     const file = log.transports.file.getFile().path
     if (existsSync(file)) shell.showItemInFolder(file)

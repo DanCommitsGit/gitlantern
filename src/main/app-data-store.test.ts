@@ -4,9 +4,10 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createAppDataStore } from './app-data-store'
-import { logError } from './log'
+import { logError, logWarning } from './log'
+import { readBackups } from './test-backups'
 
-vi.mock('./log', () => ({ logError: vi.fn() }))
+vi.mock('./log', () => ({ logError: vi.fn(), logWarning: vi.fn() }))
 
 let folder: string
 let stateFile: string
@@ -18,6 +19,7 @@ beforeEach(async () => {
 
 afterEach(async () => {
     vi.mocked(logError).mockClear()
+    vi.mocked(logWarning).mockClear()
     await rm(folder, { recursive: true, force: true, maxRetries: 5 })
 })
 
@@ -54,7 +56,7 @@ describe('createAppDataStore', () => {
 
         expect(createAppDataStore(folder).get('recentRepositories')).toEqual([])
         expect(JSON.parse(await readFile(stateFile, 'utf8'))).toMatchObject({ recentRepositories: [] })
-        expect(await readFile(`${stateFile}.bak`, 'utf8')).toBe('{ recentRepositories: [')
+        expect(await readBackups(folder, 'state.json')).toEqual(['{ recentRepositories: ['])
     })
 
     it('keeps a key it does not know', async () => {
