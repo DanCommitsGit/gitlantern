@@ -7,6 +7,7 @@ import {
     requireLogScope,
     requireNonEmptyStrings,
     requireNonEmptyString,
+    requirePatchRequest,
     requireSeverity,
     requireString,
     requireTagName,
@@ -44,6 +45,24 @@ describe('IPC validation', () => {
         })
     })
 
+    it('accepts a patch request for a whole hunk or picked lines', () => {
+        const hunk = {
+            header: '@@ -1 +1 @@',
+            lines: [{ kind: 'added', oldLineNumber: null, newLineNumber: 1, text: 'a' }]
+        }
+        const change = { path: 'a', status: 'M' }
+        expect(requirePatchRequest({ change, operation: 'stage', hunk, pickedLineIndexes: null })).toEqual({
+            change,
+            operation: 'stage',
+            hunk,
+            pickedLineIndexes: null
+        })
+        expect(
+            requirePatchRequest({ change, operation: 'restore', hunk, pickedLineIndexes: [0] })
+                .pickedLineIndexes
+        ).toEqual([0])
+    })
+
     it('drops properties a file change does not have', () => {
         expect(requireFileChange({ path: 'a', status: 'M', extra: 'x' })).toEqual({
             path: 'a',
@@ -67,6 +86,26 @@ describe('IPC validation', () => {
         ['an unknown status', () => requireFileChange({ path: 'a', status: 'X' })],
         ['a change without a path', () => requireFileChange({ status: 'M' })],
         ['a non-string original path', () => requireFileChange({ path: 'a', status: 'R', originalPath: 1 })],
+        [
+            'an unknown patch operation',
+            () =>
+                requirePatchRequest({
+                    change: { path: 'a', status: 'M' },
+                    operation: 'add',
+                    hunk: { header: '', lines: [] },
+                    pickedLineIndexes: null
+                })
+        ],
+        [
+            'a negative line index',
+            () =>
+                requirePatchRequest({
+                    change: { path: 'a', status: 'M' },
+                    operation: 'stage',
+                    hunk: { header: '', lines: [] },
+                    pickedLineIndexes: [-1]
+                })
+        ],
         ['an option as a tag name', () => requireTagName('--delete')],
         ['an empty tag name', () => requireTagName('')],
         [

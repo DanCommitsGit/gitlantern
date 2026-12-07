@@ -9,7 +9,7 @@ const LARGE_DIFF_LINE_COUNT = 5000
 const NO_NEWLINE_MARKER = '\\'
 const COMMON_DIFF_OPTIONS = ['--no-ext-diff', '--no-color']
 
-function diffArguments(change: FileChange, staged: boolean): string[] {
+export function diffArguments(change: FileChange, staged: boolean): string[] {
     if (change.status === '?') {
         return [
             '--no-optional-locks',
@@ -54,7 +54,7 @@ function toDiffLine(change: parseDiff.Change): DiffLine {
     return { kind: 'context', oldLineNumber: change.ln1, newLineNumber: change.ln2, text }
 }
 
-function toHunk(chunk: parseDiff.Chunk): DiffHunk {
+export function toHunk(chunk: parseDiff.Chunk): DiffHunk {
     return { header: chunk.content, lines: chunk.changes.map(toDiffLine) }
 }
 

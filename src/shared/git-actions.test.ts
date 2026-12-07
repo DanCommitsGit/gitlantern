@@ -1,0 +1,28 @@
+import { describe, expect, it } from 'vitest'
+import { applyPatchAction, formatCommand } from './git-actions'
+
+describe('applyPatchAction', () => {
+    it('sends the patch through stdin and shows the command without it', () => {
+        const action = applyPatchAction('stage', 'patch text')
+        expect(action.stdin).toBe('patch text')
+        expect(formatCommand(action.typedArguments)).toBe('git apply --cached')
+        expect(formatCommand(action.gitArguments)).toBe('git apply --cached --whitespace=nowarn -')
+        expect(action.differsFromTyped).toBe(true)
+    })
+
+    it('reverses the patch to unstage or restore', () => {
+        expect(applyPatchAction('unstage', '').gitArguments).toEqual([
+            'apply',
+            '--cached',
+            '-R',
+            '--whitespace=nowarn',
+            '-'
+        ])
+        expect(applyPatchAction('restore', '').gitArguments).toEqual([
+            'apply',
+            '-R',
+            '--whitespace=nowarn',
+            '-'
+        ])
+    })
+})

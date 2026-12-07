@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { RepositoryStatus } from '../../shared/repository-types'
-import { resolveCheckboxSelection, resolveSelectedChange } from './selected-change'
+import { patchOperationsOf, resolveCheckboxSelection, resolveSelectedChange } from './selected-change'
 
 const a = { path: 'a.txt', status: 'M' as const }
 const b = { path: 'b.txt', status: 'M' as const }
@@ -66,5 +66,14 @@ describe('resolveCheckboxSelection', () => {
 
     it('selects nothing when nothing changed', () => {
         expect(resolveCheckboxSelection(status([], []), null)).toBeNull()
+    })
+})
+
+describe('patchOperationsOf', () => {
+    it('offers unstage for staged changes, and restore only for tracked unstaged ones', () => {
+        expect(patchOperationsOf({ change: a, staged: true })).toEqual(['unstage'])
+        expect(patchOperationsOf({ change: a, staged: false })).toEqual(['stage', 'restore'])
+        expect(patchOperationsOf({ change: { path: 'n', status: '?' }, staged: false })).toEqual(['stage'])
+        expect(patchOperationsOf({ change: { path: 'c', status: 'U' }, staged: false })).toEqual([])
     })
 })

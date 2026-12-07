@@ -4,12 +4,21 @@ import {
     type CommitOption,
     type CommitRequest
 } from '../shared/commit-options'
-import { PULL_MODES, type PullMode, type SwitchTarget, type TagRequest } from '../shared/git-actions'
+import {
+    PATCH_OPERATIONS,
+    PULL_MODES,
+    type PatchOperation,
+    type PatchRequest,
+    type PullMode,
+    type SwitchTarget,
+    type TagRequest
+} from '../shared/git-actions'
 import { LOG_SCOPES, type LogScope } from '../shared/history-types'
 import { SEVERITIES, type Severity } from '../shared/notifications'
-import type { FileChange, FileStatus } from '../shared/repository-types'
+import type { DiffHunk, DiffLine, FileChange, FileStatus } from '../shared/repository-types'
 
 const FILE_STATUSES = new Set<FileStatus>(['M', 'A', 'D', 'R', 'C', 'T', 'U', '?'])
+const DIFF_LINE_KINDS = new Set<DiffLine['kind']>(['context', 'added', 'removed', 'no-newline'])
 
 export function requireString(value: unknown): string {
     if (typeof value !== 'string') throw new TypeError('Expected a string')
@@ -110,6 +119,45 @@ export function requireFileChange(value: unknown): FileChange {
         path: requireString(change.path),
         status: change.status as FileStatus,
         ...(change.originalPath === undefined ? {} : { originalPath: requireString(change.originalPath) })
+    }
+}
+
+function requireLineNumber(value: unknown): number | null {
+    return value === null ? null : requireCount(value)
+}
+
+function requireDiffLine(value: unknown): DiffLine {
+    const line = value as Partial<DiffLine> | null
+    if (line === null || typeof line !== 'object') throw new TypeError('Expected a diff line')
+    if (!DIFF_LINE_KINDS.has(line.kind as DiffLine['kind'])) throw new TypeError('Unknown diff line kind')
+    return {
+        kind: line.kind as DiffLine['kind'],
+        oldLineNumber: requireLineNumber(line.oldLineNumber),
+        newLineNumber: requireLineNumber(line.newLineNumber),
+        text: requireString(line.text)
+    }
+}
+
+function requireDiffHunk(value: unknown): DiffHunk {
+    const hunk = value as Partial<DiffHunk> | null
+    if (hunk === null || typeof hunk !== 'object') throw new TypeError('Expected a diff hunk')
+    if (!Array.isArray(hunk.lines)) throw new TypeError('Expected a list of diff lines')
+    return { header: requireString(hunk.header), lines: hunk.lines.map(requireDiffLine) }
+}
+
+export function requirePatchRequest(value: unknown): PatchRequest {
+    const request = value as Partial<PatchRequest> | null
+    if (request === null || typeof request !== 'object') throw new TypeError('Expected a patch request')
+    if (!PATCH_OPERATIONS.includes(request.operation as PatchOperation)) {
+        throw new TypeError('Unknown patch operation')
+    }
+    const picked: unknown = request.pickedLineIndexes
+    if (picked !== null && !Array.isArray(picked)) throw new TypeError('Expected line indexes or null')
+    return {
+        change: requireFileChange(request.change),
+        operation: request.operation as PatchOperation,
+        hunk: requireDiffHunk(request.hunk),
+        pickedLineIndexes: picked === null ? null : picked.map(requireCount)
     }
 }
 

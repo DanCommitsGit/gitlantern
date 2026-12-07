@@ -23,6 +23,7 @@ import {
     switchAction,
     unstageAllAction,
     unstageFilesAction,
+    type PatchRequest,
     type PullMode,
     type SwitchTarget,
     type TagRequest
@@ -60,6 +61,7 @@ import { reportGitInfo } from './git/git-reports'
 import { overwrittenPaths } from './git/overwritten-paths'
 import { findRepositoryPrograms, type RepositoryProgram } from './git/repository-trust'
 import { readRepositoryStatus } from './git/repository-status'
+import { applyPatch } from './git/apply-patch'
 import { restoreFiles, type MoveToTrash } from './git/restore-files'
 import { runAction } from './git/run-action'
 import { includedGit } from './git/included-git'
@@ -506,6 +508,10 @@ export class RepositorySession {
 
     async restoreFiles(paths: string[]): Promise<CommandRecord | null> {
         return restoreFiles(this.requireRepository(), await this.readStatus(), paths, this.moveToTrash)
+    }
+
+    async applyPatch(request: PatchRequest): Promise<CommandRecord> {
+        return applyPatch(this.requireRepository(), request)
     }
 
     async commit(request: CommitRequest): Promise<CommandRecord> {

@@ -4,7 +4,7 @@ import type { DiffViewMode } from '../../../shared/settings'
 import { SPLIT_MIN_WIDTH } from '../diff-view-mode'
 import { useSettings } from '../settings/settings-context'
 import { useElementWidth } from '../use-element-width'
-import { DiffHunks } from './DiffHunks'
+import { DiffHunks, type HunkActions } from './DiffHunks'
 import { DiffMessage } from './DiffMessage'
 import { DiffViewButtons } from './DiffViewButtons'
 
@@ -30,15 +30,24 @@ function noContentChangeMessage(details: string): React.JSX.Element {
 function DiffContent({
     diff,
     mode,
+    hunkActions,
     onShowLarge
 }: {
     diff: FileDiff
     mode: DiffViewMode
+    hunkActions: HunkActions | null
     onShowLarge(): void
 }): React.JSX.Element {
     switch (diff.kind) {
         case 'text':
-            return <DiffHunks hunks={diff.hunks} reachesEndOfFile={diff.reachesEndOfFile} mode={mode} />
+            return (
+                <DiffHunks
+                    hunks={diff.hunks}
+                    reachesEndOfFile={diff.reachesEndOfFile}
+                    mode={mode}
+                    hunkActions={hunkActions}
+                />
+            )
         case 'binary':
             return (
                 <DiffMessage
@@ -75,10 +84,18 @@ interface DiffViewProps {
     title: string | null
     diff: FileDiff | null
     onShowLarge(): void
+    // What the hunk buttons do, or null when the diff can't be changed here.
+    hunkActions?: HunkActions | null
     children?: React.ReactNode
 }
 
-export function DiffView({ title, diff, onShowLarge, children }: DiffViewProps): React.JSX.Element {
+export function DiffView({
+    title,
+    diff,
+    onShowLarge,
+    hunkActions = null,
+    children
+}: DiffViewProps): React.JSX.Element {
     const paneRef = useRef<HTMLElement>(null)
     const paneWidth = useElementWidth(paneRef)
     const { settings, saveSetting } = useSettings()
@@ -106,7 +123,14 @@ export function DiffView({ title, diff, onShowLarge, children }: DiffViewProps):
                             />
                         )}
                     </div>
-                    {diff && <DiffContent diff={diff} mode={shownMode} onShowLarge={onShowLarge} />}
+                    {diff && (
+                        <DiffContent
+                            diff={diff}
+                            mode={shownMode}
+                            hunkActions={hunkActions}
+                            onShowLarge={onShowLarge}
+                        />
+                    )}
                 </>
             )}
         </section>
