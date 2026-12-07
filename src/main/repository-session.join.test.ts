@@ -1,0 +1,200 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { createMemoryAppDataStore } from './app-data-store'
+import { createTestRepository, isolateGitEnvironment, type TestRepository } from './git/test-repository'
+import { RepositorySession } from './repository-session'
+import { createMemorySettingsStore } from './test-settings-store'
+
+describe('merging branches', () => {
+    let repository: TestRepository
+    let session: RepositorySession
+
+    function commitFile(path: string, contents: string, message: string): void {
+        repository.writeFile(path, contents)
+        repository.git('add', '--', path)
+        repository.git('commit', '-qm', message)
+    }
+
+    function subjects(): string[] {
+        return repository.git('log', '--format=%s').trim().split('\n')
+    }
+
+    function stashCount(): number {
+        return repository
+            .git('stash', 'list')
+            .split('\n')
+            .filter((line) => line !== '').length
+    }
+
+    beforeAll(() => {
+        isolateGitEnvironment()
+    })
+
+    // "feature" adds two files in two commits after Start. main is checked out at Start.
+    beforeEach(async () => {
+        repository = createTestRepository()
+        commitFile('notes.txt', 'start\n', 'Start')
+        repository.git('switch', '-qc', 'feature')
+        commitFile('one.txt', 'one\n', 'Add one')
+        commitFile('two.txt', 'two\n', 'Add two')
+        repository.git('switch', '-q', 'main')
+        session = new RepositorySession(
+            createMemoryAppDataStore(),
+            createMemorySettingsStore({ gitSource: 'installed' })
+        )
+        await session.checkGit()
+        await session.open(repository.path)
+    })
+
+    afterEach(() => {
+        repository.remove()
+    })
+
+    describe('merge preview', () => {
+        it('says a branch ahead of the current one can fast-forward without conflicts', async () => {
+            expect(await session.readMergePreview('feature')).toEqual({
+                message: "Merge branch 'feature'",
+                isMerged: false,
+                canFastForward: true,
+                conflictingPaths: []
+            })
+        })
+
+        it('names the files that would conflict, without touching the working tree', async () => {
+            commitFile('one.txt', 'main\n', 'Add one on main')
+
+            const preview = await session.readMergePreview('feature')
+
+            expect(preview).toMatchObject({
+                isMerged: false,
+                canFastForward: false,
+                conflictingPaths: ['one.txt']
+            })
+            expect(repository.git('status', '--porcelain')).toBe('')
+        })
+
+        it('says when the current branch already has every commit', async () => {
+            repository.git('merge', '-q', 'feature')
+
+            expect(await session.readMergePreview('feature')).toMatchObject({
+                isMerged: true,
+                canFastForward: false,
+                conflictingPaths: []
+            })
+        })
+
+        it('names the current branch in the message when git does', async () => {
+            repository.git('switch', '-qc', 'release')
+
+            expect((await session.readMergePreview('feature')).message).toBe(
+                "Merge branch 'feature' into release"
+            )
+        })
+    })
+
+    it('fast-forwards when allowed, making no merge commit', async () => {
+        const result = await session.joinBranch({
+            join: 'merge',
+            branchName: 'feature',
+            fastForward: true,
+            message: null
+        })
+
+        expect(result.record).toMatchObject({ typedCommand: 'git merge --ff feature', exitCode: 0 })
+        expect(subjects()).toEqual(['Add two', 'Add one', 'Start'])
+    })
+
+    it('makes a merge commit with the edited message, lines starting with # included', async () => {
+        const message = 'Bring in feature\n\n# Not a comment\nMore detail'
+
+        const result = await session.joinBranch({
+            join: 'merge',
+            branchName: 'feature',
+            fastForward: false,
+            message
+        })
+
+        expect(result.record.exitCode).toBe(0)
+        expect(repository.git('log', '-1', '--format=%B').trimEnd()).toBe(message)
+        expect(repository.git('rev-list', '--parents', '-n', '1', 'HEAD').trim().split(' ')).toHaveLength(3)
+    })
+
+    it('does not treat a branch named like an option as one', async () => {
+        const result = await session.joinBranch({
+            join: 'merge',
+            branchName: '--abort',
+            fastForward: true,
+            message: null
+        })
+
+        expect(result.record.exitCode).not.toBe(0)
+        expect(subjects()).toEqual(['Start'])
+    })
+
+    describe('when git stops on a conflict', () => {
+        beforeEach(() => {
+            commitFile('one.txt', 'main\n', 'Add one on main')
+        })
+
+        it('reports a stopped merge, and aborting it puts main back', async () => {
+            const result = await session.joinBranch({
+                join: 'merge',
+                branchName: 'feature',
+                fastForward: true,
+                message: "Merge branch 'feature'"
+            })
+
+            expect(result).toMatchObject({ isStopped: true, hasConflicts: true, isBlockedByChanges: false })
+            const abort = await session.abortBranchJoin('merge')
+            expect(abort).toMatchObject({ typedCommand: 'git merge --abort', exitCode: 0 })
+            expect(repository.git('status', '--porcelain')).toBe('')
+        })
+    })
+
+    describe('when changed files are in the way', () => {
+        it('names an untracked file a merge would overwrite, and stashes it to merge', async () => {
+            repository.writeFile('one.txt', 'untracked\n')
+            const request = {
+                join: 'merge',
+                branchName: 'feature',
+                fastForward: true,
+                message: null
+            } as const
+
+            const refused = await session.joinBranch(request)
+            expect(refused).toMatchObject({ isBlockedByChanges: true, overwrittenPaths: ['one.txt'] })
+
+            const { records, result } = await session.stashAndJoinBranch(request, refused.overwrittenPaths)
+            expect(records.map((record) => [record.typedCommand, record.exitCode])).toEqual([
+                ['git stash push --include-untracked -m "main: before merging"', 0],
+                ['git merge --ff feature', 0]
+            ])
+            expect(result?.record.exitCode).toBe(0)
+            expect(stashCount()).toBe(1)
+        })
+
+        it('applies the stash again when git still refuses', async () => {
+            repository.writeFile('one.txt', 'untracked\n')
+            repository.writeFile('notes.txt', 'changed\n')
+            const request = {
+                join: 'merge',
+                branchName: 'feature',
+                fastForward: true,
+                message: null
+            } as const
+
+            // Without the untracked file's path, the stash leaves it in the way.
+            const { records, result } = await session.stashAndJoinBranch(request, [])
+
+            expect(records.map((record) => [record.typedCommand, record.exitCode === 0])).toEqual([
+                ['git stash push -m "main: before merging"', true],
+                ['git merge --ff feature', false],
+                ['git stash pop', true]
+            ])
+            expect(result?.isStopped).toBe(false)
+            expect(readFileSync(join(repository.path, 'notes.txt'), 'utf8')).toBe('changed\n')
+            expect(stashCount()).toBe(0)
+        })
+    })
+})

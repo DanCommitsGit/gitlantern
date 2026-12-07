@@ -3,20 +3,25 @@ import { useEffect, useRef, useState } from 'react'
 import type { CommandRecord } from '../../../shared/command-record'
 import type { Identity, OpenedRepository } from '../../../shared/gitlantern-api'
 import { tagRemoteOf } from '../../../shared/remote-choice'
+import { currentBranchLabel } from '../branch-join-text'
 import { SetCommandPreviewContext, type CommandPreview } from '../command-preview'
 import { useSettings } from '../settings/settings-context'
+import { useBranchJoining } from '../use-branch-joining'
 import { useBranchSwitching } from '../use-branch-switching'
 import { useRepositoryState } from '../use-repository-state'
 import { useTagActions } from '../use-tag-actions'
+import { BlockedJoinDialog } from './BlockedJoinDialog'
 import { BranchSwitcher, type SwitcherPlacement } from './BranchSwitcher'
 import { ChangesView } from './ChangesView'
 import { CreateTagDialog } from './CreateTagDialog'
 import { DeleteTagDialog } from './DeleteTagDialog'
 import { CommandStrip } from './CommandStrip'
 import { HistoryView, type CommitToShow } from './HistoryView'
+import { MergeDialog } from './MergeDialog'
 import { NotificationBanner } from './NotificationBanner'
 import { OverwrittenChangesDialog } from './OverwrittenChangesDialog'
 import { RepositorySidebar } from './RepositorySidebar'
+import { StoppedJoinDialog } from './StoppedJoinDialog'
 import { SyncButtons } from './SyncButtons'
 import { TagList } from './TagList'
 import { TitleBar } from './TitleBar'
@@ -54,6 +59,7 @@ export function RepositoryWindow({
     const { status } = state
     const branchSwitching = useBranchSwitching(state.runCommand, onRecord)
     const tagActions = useTagActions(state.runCommand, onRecord)
+    const branchJoining = useBranchJoining(state.runCommand, onRecord)
     const [commitToShow, setCommitToShow] = useState<CommitToShow | null>(null)
     const tagRemote = status && tagRemoteOf(status)
     const [switcherPlacement, setSwitcherPlacement] = useState<SwitcherPlacement | null>(null)
@@ -135,6 +141,12 @@ export function RepositoryWindow({
                             currentBranchName={status.branchName}
                             initialCollapsedBranchGroups={repository.collapsedBranchGroups}
                             isSwitching={branchSwitching.isRunning}
+                            joinMenu={{
+                                currentBranchName: status.branchName,
+                                hasCommits: status.hasCommits,
+                                isRunning: branchJoining.isRunning,
+                                onMerge: branchJoining.openMerge
+                            }}
                             onSwitch={branchSwitching.switchTo}
                             onNewBranch={(button) => setSwitcherPlacement({ anchor: button, align: 'start' })}
                             tagList={
@@ -192,6 +204,32 @@ export function RepositoryWindow({
                         status={status}
                         onStashAndSwitch={branchSwitching.stashAndSwitch}
                         onStay={branchSwitching.stayOnBranch}
+                    />
+                )}
+                {status && branchJoining.mergeBranchName !== null && (
+                    <MergeDialog
+                        branchName={branchJoining.mergeBranchName}
+                        currentBranchName={currentBranchLabel(status.branchName)}
+                        onMerge={branchJoining.join}
+                        onCancel={branchJoining.closeMerge}
+                    />
+                )}
+                {status && branchJoining.blockedJoin && (
+                    <BlockedJoinDialog
+                        blockedJoin={branchJoining.blockedJoin}
+                        status={status}
+                        onStashAndJoin={branchJoining.stashAndJoin}
+                        onClose={branchJoining.closeBlockedJoin}
+                    />
+                )}
+                {status && branchJoining.stoppedJoin && (
+                    <StoppedJoinDialog
+                        stoppedJoin={branchJoining.stoppedJoin}
+                        onAbort={branchJoining.abort}
+                        onGoToChanges={() => {
+                            branchJoining.closeStoppedJoin()
+                            showView('changes')
+                        }}
                     />
                 )}
                 {tagActions.createTagCommitHash !== null && (

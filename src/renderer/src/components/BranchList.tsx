@@ -2,6 +2,7 @@ import { ChevronDown, ChevronRight } from 'lucide-react'
 import { useState } from 'react'
 import type { SwitchTarget } from '../../../shared/git-actions'
 import type { Branch } from '../../../shared/repository-types'
+import { branchJoinMenuItems, type BranchJoinMenu } from '../branch-join-menu'
 import { groupBranches, orderBranches, withCurrentBranch, type BranchGroup } from '../branch-list'
 import { useSettings } from '../settings/settings-context'
 import { BranchRow, HeadLabel, SidebarRow } from './BranchRow'
@@ -11,6 +12,7 @@ interface BranchListProps {
     currentBranchName: string | null
     initialCollapsedGroups: string[]
     isSwitching: boolean
+    joinMenu: BranchJoinMenu
     onSwitch(target: SwitchTarget): void
 }
 
@@ -42,6 +44,7 @@ export function BranchList({
     currentBranchName,
     initialCollapsedGroups,
     isSwitching,
+    joinMenu,
     onSwitch
 }: BranchListProps): React.JSX.Element {
     const { branchListStyle, branchOrder } = useSettings().settings
@@ -68,6 +71,7 @@ export function BranchList({
             isCurrent={branch.name === currentBranchName}
             isIndented={isIndented}
             isSwitching={isSwitching}
+            menuItems={branchJoinMenuItems(branch.name, joinMenu)}
             onSwitch={() => onSwitch({ name: branch.name, isRemote: false })}
         />
     )

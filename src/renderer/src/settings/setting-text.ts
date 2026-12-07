@@ -70,6 +70,11 @@ export const SETTING_TEXT = {
             { value: 'newest-commit', label: 'Newest commit first' }
         ]
     },
+    fastForwardMerges: {
+        label: 'Fast-forward merges when possible',
+        description:
+            'Starts the Merge dialog with Fast-forward if possible ticked, so a merge that can fast-forward makes no merge commit.'
+    },
     refreshTrigger: {
         label: 'Refresh automatically',
         description: 'GitLantern always refreshes after commands you run in it.',

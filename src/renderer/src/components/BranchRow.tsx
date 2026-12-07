@@ -4,6 +4,7 @@ import { switchPreview } from '../branch-previews'
 import { GLOSSARY, type GlossaryEntry } from '../glossary'
 import { CommandButton } from './CommandButton'
 import { Hint } from './Hint'
+import { RowMenu, type RowMenuItem } from './RowMenu'
 
 function TrackCount({
     entry,
@@ -61,6 +62,7 @@ export function BranchRow({
     isCurrent,
     isIndented,
     isSwitching,
+    menuItems,
     onSwitch
 }: {
     branch: Branch
@@ -68,9 +70,11 @@ export function BranchRow({
     isCurrent: boolean
     isIndented?: boolean
     isSwitching: boolean
+    // The row's right-click menu; none when empty.
+    menuItems: RowMenuItem[]
     onSwitch(): void
 }): React.JSX.Element {
-    return (
+    const row = (
         <SidebarRow isIndented={isIndented}>
             {isCurrent && <HeadLabel />}
             <span className="min-w-0 truncate">{label}</span>
@@ -90,5 +94,12 @@ export function BranchRow({
             {branch.ahead > 0 && <TrackCount entry={GLOSSARY.ahead} arrow="↑" count={branch.ahead} />}
             {branch.behind > 0 && <TrackCount entry={GLOSSARY.behind} arrow="↓" count={branch.behind} />}
         </SidebarRow>
+    )
+    return menuItems.length === 0 ? (
+        row
+    ) : (
+        <RowMenu items={menuItems}>
+            <div>{row}</div>
+        </RowMenu>
     )
 }

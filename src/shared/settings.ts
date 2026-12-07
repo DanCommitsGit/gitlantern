@@ -49,6 +49,7 @@ export interface Settings {
     commitDetailPlace: CommitDetailPlace
     branchListStyle: BranchListStyle
     branchOrder: BranchOrder
+    fastForwardMerges: boolean
     refreshTrigger: RefreshTrigger
     refreshOnlyWhenFocused: boolean
     autoUpdate: boolean
@@ -68,6 +69,7 @@ export const DEFAULT_SETTINGS: Settings = {
     commitDetailPlace: 'under',
     branchListStyle: 'one-list',
     branchOrder: 'current-first',
+    fastForwardMerges: true,
     refreshTrigger: 'repository-change',
     refreshOnlyWhenFocused: true,
     autoUpdate: true,

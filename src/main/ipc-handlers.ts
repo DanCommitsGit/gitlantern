@@ -14,6 +14,8 @@ import { APP_WIDE_NOTIFICATION_SOURCES } from '../shared/notifications'
 import { sendToAllWindows } from './broadcast'
 import {
     requireBoolean,
+    requireBranchJoin,
+    requireBranchJoinRequest,
     requireBranchName,
     requireCommitHash,
     requireCommitRequest,
@@ -165,6 +167,18 @@ export function registerIpcHandlers(
     handle(IPC_CHANNELS.readDate, ({ session }, text) => session.readDate(requireNonEmptyString(text)))
     handle(IPC_CHANNELS.fetch, ({ session }) => session.fetch())
     handle(IPC_CHANNELS.pull, ({ session }, mode) => session.pull(requirePullMode(mode)))
+    handle(IPC_CHANNELS.readMergePreview, ({ session }, branchName) =>
+        session.readMergePreview(requireBranchName(branchName))
+    )
+    handle(IPC_CHANNELS.joinBranch, ({ session }, request) =>
+        session.joinBranch(requireBranchJoinRequest(request))
+    )
+    handle(IPC_CHANNELS.stashAndJoinBranch, ({ session }, request, overwrittenPaths) =>
+        session.stashAndJoinBranch(requireBranchJoinRequest(request), requireStrings(overwrittenPaths))
+    )
+    handle(IPC_CHANNELS.abortBranchJoin, ({ session }, join) =>
+        session.abortBranchJoin(requireBranchJoin(join))
+    )
     handle(IPC_CHANNELS.push, ({ session }) => session.push())
     handle(IPC_CHANNELS.switchBranch, ({ session }, target) =>
         session.switchBranch(requireSwitchTarget(target))

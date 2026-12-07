@@ -56,6 +56,11 @@ const api: GitlanternApi = {
     readDate: (text) => ipcRenderer.invoke(IPC_CHANNELS.readDate, text),
     fetch: () => ipcRenderer.invoke(IPC_CHANNELS.fetch),
     pull: (mode) => ipcRenderer.invoke(IPC_CHANNELS.pull, mode),
+    readMergePreview: (branchName) => ipcRenderer.invoke(IPC_CHANNELS.readMergePreview, branchName),
+    joinBranch: (request) => ipcRenderer.invoke(IPC_CHANNELS.joinBranch, request),
+    stashAndJoinBranch: (request, overwrittenPaths) =>
+        ipcRenderer.invoke(IPC_CHANNELS.stashAndJoinBranch, request, overwrittenPaths),
+    abortBranchJoin: (join) => ipcRenderer.invoke(IPC_CHANNELS.abortBranchJoin, join),
     push: () => ipcRenderer.invoke(IPC_CHANNELS.push),
     switchBranch: (target) => ipcRenderer.invoke(IPC_CHANNELS.switchBranch, target),
     stashAndSwitch: (target, overwrittenPaths) =>
