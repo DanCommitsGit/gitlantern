@@ -6,6 +6,13 @@ import {
 } from '../../shared/git-actions'
 import { previewAction, type CommandPreview } from './command-preview'
 
+export function rebasePreview(branchName: string, currentName: string): CommandPreview {
+    return previewAction(
+        branchJoinAction({ join: 'rebase', branchName }),
+        `Moves ${currentName}'s own commits so they come after ${branchName}'s`
+    )
+}
+
 export function mergePreview(
     request: Extract<BranchJoinRequest, { join: 'merge' }>,
     currentName: string
@@ -19,7 +26,8 @@ export function mergePreview(
 }
 
 const ABORT_EXPLANATIONS: Record<BranchJoin, string> = {
-    merge: 'Stops the merge and puts your branch and files back as they were before it'
+    merge: 'Stops the merge and puts your branch and files back as they were before it',
+    rebase: 'Stops the rebase and puts your branch and files back as they were before it'
 }
 
 export function abortPreview(join: BranchJoin): CommandPreview {

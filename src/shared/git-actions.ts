@@ -120,22 +120,26 @@ export function pullAction(mode: PullMode): GitAction {
 }
 
 // Ways to bring another local branch into the current one.
-export const BRANCH_JOINS = ['merge'] as const
+export const BRANCH_JOINS = ['merge', 'rebase'] as const
 
 export type BranchJoin = (typeof BRANCH_JOINS)[number]
 
 export type BranchJoinRequest =
     // message is null when the merge will fast-forward, which makes no merge commit.
-    { join: 'merge'; branchName: string; fastForward: boolean; message: string | null }
+    | { join: 'merge'; branchName: string; fastForward: boolean; message: string | null }
+    | { join: 'rebase'; branchName: string }
 
 // -m keeps git from opening an editor; git merge has no way to read the message from stdin. --ff is always passed
 // so a merge.ff config can't override the fast-forward choice.
 export function branchJoinAction(request: BranchJoinRequest): GitAction {
-    const options = [
-        request.fastForward ? '--ff' : '--no-ff',
-        ...(request.message === null ? [] : ['-m', request.message])
-    ]
-    const command = 'merge'
+    const options =
+        request.join === 'merge'
+            ? [
+                  request.fastForward ? '--ff' : '--no-ff',
+                  ...(request.message === null ? [] : ['-m', request.message])
+              ]
+            : []
+    const command = request.join === 'rebase' ? 'rebase' : 'merge'
     return {
         typedArguments: [command, ...options, request.branchName],
         gitArguments: [command, ...options, '--end-of-options', request.branchName]

@@ -9,6 +9,7 @@ import { DimWindowControls } from './DimWindowControls'
 interface BlockedJoinDialogProps {
     blockedJoin: BlockedJoin
     status: RepositoryStatus
+    currentBranchName: string
     onStashAndJoin(): void
     onClose(): void
 }
@@ -16,6 +17,7 @@ interface BlockedJoinDialogProps {
 export function BlockedJoinDialog({
     blockedJoin,
     status,
+    currentBranchName,
     onStashAndJoin,
     onClose
 }: BlockedJoinDialogProps): React.JSX.Element {
@@ -31,7 +33,9 @@ export function BlockedJoinDialog({
                 <DimWindowControls />
                 <AlertDialog.Backdrop className="dialog-backdrop" />
                 <AlertDialog.Popup className="dialog">
-                    <AlertDialog.Title className="text-title">{refusedJoinTitle(request)}</AlertDialog.Title>
+                    <AlertDialog.Title className="text-title">
+                        {refusedJoinTitle(request, currentBranchName)}
+                    </AlertDialog.Title>
                     <div className="output">{blockedJoin.output}</div>
                     <div className="command-box whitespace-pre-wrap">{commands.join('\n')}</div>
                     <div className="flex items-center justify-end gap-2">

@@ -8,12 +8,14 @@ import { DimWindowControls } from './DimWindowControls'
 
 interface StoppedJoinDialogProps {
     stoppedJoin: StoppedJoin
+    currentBranchName: string
     onAbort(): void
     onGoToChanges(): void
 }
 
 export function StoppedJoinDialog({
     stoppedJoin,
+    currentBranchName,
     onAbort,
     onGoToChanges
 }: StoppedJoinDialogProps): React.JSX.Element {
@@ -26,7 +28,7 @@ export function StoppedJoinDialog({
                 <AlertDialog.Backdrop className="dialog-backdrop" />
                 <AlertDialog.Popup className="dialog">
                     <AlertDialog.Title className="text-title">
-                        {joinTitle(stoppedJoin.request)} stopped
+                        {joinTitle(stoppedJoin.request, currentBranchName)} stopped
                         {stoppedJoin.hasConflicts ? ' on a conflict' : ''}
                     </AlertDialog.Title>
                     <div className="output">{stoppedJoin.output}</div>

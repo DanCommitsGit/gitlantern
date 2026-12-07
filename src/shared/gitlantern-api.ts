@@ -64,7 +64,7 @@ export interface MergePreview {
 
 export interface BranchJoinResult {
     record: CommandRecord
-    // Git stopped partway and left the merge to finish or abort.
+    // Git stopped partway and left the merge or rebase to finish or abort.
     isStopped: boolean
     hasConflicts: boolean
     // Git refused before starting while files had changes, which a stash may get out of the way.
@@ -147,10 +147,10 @@ export interface GitlanternApi {
     pull(mode: PullMode): Promise<CommandRecord>
     /** What merging the local branch into the current one would do, without changing any files. */
     readMergePreview(branchName: string): Promise<MergePreview>
-    /** Merges a local branch into the current one. */
+    /** Merges a local branch into the current one, or rebases the current one onto it. */
     joinBranch(request: BranchJoinRequest): Promise<BranchJoinResult>
     /**
-     * Stashes changes, then merges the branch. If git refuses again, the stash this made is applied again and dropped.
+     * Stashes changes, then joins the branch. If git refuses again, the stash this made is applied again and dropped.
      * result is null when the stash failed.
      */
     stashAndJoinBranch(

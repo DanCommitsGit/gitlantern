@@ -1,3 +1,4 @@
+import { rebasePreview } from './branch-join-previews'
 import { currentBranchLabel } from './branch-join-text'
 import type { RowMenuItem } from './components/RowMenu'
 
@@ -6,6 +7,7 @@ export interface BranchJoinMenu {
     hasCommits: boolean
     isRunning: boolean
     onMerge(branchName: string): void
+    onRebase(branchName: string): void
 }
 
 // The current branch's own row gets none. Without a checked-out branch with commits, the items are greyed out.
@@ -19,6 +21,12 @@ export function branchJoinMenuItems(branchName: string, menu: BranchJoinMenu): R
             preview: null,
             disabled,
             onSelect: () => menu.onMerge(branchName)
+        },
+        {
+            label: `Rebase ${currentName} onto ${branchName}`,
+            preview: rebasePreview(branchName, currentName),
+            disabled,
+            onSelect: () => menu.onRebase(branchName)
         }
     ]
 }

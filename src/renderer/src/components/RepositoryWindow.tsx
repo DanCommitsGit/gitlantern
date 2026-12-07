@@ -145,7 +145,8 @@ export function RepositoryWindow({
                                 currentBranchName: status.branchName,
                                 hasCommits: status.hasCommits,
                                 isRunning: branchJoining.isRunning,
-                                onMerge: branchJoining.openMerge
+                                onMerge: branchJoining.openMerge,
+                                onRebase: (branchName) => branchJoining.join({ join: 'rebase', branchName })
                             }}
                             onSwitch={branchSwitching.switchTo}
                             onNewBranch={(button) => setSwitcherPlacement({ anchor: button, align: 'start' })}
@@ -218,6 +219,7 @@ export function RepositoryWindow({
                     <BlockedJoinDialog
                         blockedJoin={branchJoining.blockedJoin}
                         status={status}
+                        currentBranchName={currentBranchLabel(status.branchName)}
                         onStashAndJoin={branchJoining.stashAndJoin}
                         onClose={branchJoining.closeBlockedJoin}
                     />
@@ -225,6 +227,7 @@ export function RepositoryWindow({
                 {status && branchJoining.stoppedJoin && (
                     <StoppedJoinDialog
                         stoppedJoin={branchJoining.stoppedJoin}
+                        currentBranchName={currentBranchLabel(status.branchName)}
                         onAbort={branchJoining.abort}
                         onGoToChanges={() => {
                             branchJoining.closeStoppedJoin()

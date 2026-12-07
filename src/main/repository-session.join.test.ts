@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { createMemoryAppDataStore } from './app-data-store'
@@ -6,7 +6,7 @@ import { createTestRepository, isolateGitEnvironment, type TestRepository } from
 import { RepositorySession } from './repository-session'
 import { createMemorySettingsStore } from './test-settings-store'
 
-describe('merging branches', () => {
+describe('merging and rebasing branches', () => {
     let repository: TestRepository
     let session: RepositorySession
 
@@ -121,15 +121,19 @@ describe('merging branches', () => {
     })
 
     it('does not treat a branch named like an option as one', async () => {
-        const result = await session.joinBranch({
-            join: 'merge',
-            branchName: '--abort',
-            fastForward: true,
-            message: null
-        })
+        const result = await session.joinBranch({ join: 'rebase', branchName: '--root' })
 
         expect(result.record.exitCode).not.toBe(0)
         expect(subjects()).toEqual(['Start'])
+    })
+
+    it('rebases the current branch onto the branch', async () => {
+        commitFile('main.txt', 'main\n', 'Add main')
+
+        const result = await session.joinBranch({ join: 'rebase', branchName: 'feature' })
+
+        expect(result.record).toMatchObject({ typedCommand: 'git rebase feature', exitCode: 0 })
+        expect(subjects()).toEqual(['Add main', 'Add two', 'Add one', 'Start'])
     })
 
     describe('when git stops on a conflict', () => {
@@ -150,9 +154,27 @@ describe('merging branches', () => {
             expect(abort).toMatchObject({ typedCommand: 'git merge --abort', exitCode: 0 })
             expect(repository.git('status', '--porcelain')).toBe('')
         })
+
+        it('reports a stopped rebase, and aborting it puts main back', async () => {
+            const result = await session.joinBranch({ join: 'rebase', branchName: 'feature' })
+
+            expect(result).toMatchObject({ isStopped: true, hasConflicts: true })
+            const abort = await session.abortBranchJoin('rebase')
+            expect(abort).toMatchObject({ typedCommand: 'git rebase --abort', exitCode: 0 })
+            expect(subjects()).toEqual(['Add one on main', 'Start'])
+            expect(existsSync(join(repository.path, '.git', 'rebase-merge'))).toBe(false)
+        })
     })
 
     describe('when changed files are in the way', () => {
+        it('reports a rebase refused over unstaged changes, though git names no files', async () => {
+            repository.writeFile('notes.txt', 'changed\n')
+
+            const result = await session.joinBranch({ join: 'rebase', branchName: 'feature' })
+
+            expect(result).toMatchObject({ isStopped: false, isBlockedByChanges: true, overwrittenPaths: [] })
+        })
+
         it('names an untracked file a merge would overwrite, and stashes it to merge', async () => {
             repository.writeFile('one.txt', 'untracked\n')
             const request = {
@@ -172,6 +194,22 @@ describe('merging branches', () => {
             ])
             expect(result?.record.exitCode).toBe(0)
             expect(stashCount()).toBe(1)
+        })
+
+        it('stashes unstaged changes to rebase', async () => {
+            commitFile('main.txt', 'main\n', 'Add main')
+            repository.writeFile('notes.txt', 'changed\n')
+
+            const { records } = await session.stashAndJoinBranch(
+                { join: 'rebase', branchName: 'feature' },
+                []
+            )
+
+            expect(records.map((record) => [record.typedCommand, record.exitCode])).toEqual([
+                ['git stash push -m "main: before rebasing"', 0],
+                ['git rebase feature', 0]
+            ])
+            expect(readFileSync(join(repository.path, 'notes.txt'), 'utf8')).toBe('start\n')
         })
 
         it('applies the stash again when git still refuses', async () => {

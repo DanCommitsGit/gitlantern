@@ -5,7 +5,7 @@ import type { BranchJoinResult } from '../../shared/gitlantern-api'
 import { NOTIFICATION_SOURCES } from '../../shared/notifications'
 import { raiseNotification, resolveNotifications } from './notifications/raise-notification'
 
-// A merge that git stopped partway through.
+// A merge or rebase that git stopped partway through.
 export interface StoppedJoin {
     request: BranchJoinRequest
     // Git's message.
@@ -13,7 +13,7 @@ export interface StoppedJoin {
     hasConflicts: boolean
 }
 
-// A merge git refused to start because of changed files.
+// A merge or rebase git refused to start because of changed files.
 export interface BlockedJoin {
     request: BranchJoinRequest
     // Git's message.
@@ -22,7 +22,7 @@ export interface BlockedJoin {
 }
 
 export interface BranchJoining {
-    // True while a merge or abort runs.
+    // True while a merge, rebase or abort runs.
     isRunning: boolean
     // The branch the Merge dialog is open for, or null when it's closed.
     mergeBranchName: string | null

@@ -104,6 +104,7 @@ export function requireBranchJoinRequest(value: unknown): BranchJoinRequest {
     if (request === null || typeof request !== 'object') throw new TypeError('Expected a branch join request')
     const branchName = requireBranchName(request.branchName)
     const join = requireBranchJoin(request.join)
+    if (join !== 'merge') return { join, branchName }
     if (request.message !== null && typeof request.message !== 'string') {
         throw new TypeError('Expected a merge message, or null for a fast-forward')
     }

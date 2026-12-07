@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs'
 import type { MergePreview } from '../../shared/gitlantern-api'
 import { readGitOutput, runGit, type GitRepository } from './run-git'
 
@@ -59,7 +60,13 @@ export async function readMergePreview(repository: GitRepository, branchName: st
     }
 }
 
-// Whether a merge stopped partway, leaving files to resolve or a merge commit to finish or abort.
+async function gitPath(repository: GitRepository, name: string): Promise<string> {
+    return (
+        await readGitOutput(repository, ['rev-parse', '--path-format=absolute', '--git-path', name])
+    ).trim()
+}
+
+// Whether a merge or rebase stopped partway, leaving files to resolve or a step to finish or abort.
 export async function readJoinStop(
     repository: GitRepository
 ): Promise<{ isStopped: boolean; hasConflicts: boolean }> {
@@ -74,5 +81,8 @@ export async function readJoinStop(
         ...repository,
         gitArguments: ['rev-parse', '-q', '--verify', 'MERGE_HEAD']
     })
-    return { isStopped: hasConflicts || mergeHead.exitCode === 0, hasConflicts }
+    const isRebasing =
+        existsSync(await gitPath(repository, 'rebase-merge')) ||
+        existsSync(await gitPath(repository, 'rebase-apply'))
+    return { isStopped: hasConflicts || mergeHead.exitCode === 0 || isRebasing, hasConflicts }
 }

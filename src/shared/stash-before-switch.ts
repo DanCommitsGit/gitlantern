@@ -15,7 +15,7 @@ export function stashBeforeSwitchAction(
     return stashAction(message, includeUntracked)
 }
 
-const JOIN_DOING: Record<BranchJoin, string> = { merge: 'merging' }
+const JOIN_DOING: Record<BranchJoin, string> = { merge: 'merging', rebase: 'rebasing' }
 
 export function stashBeforeJoinAction(
     status: Pick<RepositoryStatus, 'branchName' | 'unstaged'>,
