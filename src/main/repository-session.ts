@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { rm } from 'node:fs/promises'
 import { basename, isAbsolute, normalize, sep } from 'node:path'
+import type { BranchComparison, ComparedCommits, ComparisonSummary } from '../shared/branch-comparison'
 import { cloneDestination } from '../shared/clone-destination'
 import {
     abortBranchJoinAction,
@@ -56,12 +57,13 @@ import type {
     Tag
 } from '../shared/repository-types'
 import { readJoinStop, readMergePreview, readSquashMessage } from './git/branch-joins'
+import { readComparisonSummary } from './git/branch-comparison'
 import { readBranches, readRemoteBranches } from './git/branches'
 import { isValidTagName, readRemoteTagNames, readTags } from './git/tags'
 import { readCommitFiles } from './git/commit-files'
-import { readCommitLog } from './git/commit-log'
+import { readCommitLog, readComparedCommits } from './git/commit-log'
 import { readGitFolders } from './git/git-folders'
-import { readCommitFileDiff, readFileDiff } from './git/file-diff'
+import { readCommitFileDiff, readComparedFileDiff, readFileDiff } from './git/file-diff'
 import { readAuthors } from './git/authors'
 import { readLastCommit } from './git/last-commit'
 import { readRemoteOnlyCommits } from './git/remote-only-commits'
@@ -497,6 +499,26 @@ export class RepositorySession {
 
     async readCommitDiff(commitHash: string, change: FileChange, showLarge: boolean): Promise<FileDiff> {
         return readCommitFileDiff(this.requireRepository(), commitHash, change, showLarge)
+    }
+
+    async readComparisonSummary(comparison: BranchComparison): Promise<ComparisonSummary | null> {
+        return readComparisonSummary(this.requireRepository(), comparison)
+    }
+
+    async readComparedCommits(
+        comparison: BranchComparison,
+        commits: ComparedCommits,
+        skip: number
+    ): Promise<CommitLogPage> {
+        return readComparedCommits(this.requireRepository(), comparison, commits, skip)
+    }
+
+    async readComparedFileDiff(
+        comparison: BranchComparison,
+        change: FileChange,
+        showLarge: boolean
+    ): Promise<FileDiff> {
+        return readComparedFileDiff(this.requireRepository(), comparison, change, showLarge)
     }
 
     async stageFiles(paths: string[]): Promise<CommandRecord> {

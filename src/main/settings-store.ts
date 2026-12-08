@@ -13,6 +13,7 @@ const SETTING_REPAIRS: StoredDataRepairs<Settings> = {
     fileListStyle: (value) => (SETTING_CHECKS.fileListStyle(value) ? value : undefined),
     logStyle: (value) => (SETTING_CHECKS.logStyle(value) ? value : undefined),
     commitDetailPlace: (value) => (SETTING_CHECKS.commitDetailPlace(value) ? value : undefined),
+    comparedCommitsStyle: (value) => (SETTING_CHECKS.comparedCommitsStyle(value) ? value : undefined),
     branchListStyle: (value) => (SETTING_CHECKS.branchListStyle(value) ? value : undefined),
     branchOrder: (value) => (SETTING_CHECKS.branchOrder(value) ? value : undefined),
     fastForwardMerges: (value) => (SETTING_CHECKS.fastForwardMerges(value) ? value : undefined),

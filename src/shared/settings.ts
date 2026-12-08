@@ -10,6 +10,10 @@ export const COMMIT_DETAIL_PLACES = ['under', 'right'] as const
 
 export type CommitDetailPlace = (typeof COMMIT_DETAIL_PLACES)[number]
 
+export const COMPARED_COMMITS_STYLES = ['two-tabs', 'one-list'] as const
+
+export type ComparedCommitsStyle = (typeof COMPARED_COMMITS_STYLES)[number]
+
 export const BRANCH_LIST_STYLES = ['one-list', 'grouped'] as const
 
 export type BranchListStyle = (typeof BRANCH_LIST_STYLES)[number]
@@ -51,6 +55,7 @@ export interface Settings {
     fileListStyle: FileListStyle
     logStyle: LogStyle
     commitDetailPlace: CommitDetailPlace
+    comparedCommitsStyle: ComparedCommitsStyle
     branchListStyle: BranchListStyle
     branchOrder: BranchOrder
     fastForwardMerges: boolean
@@ -72,6 +77,7 @@ export const DEFAULT_SETTINGS: Settings = {
     fileListStyle: 'two-lists',
     logStyle: 'graph',
     commitDetailPlace: 'under',
+    comparedCommitsStyle: 'two-tabs',
     branchListStyle: 'one-list',
     branchOrder: 'current-first',
     fastForwardMerges: true,

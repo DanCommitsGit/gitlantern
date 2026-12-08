@@ -14,11 +14,13 @@ import { APP_WIDE_NOTIFICATION_SOURCES } from '../shared/notifications'
 import { sendToAllWindows } from './broadcast'
 import {
     requireBoolean,
+    requireBranchComparison,
     requireBranchJoin,
     requireBranchJoinRequest,
     requireBranchName,
     requireCommitHash,
     requireCommitRequest,
+    requireComparedCommits,
     requireCount,
     requireFileChange,
     requireLogScope,
@@ -149,6 +151,23 @@ export function registerIpcHandlers(
     handle(IPC_CHANNELS.readCommitDiff, ({ session }, commitHash, change, showLarge) =>
         session.readCommitDiff(
             requireCommitHash(commitHash),
+            requireFileChange(change),
+            requireBoolean(showLarge)
+        )
+    )
+    handle(IPC_CHANNELS.readComparisonSummary, ({ session }, comparison) =>
+        session.readComparisonSummary(requireBranchComparison(comparison))
+    )
+    handle(IPC_CHANNELS.readComparedCommits, ({ session }, comparison, commits, skip) =>
+        session.readComparedCommits(
+            requireBranchComparison(comparison),
+            requireComparedCommits(commits),
+            requireCount(skip)
+        )
+    )
+    handle(IPC_CHANNELS.readComparedFileDiff, ({ session }, comparison, change, showLarge) =>
+        session.readComparedFileDiff(
+            requireBranchComparison(comparison),
             requireFileChange(change),
             requireBoolean(showLarge)
         )

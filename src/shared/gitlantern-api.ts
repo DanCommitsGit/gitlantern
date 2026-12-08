@@ -1,3 +1,4 @@
+import type { BranchComparison, ComparedCommits, ComparisonSummary } from './branch-comparison'
 import type { CommandRecord } from './command-record'
 import type { CommitRequest, LastCommit } from './commit-options'
 import type { BranchJoin, BranchJoinRequest, PullMode, SwitchTarget, TagRequest } from './git-actions'
@@ -134,6 +135,19 @@ export interface GitlanternApi {
     readCommitLog(scope: LogScope, search: string, skip: number): Promise<CommitLogPage>
     readCommitFiles(commitHash: string): Promise<FileChange[]>
     readCommitDiff(commitHash: string, change: FileChange, showLarge: boolean): Promise<FileDiff>
+    /** Null when the compared branch no longer exists. */
+    readComparisonSummary(comparison: BranchComparison): Promise<ComparisonSummary | null>
+    readComparedCommits(
+        comparison: BranchComparison,
+        commits: ComparedCommits,
+        skip: number
+    ): Promise<CommitLogPage>
+    /** The file's changes on the branch since it split off from the base. */
+    readComparedFileDiff(
+        comparison: BranchComparison,
+        change: FileChange,
+        showLarge: boolean
+    ): Promise<FileDiff>
     stageFiles(paths: string[]): Promise<CommandRecord>
     stageAll(): Promise<CommandRecord>
     unstageFiles(paths: string[]): Promise<CommandRecord>
@@ -232,6 +246,9 @@ export const IPC_CHANNELS = {
     readCommitLog: 'repository:commit-log',
     readCommitFiles: 'repository:commit-files',
     readCommitDiff: 'repository:commit-diff',
+    readComparisonSummary: 'repository:comparison-summary',
+    readComparedCommits: 'repository:compared-commits',
+    readComparedFileDiff: 'repository:compared-file-diff',
     stageFiles: 'repository:stage-files',
     stageAll: 'repository:stage-all',
     unstageFiles: 'repository:unstage-files',

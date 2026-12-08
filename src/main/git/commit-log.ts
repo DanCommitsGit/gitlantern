@@ -1,3 +1,8 @@
+import {
+    comparedLogArguments,
+    type BranchComparison,
+    type ComparedCommits
+} from '../../shared/branch-comparison'
 import { formatCommand } from '../../shared/git-actions'
 import type { Commit, CommitLogPage, CommitRef, LogScope } from '../../shared/history-types'
 import { runGit, type GitRepository } from './run-git'
@@ -5,7 +10,7 @@ import { fuzzyFilter } from '../../shared/text-search'
 
 export const COMMIT_PAGE_SIZE = 200
 
-const LOG_FIELDS = ['%H', '%P', '%D', '%an', '%ae', '%aI', '%s', '%b']
+const LOG_FIELDS = ['%H', '%P', '%D', '%an', '%ae', '%aI', '%m', '%s', '%b']
 
 const SCOPE_ARGUMENTS: Record<LogScope, string[]> = {
     'all-branches': ['--all'],
@@ -32,14 +37,13 @@ export function parseRefs(decoration: string): CommitRef[] {
     return refs
 }
 
-export function parseLog(logOutput: string): Commit[] {
+// In a `--left-right` log, `%m` is < for a commit only on the range's left and > for one only on its right.
+export function parseLog(logOutput: string, hasSides = false): Commit[] {
     const fields = logOutput.split('\0')
     const commits: Commit[] = []
     for (let start = 0; start + LOG_FIELDS.length <= fields.length; start += LOG_FIELDS.length) {
-        const [hash, parents, decoration, authorName, authorEmail, authorDate, subject, body] = fields.slice(
-            start,
-            start + LOG_FIELDS.length
-        )
+        const [hash, parents, decoration, authorName, authorEmail, authorDate, mark, subject, body] =
+            fields.slice(start, start + LOG_FIELDS.length)
         commits.push({
             hash,
             parentHashes: parents === '' ? [] : parents.split(' '),
@@ -48,7 +52,8 @@ export function parseLog(logOutput: string): Commit[] {
             body: body.trim(),
             authorName,
             authorEmail,
-            authorDate
+            authorDate,
+            ...(hasSides ? { side: mark === '<' ? 'base' : 'branch' } : {})
         })
     }
     return commits
@@ -62,15 +67,21 @@ function searchCommits(commits: Commit[], lowerCaseSearch: string): Commit[] {
     return commits.filter((commit) => commit.hash.startsWith(lowerCaseSearch) || looseMatches.has(commit))
 }
 
-export async function readCommitLog(
-    repository: GitRepository,
-    scope: LogScope,
-    search: string,
+interface LogRequest {
+    // What you'd type, without the revisions.
+    typedArguments: string[]
+    revisions: string[]
+    search: string
     skip: number
+    hasSides: boolean
+}
+
+async function readLogPage(
+    repository: GitRepository,
+    { typedArguments, revisions, search, skip, hasSides }: LogRequest
 ): Promise<CommitLogPage> {
     const lowerCaseSearch = search.trim().toLowerCase()
     const isSearching = lowerCaseSearch !== ''
-    const typedArguments = ['log', ...SCOPE_ARGUMENTS[scope]]
     // shortcut: a search reads and loosely matches the whole log for every page, because git can't match the message,
     // author and hash in one command. Cache the log if large repositories feel slow.
     const pageArguments = isSearching ? [] : [`--skip=${skip}`, `--max-count=${COMMIT_PAGE_SIZE + 1}`]
@@ -84,13 +95,14 @@ export async function readCommitLog(
         '--no-show-signature',
         `--format=${LOG_FIELDS.join('%x00')}`,
         '-z',
-        ...pageArguments
+        ...pageArguments,
+        ...(revisions.length === 0 ? [] : ['--end-of-options', ...revisions])
     ]
 
     const result = await runGit({ ...repository, gitArguments })
     if (result.exitCode !== 0) throw new Error(result.stderr.toString().trim())
 
-    const allCommits = parseLog(result.stdout.toString())
+    const allCommits = parseLog(result.stdout.toString(), hasSides)
     const commits = isSearching ? searchCommits(allCommits, lowerCaseSearch).slice(skip) : allCommits
 
     return {
@@ -100,7 +112,7 @@ export async function readCommitLog(
             isSearching || skip > 0
                 ? null
                 : {
-                      typedCommand: formatCommand(typedArguments),
+                      typedCommand: formatCommand([...typedArguments, ...revisions]),
                       ranCommand: formatCommand(gitArguments),
                       exactCommand: formatCommand(result.fullArguments),
                       differsFromTyped: true,
@@ -109,4 +121,35 @@ export async function readCommitLog(
                       finishedAt: Date.now()
                   }
     }
+}
+
+export async function readCommitLog(
+    repository: GitRepository,
+    scope: LogScope,
+    search: string,
+    skip: number
+): Promise<CommitLogPage> {
+    return readLogPage(repository, {
+        typedArguments: ['log', ...SCOPE_ARGUMENTS[scope]],
+        revisions: [],
+        search,
+        skip,
+        hasSides: false
+    })
+}
+
+export async function readComparedCommits(
+    repository: GitRepository,
+    comparison: BranchComparison,
+    commits: ComparedCommits,
+    skip: number
+): Promise<CommitLogPage> {
+    const { options, range } = comparedLogArguments(comparison, commits)
+    return readLogPage(repository, {
+        typedArguments: ['log', ...options],
+        revisions: [range],
+        search: '',
+        skip,
+        hasSides: commits === 'both'
+    })
 }

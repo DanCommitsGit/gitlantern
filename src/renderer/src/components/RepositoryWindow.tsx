@@ -1,8 +1,10 @@
 import { ChevronDown } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { CommandRecord } from '../../../shared/command-record'
+import type { SwitchTarget } from '../../../shared/git-actions'
 import type { Identity, OpenedRepository } from '../../../shared/gitlantern-api'
 import { tagRemoteOf } from '../../../shared/remote-choice'
+import type { BranchJoinMenu } from '../branch-join-menu'
 import { currentBranchLabel } from '../branch-join-text'
 import { SetCommandPreviewContext, type CommandPreview } from '../command-preview'
 import type { CommitFormRequest } from '../commit-form-request'
@@ -66,6 +68,7 @@ export function RepositoryWindow({
         showView('changes')
     })
     const [commitToShow, setCommitToShow] = useState<CommitToShow | null>(null)
+    const [comparedBranch, setComparedBranch] = useState<SwitchTarget | null>(null)
     const tagRemote = status && tagRemoteOf(status)
     const [switcherPlacement, setSwitcherPlacement] = useState<SwitcherPlacement | null>(null)
     const titleBarRef = useRef<HTMLElement>(null)
@@ -92,7 +95,28 @@ export function RepositoryWindow({
 
     function showCommit(commitHash: string): void {
         showView('history')
+        setComparedBranch(null)
         setCommitToShow({ hash: commitHash })
+    }
+
+    function compareWith(target: SwitchTarget): void {
+        setComparedBranch(target)
+        showView('history')
+    }
+
+    // Once the compared branch is checked out, it would be compared with itself.
+    if (comparedBranch !== null && !comparedBranch.isRemote && comparedBranch.name === status?.branchName) {
+        setComparedBranch(null)
+    }
+
+    const joinMenu: BranchJoinMenu | null = status && {
+        currentBranchName: status.branchName,
+        hasCommits: status.hasCommits,
+        isRunning: branchJoining.isRunning,
+        onMerge: branchJoining.openMerge,
+        onSquash: (branchName) => branchJoining.join({ join: 'squash', branchName }),
+        onRebase: (branchName) => branchJoining.join({ join: 'rebase', branchName }),
+        onCompare: (branchName) => compareWith({ name: branchName, isRemote: false })
     }
 
     async function saveIdentity(name: string, email: string): Promise<void> {
@@ -139,21 +163,14 @@ export function RepositoryWindow({
                     </nav>
                 </TitleBar>
                 <NotificationBanner />
-                {status && (
+                {status && joinMenu && (
                     <div className="flex min-h-0 flex-1">
                         <RepositorySidebar
                             branches={state.branches}
                             currentBranchName={status.branchName}
                             initialCollapsedBranchGroups={repository.collapsedBranchGroups}
                             isSwitching={branchSwitching.isRunning}
-                            joinMenu={{
-                                currentBranchName: status.branchName,
-                                hasCommits: status.hasCommits,
-                                isRunning: branchJoining.isRunning,
-                                onMerge: branchJoining.openMerge,
-                                onSquash: (branchName) => branchJoining.join({ join: 'squash', branchName }),
-                                onRebase: (branchName) => branchJoining.join({ join: 'rebase', branchName })
-                            }}
+                            joinMenu={joinMenu}
                             onSwitch={branchSwitching.switchTo}
                             onNewBranch={(button) => setSwitcherPlacement({ anchor: button, align: 'start' })}
                             tagList={
@@ -189,8 +206,20 @@ export function RepositoryWindow({
                                     hasCommits={status.hasCommits}
                                     refreshCount={state.refreshCount}
                                     commitToShow={commitToShow}
+                                    comparedBranch={comparedBranch}
+                                    joinMenu={joinMenu}
+                                    isSwitching={branchSwitching.isRunning}
                                     onRecord={onRecord}
                                     onCreateTag={tagActions.openCreateTag}
+                                    onCompare={(button) =>
+                                        setSwitcherPlacement({
+                                            anchor: button,
+                                            align: 'start',
+                                            purpose: 'compare'
+                                        })
+                                    }
+                                    onSwitch={branchSwitching.switchTo}
+                                    onCloseComparison={() => setComparedBranch(null)}
                                 />
                             </div>
                         )}
@@ -204,6 +233,7 @@ export function RepositoryWindow({
                         onClose={() => setSwitcherPlacement(null)}
                         onSwitch={branchSwitching.switchTo}
                         onCreate={branchSwitching.createBranch}
+                        onCompare={compareWith}
                     />
                 )}
                 {status && branchSwitching.blockedSwitch && (

@@ -4,18 +4,17 @@ import { Plus } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import type { SwitchTarget } from '../../../shared/git-actions'
 import type { Branch, RemoteBranch } from '../../../shared/repository-types'
+import { comparisonTabPreview, comparisonTabs } from '../branch-comparison-tabs'
+import { currentBranchLabel } from '../branch-join-text'
 import { createBranchPreview, switchPreview } from '../branch-previews'
 import { switcherGroups, type SwitcherGroup, type SwitcherItem } from '../branch-switcher-items'
 import { useSetCommandPreview, type CommandPreview } from '../command-preview'
 import { errorMessage } from '../error-message'
 import { raiseNotification } from '../notifications/raise-notification'
 import { HighlightedText, SearchHighlight } from '../search/SearchHighlight'
+import { useSettings } from '../settings/settings-context'
 import { useSearchFocus } from '../search/use-search-focus'
 import { formatDateAgo } from '../time-ago'
-
-function previewOf(item: SwitcherItem): CommandPreview {
-    return item.kind === 'create' ? createBranchPreview(item.branchName) : switchPreview(item.target)
-}
 
 function itemKey(item: SwitcherItem): string {
     return item.kind === 'create'
@@ -27,6 +26,8 @@ export interface SwitcherPlacement {
     // The element the switcher opens under: the sidebar's New button, or the title bar for the keyboard shortcut.
     anchor: HTMLElement | null
     align: 'start' | 'center'
+    // Picking a branch compares the current branch with it instead of switching to it. Switching is the default.
+    purpose?: 'switch' | 'compare'
 }
 
 interface BranchSwitcherProps {
@@ -36,6 +37,7 @@ interface BranchSwitcherProps {
     onClose(): void
     onSwitch(target: SwitchTarget): void
     onCreate(branchName: string): void
+    onCompare(target: SwitchTarget): void
 }
 
 export function BranchSwitcher({
@@ -44,9 +46,14 @@ export function BranchSwitcher({
     currentBranchName,
     onClose,
     onSwitch,
-    onCreate
+    onCreate,
+    onCompare
 }: BranchSwitcherProps): React.JSX.Element {
     const isOpen = placement !== null
+    const purpose = placement?.purpose ?? 'switch'
+    const isComparing = purpose === 'compare'
+    const baseName = currentBranchLabel(currentBranchName)
+    const { comparedCommitsStyle } = useSettings().settings
     const [query, setQuery] = useState('')
     const [remoteBranches, setRemoteBranches] = useState<RemoteBranch[]>([])
     const [headShortHash, setHeadShortHash] = useState<string | null>(null)
@@ -55,9 +62,18 @@ export function BranchSwitcher({
     const { isSearchFocused, focusHandlers } = useSearchFocus()
     // Memoized, because Autocomplete highlights the first item again whenever the `items` prop changes.
     const groups: SwitcherGroup[] = useMemo(
-        () => switcherGroups(query, branches, remoteBranches, currentBranchName),
-        [query, branches, remoteBranches, currentBranchName]
+        () => switcherGroups(query, branches, remoteBranches, currentBranchName, purpose),
+        [query, branches, remoteBranches, currentBranchName, purpose]
     )
+
+    function previewOf(item: SwitcherItem): CommandPreview {
+        if (item.kind === 'create') return createBranchPreview(item.branchName)
+        if (!isComparing) return switchPreview(item.target)
+        return comparisonTabPreview(comparisonTabs(comparedCommitsStyle)[0], {
+            baseName,
+            branchName: item.target.name
+        })
+    }
 
     useEffect(() => {
         if (!isOpen) return
@@ -86,6 +102,7 @@ export function BranchSwitcher({
     function pick(item: SwitcherItem): void {
         close()
         if (item.kind === 'create') onCreate(item.branchName)
+        else if (isComparing) onCompare(item.target)
         else onSwitch(item.target)
     }
 
@@ -115,7 +132,9 @@ export function BranchSwitcher({
                             }}
                         >
                             <label className="flex flex-col gap-1 px-2 pt-1.5">
-                                <span className="text-label text-ink-2">Switch or create a branch</span>
+                                <span className="text-label text-ink-2">
+                                    {isComparing ? `Compare ${baseName} with` : 'Switch or create a branch'}
+                                </span>
                                 <Autocomplete.Input className="input font-mono" {...focusHandlers} />
                             </label>
                             <SearchHighlight query={query} mode="fuzzy" isSearchFocused={isSearchFocused}>

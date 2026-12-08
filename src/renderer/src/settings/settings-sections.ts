@@ -31,7 +31,7 @@ export const SETTINGS_SECTIONS = [
     {
         id: 'history',
         name: 'History',
-        settings: ['logStyle', 'commitDetailPlace'],
+        settings: ['logStyle', 'commitDetailPlace', 'comparedCommitsStyle'],
         Panel: HistorySettings
     },
     {
