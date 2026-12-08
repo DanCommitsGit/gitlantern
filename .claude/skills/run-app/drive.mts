@@ -77,6 +77,9 @@ const COMMANDS: Record<string, Command> = {
     async press(page, key) {
         await page.keyboard.press(key)
     },
+    async scheme(page, colorScheme) {
+        await page.emulateMedia({ colorScheme: colorScheme as 'light' | 'dark' })
+    },
     async wait(_page, milliseconds) {
         await pause(Number(milliseconds))
     },
