@@ -1,5 +1,7 @@
 # GitLantern
 
+[![Latest release](https://img.shields.io/github/v/release/DanCommitsGit/gitlantern)](https://github.com/DanCommitsGit/gitlantern/releases/latest) [![CI](https://github.com/DanCommitsGit/gitlantern/actions/workflows/ci.yml/badge.svg)](https://github.com/DanCommitsGit/gitlantern/actions/workflows/ci.yml)
+
 GitLantern is a free, open source git client for Windows, macOS and Linux. It aims to do everything you'd use the git command line for, while staying easy to use if you're new to git.
 
 <picture>
@@ -40,7 +42,7 @@ GitLantern's downloads aren't signed yet, so Windows and macOS warn you the firs
 
 ## Status
 
-GitLantern is in early development, and every release so far is a pre-release. Expect missing features and bugs.
+GitLantern is in early development. Expect missing features and bugs.
 
 ## Get help
 
