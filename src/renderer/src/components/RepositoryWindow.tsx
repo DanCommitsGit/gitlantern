@@ -197,6 +197,7 @@ export function RepositoryWindow({
                                     hasCommits={status.hasCommits}
                                     refreshCount={state.refreshCount}
                                     commitToShow={commitToShow}
+                                    branchMenu={branchMenu}
                                     onRecord={onRecord}
                                     onCreateTag={tagActions.openCreateTag}
                                 />

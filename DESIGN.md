@@ -62,6 +62,7 @@
 - A Tags section under the branches lists tags newest first. It collapses, and stays collapsed for that repository.
 - Clicking a tag selects its commit in History, showing all branches with the search cleared.
 - Right-clicking a commit in History, or the New button on Tags for the current commit, opens Create tag. The tag is annotated by default, which needs a message. Unticking Annotated makes a lightweight tag. The name is checked as it's typed, against existing tags and git's naming rules.
+- Right-clicking the label of a local branch on a commit in History opens the sidebar's branch menu instead of Create tag.
 - A tag that isn't on the remote shows ↑, and a Push button appears while the row is hovered or the button has keyboard focus. Push tag and Delete tag are also in the tag's right-click menu.
 - Which tags the remote has is read after each Fetch, Push, force push, tag push and remote tag delete, never on opening a repository, so ↑ shows only after one of those.
 - Push also sends the annotated tags on the commits it pushes.

@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import type { Commit } from '../../../shared/history-types'
 import { shortHashOf } from '../../../shared/short-hash'
+import type { BranchMenu } from '../branch-menu-items'
 import type { GraphRow } from '../commit-graph'
 import { formatDateAgo } from '../time-ago'
 import { CommitGraphCell } from './CommitGraphCell'
@@ -19,6 +20,7 @@ interface CommitRowProps {
     // Two lines per commit, for a narrow log.
     isCompact: boolean
     now: number
+    branchMenu: BranchMenu
     onSelect(): void
     onCreateTag(): void
 }
@@ -29,6 +31,7 @@ export function CommitRow({
     isSelected,
     isCompact,
     now,
+    branchMenu,
     onSelect,
     onCreateTag
 }: CommitRowProps): React.JSX.Element {
@@ -59,7 +62,7 @@ export function CommitRow({
                     {isCompact ? (
                         <span className="flex min-w-0 flex-1 flex-col">
                             <span className="flex min-w-0 items-center gap-2">
-                                <RefLabels commit={commit} />
+                                <RefLabels commit={commit} branchMenu={branchMenu} />
                                 <span className="min-w-0 flex-1 truncate">
                                     <HighlightedText text={commit.subject} />
                                 </span>
@@ -73,7 +76,7 @@ export function CommitRow({
                         </span>
                     ) : (
                         <>
-                            <RefLabels commit={commit} />
+                            <RefLabels commit={commit} branchMenu={branchMenu} />
                             <span className="min-w-0 flex-1 truncate">
                                 <HighlightedText text={commit.subject} />
                             </span>
