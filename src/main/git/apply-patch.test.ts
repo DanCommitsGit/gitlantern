@@ -39,7 +39,7 @@ describe('applyPatch', () => {
     }
 
     async function hunksOf(change: FileChange, staged: boolean): Promise<DiffHunk[]> {
-        const diff = await readFileDiff(gitRepository(), change, staged, true)
+        const diff = await readFileDiff(gitRepository(), change, staged, true, false)
         if (diff.kind !== 'text') throw new Error(`Expected a text diff, got ${diff.kind}`)
         return diff.hunks
     }

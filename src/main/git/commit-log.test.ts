@@ -167,7 +167,9 @@ describe('commit history', () => {
 
         expect(await readCommitFiles(location(), merge)).toEqual([{ path: 'side.txt', status: 'A' }])
         expect(
-            addedLines(await readCommitFileDiff(location(), merge, { path: 'side.txt', status: 'A' }, false))
+            addedLines(
+                await readCommitFileDiff(location(), merge, { path: 'side.txt', status: 'A' }, false, false)
+            )
         ).toEqual(['from side'])
     })
 
@@ -177,7 +179,13 @@ describe('commit history', () => {
 
         await expect(readCommitFiles(location(), `--output=${outputPath}`)).rejects.toThrow()
         await expect(
-            readCommitFileDiff(location(), `--output=${outputPath}`, { path: 'a.txt', status: 'A' }, false)
+            readCommitFileDiff(
+                location(),
+                `--output=${outputPath}`,
+                { path: 'a.txt', status: 'A' },
+                false,
+                false
+            )
         ).rejects.toThrow()
         expect(existsSync(outputPath)).toBe(false)
     })
@@ -191,9 +199,25 @@ describe('commit history', () => {
         const commit = repository.git('rev-parse', 'HEAD').trim()
         commitFile('a.txt', 'one\ntwo\nthree\n', 'Later change')
 
-        const diff = await readCommitFileDiff(location(), commit, { path: 'a.txt', status: 'M' }, false)
+        const diff = await readCommitFileDiff(
+            location(),
+            commit,
+            { path: 'a.txt', status: 'M' },
+            false,
+            false
+        )
 
         expect(addedLines(diff)).toEqual(['two'])
         expect(diff).toMatchObject({ reachesEndOfFile: true })
+    })
+
+    it('reads a commit whose only change is whitespace as such when ignoring whitespace', async () => {
+        commitFile('a.txt', 'one\n')
+        commitFile('a.txt', 'one \n', 'Add a space')
+        const commit = repository.git('rev-parse', 'HEAD').trim()
+
+        expect(
+            await readCommitFileDiff(location(), commit, { path: 'a.txt', status: 'M' }, false, true)
+        ).toEqual({ kind: 'whitespace-only' })
     })
 })

@@ -219,10 +219,20 @@ export interface GitlanternApi {
     deleteTag(tagName: string, alsoFromRemote: boolean): Promise<CommandRecord[]>
     saveCollapsedBranchGroups(groups: string[]): Promise<void>
     saveTagListCollapsed(isCollapsed: boolean): Promise<void>
-    readDiff(change: FileChange, staged: boolean, showLarge: boolean): Promise<FileDiff>
+    readDiff(
+        change: FileChange,
+        staged: boolean,
+        showLarge: boolean,
+        ignoreWhitespace: boolean
+    ): Promise<FileDiff>
     readCommitLog(scope: LogScope, search: string, skip: number): Promise<CommitLogPage>
     readCommitFiles(commitHash: string): Promise<FileChange[]>
-    readCommitDiff(commitHash: string, change: FileChange, showLarge: boolean): Promise<FileDiff>
+    readCommitDiff(
+        commitHash: string,
+        change: FileChange,
+        showLarge: boolean,
+        ignoreWhitespace: boolean
+    ): Promise<FileDiff>
     /** Null when the compared branch no longer exists. */
     readComparisonSummary(comparison: BranchComparison): Promise<ComparisonSummary | null>
     readComparedCommits(
@@ -234,7 +244,8 @@ export interface GitlanternApi {
     readComparedFileDiff(
         comparison: BranchComparison,
         change: FileChange,
-        showLarge: boolean
+        showLarge: boolean,
+        ignoreWhitespace: boolean
     ): Promise<FileDiff>
     /** Unless `allowConflictMarkers`, stages nothing when a conflicted file among `paths` still has conflict markers. */
     stageFiles(paths: string[], allowConflictMarkers: boolean): Promise<StageResult>

@@ -101,6 +101,7 @@ describe('branch comparison', () => {
             location(),
             comparison,
             { status: 'M', path: 'shared.txt' },
+            false,
             false
         )
 

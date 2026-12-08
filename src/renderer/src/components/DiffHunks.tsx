@@ -217,6 +217,8 @@ interface DiffHunksProps {
     mode: DiffViewMode
     // null for a diff that can't be changed from here, such as a commit's.
     hunkActions: HunkActions | null
+    // Why the hunk buttons and line picking are off, or null when they work.
+    blockedReason: string | null
 }
 
 // Memoized so a hover redraw skips building every line again.
@@ -224,7 +226,8 @@ export const DiffHunks = memo(function DiffHunks({
     hunks,
     reachesEndOfFile,
     mode,
-    hunkActions
+    hunkActions,
+    blockedReason
 }: DiffHunksProps): React.JSX.Element {
     const picking = useHunkPick(hunks)
     const { pick } = picking
@@ -250,7 +253,7 @@ export const DiffHunks = memo(function DiffHunks({
     }
 
     function linePickingOf(hunkIndex: number): LinePicking | null {
-        if (hunkActions === null || mode === 'words') return null
+        if (hunkActions === null || mode === 'words' || blockedReason !== null) return null
         const indexes = new Map(hunks[hunkIndex].lines.map((line, index) => [line, index]))
         const indexOf = (line: DiffLine): number => indexes.get(line) ?? -1
         return {
@@ -270,7 +273,7 @@ export const DiffHunks = memo(function DiffHunks({
             isPickedByKeyboard.current = true
             if (event.shiftKey && mode !== 'words') picking.extendPick(step)
             else picking.pickNextHunk(step)
-        } else if (event.key === ' ' && pick !== null) {
+        } else if (event.key === ' ' && pick !== null && blockedReason === null) {
             event.preventDefault()
             apply(hunkActions.operations[0], pick.hunkIndex)
         }
@@ -296,6 +299,7 @@ export const DiffHunks = memo(function DiffHunks({
                                         operations={hunkActions.operations}
                                         lineCount={lineCount}
                                         isPicked={isPicked}
+                                        blockedReason={blockedReason}
                                         onApply={(operation) => apply(operation, index)}
                                     />
                                 )}

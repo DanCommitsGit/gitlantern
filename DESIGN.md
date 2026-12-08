@@ -135,6 +135,8 @@
 - Split puts the old and new file side by side, with each changed line across from its new version. In a window too narrow for it, the diff shows as Unified.
 - Split lines up and marks changes with VS Code's diff matching, inside each of git's hunks. Unified keeps git's line order and marks the same text.
 - Words shows each changed line once, with removed words struck through and added words marked.
+- An Ignore whitespace checkbox after the view buttons reads diffs with `-w`, and stays on for every file and the next launch. While it is on, the hunk buttons, line picking and Space are off, and pointing at or focusing a hunk button says why. A file whose only changes are whitespace says so instead of showing an empty diff.
+- In a diff pane narrower than 760 px, Ignore whitespace moves into an Options menu.
 - A diff that reaches the end of a file ends with the empty line after its last line break, the way an editor shows it.
 
 ## Hints

@@ -48,6 +48,7 @@ export function CommitDetail({ commit, place }: CommitDetailProps): React.JSX.El
             titleMenuItems={selectedFile === null ? [] : menuItemsOf(selectedFile)}
             diff={commitFiles.diff}
             onShowLarge={commitFiles.showLargeDiff}
+            diffCommand="show"
         >
             {files?.length === 0 && (
                 <DiffMessage title="No files changed" message="This commit changes no files." />

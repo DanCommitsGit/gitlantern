@@ -118,7 +118,10 @@ export interface DiffHunk {
 
 export type FileDiff =
     // reachesEndOfFile: the last hunk ends at the last line of both versions.
-    | { kind: 'text'; hunks: DiffHunk[]; reachesEndOfFile: boolean }
+    // ignoresWhitespace: read with -w, so a patch can't be built from these hunks.
+    | { kind: 'text'; hunks: DiffHunk[]; reachesEndOfFile: boolean; ignoresWhitespace: boolean }
+    // Read with -w, and every change is to whitespace.
+    | { kind: 'whitespace-only' }
     | { kind: 'binary'; details: string }
     | { kind: 'no-content-change'; details: string }
     | { kind: 'too-large'; lineCount: number }

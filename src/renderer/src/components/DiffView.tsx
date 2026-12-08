@@ -1,11 +1,17 @@
 import { useRef } from 'react'
 import type { FileDiff } from '../../../shared/repository-types'
 import type { DiffViewMode } from '../../../shared/settings'
-import { SPLIT_MIN_WIDTH } from '../diff-view-mode'
+import {
+    DIFF_OPTIONS_INLINE_MIN_WIDTH,
+    IGNORE_WHITESPACE_LABEL,
+    PATCH_BLOCKED_BY_WHITESPACE,
+    SPLIT_MIN_WIDTH
+} from '../diff-view-mode'
 import { useSettings } from '../settings/settings-context'
 import { useElementWidth } from '../use-element-width'
 import { DiffHunks, type HunkActions } from './DiffHunks'
 import { DiffMessage } from './DiffMessage'
+import { DiffOptions, type DiffOption } from './DiffOptions'
 import { DiffViewButtons } from './DiffViewButtons'
 import { RowMenu, type RowMenuItem } from './RowMenu'
 
@@ -47,6 +53,14 @@ function DiffContent({
                     reachesEndOfFile={diff.reachesEndOfFile}
                     mode={mode}
                     hunkActions={hunkActions}
+                    blockedReason={diff.ignoresWhitespace ? PATCH_BLOCKED_BY_WHITESPACE : null}
+                />
+            )
+        case 'whitespace-only':
+            return (
+                <DiffMessage
+                    title="Only whitespace changed"
+                    message={`Turn off ${IGNORE_WHITESPACE_LABEL} to see the changes.`}
                 />
             )
         case 'binary':
@@ -89,6 +103,8 @@ interface DiffViewProps {
     onShowLarge(): void
     // What the hunk buttons do, or null when the diff can't be changed here.
     hunkActions?: HunkActions | null
+    // The git command that reads this diff, for the options' command previews.
+    diffCommand?: 'diff' | 'show'
     children?: React.ReactNode
 }
 
@@ -98,6 +114,7 @@ export function DiffView({
     diff,
     onShowLarge,
     hunkActions = null,
+    diffCommand = 'diff',
     children
 }: DiffViewProps): React.JSX.Element {
     const paneRef = useRef<HTMLElement>(null)
@@ -112,6 +129,18 @@ export function DiffView({
     function chooseMode(mode: DiffViewMode): void {
         saveSetting('diffViewMode', mode)
     }
+
+    const options: DiffOption[] = [
+        {
+            label: IGNORE_WHITESPACE_LABEL,
+            checked: settings.ignoreWhitespace,
+            preview: {
+                typedCommand: `git ${diffCommand} -w`,
+                explanation: 'Compares lines without counting spaces and tabs.'
+            },
+            onChange: (checked) => saveSetting('ignoreWhitespace', checked)
+        }
+    ]
 
     return (
         <section className="pane min-w-0 flex-1" ref={paneRef}>
@@ -130,6 +159,12 @@ export function DiffView({
                                 shownMode={shownMode}
                                 splitFits={splitFits}
                                 onChoose={chooseMode}
+                            />
+                        )}
+                        {(diff?.kind === 'text' || diff?.kind === 'whitespace-only') && (
+                            <DiffOptions
+                                options={options}
+                                isInline={paneWidth >= DIFF_OPTIONS_INLINE_MIN_WIDTH}
                             />
                         )}
                     </div>

@@ -618,8 +618,13 @@ export class RepositorySession {
         this.store.set('collapsedBranchGroups', collapsedBranchGroups)
     }
 
-    async readDiff(change: FileChange, staged: boolean, showLarge: boolean): Promise<FileDiff> {
-        return readFileDiff(this.requireRepository(), change, staged, showLarge)
+    async readDiff(
+        change: FileChange,
+        staged: boolean,
+        showLarge: boolean,
+        ignoreWhitespace: boolean
+    ): Promise<FileDiff> {
+        return readFileDiff(this.requireRepository(), change, staged, showLarge, ignoreWhitespace)
     }
 
     async readCommitLog(scope: LogScope, search: string, skip: number): Promise<CommitLogPage> {
@@ -630,8 +635,13 @@ export class RepositorySession {
         return readCommitFiles(this.requireRepository(), commitHash)
     }
 
-    async readCommitDiff(commitHash: string, change: FileChange, showLarge: boolean): Promise<FileDiff> {
-        return readCommitFileDiff(this.requireRepository(), commitHash, change, showLarge)
+    async readCommitDiff(
+        commitHash: string,
+        change: FileChange,
+        showLarge: boolean,
+        ignoreWhitespace: boolean
+    ): Promise<FileDiff> {
+        return readCommitFileDiff(this.requireRepository(), commitHash, change, showLarge, ignoreWhitespace)
     }
 
     async readComparisonSummary(comparison: BranchComparison): Promise<ComparisonSummary | null> {
@@ -649,9 +659,10 @@ export class RepositorySession {
     async readComparedFileDiff(
         comparison: BranchComparison,
         change: FileChange,
-        showLarge: boolean
+        showLarge: boolean,
+        ignoreWhitespace: boolean
     ): Promise<FileDiff> {
-        return readComparedFileDiff(this.requireRepository(), comparison, change, showLarge)
+        return readComparedFileDiff(this.requireRepository(), comparison, change, showLarge, ignoreWhitespace)
     }
 
     async stageFiles(paths: string[], allowConflictMarkers: boolean): Promise<StageResult> {
