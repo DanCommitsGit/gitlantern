@@ -16,6 +16,20 @@ describe('fuzzyFilter', () => {
         expect(fuzzyFilter(people, 'z')).toEqual(['Ana Ruiz <ana@example.com>'])
     })
 
+    it('ranks matches nearer the start first', () => {
+        const ranked = fuzzyFilter(['Copy', 'Paste', 'Pull', 'Push'], 'p')
+        expect(ranked.at(-1)).toBe('Copy')
+        expect(fuzzyFilter(['Push', 'Show history'], 'sh')).toEqual(['Show history', 'Push'])
+    })
+
+    it('ranks by the earliest match across keys', () => {
+        const options = [
+            { label: 'Allow empty', name: '--allow-empty' },
+            { label: 'Empty message', name: '--allow-empty-message' }
+        ]
+        expect(fuzzyFilter(options, 'empty', ['label', 'name'])).toEqual([options[1], options[0]])
+    })
+
     it('matches despite a typo', () => {
         expect(fuzzyFilter(people, 'Priay')).toEqual(['Priya Shah <priya@example.com>'])
     })

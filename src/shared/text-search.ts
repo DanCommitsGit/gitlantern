@@ -1,4 +1,4 @@
-import Fuse, { type FuseOptionKey, type IFuseOptions } from 'fuse.js'
+import Fuse, { type FuseOptionKey, type FuseResult, type IFuseOptions } from 'fuse.js'
 
 // Start and end index of a matched part of a text, both included.
 export type MatchRange = readonly [number, number]
@@ -10,7 +10,18 @@ function fuzzyOptions(query: string): IFuseOptions<unknown> {
     return { threshold: 0.35, ignoreLocation: true, minMatchCharLength: Math.min(2, query.length) }
 }
 
-// Items that loosely match the query, best match first. Every item, in its order, when the query is blank.
+// Where the query first matches in a result: where it appears as typed, or else the first character the loose
+// match found.
+function matchStart(result: FuseResult<unknown>, lowerCaseQuery: string): number {
+    const starts = (result.matches ?? []).map((match) => {
+        const typedStart = match.value?.toLowerCase().indexOf(lowerCaseQuery) ?? -1
+        return typedStart !== -1 ? typedStart : (match.indices[0]?.[0] ?? Number.MAX_SAFE_INTEGER)
+    })
+    return Math.min(Number.MAX_SAFE_INTEGER, ...starts)
+}
+
+// Items that loosely match the query, the ones whose match starts nearest the beginning first, and the best match
+// first among those. Every item, in its order, when the query is blank.
 export function fuzzyFilter<Item>(
     items: readonly Item[],
     query: string,
@@ -18,12 +29,17 @@ export function fuzzyFilter<Item>(
 ): Item[] {
     const trimmedQuery = query.trim()
     if (trimmedQuery === '') return [...items]
-    const options = fuzzyOptions(trimmedQuery)
+    const options = { ...fuzzyOptions(trimmedQuery), includeMatches: true }
     const search = new Fuse(
         items,
         (keys === undefined ? options : { ...options, keys }) as IFuseOptions<Item>
     )
-    return search.search(trimmedQuery).map((result) => result.item)
+    const lowerCaseQuery = trimmedQuery.toLowerCase()
+    return search
+        .search(trimmedQuery)
+        .map((result) => ({ item: result.item, start: matchStart(result, lowerCaseQuery) }))
+        .toSorted((first, second) => first.start - second.start)
+        .map(({ item }) => item)
 }
 
 function fuzzyRanges(text: string, query: string): MatchRange[] {
