@@ -1,5 +1,86 @@
 # Changelog
 
+## [1.0.0](https://github.com/DanCommitsGit/gitlantern/compare/v0.6.1...v1.0.0) (2026-12-08)
+
+
+### Features
+
+* add "Add to .gitignore" to the right-click menu of unstaged new files ([fd76a23](https://github.com/DanCommitsGit/gitlantern/commit/fd76a234fcab4a63b8f7e5fdbbb8c9fba90f765f))
+* add "Create branch from…" to the right-click menu of branches ([1b5146e](https://github.com/DanCommitsGit/gitlantern/commit/1b5146e52c70531b6e0264a41dd195c127f402d4))
+* add "Delete…" to the right-click menu of branches, and let the Delete key delete one in the sidebar ([4071e35](https://github.com/DanCommitsGit/gitlantern/commit/4071e359cc4d070b169867178beb76357e896d84))
+* add "Open in GitLantern" to the right-click menu for folders and drives in Windows Explorer ([baade4a](https://github.com/DanCommitsGit/gitlantern/commit/baade4a12b5e60cd4db566d88beba0b868d4804e))
+* add "Open in new window" to the right-click menu of recent repositories ([5cca669](https://github.com/DanCommitsGit/gitlantern/commit/5cca66978cf3c03cdfeec58c278b2cdbb023e079))
+* add "Open this version" to the right-click menu of files in History ([86b697a](https://github.com/DanCommitsGit/gitlantern/commit/86b697a344de67dd546f4181b67e6477f4b6f875))
+* add "Rename…" to the right-click menu of branches, and let F2 rename one in the sidebar ([2940a6d](https://github.com/DanCommitsGit/gitlantern/commit/2940a6dd27d3ef6120fe1033e008c4f326ce1436))
+* add "Switch to" and "Copy name" to the right-click menu of branches ([ffc728c](https://github.com/DanCommitsGit/gitlantern/commit/ffc728c34337cb4c542cfa7314569cd09cdfae4a))
+* add a Co-author option, and suggest people you've recently worked with when you type an author or co-author ([d46c720](https://github.com/DanCommitsGit/gitlantern/commit/d46c720688a4158581d3098f82012d3cd1a05ea4))
+* add a New button to Stashes that stashes the changed files ([4d7ac35](https://github.com/DanCommitsGit/gitlantern/commit/4d7ac35eb21e1ae0135ff0407eddef72e145a7ad))
+* add a Remotes section to the sidebar for fetching, adding, editing and removing remotes ([c485463](https://github.com/DanCommitsGit/gitlantern/commit/c485463f6c081de50245b78740d8307dc908137a))
+* add a right-click menu to files in Conflicts to use one side for the whole file, open the file or mark it resolved ([ddac85b](https://github.com/DanCommitsGit/gitlantern/commit/ddac85bfb946556329c2fb9700b8eb7428af163d))
+* add a setting that groups stashes by the branch they were made on ([9311462](https://github.com/DanCommitsGit/gitlantern/commit/9311462fb68b656706624b4147ff75063ebcca92))
+* add a setting that warns when the commit summary is longer than 50 or 72 characters ([8017057](https://github.com/DanCommitsGit/gitlantern/commit/80170572d2c3d807f8f3bbf0f4ec068e20d975d4))
+* add a Tags section to create, push and delete tags, and send annotated tags when you Push ([1a3a959](https://github.com/DanCommitsGit/gitlantern/commit/1a3a959d8c8ac6c6653732c425a995b5ef03822f))
+* add a Windows setup wizard for choosing the install folder and desktop shortcut ([cf6948b](https://github.com/DanCommitsGit/gitlantern/commit/cf6948b95a37d3bf3a6f92b9bce02173ab519c2c))
+* add Amend last commit and an Option menu for author, date, sign-off and other commit flags ([3aedef0](https://github.com/DanCommitsGit/gitlantern/commit/3aedef05b530cd9135f4937b685824bca7afd327))
+* add Amend… and Soft reset last commit to the right-click menu of the checked-out commit in History ([87b0dbc](https://github.com/DanCommitsGit/gitlantern/commit/87b0dbcfd60a01558e83f05c43f75d1ccbe24cf4))
+* add an Ignore whitespace checkbox above the diff ([613f330](https://github.com/DanCommitsGit/gitlantern/commit/613f330dcd69553d05c2bf55d9dbe7d273d615b2))
+* add buttons that show hidden unchanged lines in a diff, and a Whole file checkbox ([d3178e8](https://github.com/DanCommitsGit/gitlantern/commit/d3178e83cc5e253c93d210a6d6982deb44136858))
+* add Cherry-pick and Revert to the right-click menu of commits in History ([97381e1](https://github.com/DanCommitsGit/gitlantern/commit/97381e10dbd36c5edfda8dab96a462670790f1de))
+* add Copy hash and Copy message to the right-click menu of commits in History ([ec030f6](https://github.com/DanCommitsGit/gitlantern/commit/ec030f6801f8f2c31f6d850736e5f94bd3d235e8))
+* add Create branch here to the right-click menu of commits in History ([ffa5e91](https://github.com/DanCommitsGit/gitlantern/commit/ffa5e912ba345cde687de3f1e2442c5029b08788))
+* add Merge into… to the right-click menu of branches ([8ecf526](https://github.com/DanCommitsGit/gitlantern/commit/8ecf526565c9d497e4bc8c7dcf0d762627c3810a))
+* add Open, Show in folder, Copy relative path and Copy full path to the right-click menu of files in Changes and History ([45620cf](https://github.com/DanCommitsGit/gitlantern/commit/45620cfc14fb1799a6e07869c887f9ebde09fb56))
+* add Pop, Apply, Create branch from stash and Drop to stashes in the sidebar ([ccf4b97](https://github.com/DanCommitsGit/gitlantern/commit/ccf4b97c9a4f91c9904d906eb1c4a719827a4398))
+* add Reset branch to here to the right-click menu of commits in History ([2e8fb8f](https://github.com/DanCommitsGit/gitlantern/commit/2e8fb8f84001e3a533df8c2c6c808d8ca885371b))
+* add Restore to throw away unstaged changes, moving new files to the Recycle Bin or Trash ([888b947](https://github.com/DanCommitsGit/gitlantern/commit/888b9479ba3c8d9f20512e217f63011b829174bc))
+* add shortcuts and menu items for Fetch, Pull, Push and other actions ([6b4b979](https://github.com/DanCommitsGit/gitlantern/commit/6b4b979235f68b63875acbae401edd3115c2de80))
+* add Switch on sidebar branches and a Ctrl+B branch switcher that can create branches ([e0254d5](https://github.com/DanCommitsGit/gitlantern/commit/e0254d5f33bd8673290ccd29fad0b372776b6ae4))
+* add Switch to this commit to the right-click menu of commits in History ([d5b909b](https://github.com/DanCommitsGit/gitlantern/commit/d5b909be05c9169a9a72e919eeb12851a578b365))
+* add the right-click menu of branches to local branch labels in History ([a4f7751](https://github.com/DanCommitsGit/gitlantern/commit/a4f7751fc5d98f59e4ccea05d46cd5c136b0331e))
+* add the right-click menu of branches to the "Switch or create a branch" list ([89191df](https://github.com/DanCommitsGit/gitlantern/commit/89191df72ef1df0f734c5c1c200395d57c7d3005))
+* hide the command bar at the bottom of the window unless you turn it on in Settings ([e5c8503](https://github.com/DanCommitsGit/gitlantern/commit/e5c8503559b60894c0ca191026f7495186dc9b7f))
+* let every search box find results despite typos, best match first, and highlight what matched ([d2fe451](https://github.com/DanCommitsGit/gitlantern/commit/d2fe451631e808dda2777b3cf2b7a317078ae84f))
+* let GitLantern open several windows, each with its own repository ([7759d92](https://github.com/DanCommitsGit/gitlantern/commit/7759d92732eb09acf876cfc0fd075691163e3912))
+* let History compare the current branch with another branch ([bea3d96](https://github.com/DanCommitsGit/gitlantern/commit/bea3d96a6e3c5ceb4cb0d27f086204e1311b8a71))
+* let the arrow keys move through branches in the sidebar and Enter switch to one ([5a34807](https://github.com/DanCommitsGit/gitlantern/commit/5a3480791e51278e78466d2421986e5b9aebf5f5))
+* let the right-click menu of a branch rebase the current branch onto it ([0cd5624](https://github.com/DanCommitsGit/gitlantern/commit/0cd562404c58fb4bfa792f6d7de968b8ce49818e))
+* let the right-click menu of a branch squash it into the current branch ([393bc6f](https://github.com/DanCommitsGit/gitlantern/commit/393bc6fe11b72ce46b2adc48e515fee837139964))
+* let the Windows setup wizard skip the Start menu shortcut ([ff49cb1](https://github.com/DanCommitsGit/gitlantern/commit/ff49cb192ab56a185f8d67b52a2bbc1b02355580))
+* let you open repositories by dropping their folders onto the window ([8a4018d](https://github.com/DanCommitsGit/gitlantern/commit/8a4018d70fbe2034d21260be70a145070d8a9a38))
+* let you resize panels by dragging the lines between them, and remember the sizes ([d8cfc73](https://github.com/DanCommitsGit/gitlantern/commit/d8cfc737d19127066156944eac87f88816932be8))
+* let you resolve conflicts in Changes by picking either side or both ([fd33142](https://github.com/DanCommitsGit/gitlantern/commit/fd33142e8d430548644e608e229b9da9b9bdb292))
+* let you stage, unstage or restore one hunk or some lines of a file from its diff in Changes ([87a273b](https://github.com/DanCommitsGit/gitlantern/commit/87a273b382424a3bd118d7215807c01b9da34c58))
+* list stashes in the sidebar and show a clicked stash's files and diff in History ([3a9987a](https://github.com/DanCommitsGit/gitlantern/commit/3a9987a1c591544bb98797313c061f3f09a0846a))
+* log the app version, git checks, git errors, update steps and setting changes ([808476d](https://github.com/DanCommitsGit/gitlantern/commit/808476debe7179513e52b73013164a2a20ceaa9b))
+* make the repository name in the title bar open a list of recent repositories ([e960750](https://github.com/DanCommitsGit/gitlantern/commit/e96075024a5526d70b5b65bdd907c0aa6b4636e4))
+* offer to force push when Push finds commits you amended after pushing them ([301581c](https://github.com/DanCommitsGit/gitlantern/commit/301581ca767a72e17ccda5f78191cf405b0fbafa))
+* open conflicted files the same way as changed files ([e0b79c7](https://github.com/DanCommitsGit/gitlantern/commit/e0b79c72f6f2d3560fb9654aebedfca8a0a45600))
+* refresh History, changed files and branches when the repository changes, with a Refresh section in Settings ([63ca869](https://github.com/DanCommitsGit/gitlantern/commit/63ca869882cd6f133650fb70823cbecd3b18d8a3))
+* say in Settings when updates will ask for administrator permission ([0ddf904](https://github.com/DanCommitsGit/gitlantern/commit/0ddf9044559797d9c9f4730ee8aa28c0bd1190f4))
+* show a "Copied" popup after Copy hash, Copy message and Copy name ([e831d34](https://github.com/DanCommitsGit/gitlantern/commit/e831d34ecddda2f307db021a85540e6ee49528a8))
+* show a banner while git is stopped in a merge, rebase, cherry-pick or revert, with Abort and Continue ([b50ff45](https://github.com/DanCommitsGit/gitlantern/commit/b50ff4561532421fe05266eda11de6cbc015f5f3))
+* show a button's shortcut when you point at it ([6ca4899](https://github.com/DanCommitsGit/gitlantern/commit/6ca489994e9fb09b3b67e35a96cad672a5f514f5))
+* show remote URLs as the site and repository, like "GitHub · gitlantern", and add URL rules to Settings ([ac719e3](https://github.com/DanCommitsGit/gitlantern/commit/ac719e3fc3f5ac4980e8f078d7479bd1daf77fd1))
+* show the date and time when you point at a time like "3 days ago" ([515622c](https://github.com/DanCommitsGit/gitlantern/commit/515622c78775a8fadf316fbcfa4be1c935d1c96e))
+* show the GitLantern name and an arrow to Applications in the macOS disk image ([8716f43](https://github.com/DanCommitsGit/gitlantern/commit/8716f43b1938cb82710b1749aff5ad81f3886989))
+* show the menus in the title bar, with a toolbar under it ([75194d2](https://github.com/DanCommitsGit/gitlantern/commit/75194d2a917b5b0b5a9edb369c14daaf43112656))
+
+
+### Bug Fixes
+
+* disable the Back button on the Choose install location page of the all-users install ([9c6a9fa](https://github.com/DanCommitsGit/gitlantern/commit/9c6a9fa38aad5f5e242649b3a61e95c54907a1c3))
+* keep every backup of a settings or state file that couldn't be read ([ce15fae](https://github.com/DanCommitsGit/gitlantern/commit/ce15faeb624c270b299538d9c353d4c16c17473c))
+* leave out "Error invoking remote method" at the start of error messages ([98802a6](https://github.com/DanCommitsGit/gitlantern/commit/98802a6f58c0b83367ee92d5718008ef9edc03cb))
+* show GitLantern instead of gitlantern in the macOS app menu ([e132635](https://github.com/DanCommitsGit/gitlantern/commit/e132635996b854f12ab936b82c231745e5941b7d))
+* sort hook names before fingerprinting a repository's trusted programs ([5b56ffa](https://github.com/DanCommitsGit/gitlantern/commit/5b56ffad81766970e35d2439471ead1938497847))
+* stop a branch or commit name that starts with "-" from being read as a git option ([9981f9e](https://github.com/DanCommitsGit/gitlantern/commit/9981f9ed2775d76ff7d2a39730c17625a076308c))
+* stop Force push from overwriting other branches on the remote ([5bbbc9d](https://github.com/DanCommitsGit/gitlantern/commit/5bbbc9d3fb8e5ce246602892a0573a843dfb8da0))
+
+
+### Miscellaneous Chores
+
+* release 1.0.0 ([9ebfdc5](https://github.com/DanCommitsGit/gitlantern/commit/9ebfdc512de1de833b43947c0c10cd9543f5be49))
+
 ## [0.6.1](https://github.com/DanCommitsGit/gitlantern/compare/v0.6.0...v0.6.1) (2026-12-05)
 
 
