@@ -201,6 +201,16 @@ export function registerIpcHandlers(
     handle(IPC_CHANNELS.renameBranch, ({ session }, branchName, newName) =>
         session.renameBranch(requireBranchName(branchName), requireBranchName(newName))
     )
+    handle(IPC_CHANNELS.readBranchDeletion, ({ session }, branchName) =>
+        session.readBranchDeletion(requireBranchName(branchName))
+    )
+    handle(IPC_CHANNELS.deleteBranch, ({ session }, branchName, force, alsoDeleteRemoteBranch) =>
+        session.deleteBranch(
+            requireBranchName(branchName),
+            requireBoolean(force),
+            requireBoolean(alsoDeleteRemoteBranch)
+        )
+    )
     handle(IPC_CHANNELS.forcePush, ({ session }, checkIncludes) =>
         session.forcePush(requireBoolean(checkIncludes))
     )

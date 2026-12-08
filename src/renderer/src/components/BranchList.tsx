@@ -93,6 +93,9 @@ export function BranchList({ branches, initialCollapsedGroups, menu }: BranchLis
         } else if (event.key === 'F2') {
             event.preventDefault()
             menu.onRename(branchName)
+        } else if (event.key === 'Delete' && branchName !== currentBranchName) {
+            event.preventDefault()
+            menu.onDelete(branchName)
         }
     }
 

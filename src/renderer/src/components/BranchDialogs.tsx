@@ -2,6 +2,7 @@ import { createBranchFromAction } from '../../../shared/git-actions'
 import type { Branch } from '../../../shared/repository-types'
 import type { BranchActions } from '../use-branch-actions'
 import { BranchNameDialog } from './BranchNameDialog'
+import { DeleteBranchDialog } from './DeleteBranchDialog'
 import { RenameBranchDialog } from './RenameBranchDialog'
 
 // The open branch dialog, if any.
@@ -35,6 +36,16 @@ export function BranchDialogs({
                     branchName={branchName}
                     branches={branches}
                     onRename={(newName) => actions.renameBranch(branchName, newName)}
+                    onCancel={actions.closeDialog}
+                />
+            )
+        case 'delete':
+            return (
+                <DeleteBranchDialog
+                    branchName={branchName}
+                    onDelete={(force, alsoDeleteRemoteBranch) =>
+                        actions.deleteBranch(branchName, force, alsoDeleteRemoteBranch)
+                    }
                     onCancel={actions.closeDialog}
                 />
             )

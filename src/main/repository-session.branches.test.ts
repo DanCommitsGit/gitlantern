@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { createMemoryAppDataStore } from './app-data-store'
 import {
@@ -112,6 +115,76 @@ describe('branch actions in a repository session', () => {
                 "a..b isn't a valid branch name"
             )
             expect(await branchNames()).toEqual(['fix', 'main'])
+        })
+    })
+
+    describe('deleteBranch', () => {
+        function remoteBranchNames(): string[] {
+            return repository
+                .git('ls-remote', '--heads', 'origin')
+                .split('\n')
+                .filter((line) => line !== '')
+                .map((line) => line.split('refs/heads/')[1])
+        }
+
+        beforeEach(() => {
+            repository.git('push', '-q', '-u', 'origin', 'fix')
+        })
+
+        it('deletes only the local branch, checked against its upstream', async () => {
+            expect((await session.readBranchDeletion('fix')).localOnly.isMerged).toBe(true)
+
+            const records = await session.deleteBranch('fix', false, false)
+
+            expect(records).toMatchObject([{ exitCode: 0, typedCommand: 'git branch -d fix' }])
+            expect(await branchNames()).toEqual(['main'])
+            expect(remoteBranchNames()).toEqual(['fix', 'main'])
+        })
+
+        it('deletes the remote branch first, so git branch -d then checks against HEAD', async () => {
+            expect((await session.readBranchDeletion('fix')).withRemoteBranch?.isMerged).toBe(false)
+
+            const records = await session.deleteBranch('fix', false, true)
+
+            expect(records).toMatchObject([
+                { exitCode: 0, typedCommand: 'git push --delete origin fix' },
+                { typedCommand: 'git branch -d fix' }
+            ])
+            expect(records[1].exitCode).not.toBe(0)
+            expect(remoteBranchNames()).toEqual(['main'])
+        })
+
+        it('deletes both branches with -D', async () => {
+            const records = await session.deleteBranch('fix', true, true)
+
+            expect(records).toMatchObject([
+                { exitCode: 0 },
+                { exitCode: 0, typedCommand: 'git branch -D fix' }
+            ])
+            expect(await branchNames()).toEqual(['main'])
+            expect(remoteBranchNames()).toEqual(['main'])
+        })
+
+        it('keeps the remote branch when another worktree has the branch checked out', async () => {
+            const worktreePath = mkdtempSync(join(tmpdir(), 'gitlantern-worktree-'))
+            try {
+                repository.git('worktree', 'add', '-q', worktreePath, 'fix')
+
+                await expect(session.deleteBranch('fix', true, true)).rejects.toThrow('fix is checked out in')
+                expect(remoteBranchNames()).toEqual(['fix', 'main'])
+            } finally {
+                repository.git('worktree', 'remove', '--force', worktreePath)
+                rmSync(worktreePath, { recursive: true, force: true })
+            }
+        })
+
+        it("refuses to delete a remote branch the branch doesn't follow", async () => {
+            repository.git('branch', '-q', '-u', 'main', 'fix')
+
+            await expect(session.deleteBranch('fix', true, true)).rejects.toThrow(
+                "fix doesn't follow a remote branch"
+            )
+            expect(remoteBranchNames()).toEqual(['fix', 'main'])
         })
     })
 })

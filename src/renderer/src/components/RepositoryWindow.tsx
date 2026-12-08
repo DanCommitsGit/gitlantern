@@ -63,7 +63,7 @@ export function RepositoryWindow({
     const { status } = state
     const branchSwitching = useBranchSwitching(state.runCommand, onRecord)
     const tagActions = useTagActions(state.runCommand, onRecord)
-    const branchActions = useBranchActions(state.runCommand)
+    const branchActions = useBranchActions(state.runCommand, onRecord)
     const [commitFormRequest, setCommitFormRequest] = useState<CommitFormRequest | null>(null)
     const branchJoining = useBranchJoining(state.runCommand, onRecord, (summary, description) => {
         setCommitFormRequest({ kind: 'message', summary, description })
@@ -119,7 +119,8 @@ export function RepositoryWindow({
         onRebase: (branchName) => branchJoining.join({ join: 'rebase', branchName }),
         onSwitch: branchSwitching.switchTo,
         onCreateFrom: (branchName) => branchActions.openDialog({ kind: 'create-from', branchName }),
-        onRename: (branchName) => branchActions.openDialog({ kind: 'rename', branchName })
+        onRename: (branchName) => branchActions.openDialog({ kind: 'rename', branchName }),
+        onDelete: (branchName) => branchActions.openDialog({ kind: 'delete', branchName })
     }
 
     return (

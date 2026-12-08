@@ -11,7 +11,8 @@ const menu: BranchMenu = {
     onRebase: () => {},
     onSwitch: () => {},
     onCreateFrom: () => {},
-    onRename: () => {}
+    onRename: () => {},
+    onDelete: () => {}
 }
 
 function summaryOf(branchName: string, branchMenu: BranchMenu): [string, string | null, boolean][] {
@@ -31,17 +32,24 @@ describe('branchMenuItems', () => {
             ['Squash into main', 'git merge --squash fix', false],
             ['Create branch from fix…', null, false],
             ['Rename…', null, false],
-            ['Copy name', null, false]
+            ['Copy name', null, false],
+            ['Delete…', null, false]
         ])
     })
 
-    it('greys out switching to the current branch and leaves out the joins', () => {
+    it('greys out switching to and deleting the current branch, and leaves out the joins', () => {
         expect(summaryOf('main', menu)).toEqual([
             ['Switch to main', 'git switch main', true],
             ['Create branch from main…', null, false],
             ['Rename…', null, false],
-            ['Copy name', null, false]
+            ['Copy name', null, false],
+            ['Delete…', null, true]
         ])
+    })
+
+    it('sets Delete… apart from the items above it', () => {
+        const groupStarts = branchMenuItems('fix', menu).filter((item) => item.startsGroup)
+        expect(groupStarts.map((item) => item.label)).toEqual(['Delete…'])
     })
 
     it('greys out switching while a switch runs', () => {

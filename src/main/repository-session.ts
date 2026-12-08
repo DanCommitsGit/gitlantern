@@ -11,7 +11,8 @@ import {
     createBranchAction,
     createBranchFromAction,
     createTagAction,
-    renameBranchAction,
+    deleteBranchAction,
+    deleteRemoteBranchAction,
     deleteRemoteTagAction,
     deleteTagAction,
     fetchAction,
@@ -21,6 +22,7 @@ import {
     pullAction,
     pushAction,
     pushTagAction,
+    renameBranchAction,
     saveIdentityActions,
     stageAllAction,
     stageFilesAction,
@@ -39,6 +41,7 @@ import { publishTargetOf } from '../shared/publish-target'
 import { stashBeforeJoinAction, stashBeforeSwitchAction } from '../shared/stash-before-switch'
 import type { CommandRecord } from '../shared/command-record'
 import type {
+    BranchDeletion,
     BranchJoinResult,
     CloneResult,
     GitCheck,
@@ -57,6 +60,7 @@ import type {
     RepositoryStatus,
     Tag
 } from '../shared/repository-types'
+import { readBranchDeletion, readWorktreeOf } from './git/branch-deletion'
 import { readJoinStop, readMergePreview, readSquashMessage } from './git/branch-joins'
 import { isValidBranchName, readBranches, readRemoteBranches, readUpstream } from './git/branches'
 import { isValidTagName, readRemoteTagNames, readTags } from './git/tags'
@@ -655,6 +659,37 @@ export class RepositorySession {
         if (!(await isValidBranchName(repository, newName)))
             throw new Error(`${newName} isn't a valid branch name`)
         return runAction(repository, renameBranchAction(branchName, newName))
+    }
+
+    async readBranchDeletion(branchName: string): Promise<BranchDeletion> {
+        const { branchName: headName } = await this.readStatus()
+        return readBranchDeletion(this.requireRepository(), branchName, headName ?? 'HEAD')
+    }
+
+    // The remote branch goes first, so that git branch -d checks against HEAD instead of an upstream that's going away
+    // too.
+    async deleteBranch(
+        branchName: string,
+        force: boolean,
+        alsoDeleteRemoteBranch: boolean
+    ): Promise<CommandRecord[]> {
+        const repository = this.requireRepository()
+        const records: CommandRecord[] = []
+        if (alsoDeleteRemoteBranch) {
+            const remoteBranch = (await readUpstream(repository, branchName))?.remote
+            if (!remoteBranch) throw new Error(`${branchName} doesn't follow a remote branch`)
+            // git branch -d and -D refuse a branch another worktree has checked out.
+            const worktree = await readWorktreeOf(repository, branchName)
+            if (worktree !== null) throw new Error(`${branchName} is checked out in ${worktree}`)
+            const remoteRecord = await runAction(
+                repository,
+                deleteRemoteBranchAction(remoteBranch.name, remoteBranch.branchName)
+            )
+            records.push(remoteRecord)
+            if (remoteRecord.exitCode !== 0) return records
+        }
+        records.push(await runAction(repository, deleteBranchAction(branchName, force)))
+        return records
     }
 
     async forcePush(checkIncludes: boolean): Promise<CommandRecord> {

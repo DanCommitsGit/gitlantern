@@ -4,8 +4,8 @@ import { NOTIFICATION_SOURCES } from '../../shared/notifications'
 import { raiseNotification, resolveNotifications } from './notifications/raise-notification'
 
 export interface BranchDialog {
-    kind: 'create-from' | 'rename'
-    // The branch the dialog is for: the one to create from, or the one to rename.
+    kind: 'create-from' | 'rename' | 'delete'
+    // The branch the dialog is for: the one to create from, rename or delete.
     branchName: string
 }
 
@@ -16,27 +16,47 @@ export interface BranchActions {
     closeDialog(): void
     createBranchFrom(branchName: string, startBranchName: string): void
     renameBranch(branchName: string, newName: string): void
+    deleteBranch(branchName: string, force: boolean, alsoDeleteRemoteBranch: boolean): void
 }
 
-function reportOutcome(record: CommandRecord): void {
-    if (record.exitCode === 0) resolveNotifications(NOTIFICATION_SOURCES.branches)
+// Reports the first failed record, or clears an earlier failure when every record succeeded.
+function reportOutcome(records: CommandRecord[]): void {
+    const failed = records.find((record) => record.exitCode !== 0)
+    if (failed === undefined) resolveNotifications(NOTIFICATION_SOURCES.branches)
     else
         raiseNotification(
             'error',
-            record.output || `${record.typedCommand} failed`,
+            failed.output || `${failed.typedCommand} failed`,
             NOTIFICATION_SOURCES.branches
         )
 }
 
 export function useBranchActions(
-    runCommand: (command: () => Promise<CommandRecord>) => Promise<CommandRecord | null>
+    runCommand: (command: () => Promise<CommandRecord>) => Promise<CommandRecord | null>,
+    onRecord: (record: CommandRecord) => void
 ): BranchActions {
     const [dialog, setDialog] = useState<BranchDialog | null>(null)
 
     async function runOne(command: () => Promise<CommandRecord>): Promise<void> {
         setDialog(null)
         const record = await runCommand(command)
-        if (record !== null) reportOutcome(record)
+        if (record !== null) reportOutcome([record])
+    }
+
+    // Passes every record but the last to onRecord; runCommand passes the last.
+    async function deleteBranch(
+        branchName: string,
+        force: boolean,
+        alsoDeleteRemoteBranch: boolean
+    ): Promise<void> {
+        let records: CommandRecord[] = []
+        setDialog(null)
+        await runCommand(async () => {
+            records = await window.api.deleteBranch(branchName, force, alsoDeleteRemoteBranch)
+            records.slice(0, -1).forEach(onRecord)
+            return records[records.length - 1]
+        })
+        if (records.length > 0) reportOutcome(records)
     }
 
     return {
@@ -45,6 +65,9 @@ export function useBranchActions(
         closeDialog: () => setDialog(null),
         createBranchFrom: (branchName, startBranchName) =>
             void runOne(() => window.api.createBranchFrom(branchName, startBranchName)),
-        renameBranch: (branchName, newName) => void runOne(() => window.api.renameBranch(branchName, newName))
+        renameBranch: (branchName, newName) =>
+            void runOne(() => window.api.renameBranch(branchName, newName)),
+        deleteBranch: (branchName, force, alsoDeleteRemoteBranch) =>
+            void deleteBranch(branchName, force, alsoDeleteRemoteBranch)
     }
 }
