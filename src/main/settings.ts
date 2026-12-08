@@ -11,6 +11,7 @@ import {
     LOG_STYLES,
     REFRESH_TRIGGERS,
     STARTUP_PLACES,
+    SUMMARY_LIMITS,
     THEMES,
     type CommitDetailPlace,
     type DiffViewMode,
@@ -21,6 +22,7 @@ import {
     type SettingKey,
     type Settings,
     type StartupPlace,
+    type SummaryLimit,
     type Theme
 } from '../shared/settings'
 
@@ -36,6 +38,7 @@ export const SETTING_CHECKS: { [Key in SettingKey]: (value: unknown) => value is
     commandBar: (value): value is boolean => typeof value === 'boolean',
     diffViewMode: (value): value is DiffViewMode => DIFF_VIEW_MODES.includes(value as DiffViewMode),
     fileListStyle: (value): value is FileListStyle => FILE_LIST_STYLES.includes(value as FileListStyle),
+    summaryLimit: (value): value is SummaryLimit => SUMMARY_LIMITS.includes(value as SummaryLimit),
     logStyle: (value): value is LogStyle => LOG_STYLES.includes(value as LogStyle),
     commitDetailPlace: (value): value is CommitDetailPlace =>
         COMMIT_DETAIL_PLACES.includes(value as CommitDetailPlace),

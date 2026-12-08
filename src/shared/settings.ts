@@ -34,6 +34,10 @@ export const REFRESH_TRIGGERS = ['repository-change', 'focus', 'never'] as const
 
 export type RefreshTrigger = (typeof REFRESH_TRIGGERS)[number]
 
+export const SUMMARY_LIMITS = ['off', '50', '72'] as const
+
+export type SummaryLimit = (typeof SUMMARY_LIMITS)[number]
+
 export const THEMES = ['system', 'light', 'dark'] as const
 
 export type Theme = (typeof THEMES)[number]
@@ -45,6 +49,7 @@ export interface Settings {
     commandBar: boolean
     diffViewMode: DiffViewMode
     fileListStyle: FileListStyle
+    summaryLimit: SummaryLimit
     logStyle: LogStyle
     commitDetailPlace: CommitDetailPlace
     branchListStyle: BranchListStyle
@@ -64,6 +69,7 @@ export const DEFAULT_SETTINGS: Settings = {
     commandBar: false,
     diffViewMode: 'unified',
     fileListStyle: 'two-lists',
+    summaryLimit: 'off',
     logStyle: 'graph',
     commitDetailPlace: 'under',
     branchListStyle: 'one-list',

@@ -11,6 +11,7 @@ const SETTING_REPAIRS: StoredDataRepairs<Settings> = {
     commandBar: (value) => (SETTING_CHECKS.commandBar(value) ? value : undefined),
     diffViewMode: (value) => (SETTING_CHECKS.diffViewMode(value) ? value : undefined),
     fileListStyle: (value) => (SETTING_CHECKS.fileListStyle(value) ? value : undefined),
+    summaryLimit: (value) => (SETTING_CHECKS.summaryLimit(value) ? value : undefined),
     logStyle: (value) => (SETTING_CHECKS.logStyle(value) ? value : undefined),
     commitDetailPlace: (value) => (SETTING_CHECKS.commitDetailPlace(value) ? value : undefined),
     branchListStyle: (value) => (SETTING_CHECKS.branchListStyle(value) ? value : undefined),
