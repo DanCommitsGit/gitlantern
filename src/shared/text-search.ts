@@ -5,10 +5,9 @@ export type MatchRange = readonly [number, number]
 
 export type MatchMode = 'fuzzy' | 'exact' | 'prefix'
 
-const FUZZY_OPTIONS: IFuseOptions<unknown> = {
-    threshold: 0.35,
-    ignoreLocation: true,
-    minMatchCharLength: 2
+// Matches of a single character count only when the query is a single character.
+function fuzzyOptions(query: string): IFuseOptions<unknown> {
+    return { threshold: 0.35, ignoreLocation: true, minMatchCharLength: Math.min(2, query.length) }
 }
 
 // Items that loosely match the query, best match first. Every item, in its order, when the query is blank.
@@ -17,16 +16,18 @@ export function fuzzyFilter<Item>(
     query: string,
     keys?: FuseOptionKey<Item>[]
 ): Item[] {
-    if (query.trim() === '') return [...items]
+    const trimmedQuery = query.trim()
+    if (trimmedQuery === '') return [...items]
+    const options = fuzzyOptions(trimmedQuery)
     const search = new Fuse(
         items,
-        (keys === undefined ? FUZZY_OPTIONS : { ...FUZZY_OPTIONS, keys }) as IFuseOptions<Item>
+        (keys === undefined ? options : { ...options, keys }) as IFuseOptions<Item>
     )
-    return search.search(query.trim()).map((result) => result.item)
+    return search.search(trimmedQuery).map((result) => result.item)
 }
 
 function fuzzyRanges(text: string, query: string): MatchRange[] {
-    const [result] = new Fuse([text], { ...FUZZY_OPTIONS, includeMatches: true }).search(query)
+    const [result] = new Fuse([text], { ...fuzzyOptions(query), includeMatches: true }).search(query)
     return (result?.matches?.[0]?.indices ?? []).map(([start, end]) => [start, end] as const)
 }
 

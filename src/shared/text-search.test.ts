@@ -12,6 +12,10 @@ describe('fuzzyFilter', () => {
         expect(fuzzyFilter(people, '  ')).toEqual(people)
     })
 
+    it('matches a single character', () => {
+        expect(fuzzyFilter(people, 'z')).toEqual(['Ana Ruiz <ana@example.com>'])
+    })
+
     it('matches despite a typo', () => {
         expect(fuzzyFilter(people, 'Priay')).toEqual(['Priya Shah <priya@example.com>'])
     })
