@@ -15,7 +15,7 @@ import {
 import { segmentSpans, wordLineSpans, type SegmentSpans } from '../diff-highlight'
 import { fileSourcePreview } from '../diff-view-mode'
 import { isLinePicked, pickedLineIndexes } from '../hunk-picking'
-import { LineTokensContext, useDiffHighlight } from '../use-diff-highlight'
+import { LineTokensContext } from '../use-diff-highlight'
 import { useHunkPick } from '../use-hunk-pick'
 import { ContextExpander } from './ContextExpander'
 import { HunkButtons } from './HunkButtons'
@@ -133,10 +133,10 @@ function CodeText({
 
 // Marks the words that differ from the line's partner on the other side.
 function LineText({ marked }: { marked: MarkedLine }): React.JSX.Element {
-    const lineTokens = useContext(LineTokensContext)
+    const tokensOf = useContext(LineTokensContext)
     return (
         <CodeText
-            segments={segmentSpans(marked.line, marked.segments, lineTokens)}
+            segments={segmentSpans(marked.line, marked.segments, tokensOf)}
             classOf={(kind) => (kind === 'common' ? '' : WORD_MARK_CLASSES[marked.kind])}
         />
     )
@@ -185,13 +185,13 @@ function SplitCell({ marked, side, picking }: SplitCellProps): React.JSX.Element
 }
 
 function WordsLine({ line }: { line: WordLine }): React.JSX.Element {
-    const lineTokens = useContext(LineTokensContext)
+    const tokensOf = useContext(LineTokensContext)
     return (
         <div className={`${UNIFIED_LINE_CLASS} ${line.isNote ? LINE_CLASSES['no-newline'] : ''}`}>
             <span className="pr-2 text-right text-ink-3 select-none">{line.oldLineNumber}</span>
             <span className="pr-2 text-right text-ink-3 select-none">{line.newLineNumber}</span>
             <span />
-            <CodeText segments={wordLineSpans(line, lineTokens)} classOf={(kind) => WORD_CLASSES[kind]} />
+            <CodeText segments={wordLineSpans(line, tokensOf)} classOf={(kind) => WORD_CLASSES[kind]} />
         </div>
     )
 }
@@ -248,8 +248,6 @@ interface DiffHunksProps {
     pieces: DiffPiece[]
     // Where the unchanged lines are read from.
     newSource: FileSource | null
-    // The file's path, which picks the language its code is colored as; null colors nothing.
-    path: string | null
     // Long lines wrap at the pane's edge instead of scrolling sideways.
     wrapLines: boolean
     onReveal(range: LineRange): void
@@ -264,7 +262,6 @@ export const DiffHunks = memo(function DiffHunks({
     blockedReason,
     pieces,
     newSource,
-    path,
     wrapLines,
     onReveal
 }: DiffHunksProps): React.JSX.Element {
@@ -286,7 +283,6 @@ export const DiffHunks = memo(function DiffHunks({
             ),
         [pieces]
     )
-    const lineTokens = useDiffHighlight(path, pieces, hunks)
     const revealPreview = fileSourcePreview(
         newSource,
         "Reads the file's new version to show more unchanged lines."
@@ -341,62 +337,60 @@ export const DiffHunks = memo(function DiffHunks({
             tabIndex={hunkActions === null ? undefined : 0}
             onKeyDown={handleKeyDown}
         >
-            <LineTokensContext value={lineTokens}>
-                <div
-                    className={`font-mono text-code leading-5 ${wrapLines ? 'diff-wraps w-full' : 'w-fit min-w-full'}`}
-                >
-                    {pieces.map((piece) => {
-                        if (piece.kind === 'context') {
-                            const aligned = alignedContext.get(piece)
-                            return (
-                                aligned && (
-                                    <HunkLines
-                                        key={`lines ${piece.lines[0].newLineNumber}`}
-                                        hunk={aligned}
-                                        mode={mode}
-                                        picking={null}
-                                    />
-                                )
-                            )
-                        }
-                        if (piece.kind === 'gap') {
-                            return (
-                                <ContextExpander
-                                    key={`gap ${piece.gap.range.first}`}
-                                    gap={piece.gap}
-                                    preview={revealPreview}
-                                    onReveal={onReveal}
-                                />
-                            )
-                        }
-                        const index = piece.hunkIndex
-                        const hunk = shownHunks[index]
-                        const isPicked = pick?.hunkIndex === index
-                        const lineCount = isPicked ? (pickedLineIndexes(hunks, pick)?.length ?? null) : null
+            <div
+                className={`font-mono text-code leading-5 ${wrapLines ? 'diff-wraps w-full' : 'w-fit min-w-full'}`}
+            >
+                {pieces.map((piece) => {
+                    if (piece.kind === 'context') {
+                        const aligned = alignedContext.get(piece)
                         return (
-                            <div key={hunk.header} className="group" data-hunk={index}>
-                                <div className="flex min-h-7.5 items-center gap-3 border-y border-line bg-sunken px-3 py-0.5 font-mono text-small leading-[1.4] text-ink-3">
-                                    <span className="min-w-0 flex-1 whitespace-pre">{hunk.header}</span>
-                                    {hunkActions !== null && (
-                                        <HunkButtons
-                                            operations={hunkActions.operations}
-                                            lineCount={lineCount}
-                                            isPicked={isPicked}
-                                            blockedReason={blockedReason}
-                                            onApply={(operation) => apply(operation, index)}
-                                        />
-                                    )}
-                                </div>
+                            aligned && (
                                 <HunkLines
-                                    hunk={alignedHunks[index]}
+                                    key={`lines ${piece.lines[0].newLineNumber}`}
+                                    hunk={aligned}
                                     mode={mode}
-                                    picking={linePickingOf(index)}
+                                    picking={null}
                                 />
-                            </div>
+                            )
                         )
-                    })}
-                </div>
-            </LineTokensContext>
+                    }
+                    if (piece.kind === 'gap') {
+                        return (
+                            <ContextExpander
+                                key={`gap ${piece.gap.range.first}`}
+                                gap={piece.gap}
+                                preview={revealPreview}
+                                onReveal={onReveal}
+                            />
+                        )
+                    }
+                    const index = piece.hunkIndex
+                    const hunk = shownHunks[index]
+                    const isPicked = pick?.hunkIndex === index
+                    const lineCount = isPicked ? (pickedLineIndexes(hunks, pick)?.length ?? null) : null
+                    return (
+                        <div key={hunk.header} className="group" data-hunk={index}>
+                            <div className="flex min-h-7.5 items-center gap-3 border-y border-line bg-sunken px-3 py-0.5 font-mono text-small leading-[1.4] text-ink-3">
+                                <span className="min-w-0 flex-1 whitespace-pre">{hunk.header}</span>
+                                {hunkActions !== null && (
+                                    <HunkButtons
+                                        operations={hunkActions.operations}
+                                        lineCount={lineCount}
+                                        isPicked={isPicked}
+                                        blockedReason={blockedReason}
+                                        onApply={(operation) => apply(operation, index)}
+                                    />
+                                )}
+                            </div>
+                            <HunkLines
+                                hunk={alignedHunks[index]}
+                                mode={mode}
+                                picking={linePickingOf(index)}
+                            />
+                        </div>
+                    )
+                })}
+            </div>
         </div>
     )
 })

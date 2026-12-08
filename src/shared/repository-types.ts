@@ -132,6 +132,8 @@ export type FileSource = { kind: 'working-tree'; path: string } | { kind: 'objec
 export type FileDiff =
     // reachesEndOfFile: the last hunk ends at the last line of both versions.
     // ignoresWhitespace: read with -w, so a patch can't be built from these hunks.
+    // oldSource: where the old version of the file is read from, null when there is none, such as for an added or
+    // untracked file.
     // newSource: where the new side's lines come from, null for a deleted file.
     // newLineCount: how many lines the new side has, null when it couldn't be read.
     | {
@@ -139,6 +141,7 @@ export type FileDiff =
           hunks: DiffHunk[]
           reachesEndOfFile: boolean
           ignoresWhitespace: boolean
+          oldSource: FileSource | null
           newSource: FileSource | null
           newLineCount: number | null
       }

@@ -12,6 +12,7 @@ import {
 } from '../diff-view-mode'
 import { useSettings } from '../settings/settings-context'
 import { useDiffContext, type DiffContext } from '../use-diff-context'
+import { LineTokensContext, useDiffHighlight } from '../use-diff-highlight'
 import { useElementWidth } from '../use-element-width'
 import { DiffHunks, type HunkActions } from './DiffHunks'
 import { DiffMessage } from './DiffMessage'
@@ -42,7 +43,6 @@ function DiffContent({
     diff,
     context,
     mode,
-    path,
     wrapLines,
     hunkActions,
     onShowLarge
@@ -50,7 +50,6 @@ function DiffContent({
     diff: FileDiff
     context: DiffContext
     mode: DiffViewMode
-    path: string | null
     wrapLines: boolean
     hunkActions: HunkActions | null
     onShowLarge(): void
@@ -66,7 +65,6 @@ function DiffContent({
                     blockedReason={diff.ignoresWhitespace ? PATCH_BLOCKED_BY_WHITESPACE : null}
                     pieces={context.pieces}
                     newSource={diff.newSource}
-                    path={path}
                     wrapLines={wrapLines}
                     onReveal={context.reveal}
                 />
@@ -142,6 +140,7 @@ export function DiffView({
     const splitFits = paneWidth >= SPLIT_MIN_WIDTH
     const shownMode = chosenMode === 'split' && !splitFits ? 'unified' : chosenMode
     const context = useDiffContext(diff, settings.showWholeFile)
+    const tokensOf = useDiffHighlight(path, diff)
 
     const titleText = <span className="min-w-0 flex-1 truncate font-mono text-code">{title}</span>
 
@@ -203,15 +202,16 @@ export function DiffView({
                         )}
                     </div>
                     {diff && (
-                        <DiffContent
-                            diff={diff}
-                            context={context}
-                            mode={shownMode}
-                            path={path}
-                            wrapLines={settings.wrapDiffLines}
-                            hunkActions={hunkActions}
-                            onShowLarge={onShowLarge}
-                        />
+                        <LineTokensContext value={tokensOf}>
+                            <DiffContent
+                                diff={diff}
+                                context={context}
+                                mode={shownMode}
+                                wrapLines={settings.wrapDiffLines}
+                                hunkActions={hunkActions}
+                                onShowLarge={onShowLarge}
+                            />
+                        </LineTokensContext>
                     )}
                 </>
             )}

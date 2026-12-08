@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import type { DiffLine } from '../../shared/repository-types'
-import type { CodeToken } from './code-highlighter'
 import { alignDiff } from './diff-alignment'
-import { codeSides, segmentSpans, spansBetween, wordLineSpans } from './diff-highlight'
+import { segmentSpans, spansBetween, tokensByLineNumber, wordLineSpans } from './diff-highlight'
 import { wordLines } from './diff-rows'
+import type { CodeToken } from './shiki-tokens'
 
 const line = (kind: DiffLine['kind'], text: string): DiffLine => ({
     kind,
@@ -54,7 +54,7 @@ describe('segmentSpans', () => {
                 { kind: 'common', text: 'const ' },
                 { kind: 'added', text: 'x' }
             ],
-            new Map([[added, constTokens]])
+            (line) => (line === added ? constTokens : undefined)
         )
 
         expect(spans).toEqual([
@@ -79,12 +79,10 @@ describe('wordLineSpans', () => {
             { offset: 0, text: 'let', style: KEYWORD },
             { offset: 3, text: ' x', style: NAME }
         ]
-        const lineTokens = new Map([
-            [removed, letTokens],
-            [added, constTokens]
-        ])
+        const tokensOf = (diffLine: DiffLine): CodeToken[] | undefined =>
+            diffLine === removed ? letTokens : diffLine === added ? constTokens : undefined
 
-        const spans = wordLineSpans(wordLine, lineTokens)
+        const spans = wordLineSpans(wordLine, tokensOf)
 
         expect(spans.map((segment) => segment.kind)).toEqual(['removed', 'added', 'common'])
         expect(spans[0].spans).toEqual([{ text: 'let', style: KEYWORD }])
@@ -96,22 +94,37 @@ describe('wordLineSpans', () => {
     })
 })
 
-describe('codeSides', () => {
-    it('reads unchanged lines on both sides and leaves out notes', () => {
-        const unchanged = line('context', 'a')
-        const removed = line('removed', 'b')
-        const added = line('added', 'c')
-        const note = line('no-newline', '\\ No newline at end of file')
-        const shown = line('context', 'd')
+describe('tokensByLineNumber', () => {
+    const OLD_TOKENS: CodeToken[] = [{ offset: 0, text: 'a', style: KEYWORD }]
+    const NEW_TOKENS: CodeToken[] = [{ offset: 0, text: 'b', style: NAME }]
+    const oldFile = { lines: ['a', 'same'], tokens: [OLD_TOKENS, OLD_TOKENS] }
+    const newFile = { lines: ['b', 'same'], tokens: [NEW_TOKENS, NEW_TOKENS] }
+    const tokensOf = tokensByLineNumber(oldFile, newFile)
+    const at = (
+        kind: DiffLine['kind'],
+        oldLineNumber: number | null,
+        newLineNumber: number | null,
+        text: string
+    ): CodeToken[] | undefined => tokensOf({ kind, oldLineNumber, newLineNumber, text })
 
-        const sides = codeSides(
-            [
-                { kind: 'hunk', hunkIndex: 0 },
-                { kind: 'context', lines: [shown] }
-            ],
-            [{ header: '', lines: [unchanged, removed, note, added] }]
-        )
+    it('reads removed lines from the old file and other lines from the new file', () => {
+        expect(at('removed', 1, null, 'a')).toBe(OLD_TOKENS)
+        expect(at('added', null, 1, 'b')).toBe(NEW_TOKENS)
+        expect(at('context', 2, 2, 'same')).toBe(NEW_TOKENS)
+    })
 
-        expect(sides).toEqual({ old: [unchanged, removed, shown], new: [unchanged, added, shown] })
+    it("reads an unchanged line from the old file when only the old file's text matches", () => {
+        expect(at('context', 1, 1, 'a')).toBe(OLD_TOKENS)
+    })
+
+    it('leaves out a line whose text differs from the file', () => {
+        expect(at('added', null, 1, 'changed since')).toBeUndefined()
+        expect(at('added', null, 3, '')).toBeUndefined()
+        expect(
+            tokensByLineNumber(
+                null,
+                null
+            )({ kind: 'removed', oldLineNumber: 1, newLineNumber: null, text: 'a' })
+        ).toBeUndefined()
     })
 })

@@ -223,6 +223,7 @@ describe('commit history', () => {
         expect(addedLines(diff)).toEqual(['two'])
         expect(diff).toMatchObject({
             reachesEndOfFile: true,
+            oldSource: { kind: 'object', objectName: `${commit}^:a.txt` },
             newSource: { kind: 'object', objectName: `${commit}:a.txt` },
             newLineCount: 2
         })

@@ -2,6 +2,7 @@ import { chmodSync, existsSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { DiffLine, FileDiff } from '../../shared/repository-types'
+import { readFileSource } from './file-contents'
 import { diffArguments, readFileDiff } from './file-diff'
 import {
     createTestRepository,
@@ -249,6 +250,49 @@ describe('readFileDiff', () => {
                 newSource: null,
                 newLineCount: 0
             })
+        })
+    })
+
+    describe('the old side', () => {
+        async function oldText(result: FileDiff): Promise<string | null> {
+            if (result.kind !== 'text') throw new Error(`Expected a text diff, got ${result.kind}`)
+            if (result.oldSource === null) return null
+            const contents = await readFileSource(
+                { gitPath, repositoryPath: repository.path },
+                result.oldSource
+            )
+            return contents?.toString() ?? null
+        }
+
+        it('comes from the index for an unstaged change and HEAD for a staged one', async () => {
+            commitFile('a.txt', 'one\n')
+            repository.writeFile('a.txt', 'two\n')
+            repository.git('add', '--', 'a.txt')
+            repository.writeFile('a.txt', 'three\n')
+
+            expect(await oldText(await diff({ path: 'a.txt', status: 'M' }, false))).toBe('two\n')
+            expect(await oldText(await diff({ path: 'a.txt', status: 'M' }, true))).toBe('one\n')
+        })
+
+        it("is the original file's for a staged rename", async () => {
+            commitFile('a.txt', 'one\ntwo\nthree\n')
+            repository.git('mv', 'a.txt', 'b.txt')
+            repository.writeFile('b.txt', 'one\ntwo\nthree\nfour\n')
+            repository.git('add', '--', 'b.txt')
+
+            const result = await diff({ path: 'b.txt', status: 'R', originalPath: 'a.txt' }, true)
+
+            expect(await oldText(result)).toBe('one\ntwo\nthree\n')
+        })
+
+        it('is missing for an untracked file and a staged new file', async () => {
+            commitFile('a.txt', 'one\n')
+            repository.writeFile('new.txt', 'new\n')
+            const untracked = await diff({ path: 'new.txt', status: '?' }, false)
+            repository.git('add', '--', 'new.txt')
+            const staged = await diff({ path: 'new.txt', status: 'A' }, true)
+
+            expect([untracked, staged]).toMatchObject([{ oldSource: null }, { oldSource: null }])
         })
     })
 

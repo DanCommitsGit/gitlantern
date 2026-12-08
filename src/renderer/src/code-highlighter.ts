@@ -1,48 +1,44 @@
-import { createHighlighterCore, type HighlighterCore } from 'shiki/core'
-import { createJavaScriptRegexEngine } from 'shiki/engine/javascript'
-import { bundledLanguages, type BundledLanguage } from 'shiki/langs'
-import { bundledThemes } from 'shiki/themes'
+import type { BundledLanguage } from 'shiki/langs'
+import type { HighlightRequest, HighlightResponse } from './highlight-worker'
+import type { CodeToken } from './shiki-tokens'
 
-/** A colored run of one line. `style` sets `--shiki-light` and `--shiki-dark` to its color in each theme. */
-export interface CodeToken {
-    // Where the run starts in its line.
-    offset: number
-    text: string
-    style: Record<string, string>
+/** Colors code in a worker, so a long file or line never holds up the window. */
+export interface CodeHighlighter {
+    // A new call cancels the one still running, whose promise rejects.
+    highlight(codes: (string | null)[], language: BundledLanguage): Promise<(CodeToken[][] | null)[]>
+    dispose(): void
 }
 
-const THEMES = { light: 'github-light', dark: 'github-dark' } as const
+export function createCodeHighlighter(): CodeHighlighter {
+    let worker: Worker | null = null
+    let cancelRunning: (() => void) | null = null
 
-// Longer lines stay uncolored, so one minified line can't stall the diff.
-const MAX_HIGHLIGHTED_LINE_LENGTH = 1000
+    function stopWorker(): void {
+        worker?.terminate()
+        worker = null
+        cancelRunning?.()
+        cancelRunning = null
+    }
 
-let highlighter: Promise<HighlighterCore> | null = null
-
-function loadHighlighter(): Promise<HighlighterCore> {
-    highlighter ??= createHighlighterCore({
-        themes: [bundledThemes[THEMES.light](), bundledThemes[THEMES.dark]()],
-        langs: [],
-        engine: createJavaScriptRegexEngine()
-    })
-    return highlighter
-}
-
-/** The tokens of each of `lines`, read in order as one piece of code. */
-export async function highlightLines(lines: string[], language: BundledLanguage): Promise<CodeToken[][]> {
-    const shiki = await loadHighlighter()
-    await shiki.loadLanguage(bundledLanguages[language])
-    const { tokens } = shiki.codeToTokens(lines.join('\n'), {
-        lang: language,
-        themes: THEMES,
-        defaultColor: false,
-        tokenizeMaxLineLength: MAX_HIGHLIGHTED_LINE_LENGTH
-    })
-    return tokens.map((lineTokens) => {
-        let offset = 0
-        return lineTokens.map((token) => {
-            const codeToken = { offset, text: token.content, style: token.htmlStyle ?? {} }
-            offset += token.content.length
-            return codeToken
-        })
-    })
+    return {
+        highlight(codes, language) {
+            if (cancelRunning !== null) stopWorker()
+            worker ??= new Worker(new URL('./highlight-worker.ts', import.meta.url), { type: 'module' })
+            const running = worker
+            return new Promise((resolve, reject) => {
+                cancelRunning = () => reject(new Error('Highlighting was cancelled'))
+                running.onmessage = (event: MessageEvent<HighlightResponse>) => {
+                    cancelRunning = null
+                    if (event.data.kind === 'tokens') resolve(event.data.tokens)
+                    else reject(new Error(event.data.message))
+                }
+                running.onerror = (event) => {
+                    cancelRunning = null
+                    reject(new Error(event.message))
+                }
+                running.postMessage({ codes, language } satisfies HighlightRequest)
+            })
+        },
+        dispose: stopWorker
+    }
 }

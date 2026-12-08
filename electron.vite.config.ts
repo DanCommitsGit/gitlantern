@@ -11,6 +11,10 @@ export default defineConfig({
         plugins: [bundledNotices('preload')]
     },
     renderer: {
-        plugins: [react(), tailwindcss(), bundledNotices('renderer'), styleNotices()]
+        plugins: [react(), tailwindcss(), bundledNotices('renderer'), styleNotices()],
+        worker: {
+            format: 'es',
+            plugins: () => [bundledNotices('renderer-worker')]
+        }
     }
 })

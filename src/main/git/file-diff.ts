@@ -96,8 +96,7 @@ async function toFileDiff(
     showLarge: boolean,
     ignoreWhitespace: boolean,
     repository: GitRepository,
-    // null for a deleted file.
-    newSource: FileSource | null
+    sources: { old: FileSource | null; new: FileSource | null }
 ): Promise<FileDiff> {
     const lineCount = countLines(diffOutput)
     if (!showLarge && lineCount > LARGE_DIFF_LINE_COUNT) return { kind: 'too-large', lineCount }
@@ -106,14 +105,16 @@ async function toFileDiff(
     const chunks = parseDiff(diffText).flatMap((file) => file.chunks)
     if (chunks.length > 0) {
         const hunks = chunks.map(toHunk)
-        const contents = newSource === null ? Buffer.alloc(0) : await readFileSource(repository, newSource)
+        const contents =
+            sources.new === null ? Buffer.alloc(0) : await readFileSource(repository, sources.new)
         const newLineCount = contents === null ? null : fileLineCount(contents)
         return {
             kind: 'text',
             hunks,
             reachesEndOfFile: newLineCount === lastNewLineNumber(hunks),
             ignoresWhitespace: ignoreWhitespace,
-            newSource,
+            oldSource: sources.old,
+            newSource: sources.new,
             newLineCount
         }
     }
@@ -146,13 +147,34 @@ export async function readFileDiff(
     const failed = change.status === '?' ? result.exitCode > 1 : result.exitCode !== 0
     if (failed) throw new Error(result.stderr.toString().trim())
 
-    let newSource: FileSource | null = null
-    if (change.status !== 'D') {
-        newSource = staged
-            ? { kind: 'object', objectName: `:0:${change.path}` }
-            : { kind: 'working-tree', path: change.path }
+    const oldPath = change.originalPath ?? change.path
+    const isAdded = change.status === '?' || (staged && change.status === 'A')
+    return toFileDiff(result.stdout, showLarge, ignoreWhitespace, repository, {
+        old: isAdded ? null : { kind: 'object', objectName: `${staged ? 'HEAD' : ''}:${oldPath}` },
+        new:
+            change.status === 'D'
+                ? null
+                : staged
+                  ? { kind: 'object', objectName: `:0:${change.path}` }
+                  : { kind: 'working-tree', path: change.path }
+    })
+}
+
+// Where each side of the diff is read from. The old side is null for an added file or no old revision, and the
+// new side is null for a deleted file.
+function revisionSources(
+    change: FileChange,
+    oldRevision: string | null,
+    newRevision: string
+): { old: FileSource | null; new: FileSource | null } {
+    const oldPath = change.originalPath ?? change.path
+    return {
+        old:
+            change.status === 'A' || oldRevision === null
+                ? null
+                : { kind: 'object', objectName: `${oldRevision}:${oldPath}` },
+        new: change.status === 'D' ? null : { kind: 'object', objectName: `${newRevision}:${change.path}` }
     }
-    return toFileDiff(result.stdout, showLarge, ignoreWhitespace, repository, newSource)
 }
 
 export async function readCommitFileDiff(
@@ -186,7 +208,8 @@ export async function readCommitFileDiff(
         showLarge,
         ignoreWhitespace,
         repository,
-        change.status === 'D' ? null : { kind: 'object', objectName: `${commitHash}:${change.path}` }
+        // A merge commit is compared with its first parent.
+        revisionSources(change, `${commitHash}^`, commitHash)
     )
 }
 
@@ -215,13 +238,22 @@ export async function readComparedFileDiff(
     })
     if (result.exitCode !== 0) throw new Error(result.stderr.toString().trim())
 
+    const mergeBase = await runGit({
+        ...repository,
+        gitArguments: [
+            '--no-optional-locks',
+            'merge-base',
+            '--end-of-options',
+            comparison.baseName,
+            comparison.branchName
+        ]
+    })
+    const mergeBaseHash = mergeBase.exitCode === 0 ? mergeBase.stdout.toString().trim() : null
     return toFileDiff(
         result.stdout,
         showLarge,
         ignoreWhitespace,
         repository,
-        change.status === 'D'
-            ? null
-            : { kind: 'object', objectName: `${comparison.branchName}:${change.path}` }
+        revisionSources(change, mergeBaseHash, comparison.branchName)
     )
 }

@@ -111,5 +111,7 @@ describe('branch comparison', () => {
             ['added', 'fixed']
         ])
         expect(diff.reachesEndOfFile).toBe(true)
+        const mergeBase = repository.git('merge-base', 'main', 'fix').trim()
+        expect(diff.oldSource).toEqual({ kind: 'object', objectName: `${mergeBase}:shared.txt` })
     })
 })

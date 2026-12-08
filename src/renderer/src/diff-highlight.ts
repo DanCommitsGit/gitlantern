@@ -1,8 +1,7 @@
-import type { DiffHunk, DiffLine } from '../../shared/repository-types'
-import type { CodeToken } from './code-highlighter'
+import type { DiffLine } from '../../shared/repository-types'
 import type { WordSegment } from './diff-alignment'
-import type { DiffPiece } from './diff-context'
 import type { WordLine } from './diff-rows'
+import type { CodeToken } from './shiki-tokens'
 
 /** Part of a line's text, with the token style it takes when it has one. */
 export interface CodeSpan {
@@ -10,21 +9,36 @@ export interface CodeSpan {
     style?: Record<string, string>
 }
 
+/** The tokens of a diff line, or undefined when it has none. */
+export type TokensOf = (line: DiffLine) => CodeToken[] | undefined
+
+/** A whole version of the file, split into lines, with the tokens of each line. */
+export interface FileTokens {
+    lines: string[]
+    tokens: CodeToken[][]
+}
+
 /**
- * The shown lines of each version of the file, in order. Unchanged lines are in both. Lines git left out are
- * missing, so a comment or string that began in them isn't recognized.
+ * Finds each diff line's tokens by its line number in the file versions. A line whose text differs from the file's
+ * line at that number, such as one that changed on disk after git read the diff, has none.
  */
-export function codeSides(pieces: DiffPiece[], hunks: DiffHunk[]): { old: DiffLine[]; new: DiffLine[] } {
-    const sides = { old: [] as DiffLine[], new: [] as DiffLine[] }
-    for (const piece of pieces) {
-        const lines =
-            piece.kind === 'context' ? piece.lines : piece.kind === 'hunk' ? hunks[piece.hunkIndex].lines : []
-        for (const line of lines) {
-            if (line.kind !== 'added' && line.kind !== 'no-newline') sides.old.push(line)
-            if (line.kind !== 'removed' && line.kind !== 'no-newline') sides.new.push(line)
-        }
+export function tokensByLineNumber(oldFile: FileTokens | null, newFile: FileTokens | null): TokensOf {
+    const tokensAt = (
+        file: FileTokens | null,
+        lineNumber: number | null,
+        text: string
+    ): CodeToken[] | undefined =>
+        file !== null && lineNumber !== null && file.lines[lineNumber - 1] === text
+            ? file.tokens[lineNumber - 1]
+            : undefined
+    return (line) => {
+        if (line.kind === 'no-newline') return undefined
+        // An unchanged line in a diff that ignores whitespace can show either version's spacing.
+        return (
+            (line.kind === 'removed' ? undefined : tokensAt(newFile, line.newLineNumber, line.text)) ??
+            tokensAt(oldFile, line.oldLineNumber, line.text)
+        )
     }
-    return sides
 }
 
 /** `text` from `start` to `end`, split where its tokens start and end. Without tokens it is one plain span. */
@@ -59,9 +73,9 @@ export interface SegmentSpans {
 export function segmentSpans(
     line: DiffLine,
     segments: WordSegment[] | undefined,
-    lineTokens: Map<DiffLine, CodeToken[]>
+    tokensOf: TokensOf
 ): SegmentSpans[] {
-    const tokens = lineTokens.get(line)
+    const tokens = tokensOf(line)
     if (segments === undefined) return [{ kind: 'common', spans: spansBetween(line.text, tokens) }]
     let offset = 0
     return segments.map((segment) => {
@@ -72,7 +86,7 @@ export function segmentSpans(
 }
 
 /** The segments of a Words line split into token spans, each colored from the version of the line it shows. */
-export function wordLineSpans(line: WordLine, lineTokens: Map<DiffLine, CodeToken[]>): SegmentSpans[] {
+export function wordLineSpans(line: WordLine, tokensOf: TokensOf): SegmentSpans[] {
     let oldOffset = 0
     let newOffset = 0
     return line.segments.map((segment) => {
@@ -83,7 +97,7 @@ export function wordLineSpans(line: WordLine, lineTokens: Map<DiffLine, CodeToke
         const spans =
             source === null
                 ? [{ text: segment.text }]
-                : spansBetween(source.text, lineTokens.get(source), start, start + segment.text.length)
+                : spansBetween(source.text, tokensOf(source), start, start + segment.text.length)
         return { kind: segment.kind, spans }
     })
 }

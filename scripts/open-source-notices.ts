@@ -14,7 +14,7 @@ function writeNotices(fileName: string, notices: OpenSourceNotice[]): void {
     writeFileSync(filePath, JSON.stringify(notices))
 }
 
-/** Writes the packages bundled into the `main`, `preload` or `renderer` build to `<part>.json`. */
+/** Writes the packages bundled into the `main`, `preload`, `renderer` or `renderer-worker` build to `<part>.json`. */
 export function bundledNotices(part: string): Plugin {
     return license({
         thirdParty: {
