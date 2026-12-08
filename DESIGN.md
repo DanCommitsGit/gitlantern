@@ -16,6 +16,7 @@
 - On Windows and Linux the menu names sit in the title bar, drawn in the app's own style, and the system's menu bar is hidden. Alt or F10 moves focus to the menu names, the arrow keys move between them and through a menu, and Escape puts focus back where it was. macOS keeps its own menu bar.
 - Close window uses Alt+F4 on Windows and Linux and Cmd+Shift+W on macOS, because Ctrl+W closes the repository.
 - A menu item acts on the focused window and does what the button for the same action does. It is greyed out while the action can't run there, such as Push in a repository with no remote, anything that needs a repository on the welcome screen, and every Repository, Branch and View command while a dialog is open.
+- Pointing at a button that a menu item also runs, such as Fetch, the Changes tab or the branch button, shows the item's name and shortcut. When the command card is on, the card shows only the shortcut, beside the git command.
 - Commit has no menu item. It stays on Ctrl+Enter in the commit form.
 
 ## Commands

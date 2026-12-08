@@ -1,3 +1,4 @@
+import type { MenuCommand } from '../../../shared/app-menus'
 import { BookMarked, ChevronDown, GitBranch } from 'lucide-react'
 import { useRef, useState } from 'react'
 import type { CommandRecord } from '../../../shared/command-record'
@@ -47,6 +48,7 @@ import { StoppedCommandDialog } from './StoppedCommandDialog'
 import { SyncButtons } from './SyncButtons'
 import { TagList } from './TagList'
 import { Toasts } from './Toasts'
+import { ShortcutTooltip } from './ShortcutTooltip'
 import { TitleBar } from './TitleBar'
 
 const VIEWS = ['changes', 'history'] as const
@@ -54,6 +56,8 @@ const VIEWS = ['changes', 'history'] as const
 type View = (typeof VIEWS)[number]
 
 const VIEW_LABELS: Record<View, string> = { changes: 'Changes', history: 'History' }
+
+const VIEW_COMMANDS: Record<View, MenuCommand> = { changes: 'showChanges', history: 'showHistory' }
 
 // The view sits after the repository sidebar, a pane, so it takes over the border `.pane + .pane` would draw.
 function viewClassName(isShown: boolean): string {
@@ -189,42 +193,50 @@ export function RepositoryWindow({
                     ref={toolbarRef}
                     className="flex min-h-11 flex-none items-center gap-2 border-b border-line bg-canvas px-3"
                 >
-                    <button
-                        className="button button-quiet"
-                        type="button"
-                        onClick={(event) =>
-                            setRepositorySwitcherPlacement({ anchor: event.currentTarget, align: 'start' })
-                        }
-                    >
-                        <BookMarked className="size-4 flex-none text-ink-2" aria-hidden="true" />
-                        {repository.name}
-                        <ChevronDown className="size-4 flex-none" />
-                    </button>
-                    {status && (
+                    <ShortcutTooltip command="switchRepository">
                         <button
-                            className="button button-quiet min-w-0"
+                            className="button button-quiet"
                             type="button"
                             onClick={(event) =>
-                                setSwitcherPlacement({ anchor: event.currentTarget, align: 'start' })
+                                setRepositorySwitcherPlacement({
+                                    anchor: event.currentTarget,
+                                    align: 'start'
+                                })
                             }
                         >
-                            <GitBranch className="size-4 flex-none text-ink-2" aria-hidden="true" />
-                            <span className="truncate">{currentBranchLabel(status.branchName)}</span>
+                            <BookMarked className="size-4 flex-none text-ink-2" aria-hidden="true" />
+                            {repository.name}
                             <ChevronDown className="size-4 flex-none" />
                         </button>
+                    </ShortcutTooltip>
+                    {status && (
+                        <ShortcutTooltip command="switchBranch">
+                            <button
+                                className="button button-quiet min-w-0"
+                                type="button"
+                                onClick={(event) =>
+                                    setSwitcherPlacement({ anchor: event.currentTarget, align: 'start' })
+                                }
+                            >
+                                <GitBranch className="size-4 flex-none text-ink-2" aria-hidden="true" />
+                                <span className="truncate">{currentBranchLabel(status.branchName)}</span>
+                                <ChevronDown className="size-4 flex-none" />
+                            </button>
+                        </ShortcutTooltip>
                     )}
                     <span className="h-5 w-px flex-none bg-line-strong" />
                     <nav className="flex gap-1" aria-label="Views">
                         {VIEWS.map((viewName) => (
-                            <button
-                                key={viewName}
-                                className="min-h-7.5 cursor-pointer rounded-md px-3 font-medium text-ink-2 aria-[current=page]:bg-selected aria-[current=page]:font-semibold aria-[current=page]:text-ink"
-                                type="button"
-                                aria-current={viewName === view ? 'page' : undefined}
-                                onClick={() => showView(viewName)}
-                            >
-                                {VIEW_LABELS[viewName]}
-                            </button>
+                            <ShortcutTooltip key={viewName} command={VIEW_COMMANDS[viewName]}>
+                                <button
+                                    className="min-h-7.5 cursor-pointer rounded-md px-3 font-medium text-ink-2 aria-[current=page]:bg-selected aria-[current=page]:font-semibold aria-[current=page]:text-ink"
+                                    type="button"
+                                    aria-current={viewName === view ? 'page' : undefined}
+                                    onClick={() => showView(viewName)}
+                                >
+                                    {VIEW_LABELS[viewName]}
+                                </button>
+                            </ShortcutTooltip>
                         ))}
                     </nav>
                     <span className="min-w-0 flex-1" />

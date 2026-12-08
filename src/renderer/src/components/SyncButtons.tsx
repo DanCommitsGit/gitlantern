@@ -127,6 +127,7 @@ export function SyncButtons({ status, branches, runCommand }: SyncButtonsProps):
                     disabled={!canFetch}
                     title={noRemoteHint}
                     preview={fetchPreview()}
+                    menuCommand="fetch"
                     onClick={fetch}
                 >
                     Fetch
@@ -136,6 +137,7 @@ export function SyncButtons({ status, branches, runCommand }: SyncButtonsProps):
                     disabled={!canPull}
                     title={pullHint}
                     preview={pullPreview(sync.isDiverged)}
+                    menuCommand="pull"
                     onClick={pull}
                 >
                     Pull
@@ -146,6 +148,7 @@ export function SyncButtons({ status, branches, runCommand }: SyncButtonsProps):
                     disabled={!canPush}
                     title={noRemoteHint}
                     preview={pushPreview(sync.publishTarget)}
+                    menuCommand="push"
                     onClick={() => void push()}
                 >
                     Push
