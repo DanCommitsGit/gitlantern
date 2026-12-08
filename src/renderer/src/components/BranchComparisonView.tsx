@@ -18,6 +18,7 @@ import { CommitTable } from './CommitTable'
 import { ComparisonBar } from './ComparisonBar'
 import { DiffMessage } from './DiffMessage'
 import { DiffView } from './DiffView'
+import { ResizableSplit } from './ResizableSplit'
 
 interface CommitsQuery {
     comparison: BranchComparison
@@ -149,29 +150,39 @@ export function BranchComparisonView({
     if (commitDetailPlace === 'under') {
         return (
             <section className="pane flex-1">
-                <div className="flex min-h-0 flex-1 flex-col">
-                    {bar}
-                    {list}
-                </div>
-                {commitsTab === null ? (
-                    <div className="flex min-h-0 flex-1 border-t border-line">{detail}</div>
-                ) : (
-                    detail
-                )}
+                <ResizableSplit
+                    sizeSetting="logHeightPercent"
+                    separatorLabel="Resize commit list"
+                    className="min-h-0 flex-1"
+                    first={
+                        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+                            {bar}
+                            {list}
+                        </div>
+                    }
+                    second={detail}
+                />
             </section>
         )
     }
     return (
-        <>
-            <section className="pane w-80 flex-none">
-                {bar}
-                {list}
-            </section>
-            {commitsTab === null ? (
-                <section className="pane min-w-0 flex-1">{detail}</section>
-            ) : (
-                (detail ?? <section className="pane flex-1" />)
-            )}
-        </>
+        <ResizableSplit
+            sizeSetting="listWidth"
+            separatorLabel="Resize commit list"
+            className="min-w-0 flex-1"
+            first={
+                <section className="pane flex-1">
+                    {bar}
+                    {list}
+                </section>
+            }
+            second={
+                commitsTab === null ? (
+                    <section className="pane min-w-0 flex-1">{detail}</section>
+                ) : (
+                    (detail ?? <section className="pane flex-1" />)
+                )
+            }
+        />
     )
 }

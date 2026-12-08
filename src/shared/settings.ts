@@ -65,6 +65,12 @@ export interface RemoteUrlRule {
     expression: string
 }
 
+/** The narrowest and widest the sidebar and the file or commit list can be dragged, in pixels. */
+export const PANEL_WIDTH_LIMITS = {
+    sidebarWidth: { min: 180, max: 400 },
+    listWidth: { min: 240, max: 560 }
+} as const
+
 export const THEMES = ['system', 'light', 'dark'] as const
 
 export type Theme = (typeof THEMES)[number]
@@ -94,6 +100,10 @@ export interface Settings {
     refreshOnlyWhenFocused: boolean
     autoUpdate: boolean
     gitSource: GitSource
+    sidebarWidth: number
+    listWidth: number
+    /** How much height the commit log or commit list takes when commit details sit under it, from 0 to 100. */
+    logHeightPercent: number
 }
 
 export type SettingKey = keyof Settings
@@ -122,5 +132,8 @@ export const DEFAULT_SETTINGS: Settings = {
     refreshTrigger: 'repository-change',
     refreshOnlyWhenFocused: true,
     autoUpdate: true,
-    gitSource: 'included'
+    gitSource: 'included',
+    sidebarWidth: 230,
+    listWidth: 320,
+    logHeightPercent: 50
 }

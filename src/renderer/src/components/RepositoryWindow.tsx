@@ -44,6 +44,7 @@ import { RemoteDialog } from './RemoteDialog'
 import { RemoteList } from './RemoteList'
 import { RemoveRemoteDialog } from './RemoveRemoteDialog'
 import { RepositorySidebar } from './RepositorySidebar'
+import { ResizableSplit } from './ResizableSplit'
 import { RepositorySwitcher } from './RepositorySwitcher'
 import { ResetBranchDialog } from './ResetBranchDialog'
 import { SoftResetPushedDialog } from './SoftResetPushedDialog'
@@ -63,9 +64,8 @@ const VIEW_LABELS: Record<View, string> = { changes: 'Changes', history: 'Histor
 
 const VIEW_COMMANDS: Record<View, MenuCommand> = { changes: 'showChanges', history: 'showHistory' }
 
-// The view sits after the repository sidebar, a pane, so it takes over the border `.pane + .pane` would draw.
 function viewClassName(isShown: boolean): string {
-    return isShown ? 'flex min-w-0 flex-1 border-l border-line' : 'hidden'
+    return isShown ? 'flex min-w-0 flex-1' : 'hidden'
 }
 
 interface RepositoryWindowProps {
@@ -258,106 +258,118 @@ export function RepositoryWindow({
                 )}
                 <NotificationBanner />
                 {status && branchMenu && (
-                    <div className="flex min-h-0 flex-1">
-                        <RepositorySidebar
-                            branches={state.branches}
-                            initialCollapsedBranchGroups={repository.collapsedBranchGroups}
-                            branchMenu={branchMenu}
-                            onNewBranch={(button) => setSwitcherPlacement({ anchor: button, align: 'start' })}
-                            remoteList={
-                                <RemoteList
-                                    remotes={state.remotes}
-                                    initialIsCollapsed={repository.isRemoteListCollapsed}
-                                    isRunning={remoteActions.isRunning}
-                                    fetchingRemoteName={remoteActions.fetchingRemoteName}
-                                    onAdd={remoteActions.openAdd}
-                                    onFetch={remoteActions.fetch}
-                                    onEdit={remoteActions.openEdit}
-                                    onRemove={remoteActions.openRemove}
-                                />
-                            }
-                            tagList={
-                                <TagList
-                                    tags={state.tags}
-                                    remote={tagRemote}
-                                    initialIsCollapsed={repository.isTagListCollapsed}
-                                    canCreate={status.headHash !== null}
-                                    isRunning={tagActions.isRunning}
-                                    onNewTag={() =>
-                                        status.headHash && tagActions.openCreateTag(status.headHash)
-                                    }
-                                    onShowCommit={showCommit}
-                                    onPush={tagActions.pushTag}
-                                    onDelete={tagActions.openDeleteTag}
-                                />
-                            }
-                            stashList={
-                                <StashList
-                                    stashes={state.stashes}
-                                    initialIsCollapsed={repository.isStashListCollapsed}
-                                    isRunning={stashActions.isRunning}
-                                    canStash={
-                                        status.hasCommits && status.unstaged.length + status.staged.length > 0
-                                    }
-                                    onStash={stashActions.push}
-                                    onShow={showStash}
-                                    onApply={stashActions.apply}
-                                    onPop={stashActions.pop}
-                                    onCreateBranch={stashActions.openBranch}
-                                    onDrop={stashActions.openDrop}
-                                />
-                            }
-                        />
-                        {/* Both views stay mounted, so a half-written commit message survives a look at History. */}
-                        <div className={viewClassName(view === 'changes')}>
-                            <ChangesView
-                                status={status}
-                                state={state}
-                                identity={identity}
-                                commitFormRequest={commitFormRequest}
-                                onSaveIdentity={(name, email) => void saveIdentity(name, email)}
-                                commitMessage={commitMessage}
-                                onCommitMessageChange={setCommitMessage}
+                    <ResizableSplit
+                        sizeSetting="sidebarWidth"
+                        separatorLabel="Resize sidebar"
+                        className="min-h-0 flex-1"
+                        first={
+                            <RepositorySidebar
+                                branches={state.branches}
+                                initialCollapsedBranchGroups={repository.collapsedBranchGroups}
+                                branchMenu={branchMenu}
+                                onNewBranch={(button) =>
+                                    setSwitcherPlacement({ anchor: button, align: 'start' })
+                                }
+                                remoteList={
+                                    <RemoteList
+                                        remotes={state.remotes}
+                                        initialIsCollapsed={repository.isRemoteListCollapsed}
+                                        isRunning={remoteActions.isRunning}
+                                        fetchingRemoteName={remoteActions.fetchingRemoteName}
+                                        onAdd={remoteActions.openAdd}
+                                        onFetch={remoteActions.fetch}
+                                        onEdit={remoteActions.openEdit}
+                                        onRemove={remoteActions.openRemove}
+                                    />
+                                }
+                                tagList={
+                                    <TagList
+                                        tags={state.tags}
+                                        remote={tagRemote}
+                                        initialIsCollapsed={repository.isTagListCollapsed}
+                                        canCreate={status.headHash !== null}
+                                        isRunning={tagActions.isRunning}
+                                        onNewTag={() =>
+                                            status.headHash && tagActions.openCreateTag(status.headHash)
+                                        }
+                                        onShowCommit={showCommit}
+                                        onPush={tagActions.pushTag}
+                                        onDelete={tagActions.openDeleteTag}
+                                    />
+                                }
+                                stashList={
+                                    <StashList
+                                        stashes={state.stashes}
+                                        initialIsCollapsed={repository.isStashListCollapsed}
+                                        isRunning={stashActions.isRunning}
+                                        canStash={
+                                            status.hasCommits &&
+                                            status.unstaged.length + status.staged.length > 0
+                                        }
+                                        onStash={stashActions.push}
+                                        onShow={showStash}
+                                        onApply={stashActions.apply}
+                                        onPop={stashActions.pop}
+                                        onCreateBranch={stashActions.openBranch}
+                                        onDrop={stashActions.openDrop}
+                                    />
+                                }
                             />
-                        </div>
-                        {hasOpenedHistory && (
-                            <div className={viewClassName(view === 'history')}>
-                                <HistoryView
-                                    isShown={view === 'history'}
-                                    hasCommits={status.hasCommits}
-                                    refreshCount={state.refreshCount}
-                                    commitToShow={commitToShow}
-                                    stashToShow={stashToShow}
-                                    stashes={state.stashes}
-                                    comparedBranch={comparedBranch}
-                                    branchMenu={branchMenu}
-                                    commitActions={{
-                                        headHash: status.headHash,
-                                        switchTo: branchSwitching.switchTo,
-                                        createBranch: commitActions.openCreateBranch,
-                                        replay: commitActions.replay,
-                                        reset: commitActions.openReset,
-                                        amend: () => {
-                                            setCommitFormRequest({ kind: 'amend' })
-                                            showView('changes')
-                                        },
-                                        softResetLastCommit: commitActions.softResetLastCommit,
-                                        createTag: tagActions.openCreateTag,
-                                        copyText
-                                    }}
-                                    onRecord={onRecord}
-                                    onCompare={(button) =>
-                                        setSwitcherPlacement({
-                                            anchor: button,
-                                            align: 'start',
-                                            purpose: 'compare'
-                                        })
-                                    }
-                                    onCloseComparison={() => setComparedBranch(null)}
-                                />
-                            </div>
-                        )}
-                    </div>
+                        }
+                        second={
+                            <>
+                                {/* Both views stay mounted, so a half-written commit message survives a look at History. */}
+                                <div className={viewClassName(view === 'changes')}>
+                                    <ChangesView
+                                        status={status}
+                                        state={state}
+                                        identity={identity}
+                                        commitFormRequest={commitFormRequest}
+                                        onSaveIdentity={(name, email) => void saveIdentity(name, email)}
+                                        commitMessage={commitMessage}
+                                        onCommitMessageChange={setCommitMessage}
+                                    />
+                                </div>
+                                {hasOpenedHistory && (
+                                    <div className={viewClassName(view === 'history')}>
+                                        <HistoryView
+                                            isShown={view === 'history'}
+                                            hasCommits={status.hasCommits}
+                                            refreshCount={state.refreshCount}
+                                            commitToShow={commitToShow}
+                                            stashToShow={stashToShow}
+                                            stashes={state.stashes}
+                                            comparedBranch={comparedBranch}
+                                            branchMenu={branchMenu}
+                                            commitActions={{
+                                                headHash: status.headHash,
+                                                switchTo: branchSwitching.switchTo,
+                                                createBranch: commitActions.openCreateBranch,
+                                                replay: commitActions.replay,
+                                                reset: commitActions.openReset,
+                                                amend: () => {
+                                                    setCommitFormRequest({ kind: 'amend' })
+                                                    showView('changes')
+                                                },
+                                                softResetLastCommit: commitActions.softResetLastCommit,
+                                                createTag: tagActions.openCreateTag,
+                                                copyText
+                                            }}
+                                            onRecord={onRecord}
+                                            onCompare={(button) =>
+                                                setSwitcherPlacement({
+                                                    anchor: button,
+                                                    align: 'start',
+                                                    purpose: 'compare'
+                                                })
+                                            }
+                                            onCloseComparison={() => setComparedBranch(null)}
+                                        />
+                                    </div>
+                                )}
+                            </>
+                        }
+                    />
                 )}
                 {status && branchMenu && (
                     <BranchSwitcher

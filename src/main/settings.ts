@@ -11,6 +11,7 @@ import {
     FILE_LIST_STYLES,
     GIT_SOURCES,
     LOG_STYLES,
+    PANEL_WIDTH_LIMITS,
     REFRESH_TRIGGERS,
     REMOTE_URL_STYLES,
     SQUASH_MESSAGES,
@@ -63,6 +64,10 @@ function isRemoteUrlRules(value: unknown): value is RemoteUrlRule[] {
     )
 }
 
+function isNumberFrom(min: number, max: number): (value: unknown) => value is number {
+    return (value): value is number => typeof value === 'number' && value >= min && value <= max
+}
+
 export const SETTING_CHECKS: { [Key in SettingKey]: (value: unknown) => value is Settings[Key] } = {
     theme: (value): value is Theme => THEMES.includes(value as Theme),
     startupPlace: (value): value is StartupPlace => STARTUP_PLACES.includes(value as StartupPlace),
@@ -90,7 +95,10 @@ export const SETTING_CHECKS: { [Key in SettingKey]: (value: unknown) => value is
     refreshTrigger: (value): value is RefreshTrigger => REFRESH_TRIGGERS.includes(value as RefreshTrigger),
     refreshOnlyWhenFocused: (value): value is boolean => typeof value === 'boolean',
     autoUpdate: (value): value is boolean => typeof value === 'boolean',
-    gitSource: (value): value is GitSource => GIT_SOURCES.includes(value as GitSource)
+    gitSource: (value): value is GitSource => GIT_SOURCES.includes(value as GitSource),
+    sidebarWidth: isNumberFrom(PANEL_WIDTH_LIMITS.sidebarWidth.min, PANEL_WIDTH_LIMITS.sidebarWidth.max),
+    listWidth: isNumberFrom(PANEL_WIDTH_LIMITS.listWidth.min, PANEL_WIDTH_LIMITS.listWidth.max),
+    logHeightPercent: isNumberFrom(0, 100)
 }
 
 const SETTING_KEYS = Object.keys(DEFAULT_SETTINGS) as SettingKey[]

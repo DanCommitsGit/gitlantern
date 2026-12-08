@@ -36,6 +36,10 @@ describe('settings', () => {
         ['a startup place that does not exist', 'startupPlace', 'recent'],
         ['a theme that does not exist', 'theme', 'sepia'],
         ['a git source that does not exist', 'gitSource', 'system'],
+        ['a sidebar narrower than the limit', 'sidebarWidth', 100],
+        ['a list wider than the limit', 'listWidth', 2000],
+        ['a width that is not a number', 'listWidth', '320'],
+        ['a log height that is not a number', 'logHeightPercent', Number.NaN],
         ['URL rules that are not a list', 'remoteUrlRules', { name: 'Work', expression: 'x' }],
         ['a URL rule without an expression', 'remoteUrlRules', [{ name: 'Work' }]],
         ['a URL rule with another field', 'remoteUrlRules', [{ name: 'Work', expression: 'x', flags: 'g' }]]

@@ -6,6 +6,7 @@
 - A repository sidebar on the left holds branches, remotes, tags and stashes, and stays visible in both views.
 - A new feature becomes a view or a group in the repository sidebar. Don't add a permanent pane for it.
 - The diff gets all the width left over. In Changes that means a 230 px repository sidebar, a 320 px file pane, and the diff filling the rest.
+- The lines between panes can be dragged, and the sizes are saved app-wide. The repository sidebar goes from 180 to 400 px, and the file or commit list from 240 to 560 px, one width shared by every view. The diff keeps at least 360 px. With commit details under the log, the log and the details each keep at least 150 px. The line looks the same as a plain border, with an 8 px grab area (20 px on touch) and no hover color.
 - The window opens at 1360×840, and its minimum size is 960×600.
 - The top of the window has two rows. The title bar holds the logo, the menu names, the notifications and settings icons, and the system's own window buttons. On macOS it has the logo and the app name in place of the menu names. The toolbar under it holds the repository and branch buttons, the Changes and History tabs, and Fetch, Pull and Push.
 

@@ -28,7 +28,10 @@ const SETTING_REPAIRS: StoredDataRepairs<Settings> = {
     refreshTrigger: (value) => (SETTING_CHECKS.refreshTrigger(value) ? value : undefined),
     refreshOnlyWhenFocused: (value) => (SETTING_CHECKS.refreshOnlyWhenFocused(value) ? value : undefined),
     autoUpdate: (value) => (SETTING_CHECKS.autoUpdate(value) ? value : undefined),
-    gitSource: (value) => (SETTING_CHECKS.gitSource(value) ? value : undefined)
+    gitSource: (value) => (SETTING_CHECKS.gitSource(value) ? value : undefined),
+    sidebarWidth: (value) => (SETTING_CHECKS.sidebarWidth(value) ? value : undefined),
+    listWidth: (value) => (SETTING_CHECKS.listWidth(value) ? value : undefined),
+    logHeightPercent: (value) => (SETTING_CHECKS.logHeightPercent(value) ? value : undefined)
 }
 
 const SETTING_FORMAT_CHANGES: StoredDataChange[] = [

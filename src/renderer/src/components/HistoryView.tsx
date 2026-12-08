@@ -12,6 +12,7 @@ import { BranchComparisonView } from './BranchComparisonView'
 import { CommitDetail } from './CommitDetail'
 import { CommitLog } from './CommitLog'
 import { DiffMessage } from './DiffMessage'
+import { ResizableSplit } from './ResizableSplit'
 
 // A commit to select in the log. Each request is a new object, so asking for the same commit again selects it again.
 export interface CommitToShow {
@@ -146,14 +147,22 @@ function CommitHistory({
 
     return commitDetailPlace === 'under' ? (
         <section className="pane flex-1">
-            <div className="flex min-h-0 flex-1 flex-col">{commitLog}</div>
-            {commitDetail}
+            <ResizableSplit
+                sizeSetting="logHeightPercent"
+                separatorLabel="Resize commit log"
+                className="min-h-0 flex-1"
+                first={<div className="flex min-h-0 min-w-0 flex-1 flex-col">{commitLog}</div>}
+                second={commitDetail}
+            />
         </section>
     ) : (
-        <>
-            <section className="pane w-80 flex-none">{commitLog}</section>
-            {commitDetail ?? <section className="pane flex-1" />}
-        </>
+        <ResizableSplit
+            sizeSetting="listWidth"
+            separatorLabel="Resize commit log"
+            className="min-w-0 flex-1"
+            first={<section className="pane flex-1">{commitLog}</section>}
+            second={commitDetail ?? <section className="pane flex-1" />}
+        />
     )
 }
 

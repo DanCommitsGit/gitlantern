@@ -1,7 +1,13 @@
 import type { SettingKey } from '../../../shared/settings'
 
-/** The settings with an entry on the settings page. The diff view, Ignore whitespace and Whole file are changed on the diff itself. */
-export type SettingsPageKey = Exclude<SettingKey, 'diffViewMode' | 'ignoreWhitespace' | 'showWholeFile'>
+/**
+ * The settings with an entry on the settings page. The diff view, Ignore whitespace and Whole file are changed on
+ * the diff itself, and panel sizes by dragging the edges between panels.
+ */
+export type SettingsPageKey = Exclude<
+    SettingKey,
+    'diffViewMode' | 'ignoreWhitespace' | 'showWholeFile' | 'sidebarWidth' | 'listWidth' | 'logHeightPercent'
+>
 
 export interface SettingText {
     label: string

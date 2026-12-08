@@ -9,6 +9,7 @@ import { useCommitFiles } from '../use-commit-files'
 import { ChangedFileList } from './ChangedFileList'
 import { DiffMessage } from './DiffMessage'
 import { DiffView } from './DiffView'
+import { ResizableSplit } from './ResizableSplit'
 import type { RowMenuItem } from './RowMenu'
 import { CommitSummary } from './CommitSummary'
 
@@ -57,10 +58,13 @@ export function CommitDetail({ commit, place }: CommitDetailProps): React.JSX.El
     )
 
     return place === 'under' ? (
-        <div className="flex min-h-0 flex-1 border-t border-line">
-            <section className="pane w-80 flex-none">{summaryAndFiles}</section>
-            {diffView}
-        </div>
+        <ResizableSplit
+            sizeSetting="listWidth"
+            separatorLabel="Resize file list"
+            className="min-h-0 min-w-0 flex-1"
+            first={<section className="pane flex-1">{summaryAndFiles}</section>}
+            second={diffView}
+        />
     ) : (
         <section className="pane min-w-0 flex-1">
             {summaryAndFiles}

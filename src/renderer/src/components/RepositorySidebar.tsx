@@ -28,7 +28,7 @@ export function RepositorySidebar({
     stashList
 }: RepositorySidebarProps): React.JSX.Element {
     return (
-        <aside className="pane w-57.5 flex-none bg-sunken">
+        <aside className="pane flex-1 bg-sunken">
             <div className="list-scroll">
                 <div className="flex items-center gap-2 pt-2 pr-1.5 pb-1 pl-3">
                     <span className="flex-1 text-label text-ink-2">Branches</span>

@@ -22,6 +22,7 @@ import { FileChecklist } from './FileChecklist'
 import { FileLists } from './FileLists'
 import { IdentityForm } from './IdentityForm'
 import { RestoreDialog } from './RestoreDialog'
+import { ResizableSplit } from './ResizableSplit'
 import { RestorePatchDialog } from './RestorePatchDialog'
 
 interface ChangesViewProps {
@@ -81,81 +82,90 @@ export function ChangesView({
 
     return (
         <StagingContext value={stagingState.staging}>
-            <section className="pane w-80 flex-none">
-                {conflicts.length > 0 && (
-                    <ConflictList
-                        conflicts={conflicts}
-                        selected={selected}
-                        sides={sides}
-                        onSelect={state.select}
-                        runCommand={state.runCommand}
-                    />
-                )}
-                <FileList
-                    status={statusWithoutConflicts}
-                    selected={selected}
-                    onSelect={state.select}
-                    runCommand={(command) => void state.runCommand(command)}
-                    onRestore={setChangesToRestore}
-                />
-                {identity.name === null || identity.email === null ? (
-                    <IdentityForm identity={identity} onSave={onSaveIdentity} />
-                ) : (
-                    <CommitForm
-                        branchName={status.branchName}
-                        stagedCount={status.staged.length}
-                        hasCommits={status.hasCommits}
-                        identity={identity}
-                        formRequest={commitFormRequest}
-                        message={commitMessage}
-                        onMessageChange={onCommitMessageChange}
-                        operation={status.operation}
-                        conflictCount={conflicts.length}
-                        runCommand={state.runCommand}
-                    />
-                )}
-            </section>
-            {selected && state.diff?.kind === 'conflict' ? (
-                <ConflictResolver
-                    path={selected.change.path}
-                    conflict={state.diff.conflict}
-                    sides={sides}
-                    runCommand={state.runCommand}
-                    reportError={state.reportError}
-                />
-            ) : (
-                <DiffView
-                    title={
-                        selected &&
-                        `${pathLabelOf(selected.change)}${selected.staged ? ', staged' : ', unstaged'}`
-                    }
-                    diff={state.diff}
-                    onShowLarge={state.showLargeDiff}
-                    titleMenuItems={
-                        selected === null
-                            ? []
-                            : changesFileMenuItems(
-                                  selected.change,
-                                  selected.staged || selected.change.status === 'U'
-                                      ? null
-                                      : () => setChangesToRestore([selected.change])
-                              )
-                    }
-                    hunkActions={hunkActions}
-                >
-                    {status.hasCommits ? (
-                        <DiffMessage
-                            title="Nothing to commit"
-                            message="Your files match the last commit. Edit something and it will show up here."
+            <ResizableSplit
+                sizeSetting="listWidth"
+                separatorLabel="Resize file list"
+                className="min-w-0 flex-1"
+                first={
+                    <section className="pane flex-1">
+                        {conflicts.length > 0 && (
+                            <ConflictList
+                                conflicts={conflicts}
+                                selected={selected}
+                                sides={sides}
+                                onSelect={state.select}
+                                runCommand={state.runCommand}
+                            />
+                        )}
+                        <FileList
+                            status={statusWithoutConflicts}
+                            selected={selected}
+                            onSelect={state.select}
+                            runCommand={(command) => void state.runCommand(command)}
+                            onRestore={setChangesToRestore}
+                        />
+                        {identity.name === null || identity.email === null ? (
+                            <IdentityForm identity={identity} onSave={onSaveIdentity} />
+                        ) : (
+                            <CommitForm
+                                branchName={status.branchName}
+                                stagedCount={status.staged.length}
+                                hasCommits={status.hasCommits}
+                                identity={identity}
+                                formRequest={commitFormRequest}
+                                message={commitMessage}
+                                onMessageChange={onCommitMessageChange}
+                                operation={status.operation}
+                                conflictCount={conflicts.length}
+                                runCommand={state.runCommand}
+                            />
+                        )}
+                    </section>
+                }
+                second={
+                    selected && state.diff?.kind === 'conflict' ? (
+                        <ConflictResolver
+                            path={selected.change.path}
+                            conflict={state.diff.conflict}
+                            sides={sides}
+                            runCommand={state.runCommand}
+                            reportError={state.reportError}
                         />
                     ) : (
-                        <DiffMessage
-                            title="No commits yet"
-                            message="This repository is empty. Add a file, stage it and make your first commit."
-                        />
-                    )}
-                </DiffView>
-            )}
+                        <DiffView
+                            title={
+                                selected &&
+                                `${pathLabelOf(selected.change)}${selected.staged ? ', staged' : ', unstaged'}`
+                            }
+                            diff={state.diff}
+                            onShowLarge={state.showLargeDiff}
+                            titleMenuItems={
+                                selected === null
+                                    ? []
+                                    : changesFileMenuItems(
+                                          selected.change,
+                                          selected.staged || selected.change.status === 'U'
+                                              ? null
+                                              : () => setChangesToRestore([selected.change])
+                                      )
+                            }
+                            hunkActions={hunkActions}
+                        >
+                            {status.hasCommits ? (
+                                <DiffMessage
+                                    title="Nothing to commit"
+                                    message="Your files match the last commit. Edit something and it will show up here."
+                                />
+                            ) : (
+                                <DiffMessage
+                                    title="No commits yet"
+                                    message="This repository is empty. Add a file, stage it and make your first commit."
+                                />
+                            )}
+                        </DiffView>
+                    )
+                }
+            />
             {stagingState.blocked !== null && (
                 <ConflictMarkersDialog
                     blocked={stagingState.blocked}
