@@ -170,7 +170,11 @@ describe('commitMenuItems', () => {
         copyMessage.onSelect?.()
 
         expect(actions.copyText).toHaveBeenNthCalledWith(1, commit.hash)
-        expect(actions.copyText).toHaveBeenNthCalledWith(2, 'Fix login\n\nThe token was never refreshed.')
+        expect(actions.copyText).toHaveBeenNthCalledWith(
+            2,
+            'Fix login\n\nThe token was never refreshed.',
+            'the message of aaaaaaa'
+        )
     })
 
     it('copies only the subject of a commit with no body', () => {
@@ -178,7 +182,7 @@ describe('commitMenuItems', () => {
 
         commitMenuItems({ ...commit, body: '' }, actions)[7].onSelect?.()
 
-        expect(actions.copyText).toHaveBeenCalledWith('Fix login')
+        expect(actions.copyText).toHaveBeenCalledWith('Fix login', 'the message of aaaaaaa')
     })
 
     it('opens the branch dialog for the commit', () => {

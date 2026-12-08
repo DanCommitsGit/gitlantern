@@ -8,6 +8,7 @@ import type { Stash } from '../../../shared/repository-types'
 import { abortPreview } from '../branch-join-previews'
 import { currentBranchLabel, joinTitle } from '../branch-join-text'
 import type { BranchMenu } from '../branch-menu-items'
+import { copyText } from '../clipboard'
 import { SetCommandPreviewContext, type CommandPreview } from '../command-preview'
 import type { CommitFormRequest } from '../commit-form-request'
 import { abortReplayPreview } from '../commit-previews'
@@ -298,7 +299,7 @@ export function RepositoryWindow({
                                         },
                                         softResetLastCommit: commitActions.softResetLastCommit,
                                         createTag: tagActions.openCreateTag,
-                                        copyText: (text) => window.api.copyText(text).catch(state.reportError)
+                                        copyText
                                     }}
                                     onRecord={onRecord}
                                     onCompare={(button) =>

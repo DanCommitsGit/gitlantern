@@ -1,6 +1,7 @@
 import type { SwitchTarget } from '../../shared/git-actions'
 import { branchJoinMenuItems, type BranchJoinMenu } from './branch-join-menu'
 import { switchPreview } from './branch-previews'
+import { copyText } from './clipboard'
 import type { RowMenuItem } from './components/RowMenu'
 
 export interface BranchMenu extends BranchJoinMenu {
@@ -29,7 +30,7 @@ export function branchMenuItems(branchName: string, menu: BranchMenu): RowMenuIt
             onSelect: () => menu.onCreateFrom(branchName)
         },
         { label: 'Rename…', preview: null, onSelect: () => menu.onRename(branchName) },
-        { label: 'Copy name', preview: null, onSelect: () => void window.api.copyText(branchName) },
+        { label: 'Copy name', preview: null, onSelect: () => copyText(branchName) },
         {
             label: 'Delete…',
             preview: null,

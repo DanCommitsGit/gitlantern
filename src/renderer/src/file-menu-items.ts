@@ -1,6 +1,7 @@
 import { ignoreLinesOf } from '../../shared/gitignore-lines'
 import { isOpenableFile } from '../../shared/openable-files'
 import type { FileChange } from '../../shared/repository-types'
+import { copyText } from './clipboard'
 import type { RowMenuItem } from './components/RowMenu'
 import { errorMessage } from './error-message'
 import { openFileVersionPreview } from './file-action-previews'
@@ -34,7 +35,7 @@ function workingTreeItems(path: string, isInWorkingTree: boolean): RowMenuItem[]
             label: 'Copy relative path',
             preview: null,
             startsGroup: true,
-            onSelect: () => reportFailure(window.api.copyText(path).then(() => showToast(`Copied ${path}`)))
+            onSelect: () => copyText(path)
         },
         {
             label: 'Copy full path',

@@ -1,5 +1,6 @@
 import type { CommitReplay, SwitchTarget } from '../../shared/git-actions'
 import type { Commit } from '../../shared/history-types'
+import { shortHashOf } from '../../shared/short-hash'
 import type { RowMenuItem } from './components/RowMenu'
 import { commitReplayPreview, softResetLastCommitPreview, switchToCommitPreview } from './commit-previews'
 
@@ -13,7 +14,7 @@ export interface CommitMenuActions {
     softResetLastCommit(): void
     replay(replay: CommitReplay, commitHash: string): void
     createTag(commitHash: string): void
-    copyText(text: string): void
+    copyText(text: string, copiedWhat?: string): void
 }
 
 function commitMessageOf(commit: Commit): string {
@@ -89,7 +90,8 @@ export function commitMenuItems(commit: Commit, actions: CommitMenuActions): Row
             {
                 label: 'Copy message',
                 preview: null,
-                onSelect: () => actions.copyText(commitMessageOf(commit))
+                onSelect: () =>
+                    actions.copyText(commitMessageOf(commit), `the message of ${shortHashOf(commit.hash)}`)
             }
         ]
     ])
