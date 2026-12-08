@@ -1,7 +1,7 @@
-import { ChevronDown, ChevronRight, Plus } from 'lucide-react'
-import { useState } from 'react'
+import { Plus } from 'lucide-react'
 import type { Tag } from '../../../shared/repository-types'
 import { ShortcutTooltip } from './ShortcutTooltip'
+import { SidebarSection } from './SidebarSection'
 import { TagRow } from './TagRow'
 
 interface TagListProps {
@@ -28,26 +28,12 @@ export function TagList({
     onPush,
     onDelete
 }: TagListProps): React.JSX.Element {
-    const [isCollapsed, setIsCollapsed] = useState(initialIsCollapsed)
-    const Chevron = isCollapsed ? ChevronRight : ChevronDown
-
-    function toggle(): void {
-        setIsCollapsed(!isCollapsed)
-        void window.api.saveTagListCollapsed(!isCollapsed)
-    }
-
     return (
-        <>
-            <div className="flex items-center gap-2 pt-3 pr-1.5 pb-1 pl-3">
-                <button
-                    className="flex flex-1 cursor-pointer items-center gap-1.5 text-left text-label text-ink-2"
-                    type="button"
-                    aria-expanded={!isCollapsed}
-                    onClick={toggle}
-                >
-                    <Chevron className="size-4 flex-none" aria-hidden="true" />
-                    Tags
-                </button>
+        <SidebarSection
+            title="Tags"
+            initialIsCollapsed={initialIsCollapsed}
+            saveCollapsed={window.api.saveTagListCollapsed}
+            actions={
                 <ShortcutTooltip command="newTag">
                     <button
                         className="button button-quiet min-h-6 px-1.5"
@@ -60,19 +46,19 @@ export function TagList({
                         New
                     </button>
                 </ShortcutTooltip>
-            </div>
-            {!isCollapsed &&
-                tags.map((tag) => (
-                    <TagRow
-                        key={tag.name}
-                        tag={tag}
-                        remote={remote}
-                        isRunning={isRunning}
-                        onShowCommit={() => onShowCommit(tag.commitHash)}
-                        onPush={() => onPush(tag.name)}
-                        onDelete={() => onDelete(tag)}
-                    />
-                ))}
-        </>
+            }
+        >
+            {tags.map((tag) => (
+                <TagRow
+                    key={tag.name}
+                    tag={tag}
+                    remote={remote}
+                    isRunning={isRunning}
+                    onShowCommit={() => onShowCommit(tag.commitHash)}
+                    onPush={() => onPush(tag.name)}
+                    onDelete={() => onDelete(tag)}
+                />
+            ))}
+        </SidebarSection>
     )
 }
