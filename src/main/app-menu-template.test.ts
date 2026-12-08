@@ -42,7 +42,7 @@ describe('menuTemplate', () => {
     it('shows each command with its label and key', () => {
         expect(setUp().items.find((item) => item.id === 'command:push')).toMatchObject({
             label: 'Push',
-            accelerator: 'CommandOrControl+Shift+P'
+            accelerator: 'CommandOrControl+P'
         })
     })
 

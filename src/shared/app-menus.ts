@@ -6,11 +6,12 @@ export const MENU_COMMANDS = {
     switchRepository: { label: 'Switch repository…', accelerator: 'CommandOrControl+O' },
     closeRepository: { label: 'Close repository', accelerator: 'CommandOrControl+W' },
     settings: { label: 'Settings…', accelerator: 'CommandOrControl+,' },
+    searchCommands: { label: 'Search commands…', accelerator: 'CommandOrControl+Shift+P' },
     showChanges: { label: 'Changes', accelerator: 'CommandOrControl+1' },
     showHistory: { label: 'History', accelerator: 'CommandOrControl+2' },
     fetch: { label: 'Fetch', accelerator: 'CommandOrControl+Shift+F' },
     pull: { label: 'Pull', accelerator: 'CommandOrControl+Shift+L' },
-    push: { label: 'Push', accelerator: 'CommandOrControl+Shift+P' },
+    push: { label: 'Push', accelerator: 'CommandOrControl+P' },
     switchBranch: { label: 'Switch branch…', accelerator: 'CommandOrControl+B' },
     newBranch: { label: 'New branch…', accelerator: 'CommandOrControl+Shift+B' },
     newTag: { label: 'New tag…', accelerator: 'CommandOrControl+Shift+T' }
@@ -135,6 +136,8 @@ export function appMenus(platform: string, isDevelopment: boolean): AppMenu[] {
     const viewMenu: AppMenu = {
         label: 'View',
         entries: [
+            command('searchCommands'),
+            SEPARATOR,
             command('showChanges'),
             command('showHistory'),
             SEPARATOR,
@@ -190,6 +193,31 @@ export function menuEntryId(entry: MenuEntry): string | null {
         case 'separator':
             return null
     }
+}
+
+export interface SearchableMenuItem {
+    id: string
+    label: string
+    accelerator: string | undefined
+    // The menu bar menu the item is in, such as "Repository".
+    menuLabel: string
+    // Set for items that only run while the window can run this command.
+    command: MenuCommand | undefined
+}
+
+/** The menu bar items that Search commands lists, in menu bar order. */
+export function searchableMenuItems(platform: string): SearchableMenuItem[] {
+    return appMenus(platform, false).flatMap((menu) =>
+        'entries' in menu
+            ? menu.entries.flatMap((entry) => {
+                  const id = menuEntryId(entry)
+                  // Services is a submenu, and Search commands is already open.
+                  if (id === null || id === 'role:services' || id === 'command:searchCommands') return []
+                  const command = entry.kind === 'command' ? entry.command : undefined
+                  return [{ id, ...menuEntryText(entry), menuLabel: menu.label, command }]
+              })
+            : []
+    )
 }
 
 /** The label and shortcut an entry shows. */

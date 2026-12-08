@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { appMenus, MENU_COMMAND_NAMES, menuEntryId, menuEntryText, type MenuEntry } from './app-menus'
+import {
+    appMenus,
+    MENU_COMMAND_NAMES,
+    menuEntryId,
+    menuEntryText,
+    searchableMenuItems,
+    type MenuEntry
+} from './app-menus'
 
 const PLATFORMS = ['win32', 'darwin', 'linux']
 
@@ -42,6 +49,23 @@ describe('appMenus', () => {
             'Branch',
             'Window'
         ])
+    })
+
+    it('lists every shown menu bar item in Search commands except Search commands and Services', () => {
+        const items = searchableMenuItems('darwin')
+        expect(items.find((item) => item.id === 'command:push')).toEqual({
+            id: 'command:push',
+            label: 'Push',
+            accelerator: 'CommandOrControl+P',
+            menuLabel: 'Repository',
+            command: 'push'
+        })
+        expect(items.find((item) => item.id === 'role:zoomIn')?.command).toBeUndefined()
+        const ids = items.map((item) => item.id)
+        expect(ids).not.toContain('command:searchCommands')
+        expect(ids).not.toContain('role:services')
+        expect(ids).not.toContain('role:toggleDevTools')
+        expect(new Set(ids).size).toBe(ids.length)
     })
 
     it('puts Settings in the app menu on macOS and in File elsewhere', () => {
