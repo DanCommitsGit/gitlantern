@@ -7,6 +7,7 @@ import {
     requireCommitHash,
     requireCount,
     requireFileChange,
+    requireFileSource,
     requireLogScope,
     requireNonEmptyStrings,
     requireNonEmptyString,
@@ -185,5 +186,20 @@ describe('IPC validation', () => {
         ]
     ])('rejects %s', (_description, validate) => {
         expect(validate).toThrow(TypeError)
+    })
+
+    it('accepts a file on disk or a git object, and nothing else, as a file source', () => {
+        expect(requireFileSource({ kind: 'working-tree', path: 'a.txt', extra: 'x' })).toEqual({
+            kind: 'working-tree',
+            path: 'a.txt'
+        })
+        expect(requireFileSource({ kind: 'object', objectName: ':0:a.txt' })).toEqual({
+            kind: 'object',
+            objectName: ':0:a.txt'
+        })
+        expect(() => requireFileSource({ kind: 'working-tree', path: '' })).toThrow(TypeError)
+        expect(() => requireFileSource({ kind: 'object', path: 'a.txt' })).toThrow(TypeError)
+        expect(() => requireFileSource({ kind: 'file', path: 'a.txt' })).toThrow(TypeError)
+        expect(() => requireFileSource(null)).toThrow(TypeError)
     })
 })

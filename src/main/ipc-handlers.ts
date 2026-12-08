@@ -29,6 +29,7 @@ import {
     requireConflictSide,
     requireCount,
     requireFileChange,
+    requireFileSource,
     requireLogScope,
     requireNonEmptyStrings,
     requirePatchRequest,
@@ -191,8 +192,13 @@ export function registerIpcHandlers(
     handle(IPC_CHANNELS.saveCollapsedBranchGroups, ({ session }, groups) =>
         session.saveCollapsedBranchGroups(requireStrings(groups))
     )
-    handle(IPC_CHANNELS.readDiff, ({ session }, change, staged, showLarge) =>
-        session.readDiff(requireFileChange(change), requireBoolean(staged), requireBoolean(showLarge))
+    handle(IPC_CHANNELS.readDiff, ({ session }, change, staged, showLarge, ignoreWhitespace) =>
+        session.readDiff(
+            requireFileChange(change),
+            requireBoolean(staged),
+            requireBoolean(showLarge),
+            requireBoolean(ignoreWhitespace)
+        )
     )
     handle(IPC_CHANNELS.readCommitLog, ({ session }, scope, search, skip) =>
         session.readCommitLog(requireLogScope(scope), requireString(search), requireCount(skip))
@@ -200,11 +206,12 @@ export function registerIpcHandlers(
     handle(IPC_CHANNELS.readCommitFiles, ({ session }, commitHash) =>
         session.readCommitFiles(requireCommitHash(commitHash))
     )
-    handle(IPC_CHANNELS.readCommitDiff, ({ session }, commitHash, change, showLarge) =>
+    handle(IPC_CHANNELS.readCommitDiff, ({ session }, commitHash, change, showLarge, ignoreWhitespace) =>
         session.readCommitDiff(
             requireCommitHash(commitHash),
             requireFileChange(change),
-            requireBoolean(showLarge)
+            requireBoolean(showLarge),
+            requireBoolean(ignoreWhitespace)
         )
     )
     handle(IPC_CHANNELS.readComparisonSummary, ({ session }, comparison) =>
@@ -217,12 +224,18 @@ export function registerIpcHandlers(
             requireCount(skip)
         )
     )
-    handle(IPC_CHANNELS.readComparedFileDiff, ({ session }, comparison, change, showLarge) =>
-        session.readComparedFileDiff(
-            requireBranchComparison(comparison),
-            requireFileChange(change),
-            requireBoolean(showLarge)
-        )
+    handle(
+        IPC_CHANNELS.readComparedFileDiff,
+        ({ session }, comparison, change, showLarge, ignoreWhitespace) =>
+            session.readComparedFileDiff(
+                requireBranchComparison(comparison),
+                requireFileChange(change),
+                requireBoolean(showLarge),
+                requireBoolean(ignoreWhitespace)
+            )
+    )
+    handle(IPC_CHANNELS.readFileSource, ({ session }, source) =>
+        session.readFileSource(requireFileSource(source))
     )
     handle(IPC_CHANNELS.stageFiles, ({ session }, paths, allowConflictMarkers) =>
         session.stageFiles(requireNonEmptyStrings(paths), requireBoolean(allowConflictMarkers))

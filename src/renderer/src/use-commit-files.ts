@@ -20,8 +20,8 @@ export function useCommitFiles(commitHash: string | null): CommitFiles {
 
     const files = loadedFiles?.commitHash === commitHash ? loadedFiles.files : null
     const readDiff = useCallback(
-        (file: FileChange, showLarge: boolean) =>
-            window.api.readCommitDiff(commitHash ?? '', file, showLarge),
+        (file: FileChange, showLarge: boolean, ignoreWhitespace: boolean) =>
+            window.api.readCommitDiff(commitHash ?? '', file, showLarge, ignoreWhitespace),
         [commitHash]
     )
     const selectedFileDiff = useSelectedFileDiff(commitHash, files, readDiff, NOTIFICATION_SOURCES.commitDiff)

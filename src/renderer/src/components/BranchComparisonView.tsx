@@ -79,8 +79,8 @@ export function BranchComparisonView({
 
     const files = summary?.files ?? null
     const readFileDiff = useCallback(
-        (file: FileChange, showLarge: boolean) =>
-            window.api.readComparedFileDiff(comparison, file, showLarge),
+        (file: FileChange, showLarge: boolean, ignoreWhitespace: boolean) =>
+            window.api.readComparedFileDiff(comparison, file, showLarge, ignoreWhitespace),
         [comparison]
     )
     const selectedFileDiff = useSelectedFileDiff(

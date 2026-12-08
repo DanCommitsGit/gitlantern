@@ -1,11 +1,20 @@
 import { useRef } from 'react'
 import type { FileDiff } from '../../../shared/repository-types'
 import type { DiffViewMode } from '../../../shared/settings'
-import { SPLIT_MIN_WIDTH } from '../diff-view-mode'
+import {
+    DIFF_OPTIONS_INLINE_MIN_WIDTH,
+    fileSourcePreview,
+    IGNORE_WHITESPACE_LABEL,
+    PATCH_BLOCKED_BY_WHITESPACE,
+    SPLIT_MIN_WIDTH,
+    WHOLE_FILE_LABEL
+} from '../diff-view-mode'
 import { useSettings } from '../settings/settings-context'
+import { useDiffContext, type DiffContext } from '../use-diff-context'
 import { useElementWidth } from '../use-element-width'
 import { DiffHunks, type HunkActions } from './DiffHunks'
 import { DiffMessage } from './DiffMessage'
+import { DiffOptions, type DiffOption } from './DiffOptions'
 import { DiffViewButtons } from './DiffViewButtons'
 import { RowMenu, type RowMenuItem } from './RowMenu'
 
@@ -30,11 +39,13 @@ function noContentChangeMessage(details: string): React.JSX.Element {
 
 function DiffContent({
     diff,
+    context,
     mode,
     hunkActions,
     onShowLarge
 }: {
     diff: FileDiff
+    context: DiffContext
     mode: DiffViewMode
     hunkActions: HunkActions | null
     onShowLarge(): void
@@ -47,6 +58,17 @@ function DiffContent({
                     reachesEndOfFile={diff.reachesEndOfFile}
                     mode={mode}
                     hunkActions={hunkActions}
+                    blockedReason={diff.ignoresWhitespace ? PATCH_BLOCKED_BY_WHITESPACE : null}
+                    pieces={context.pieces}
+                    newSource={diff.newSource}
+                    onReveal={context.reveal}
+                />
+            )
+        case 'whitespace-only':
+            return (
+                <DiffMessage
+                    title="Only whitespace changed"
+                    message={`Turn off ${IGNORE_WHITESPACE_LABEL} to see the changes.`}
                 />
             )
         case 'binary':
@@ -89,6 +111,8 @@ interface DiffViewProps {
     onShowLarge(): void
     // What the hunk buttons do, or null when the diff can't be changed here.
     hunkActions?: HunkActions | null
+    // The git command that reads this diff, for the options' command previews.
+    diffCommand?: 'diff' | 'show'
     children?: React.ReactNode
 }
 
@@ -98,6 +122,7 @@ export function DiffView({
     diff,
     onShowLarge,
     hunkActions = null,
+    diffCommand = 'diff',
     children
 }: DiffViewProps): React.JSX.Element {
     const paneRef = useRef<HTMLElement>(null)
@@ -106,12 +131,34 @@ export function DiffView({
     const chosenMode = settings.diffViewMode
     const splitFits = paneWidth >= SPLIT_MIN_WIDTH
     const shownMode = chosenMode === 'split' && !splitFits ? 'unified' : chosenMode
+    const context = useDiffContext(diff, settings.showWholeFile)
 
     const titleText = <span className="min-w-0 flex-1 truncate font-mono text-code">{title}</span>
 
     function chooseMode(mode: DiffViewMode): void {
         saveSetting('diffViewMode', mode)
     }
+
+    const options: DiffOption[] = [
+        {
+            label: IGNORE_WHITESPACE_LABEL,
+            checked: settings.ignoreWhitespace,
+            preview: {
+                typedCommand: `git ${diffCommand} -w`,
+                explanation: 'Compares lines without counting spaces and tabs.'
+            },
+            onChange: (checked) => saveSetting('ignoreWhitespace', checked)
+        },
+        {
+            label: WHOLE_FILE_LABEL,
+            checked: settings.showWholeFile,
+            preview: fileSourcePreview(
+                diff?.kind === 'text' ? diff.newSource : null,
+                "Reads the file's new version to show all of it with the changes marked."
+            ),
+            onChange: (checked) => saveSetting('showWholeFile', checked)
+        }
+    ]
 
     return (
         <section className="pane min-w-0 flex-1" ref={paneRef}>
@@ -132,10 +179,17 @@ export function DiffView({
                                 onChoose={chooseMode}
                             />
                         )}
+                        {(diff?.kind === 'text' || diff?.kind === 'whitespace-only') && (
+                            <DiffOptions
+                                options={options}
+                                isInline={paneWidth >= DIFF_OPTIONS_INLINE_MIN_WIDTH}
+                            />
+                        )}
                     </div>
                     {diff && (
                         <DiffContent
                             diff={diff}
+                            context={context}
                             mode={shownMode}
                             hunkActions={hunkActions}
                             onShowLarge={onShowLarge}

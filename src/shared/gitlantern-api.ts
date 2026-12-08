@@ -20,6 +20,7 @@ import type {
     Branch,
     FileChange,
     FileDiff,
+    FileSource,
     RemoteBranch,
     RemoteOnlyCommits,
     RepositoryStatus,
@@ -219,10 +220,20 @@ export interface GitlanternApi {
     deleteTag(tagName: string, alsoFromRemote: boolean): Promise<CommandRecord[]>
     saveCollapsedBranchGroups(groups: string[]): Promise<void>
     saveTagListCollapsed(isCollapsed: boolean): Promise<void>
-    readDiff(change: FileChange, staged: boolean, showLarge: boolean): Promise<FileDiff>
+    readDiff(
+        change: FileChange,
+        staged: boolean,
+        showLarge: boolean,
+        ignoreWhitespace: boolean
+    ): Promise<FileDiff>
     readCommitLog(scope: LogScope, search: string, skip: number): Promise<CommitLogPage>
     readCommitFiles(commitHash: string): Promise<FileChange[]>
-    readCommitDiff(commitHash: string, change: FileChange, showLarge: boolean): Promise<FileDiff>
+    readCommitDiff(
+        commitHash: string,
+        change: FileChange,
+        showLarge: boolean,
+        ignoreWhitespace: boolean
+    ): Promise<FileDiff>
     /** Null when the compared branch no longer exists. */
     readComparisonSummary(comparison: BranchComparison): Promise<ComparisonSummary | null>
     readComparedCommits(
@@ -234,8 +245,11 @@ export interface GitlanternApi {
     readComparedFileDiff(
         comparison: BranchComparison,
         change: FileChange,
-        showLarge: boolean
+        showLarge: boolean,
+        ignoreWhitespace: boolean
     ): Promise<FileDiff>
+    /** The text of one version of a file, to show the lines a diff leaves out. */
+    readFileSource(source: FileSource): Promise<string>
     /** Unless `allowConflictMarkers`, stages nothing when a conflicted file among `paths` still has conflict markers. */
     stageFiles(paths: string[], allowConflictMarkers: boolean): Promise<StageResult>
     /** Unless `allowConflictMarkers`, stages nothing when a conflicted file still has conflict markers. */
@@ -395,6 +409,7 @@ export const IPC_CHANNELS = {
     readComparisonSummary: 'repository:comparison-summary',
     readComparedCommits: 'repository:compared-commits',
     readComparedFileDiff: 'repository:compared-file-diff',
+    readFileSource: 'repository:file-source',
     stageFiles: 'repository:stage-files',
     stageAll: 'repository:stage-all',
     writeConflictFile: 'repository:write-conflict-file',

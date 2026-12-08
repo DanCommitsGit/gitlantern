@@ -79,6 +79,7 @@ import type {
     Branch,
     FileChange,
     FileDiff,
+    FileSource,
     Operation,
     RemoteBranch,
     RemoteOnlyCommits,
@@ -115,6 +116,7 @@ import { applyPatch } from './git/apply-patch'
 import { readStatusSummary } from './git/status-summary'
 import { restoreFiles, type MoveToTrash } from './git/restore-files'
 import { appendToGitignore, existingPaths, resolveInsideFolder } from './repository-files'
+import { readFileSource } from './git/file-contents'
 import { readFileVersion } from './git/file-version'
 import { removeOldVersionCopies, writeVersionCopy } from './version-copies'
 import { runAction } from './git/run-action'
@@ -618,8 +620,13 @@ export class RepositorySession {
         this.store.set('collapsedBranchGroups', collapsedBranchGroups)
     }
 
-    async readDiff(change: FileChange, staged: boolean, showLarge: boolean): Promise<FileDiff> {
-        return readFileDiff(this.requireRepository(), change, staged, showLarge)
+    async readDiff(
+        change: FileChange,
+        staged: boolean,
+        showLarge: boolean,
+        ignoreWhitespace: boolean
+    ): Promise<FileDiff> {
+        return readFileDiff(this.requireRepository(), change, staged, showLarge, ignoreWhitespace)
     }
 
     async readCommitLog(scope: LogScope, search: string, skip: number): Promise<CommitLogPage> {
@@ -630,8 +637,13 @@ export class RepositorySession {
         return readCommitFiles(this.requireRepository(), commitHash)
     }
 
-    async readCommitDiff(commitHash: string, change: FileChange, showLarge: boolean): Promise<FileDiff> {
-        return readCommitFileDiff(this.requireRepository(), commitHash, change, showLarge)
+    async readCommitDiff(
+        commitHash: string,
+        change: FileChange,
+        showLarge: boolean,
+        ignoreWhitespace: boolean
+    ): Promise<FileDiff> {
+        return readCommitFileDiff(this.requireRepository(), commitHash, change, showLarge, ignoreWhitespace)
     }
 
     async readComparisonSummary(comparison: BranchComparison): Promise<ComparisonSummary | null> {
@@ -649,9 +661,16 @@ export class RepositorySession {
     async readComparedFileDiff(
         comparison: BranchComparison,
         change: FileChange,
-        showLarge: boolean
+        showLarge: boolean,
+        ignoreWhitespace: boolean
     ): Promise<FileDiff> {
-        return readComparedFileDiff(this.requireRepository(), comparison, change, showLarge)
+        return readComparedFileDiff(this.requireRepository(), comparison, change, showLarge, ignoreWhitespace)
+    }
+
+    async readFileSource(source: FileSource): Promise<string> {
+        const contents = await readFileSource(this.requireRepository(), source)
+        if (contents === null) throw new Error("Couldn't read the file to show more lines.")
+        return contents.toString()
     }
 
     async stageFiles(paths: string[], allowConflictMarkers: boolean): Promise<StageResult> {

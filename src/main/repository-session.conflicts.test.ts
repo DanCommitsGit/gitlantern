@@ -78,7 +78,7 @@ describe('conflicts in a repository session', () => {
         repository.writeFile('.gitattributes', 'f.txt conflict-marker-size=10\n')
         makeConflict('merge')
 
-        const diff = await session.readDiff({ path: 'f.txt', status: 'U' }, false, false)
+        const diff = await session.readDiff({ path: 'f.txt', status: 'U' }, false, false, false)
 
         expect(diff).toMatchObject({
             kind: 'conflict',
@@ -97,7 +97,7 @@ describe('conflicts in a repository session', () => {
         repository.git('switch', '-q', 'main')
         expect(() => repository.git('merge', 'feature')).toThrow()
 
-        const diff = await session.readDiff({ path: 'f.txt', status: 'U' }, false, false)
+        const diff = await session.readDiff({ path: 'f.txt', status: 'U' }, false, false, false)
 
         expect(diff).toEqual({ kind: 'conflict', conflict: { kind: 'deleted', deletedBy: 'theirs' } })
     })

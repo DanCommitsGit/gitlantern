@@ -1,21 +1,25 @@
 import parseDiff from 'parse-diff'
 import { comparedFilesRange, type BranchComparison } from '../../shared/branch-comparison'
-import type { DiffHunk, DiffLine, FileChange, FileDiff } from '../../shared/repository-types'
+import type { DiffHunk, DiffLine, FileChange, FileDiff, FileSource } from '../../shared/repository-types'
 import { COMMIT_SHOW_OPTIONS } from './commit-files'
 import { readConflictFile } from './conflict-file'
-import { readBlob, readWorkingFile } from './file-contents'
+import { readFileSource } from './file-contents'
 import { runGit, type GitRepository } from './run-git'
 
 const LARGE_DIFF_LINE_COUNT = 5000
 const NO_NEWLINE_MARKER = '\\'
 const COMMON_DIFF_OPTIONS = ['--no-ext-diff', '--no-color']
 
-export function diffArguments(change: FileChange, staged: boolean): string[] {
+const whitespaceOptions = (ignoreWhitespace: boolean): string[] => (ignoreWhitespace ? ['-w'] : [])
+
+// applyPatch leaves ignoreWhitespace off: a patch from a -w diff doesn't apply.
+export function diffArguments(change: FileChange, staged: boolean, ignoreWhitespace = false): string[] {
     if (change.status === '?') {
         return [
             '--no-optional-locks',
             'diff',
             ...COMMON_DIFF_OPTIONS,
+            ...whitespaceOptions(ignoreWhitespace),
             '--no-index',
             '--',
             '/dev/null',
@@ -28,6 +32,7 @@ export function diffArguments(change: FileChange, staged: boolean): string[] {
         '--no-optional-locks',
         'diff',
         ...COMMON_DIFF_OPTIONS,
+        ...whitespaceOptions(ignoreWhitespace),
         ...(staged ? ['--cached'] : []),
         '--',
         change.path,
@@ -81,8 +86,6 @@ function fileLineCount(contents: Buffer): number {
     return countLines(contents) + (endsWithoutLineBreak ? 1 : 0)
 }
 
-const DELETED_FILE = Buffer.alloc(0)
-
 function lastNewLineNumber(hunks: DiffHunk[]): number {
     const lastHunk = hunks.at(-1)
     return Math.max(0, ...(lastHunk?.lines.map((line) => line.newLineNumber ?? 0) ?? []))
@@ -91,7 +94,10 @@ function lastNewLineNumber(hunks: DiffHunk[]): number {
 async function toFileDiff(
     diffOutput: Buffer,
     showLarge: boolean,
-    readNewVersion: () => Promise<Buffer | null>
+    ignoreWhitespace: boolean,
+    repository: GitRepository,
+    // null for a deleted file.
+    newSource: FileSource | null
 ): Promise<FileDiff> {
     const lineCount = countLines(diffOutput)
     if (!showLarge && lineCount > LARGE_DIFF_LINE_COUNT) return { kind: 'too-large', lineCount }
@@ -100,13 +106,19 @@ async function toFileDiff(
     const chunks = parseDiff(diffText).flatMap((file) => file.chunks)
     if (chunks.length > 0) {
         const hunks = chunks.map(toHunk)
-        const newVersion = await readNewVersion()
+        const contents = newSource === null ? Buffer.alloc(0) : await readFileSource(repository, newSource)
+        const newLineCount = contents === null ? null : fileLineCount(contents)
         return {
             kind: 'text',
             hunks,
-            reachesEndOfFile: newVersion !== null && fileLineCount(newVersion) === lastNewLineNumber(hunks)
+            reachesEndOfFile: newLineCount === lastNewLineNumber(hunks),
+            ignoresWhitespace: ignoreWhitespace,
+            newSource,
+            newLineCount
         }
     }
+    // -w prints nothing at all for a file whose only changes are whitespace.
+    if (ignoreWhitespace && diffOutput.length === 0) return { kind: 'whitespace-only' }
 
     const details = changeDetails(diffText)
     return details.includes('Binary files') || details.includes('GIT binary patch')
@@ -118,29 +130,37 @@ export async function readFileDiff(
     repository: GitRepository,
     change: FileChange,
     staged: boolean,
-    showLarge: boolean
+    showLarge: boolean,
+    ignoreWhitespace: boolean
 ): Promise<FileDiff> {
     // Git prints a combined diff for a conflicted file, which has its own view.
     if (change.status === 'U')
         return { kind: 'conflict', conflict: await readConflictFile(repository, change.path) }
 
-    const result = await runGit({ ...repository, gitArguments: diffArguments(change, staged) })
+    const result = await runGit({
+        ...repository,
+        gitArguments: diffArguments(change, staged, ignoreWhitespace)
+    })
 
     // --no-index exits 1 when the files differ, which is always true here.
     const failed = change.status === '?' ? result.exitCode > 1 : result.exitCode !== 0
     if (failed) throw new Error(result.stderr.toString().trim())
 
-    return toFileDiff(result.stdout, showLarge, async () => {
-        if (change.status === 'D') return DELETED_FILE
-        return staged ? readBlob(repository, `:0:${change.path}`) : readWorkingFile(repository, change.path)
-    })
+    let newSource: FileSource | null = null
+    if (change.status !== 'D') {
+        newSource = staged
+            ? { kind: 'object', objectName: `:0:${change.path}` }
+            : { kind: 'working-tree', path: change.path }
+    }
+    return toFileDiff(result.stdout, showLarge, ignoreWhitespace, repository, newSource)
 }
 
 export async function readCommitFileDiff(
     repository: GitRepository,
     commitHash: string,
     change: FileChange,
-    showLarge: boolean
+    showLarge: boolean,
+    ignoreWhitespace: boolean
 ): Promise<FileDiff> {
     const result = await runGit({
         ...repository,
@@ -150,6 +170,7 @@ export async function readCommitFileDiff(
             'show',
             '--format=',
             ...COMMON_DIFF_OPTIONS,
+            ...whitespaceOptions(ignoreWhitespace),
             ...COMMIT_SHOW_OPTIONS,
             '--end-of-options',
             commitHash,
@@ -160,8 +181,12 @@ export async function readCommitFileDiff(
     })
     if (result.exitCode !== 0) throw new Error(result.stderr.toString().trim())
 
-    return toFileDiff(result.stdout, showLarge, async () =>
-        change.status === 'D' ? DELETED_FILE : readBlob(repository, `${commitHash}:${change.path}`)
+    return toFileDiff(
+        result.stdout,
+        showLarge,
+        ignoreWhitespace,
+        repository,
+        change.status === 'D' ? null : { kind: 'object', objectName: `${commitHash}:${change.path}` }
     )
 }
 
@@ -169,7 +194,8 @@ export async function readComparedFileDiff(
     repository: GitRepository,
     comparison: BranchComparison,
     change: FileChange,
-    showLarge: boolean
+    showLarge: boolean,
+    ignoreWhitespace: boolean
 ): Promise<FileDiff> {
     const result = await runGit({
         ...repository,
@@ -178,6 +204,7 @@ export async function readComparedFileDiff(
             '--no-optional-locks',
             'diff',
             ...COMMON_DIFF_OPTIONS,
+            ...whitespaceOptions(ignoreWhitespace),
             '--find-renames',
             '--end-of-options',
             comparedFilesRange(comparison),
@@ -188,7 +215,13 @@ export async function readComparedFileDiff(
     })
     if (result.exitCode !== 0) throw new Error(result.stderr.toString().trim())
 
-    return toFileDiff(result.stdout, showLarge, async () =>
-        change.status === 'D' ? DELETED_FILE : readBlob(repository, `${comparison.branchName}:${change.path}`)
+    return toFileDiff(
+        result.stdout,
+        showLarge,
+        ignoreWhitespace,
+        repository,
+        change.status === 'D'
+            ? null
+            : { kind: 'object', objectName: `${comparison.branchName}:${change.path}` }
     )
 }

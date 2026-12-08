@@ -42,18 +42,25 @@ const api: GitlanternApi = {
     readRemoteBranches: () => ipcRenderer.invoke(IPC_CHANNELS.readRemoteBranches),
     saveCollapsedBranchGroups: (groups) => ipcRenderer.invoke(IPC_CHANNELS.saveCollapsedBranchGroups, groups),
     saveTagListCollapsed: (isCollapsed) => ipcRenderer.invoke(IPC_CHANNELS.saveTagListCollapsed, isCollapsed),
-    readDiff: (change, staged, showLarge) =>
-        ipcRenderer.invoke(IPC_CHANNELS.readDiff, change, staged, showLarge),
+    readDiff: (change, staged, showLarge, ignoreWhitespace) =>
+        ipcRenderer.invoke(IPC_CHANNELS.readDiff, change, staged, showLarge, ignoreWhitespace),
     readCommitLog: (scope, search, skip) =>
         ipcRenderer.invoke(IPC_CHANNELS.readCommitLog, scope, search, skip),
     readCommitFiles: (commitHash) => ipcRenderer.invoke(IPC_CHANNELS.readCommitFiles, commitHash),
-    readCommitDiff: (commitHash, change, showLarge) =>
-        ipcRenderer.invoke(IPC_CHANNELS.readCommitDiff, commitHash, change, showLarge),
+    readCommitDiff: (commitHash, change, showLarge, ignoreWhitespace) =>
+        ipcRenderer.invoke(IPC_CHANNELS.readCommitDiff, commitHash, change, showLarge, ignoreWhitespace),
     readComparisonSummary: (comparison) => ipcRenderer.invoke(IPC_CHANNELS.readComparisonSummary, comparison),
     readComparedCommits: (comparison, commits, skip) =>
         ipcRenderer.invoke(IPC_CHANNELS.readComparedCommits, comparison, commits, skip),
-    readComparedFileDiff: (comparison, change, showLarge) =>
-        ipcRenderer.invoke(IPC_CHANNELS.readComparedFileDiff, comparison, change, showLarge),
+    readComparedFileDiff: (comparison, change, showLarge, ignoreWhitespace) =>
+        ipcRenderer.invoke(
+            IPC_CHANNELS.readComparedFileDiff,
+            comparison,
+            change,
+            showLarge,
+            ignoreWhitespace
+        ),
+    readFileSource: (source) => ipcRenderer.invoke(IPC_CHANNELS.readFileSource, source),
     stageFiles: (paths, allowConflictMarkers) =>
         ipcRenderer.invoke(IPC_CHANNELS.stageFiles, paths, allowConflictMarkers),
     stageAll: (allowConflictMarkers) => ipcRenderer.invoke(IPC_CHANNELS.stageAll, allowConflictMarkers),

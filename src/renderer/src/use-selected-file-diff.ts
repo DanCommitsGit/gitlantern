@@ -2,8 +2,13 @@ import { useEffect, useState } from 'react'
 import type { FileChange, FileDiff } from '../../shared/repository-types'
 import { errorMessage } from './error-message'
 import { raiseNotification, resolveNotifications } from './notifications/raise-notification'
+import { useSettings } from './settings/settings-context'
 
-export type ReadFileDiff = (file: FileChange, showLarge: boolean) => Promise<FileDiff>
+export type ReadFileDiff = (
+    file: FileChange,
+    showLarge: boolean,
+    ignoreWhitespace: boolean
+) => Promise<FileDiff>
 
 export interface SelectedFileDiff {
     selectedFile: FileChange | null
@@ -30,6 +35,7 @@ export function useSelectedFileDiff(
     const [selectedPath, setSelectedPath] = useState<string | null>(null)
     const [loadedDiff, setLoadedDiff] = useState<LoadedDiff | null>(null)
     const [largeDiffKey, setLargeDiffKey] = useState<string | null>(null)
+    const { ignoreWhitespace } = useSettings().settings
 
     const selectedFile = files?.find((file) => file.path === selectedPath) ?? files?.[0] ?? null
 
@@ -38,7 +44,7 @@ export function useSelectedFileDiff(
 
         let isCurrent = true
         const showLarge = largeDiffKey === `${sourceKey}:${selectedFile.path}`
-        readDiff(selectedFile, showLarge).then(
+        readDiff(selectedFile, showLarge, ignoreWhitespace).then(
             (diff) => {
                 if (!isCurrent) return
                 setLoadedDiff({ sourceKey, path: selectedFile.path, diff })
@@ -51,7 +57,7 @@ export function useSelectedFileDiff(
         return () => {
             isCurrent = false
         }
-    }, [sourceKey, selectedFile, largeDiffKey, readDiff, notificationSource])
+    }, [sourceKey, selectedFile, largeDiffKey, ignoreWhitespace, readDiff, notificationSource])
 
     const isDiffCurrent =
         loadedDiff !== null && loadedDiff.sourceKey === sourceKey && loadedDiff.path === selectedFile?.path

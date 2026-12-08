@@ -1,7 +1,7 @@
 import type { SettingKey } from '../../../shared/settings'
 
-/** The settings with an entry on the settings page. The diff view mode is changed on the diff itself. */
-export type SettingsPageKey = Exclude<SettingKey, 'diffViewMode'>
+/** The settings with an entry on the settings page. The diff view, Ignore whitespace and Whole file are changed on the diff itself. */
+export type SettingsPageKey = Exclude<SettingKey, 'diffViewMode' | 'ignoreWhitespace' | 'showWholeFile'>
 
 export interface SettingText {
     label: string

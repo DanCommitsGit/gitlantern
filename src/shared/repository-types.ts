@@ -116,9 +116,24 @@ export interface DiffHunk {
     lines: DiffLine[]
 }
 
+/** A file as it is on disk, or a git object such as `:0:a.txt` (the staged version) or `<commit>:a.txt`. */
+export type FileSource = { kind: 'working-tree'; path: string } | { kind: 'object'; objectName: string }
+
 export type FileDiff =
     // reachesEndOfFile: the last hunk ends at the last line of both versions.
-    | { kind: 'text'; hunks: DiffHunk[]; reachesEndOfFile: boolean }
+    // ignoresWhitespace: read with -w, so a patch can't be built from these hunks.
+    // newSource: where the new side's lines come from, null for a deleted file.
+    // newLineCount: how many lines the new side has, null when it couldn't be read.
+    | {
+          kind: 'text'
+          hunks: DiffHunk[]
+          reachesEndOfFile: boolean
+          ignoresWhitespace: boolean
+          newSource: FileSource | null
+          newLineCount: number | null
+      }
+    // Read with -w, and every change is to whitespace.
+    | { kind: 'whitespace-only' }
     | { kind: 'binary'; details: string }
     | { kind: 'no-content-change'; details: string }
     | { kind: 'too-large'; lineCount: number }

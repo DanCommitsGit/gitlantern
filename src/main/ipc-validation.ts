@@ -26,7 +26,14 @@ import {
 } from '../shared/git-actions'
 import { LOG_SCOPES, type LogScope } from '../shared/history-types'
 import { SEVERITIES, type Severity } from '../shared/notifications'
-import type { DiffHunk, DiffLine, FileChange, FileStatus, StashReference } from '../shared/repository-types'
+import type {
+    DiffHunk,
+    DiffLine,
+    FileChange,
+    FileStatus,
+    FileSource,
+    StashReference
+} from '../shared/repository-types'
 
 const FILE_STATUSES = new Set<FileStatus>(['M', 'A', 'D', 'R', 'C', 'T', 'U', '?'])
 const DIFF_LINE_KINDS = new Set<DiffLine['kind']>(['context', 'added', 'removed', 'no-newline'])
@@ -206,6 +213,16 @@ export function requireFileChange(value: unknown): FileChange {
         status: change.status as FileStatus,
         ...(change.originalPath === undefined ? {} : { originalPath: requireString(change.originalPath) })
     }
+}
+
+export function requireFileSource(value: unknown): FileSource {
+    const source = value as Partial<{ kind: string; path: unknown; objectName: unknown }> | null
+    if (source === null || typeof source !== 'object') throw new TypeError('Expected a file source')
+    if (source.kind === 'working-tree')
+        return { kind: 'working-tree', path: requireNonEmptyString(source.path) }
+    if (source.kind === 'object')
+        return { kind: 'object', objectName: requireNonEmptyString(source.objectName) }
+    throw new TypeError('Unknown file source kind')
 }
 
 function requireLineNumber(value: unknown): number | null {
