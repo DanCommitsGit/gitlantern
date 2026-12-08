@@ -1,6 +1,7 @@
 import { type CommitRequest, commitOptionDefinition } from './commit-options'
 import type { DiffHunk, FileChange } from './repository-types'
 import { shortHashOf } from './short-hash'
+import { withoutUrlCredentials } from './url-credentials'
 import type { OperationKind } from './repository-types'
 
 // Used by the main process to run an action, and by the renderer to preview it.
@@ -177,6 +178,52 @@ export function fetchAction(): GitAction {
         gitArguments: ['fetch', '--all'],
         contactsRemote: true
     }
+}
+
+export function fetchRemoteAction(remote: string): GitAction {
+    return {
+        typedArguments: ['fetch', remote],
+        gitArguments: ['fetch', '--', remote],
+        contactsRemote: true
+    }
+}
+
+// Only saves the remote in the repository's config; git doesn't contact it until a fetch or push.
+export function addRemoteAction(remote: string, url: string): GitAction {
+    return {
+        typedArguments: ['remote', 'add', remote, url],
+        gitArguments: ['remote', 'add', '--', remote, url]
+    }
+}
+
+export function removeRemoteAction(remote: string): GitAction {
+    return { typedArguments: ['remote', 'remove', remote], gitArguments: ['remote', 'remove', '--', remote] }
+}
+
+/** The commands that give `remote` a new name and URL, leaving out each one that wouldn't change anything. */
+export function editRemoteActions(
+    remote: { name: string; url: string },
+    newName: string,
+    newUrl: string
+): GitAction[] {
+    return [
+        ...(newName === remote.name
+            ? []
+            : [
+                  {
+                      typedArguments: ['remote', 'rename', remote.name, newName],
+                      gitArguments: ['remote', 'rename', '--', remote.name, newName]
+                  }
+              ]),
+        ...(newUrl === remote.url
+            ? []
+            : [
+                  {
+                      typedArguments: ['remote', 'set-url', newName, newUrl],
+                      gitArguments: ['remote', 'set-url', '--', newName, newUrl]
+                  }
+              ])
+    ]
 }
 
 export const PULL_MODES = ['fast-forward-only', 'merge', 'rebase'] as const
@@ -530,10 +577,13 @@ function quoteArgumentForDisplay(argument: string): string {
         : `${flagWithValue[1]}${quoteForDisplay(flagWithValue[2])}`
 }
 
+// Hides credentials written into a URL, so a token never shows on screen or in the command history.
 export function formatCommand(gitArguments: string[], environment: Record<string, string> = {}): string {
-    return [
-        ...Object.entries(environment).map(([name, value]) => `${name}=${quoteForDisplay(value)}`),
-        'git',
-        ...gitArguments.map(quoteArgumentForDisplay)
-    ].join(' ')
+    return withoutUrlCredentials(
+        [
+            ...Object.entries(environment).map(([name, value]) => `${name}=${quoteForDisplay(value)}`),
+            'git',
+            ...gitArguments.map(quoteArgumentForDisplay)
+        ].join(' ')
+    )
 }

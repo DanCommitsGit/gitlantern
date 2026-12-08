@@ -7,9 +7,11 @@ import { cloneDestination } from '../shared/clone-destination'
 import {
     abortBranchJoinAction,
     abortOperationAction,
+    addRemoteAction,
     branchJoinAction,
     cloneAction,
     commitAction,
+    editRemoteActions,
     commitMessageText,
     continueOperationAction,
     applyStashAction,
@@ -27,6 +29,7 @@ import {
     deleteRemoteTagAction,
     deleteTagAction,
     fetchAction,
+    fetchRemoteAction,
     forcePushAction,
     initAction,
     popStashAction,
@@ -34,6 +37,7 @@ import {
     stashAction,
     pushAction,
     pushTagAction,
+    removeRemoteAction,
     renameBranchAction,
     saveIdentityActions,
     checkoutSideAction,
@@ -80,6 +84,7 @@ import type {
     FileChange,
     FileDiff,
     Operation,
+    Remote,
     RemoteBranch,
     RemoteOnlyCommits,
     RepositoryStatus,
@@ -92,6 +97,7 @@ import { readMergePreview, readSquashMessage } from './git/branch-joins'
 import { readComparisonSummary } from './git/branch-comparison'
 import { isValidBranchName, readBranches, readRemoteBranches, readUpstream } from './git/branches'
 import { readStashes, readStashHashAt } from './git/stashes'
+import { isValidRemoteName, readRemotes } from './git/remotes'
 import { isValidTagName, readRemoteTagNames, readTags } from './git/tags'
 import { readCommitFiles } from './git/commit-files'
 import { writeConflictFile } from './git/conflict-file'
@@ -141,6 +147,8 @@ export interface AppData {
     collapsedTagLists: string[]
     // The repositories whose Stashes section is collapsed in the repository sidebar.
     collapsedStashLists: string[]
+    // The repositories whose Remotes section is collapsed in the repository sidebar.
+    collapsedRemoteLists: string[]
 }
 
 export interface AppDataStore {
@@ -528,6 +536,48 @@ export class RepositorySession {
         const { repositoryPath } = this.requireRepository()
         const otherPaths = this.store.get('collapsedStashLists').filter((path) => path !== repositoryPath)
         this.store.set('collapsedStashLists', isCollapsed ? [...otherPaths, repositoryPath] : otherPaths)
+    }
+
+    saveRemoteListCollapsed(isCollapsed: boolean): void {
+        const { repositoryPath } = this.requireRepository()
+        const otherPaths = this.store.get('collapsedRemoteLists').filter((path) => path !== repositoryPath)
+        this.store.set('collapsedRemoteLists', isCollapsed ? [...otherPaths, repositoryPath] : otherPaths)
+    }
+
+    async readRemotes(): Promise<Remote[]> {
+        return readRemotes(this.requireRepository())
+    }
+
+    async isValidRemoteName(remoteName: string): Promise<boolean> {
+        return isValidRemoteName(this.requireRepository(), remoteName)
+    }
+
+    /** Fetches from one remote, and reads which tags it has when tags are pushed to it. */
+    async fetchRemote(remoteName: string): Promise<CommandRecord> {
+        const record = await runAction(this.requireRepository(), fetchRemoteAction(remoteName))
+        return remoteName === tagRemoteOf(await this.readStatus()) ? this.readRemoteTagsAfter(record) : record
+    }
+
+    async addRemote(remoteName: string, url: string): Promise<CommandRecord> {
+        return runAction(this.requireRepository(), addRemoteAction(remoteName, url))
+    }
+
+    /** Renames the remote and then changes its URL, skipping what stays the same, and stops after a failure. */
+    async editRemote(remoteName: string, newName: string, newUrl: string): Promise<CommandRecord[]> {
+        const repository = this.requireRepository()
+        const remote = (await readRemotes(repository)).find((candidate) => candidate.name === remoteName)
+        if (remote === undefined) throw new Error(`There is no remote named ${remoteName}`)
+        const records: CommandRecord[] = []
+        for (const action of editRemoteActions(remote, newName, newUrl)) {
+            const record = await runAction(repository, action)
+            records.push(record)
+            if (record.exitCode !== 0) break
+        }
+        return records
+    }
+
+    async removeRemote(remoteName: string): Promise<CommandRecord> {
+        return runAction(this.requireRepository(), removeRemoteAction(remoteName))
     }
 
     /** Newest first. */
@@ -1018,7 +1068,8 @@ export class RepositorySession {
                 identity: await this.readIdentity(this.requireRepository()),
                 collapsedBranchGroups: this.store.get('collapsedBranchGroups')[repositoryPath] ?? [],
                 isTagListCollapsed: this.store.get('collapsedTagLists').includes(repositoryPath),
-                isStashListCollapsed: this.store.get('collapsedStashLists').includes(repositoryPath)
+                isStashListCollapsed: this.store.get('collapsedStashLists').includes(repositoryPath),
+                isRemoteListCollapsed: this.store.get('collapsedRemoteLists').includes(repositoryPath)
             }
         }
     }

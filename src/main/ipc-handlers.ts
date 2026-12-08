@@ -41,6 +41,8 @@ import {
     requireCommitReplay,
     requireResetRequest,
     requireSwitchTarget,
+    requireRemoteName,
+    requireRemoteUrl,
     requireTagName,
     requireTagRequest
 } from './ipc-validation'
@@ -167,6 +169,29 @@ export function registerIpcHandlers(
         session.saveStashListCollapsed(requireBoolean(isCollapsed))
     )
     handle(IPC_CHANNELS.readStashes, ({ session }) => session.readStashes())
+    handle(IPC_CHANNELS.readRemotes, ({ session }) => session.readRemotes())
+    handle(IPC_CHANNELS.isValidRemoteName, ({ session }, remoteName) =>
+        session.isValidRemoteName(requireString(remoteName))
+    )
+    handle(IPC_CHANNELS.fetchRemote, ({ session }, remoteName) =>
+        session.fetchRemote(requireRemoteName(remoteName))
+    )
+    handle(IPC_CHANNELS.addRemote, ({ session }, remoteName, url) =>
+        session.addRemote(requireRemoteName(remoteName), requireRemoteUrl(url))
+    )
+    handle(IPC_CHANNELS.editRemote, ({ session }, remoteName, newName, newUrl) =>
+        session.editRemote(
+            requireRemoteName(remoteName),
+            requireRemoteName(newName),
+            requireRemoteUrl(newUrl)
+        )
+    )
+    handle(IPC_CHANNELS.removeRemote, ({ session }, remoteName) =>
+        session.removeRemote(requireRemoteName(remoteName))
+    )
+    handle(IPC_CHANNELS.saveRemoteListCollapsed, ({ session }, isCollapsed) =>
+        session.saveRemoteListCollapsed(requireBoolean(isCollapsed))
+    )
     handle(IPC_CHANNELS.pushStash, ({ session }, message, includeUntracked) =>
         session.pushStash(requireString(message), requireBoolean(includeUntracked))
     )

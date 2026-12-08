@@ -129,6 +129,22 @@ describe('RepositorySession', () => {
         expect(store.get('collapsedStashLists')).toEqual([])
     })
 
+    it('remembers a collapsed Remotes section for each repository', async () => {
+        await session.checkGit()
+        await session.open(repository.path)
+
+        session.saveRemoteListCollapsed(true)
+        session.close()
+
+        expect(await session.open(repository.path)).toMatchObject({
+            repository: { isRemoteListCollapsed: true }
+        })
+
+        session.saveRemoteListCollapsed(false)
+
+        expect(store.get('collapsedRemoteLists')).toEqual([])
+    })
+
     it('opens the top of a repository from one of its folders', async () => {
         repository.writeFile('folder/a.txt', 'a\n')
         await session.checkGit()

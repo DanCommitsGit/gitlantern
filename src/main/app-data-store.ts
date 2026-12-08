@@ -38,6 +38,8 @@ const APP_DATA_REPAIRS: StoredDataRepairs<AppData> = {
     collapsedTagLists: (value) =>
         Array.isArray(value) ? value.filter((path) => typeof path === 'string') : undefined,
     collapsedStashLists: (value) =>
+        Array.isArray(value) ? value.filter((path) => typeof path === 'string') : undefined,
+    collapsedRemoteLists: (value) =>
         Array.isArray(value) ? value.filter((path) => typeof path === 'string') : undefined
 }
 
@@ -63,7 +65,8 @@ function createAppDataDefaults(): { [Key in keyof AppData]: AppData[Key] } {
         openRepositories: [],
         collapsedBranchGroups: {},
         collapsedTagLists: [],
-        collapsedStashLists: []
+        collapsedStashLists: [],
+        collapsedRemoteLists: []
     }
 }
 
@@ -85,7 +88,8 @@ function moveToMemoryWhenFileFails(fileStore: AppDataStore, onNotSaved: () => vo
         openRepositories: fileStore.get('openRepositories'),
         collapsedBranchGroups: fileStore.get('collapsedBranchGroups'),
         collapsedTagLists: fileStore.get('collapsedTagLists'),
-        collapsedStashLists: fileStore.get('collapsedStashLists')
+        collapsedStashLists: fileStore.get('collapsedStashLists'),
+        collapsedRemoteLists: fileStore.get('collapsedRemoteLists')
     }
     let memoryStore: AppDataStore | null = null
 

@@ -1,7 +1,8 @@
 import { formatCommand, type GitAction } from '../../shared/git-actions'
 import type { CommandRecord } from '../../shared/command-record'
 import { createProgressLines, withoutOverwrittenText } from './progress-lines'
-import { shortenForLog, withoutUrlCredentials } from '../log-text'
+import { shortenForLog } from '../log-text'
+import { withoutUrlCredentials } from '../../shared/url-credentials'
 import { reportGitWarning } from './git-reports'
 import { runGit, type Git } from './run-git'
 
@@ -40,12 +41,12 @@ export async function runAction(
 
     const exactCommand = formatCommand(result.fullArguments, action.environment)
     // Git prints some failures, such as "nothing to commit", to stdout.
-    const output = withoutOverwrittenText(`${result.stdout.toString()}${result.stderr.toString()}`).trim()
+    const output = withoutUrlCredentials(
+        withoutOverwrittenText(`${result.stdout.toString()}${result.stderr.toString()}`).trim()
+    )
     if (result.exitCode !== 0) {
         reportGitWarning(
-            withoutUrlCredentials(
-                `${exactCommand} exited with ${result.exitCode}: ${shortenForLog(output, MAX_LOGGED_OUTPUT_LENGTH)}`
-            )
+            `${exactCommand} exited with ${result.exitCode}: ${shortenForLog(output, MAX_LOGGED_OUTPUT_LENGTH)}`
         )
     }
 

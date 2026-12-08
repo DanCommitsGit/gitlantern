@@ -99,6 +99,15 @@ const api: GitlanternApi = {
     saveStashListCollapsed: (isCollapsed) =>
         ipcRenderer.invoke(IPC_CHANNELS.saveStashListCollapsed, isCollapsed),
     readStashes: () => ipcRenderer.invoke(IPC_CHANNELS.readStashes),
+    readRemotes: () => ipcRenderer.invoke(IPC_CHANNELS.readRemotes),
+    isValidRemoteName: (remoteName) => ipcRenderer.invoke(IPC_CHANNELS.isValidRemoteName, remoteName),
+    fetchRemote: (remoteName) => ipcRenderer.invoke(IPC_CHANNELS.fetchRemote, remoteName),
+    addRemote: (remoteName, url) => ipcRenderer.invoke(IPC_CHANNELS.addRemote, remoteName, url),
+    editRemote: (remoteName, newName, newUrl) =>
+        ipcRenderer.invoke(IPC_CHANNELS.editRemote, remoteName, newName, newUrl),
+    removeRemote: (remoteName) => ipcRenderer.invoke(IPC_CHANNELS.removeRemote, remoteName),
+    saveRemoteListCollapsed: (isCollapsed) =>
+        ipcRenderer.invoke(IPC_CHANNELS.saveRemoteListCollapsed, isCollapsed),
     pushStash: (message, includeUntracked) =>
         ipcRenderer.invoke(IPC_CHANNELS.pushStash, message, includeUntracked),
     applyStash: (stash) => ipcRenderer.invoke(IPC_CHANNELS.applyStash, stash),
