@@ -72,6 +72,15 @@ export const SUMMARY_LIMITS = ['off', '50', '72'] as const
 
 export type SummaryLimit = (typeof SUMMARY_LIMITS)[number]
 
+export const PULL_BEHAVIORS = ['fast-forward-or-ask', 'merge', 'rebase'] as const
+
+export type PullBehavior = (typeof PULL_BEHAVIORS)[number]
+
+/** In minutes. */
+export const AUTO_FETCH_INTERVALS = ['never', '2', '5', '15', '30', '60'] as const
+
+export type AutoFetchInterval = (typeof AUTO_FETCH_INTERVALS)[number]
+
 export const REMOTE_URL_STYLES = ['short', 'whole'] as const
 
 export type RemoteUrlStyle = (typeof REMOTE_URL_STYLES)[number]
@@ -117,6 +126,9 @@ export interface Settings {
     stashListStyle: StashListStyle
     remoteUrlStyle: RemoteUrlStyle
     remoteUrlRules: RemoteUrlRule[]
+    pullBehavior: PullBehavior
+    autoFetchInterval: AutoFetchInterval
+    autoFetchOnlyWhenFocused: boolean
     refreshTrigger: RefreshTrigger
     refreshOnlyWhenFocused: boolean
     autoUpdate: boolean
@@ -153,6 +165,9 @@ export const DEFAULT_SETTINGS: Settings = {
     stashListStyle: 'one-list',
     remoteUrlStyle: 'short',
     remoteUrlRules: [],
+    pullBehavior: 'fast-forward-or-ask',
+    autoFetchInterval: '15',
+    autoFetchOnlyWhenFocused: true,
     refreshTrigger: 'repository-change',
     refreshOnlyWhenFocused: true,
     autoUpdate: true,

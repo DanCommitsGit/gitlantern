@@ -3,6 +3,7 @@ import type { AddressInfo } from 'node:net'
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { fetchAction, pullAction, pushAction, type GitAction, type PullMode } from '../../shared/git-actions'
 import { publishTargetOf } from '../../shared/publish-target'
+import { isSignInFailure } from '../../shared/sign-in-failure'
 import { readBranches } from './branches'
 import { readRepositoryStatus } from './repository-status'
 import { runAction } from './run-action'
@@ -156,6 +157,7 @@ describe('fetch, pull and push', () => {
         const record = await runIn(local, fetchAction())
 
         expect(record.exitCode).not.toBe(0)
+        expect(isSignInFailure(record.output)).toBe(false)
     })
 
     it('fails instead of asking for a password when the remote needs one', async () => {
@@ -171,6 +173,7 @@ describe('fetch, pull and push', () => {
 
             expect(record.exitCode).not.toBe(0)
             expect(record.output).toContain('terminal prompts disabled')
+            expect(isSignInFailure(record.output)).toBe(true)
         } finally {
             server.close()
         }

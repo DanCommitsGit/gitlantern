@@ -156,6 +156,28 @@ export const SETTING_TEXT = {
         description:
             'Teach GitLantern to read URLs from other sites. Rules are tried in order, before the sites GitLantern already knows.'
     },
+    pullBehavior: {
+        label: 'Pull',
+        choices: [
+            { value: 'fast-forward-or-ask', label: 'Fast-forward, and ask when both sides have changes' },
+            { value: 'merge', label: 'Merge' },
+            { value: 'rebase', label: 'Rebase' }
+        ]
+    },
+    autoFetchInterval: {
+        label: 'Fetch automatically',
+        choices: [
+            { value: 'never', label: 'Never' },
+            { value: '2', label: 'Every 2 minutes' },
+            { value: '5', label: 'Every 5 minutes' },
+            { value: '15', label: 'Every 15 minutes' },
+            { value: '30', label: 'Every 30 minutes' },
+            { value: '60', label: 'Every hour' }
+        ]
+    },
+    autoFetchOnlyWhenFocused: {
+        label: 'Only while GitLantern is focused'
+    },
     refreshTrigger: {
         label: 'Refresh automatically',
         description: 'GitLantern always refreshes after commands you run in it.',

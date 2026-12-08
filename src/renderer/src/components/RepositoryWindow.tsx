@@ -247,6 +247,7 @@ export function RepositoryWindow({
                     <span className="min-w-0 flex-1" />
                     {status && (
                         <SyncButtons
+                            repositoryPath={repository.path}
                             status={status}
                             branches={state.branches}
                             runCommand={state.runCommand}

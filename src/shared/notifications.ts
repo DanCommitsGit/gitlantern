@@ -28,6 +28,7 @@ export const NOTIFICATION_SOURCES = {
     commitDiff: 'commit-diff',
     branchComparison: 'branch-comparison',
     sync: 'sync',
+    autoFetch: 'auto-fetch',
     branchSwitch: 'branch-switch',
     branchJoin: 'branch-join',
     branches: 'branches',

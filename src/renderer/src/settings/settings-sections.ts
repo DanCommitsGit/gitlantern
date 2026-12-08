@@ -6,6 +6,7 @@ import { ChangesSettings } from './ChangesSettings'
 import { GitSettings } from './GitSettings'
 import { HistorySettings } from './HistorySettings'
 import { HintsAndCommandsSettings } from './HintsAndCommandsSettings'
+import { PullAndFetchSettings } from './PullAndFetchSettings'
 import { RefreshSettings } from './RefreshSettings'
 import { RemotesSettings } from './RemotesSettings'
 import type { SettingsPageKey } from './setting-text'
@@ -52,6 +53,12 @@ export const SETTINGS_SECTIONS = [
         name: 'Remotes',
         settings: ['remoteUrlStyle', 'remoteUrlRules'],
         Panel: RemotesSettings
+    },
+    {
+        id: 'pull-and-fetch',
+        name: 'Pull and fetch',
+        settings: ['pullBehavior', 'autoFetchInterval', 'autoFetchOnlyWhenFocused'],
+        Panel: PullAndFetchSettings
     },
     { id: 'stashes', name: 'Stashes', settings: ['stashListStyle'], Panel: StashesSettings },
     {

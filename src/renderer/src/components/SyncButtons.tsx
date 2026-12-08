@@ -6,7 +6,9 @@ import { NOTIFICATION_SOURCES } from '../../../shared/notifications'
 import { raiseNotification, resolveNotifications } from '../notifications/raise-notification'
 import { errorMessage } from '../error-message'
 import { fetchPreview, pullPreview, pushPreview } from '../sync-previews'
+import { useSettings } from '../settings/settings-context'
 import { syncStateOf } from '../sync-state'
+import { useAutoFetch } from '../use-auto-fetch'
 import { useMenuCommand } from '../use-menu-command'
 import { CommandButton } from './CommandButton'
 import { DivergedPullDialog } from './DivergedPullDialog'
@@ -42,12 +44,18 @@ function TrackCount({
 }
 
 interface SyncButtonsProps {
+    repositoryPath: string
     status: RepositoryStatus
     branches: Branch[]
-    runCommand(command: () => Promise<CommandRecord>): Promise<CommandRecord | null>
+    runCommand(command: () => Promise<CommandRecord | null>): Promise<CommandRecord | null>
 }
 
-export function SyncButtons({ status, branches, runCommand }: SyncButtonsProps): React.JSX.Element {
+export function SyncButtons({
+    repositoryPath,
+    status,
+    branches,
+    runCommand
+}: SyncButtonsProps): React.JSX.Element {
     const [isRunning, setIsRunning] = useState(false)
     const [openDialog, setOpenDialog] = useState<
         'publish' | 'diverged' | 'push-diverged' | 'force-push' | null
@@ -55,6 +63,23 @@ export function SyncButtons({ status, branches, runCommand }: SyncButtonsProps):
     // What the upstream has that this branch doesn't, read when Push is clicked on a diverged branch.
     const [remoteOnly, setRemoteOnly] = useState<RemoteOnlyCommits | null>(null)
     const sync = syncStateOf(status, branches)
+    const { pullBehavior } = useSettings().settings
+    const canFetch = !isRunning && sync.hasRemote
+    const autoFetch = useAutoFetch({
+        repositoryPath,
+        canFetch,
+        async fetchQuietly() {
+            let record: CommandRecord | null = null
+            setIsRunning(true)
+            // Returning null from the command keeps the automatic fetch out of the command history.
+            await runCommand(async () => {
+                record = await window.api.fetch()
+                return null
+            })
+            setIsRunning(false)
+            return record
+        }
+    })
 
     async function run(command: () => Promise<CommandRecord>): Promise<boolean> {
         setOpenDialog(null)
@@ -64,6 +89,7 @@ export function SyncButtons({ status, branches, runCommand }: SyncButtonsProps):
         if (record === null) return false
         if (record.exitCode === 0) {
             resolveNotifications(NOTIFICATION_SOURCES.sync)
+            autoFetch.resume()
             return true
         } else {
             raiseNotification(
@@ -76,7 +102,8 @@ export function SyncButtons({ status, branches, runCommand }: SyncButtonsProps):
     }
 
     function pull(): void {
-        if (sync.isDiverged) setOpenDialog('diverged')
+        if (pullBehavior !== 'fast-forward-or-ask') void run(() => window.api.pull(pullBehavior))
+        else if (sync.isDiverged) setOpenDialog('diverged')
         else void run(() => window.api.pull('fast-forward-only'))
     }
 
@@ -106,7 +133,6 @@ export function SyncButtons({ status, branches, runCommand }: SyncButtonsProps):
         void run(() => window.api.fetch())
     }
 
-    const canFetch = !isRunning && sync.hasRemote
     const canPull = !isRunning && sync.canPull
     const canPush = !isRunning && sync.canPush
     useMenuCommand('fetch', canFetch ? fetch : null)
@@ -136,7 +162,7 @@ export function SyncButtons({ status, branches, runCommand }: SyncButtonsProps):
                     className="button"
                     disabled={!canPull}
                     title={pullHint}
-                    preview={pullPreview(sync.isDiverged)}
+                    preview={pullPreview(sync.isDiverged, pullBehavior)}
                     menuCommand="pull"
                     onClick={pull}
                 >

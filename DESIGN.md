@@ -132,6 +132,8 @@
 - Right-clicking a remote offers Fetch, Copy URL, Edit… and Remove…. Fetch runs `git fetch <remote>`, and "Fetching…" replaces the URL while git runs. Copy URL copies the URL as git has it, credentials included.
 - Edit… opens the same dialog filled in. It runs `git remote rename` and then `git remote set-url`, each only when that field changed, and leaves the URL alone when the rename fails.
 - Remove… asks first. It says how many remote-tracking branches will be deleted and which local branches will stop tracking the remote, then runs `git remote remove`.
+- The Pull setting, under Pull and fetch in Settings, chooses what Pull does. By default it fast-forwards, and asks whether to merge or rebase when both sides have changes. It can also always merge or always rebase.
+- Fetch automatically runs `git fetch --all` every 2, 5, 15, 30 or 60 minutes, every 15 by default, and by default only while GitLantern is focused. Fetch, Pull and Push can't be clicked while it runs, and it skips its turn while one of them runs. It adds nothing to the command history. A failure raises one error, which the next fetch that works clears. When git can't sign in to the remote, automatic fetching stops for that repository until a Fetch, Pull or Push you run works.
 
 ## Tags
 
