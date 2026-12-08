@@ -5,7 +5,28 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { findGitPath } from './find-git'
 
+// The variables `git rev-parse --local-env-vars` lists. Git sets them for the commands a hook or `git rebase --exec`
+// runs, and they would point the tests' git commands at that repository instead of the test repository.
+const REPOSITORY_VARIABLES = [
+    'GIT_ALTERNATE_OBJECT_DIRECTORIES',
+    'GIT_CONFIG',
+    'GIT_CONFIG_PARAMETERS',
+    'GIT_CONFIG_COUNT',
+    'GIT_OBJECT_DIRECTORY',
+    'GIT_DIR',
+    'GIT_WORK_TREE',
+    'GIT_IMPLICIT_WORK_TREE',
+    'GIT_GRAFT_FILE',
+    'GIT_INDEX_FILE',
+    'GIT_NO_REPLACE_OBJECTS',
+    'GIT_REPLACE_REF_BASE',
+    'GIT_PREFIX',
+    'GIT_SHALLOW_FILE',
+    'GIT_COMMON_DIR'
+]
+
 export function isolateGitEnvironment(): void {
+    for (const variable of REPOSITORY_VARIABLES) delete process.env[variable]
     // The search for a bare command name reads this from the parent process, not the child's env.
     delete process.env['NoDefaultCurrentDirectoryInExePath']
     // Git runs the program in GIT_ASKPASS or SSH_ASKPASS to ask for a password even with terminal prompts off, so a test
