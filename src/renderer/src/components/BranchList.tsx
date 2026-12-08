@@ -1,5 +1,5 @@
 import { ChevronDown, ChevronRight } from 'lucide-react'
-import { useState } from 'react'
+import { useState, type KeyboardEvent } from 'react'
 import type { Branch } from '../../../shared/repository-types'
 import { groupBranches, orderBranches, withCurrentBranch, type BranchGroup } from '../branch-list'
 import { branchMenuItems, type BranchMenu } from '../branch-menu-items'
@@ -45,6 +45,7 @@ export function BranchList({ branches, initialCollapsedGroups, menu }: BranchLis
     const { currentBranchName } = menu
     const { branchListStyle, branchOrder } = useSettings().settings
     const [collapsedGroups, setCollapsedGroups] = useState(initialCollapsedGroups)
+    const [focusedBranchName, setFocusedBranchName] = useState<string | null>(null)
     const orderedBranches = orderBranches(
         withCurrentBranch(branches, currentBranchName),
         currentBranchName,
@@ -70,6 +71,28 @@ export function BranchList({ branches, initialCollapsedGroups, menu }: BranchLis
     const shownUngrouped: ShownBranch[] = (branchListStyle === 'one-list' ? orderedBranches : ungrouped).map(
         (branch) => ({ branch, label: branch.name, isIndented: false })
     )
+    const shownNames = [
+        ...shownUngrouped,
+        ...(branchListStyle === 'one-list' ? [] : shownGroups.flatMap(({ shownBranches }) => shownBranches))
+    ].map(({ branch }) => branch.name)
+    const tabStopName =
+        [focusedBranchName, currentBranchName].find((name) => name !== null && shownNames.includes(name)) ??
+        shownNames[0]
+
+    function handleRowKey(event: KeyboardEvent<HTMLDivElement>): void {
+        const row = event.target as HTMLElement
+        const branchName = row.dataset.branchName
+        if (branchName === undefined) return
+        if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+            event.preventDefault()
+            const rows = [...event.currentTarget.querySelectorAll<HTMLElement>('[data-branch-name]')]
+            rows[rows.indexOf(row) + (event.key === 'ArrowDown' ? 1 : -1)]?.focus()
+        } else if (event.key === 'Enter' && branchName !== currentBranchName && !menu.isSwitching) {
+            event.preventDefault()
+            menu.onSwitch({ name: branchName, isRemote: false })
+        }
+    }
+
     const branchRow = ({ branch, label, isIndented }: ShownBranch): React.JSX.Element => (
         <BranchRow
             key={branch.name}
@@ -78,13 +101,15 @@ export function BranchList({ branches, initialCollapsedGroups, menu }: BranchLis
             isCurrent={branch.name === currentBranchName}
             isIndented={isIndented}
             isSwitching={menu.isSwitching}
+            isTabStop={branch.name === tabStopName}
             menuItems={branchMenuItems(branch.name, menu)}
             onSwitch={() => menu.onSwitch({ name: branch.name, isRemote: false })}
+            onFocus={() => setFocusedBranchName(branch.name)}
         />
     )
 
     return (
-        <>
+        <div onKeyDown={handleRowKey}>
             {currentBranchName === null && (
                 <SidebarRow>
                     <HeadLabel />
@@ -103,6 +128,6 @@ export function BranchList({ branches, initialCollapsedGroups, menu }: BranchLis
                         {shownBranches.map(branchRow)}
                     </div>
                 ))}
-        </>
+        </div>
     )
 }

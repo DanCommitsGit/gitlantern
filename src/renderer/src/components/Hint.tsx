@@ -2,13 +2,28 @@ import { Tooltip } from '@base-ui/react/tooltip'
 import { useId, type ReactNode } from 'react'
 import type { GlossaryEntry } from '../glossary'
 
-export function Hint({ entry, children }: { entry: GlossaryEntry; children: ReactNode }): React.JSX.Element {
+export function Hint({
+    entry,
+    isTabStop = true,
+    children
+}: {
+    entry: GlossaryEntry
+    // False inside a row that takes focus itself, so Tab doesn't stop on each hint in a list.
+    isTabStop?: boolean
+    children: ReactNode
+}): React.JSX.Element {
     const descriptionId = useId()
 
     return (
         <Tooltip.Root>
             <Tooltip.Trigger
-                render={<span className="cursor-help" tabIndex={0} aria-describedby={descriptionId} />}
+                render={
+                    <span
+                        className="cursor-help"
+                        tabIndex={isTabStop ? 0 : -1}
+                        aria-describedby={descriptionId}
+                    />
+                }
             >
                 {children}
             </Tooltip.Trigger>
