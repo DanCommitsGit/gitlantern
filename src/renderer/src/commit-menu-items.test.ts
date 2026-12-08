@@ -89,7 +89,7 @@ describe('commitMenuItems', () => {
     it('opens the reset dialog for the commit', () => {
         const actions = actionsWith()
 
-        itemLabeled(commitMenuItems(commit, actions), 'Reset branch to here…').onSelect()
+        itemLabeled(commitMenuItems(commit, actions), 'Reset branch to here…').onSelect?.()
 
         expect(actions.reset).toHaveBeenCalledWith(commit.hash)
     })
@@ -98,8 +98,8 @@ describe('commitMenuItems', () => {
         const actions = actionsWith({ headHash: 'd'.repeat(40) })
         const items = commitMenuItems(commit, actions)
 
-        items[3].onSelect()
-        items[4].onSelect()
+        items[3].onSelect?.()
+        items[4].onSelect?.()
 
         expect(actions.replay).toHaveBeenNthCalledWith(1, 'cherry-pick', commit.hash)
         expect(actions.replay).toHaveBeenNthCalledWith(2, 'revert', commit.hash)
@@ -124,8 +124,8 @@ describe('commitMenuItems', () => {
             const actions = actionsWith({ headHash: commit.hash })
             const items = commitMenuItems(commit, actions)
 
-            items[0].onSelect()
-            items[1].onSelect()
+            items[0].onSelect?.()
+            items[1].onSelect?.()
 
             expect(actions.amend).toHaveBeenCalledOnce()
             expect(actions.softResetLastCommit).toHaveBeenCalledOnce()
@@ -157,7 +157,7 @@ describe('commitMenuItems', () => {
     it('switches to the commit with no branch', () => {
         const actions = actionsWith({ headHash: 'c'.repeat(40) })
 
-        commitMenuItems(commit, actions)[0].onSelect()
+        commitMenuItems(commit, actions)[0].onSelect?.()
 
         expect(actions.switchTo).toHaveBeenCalledWith({ name: commit.hash, isRemote: false, isCommit: true })
     })
@@ -166,8 +166,8 @@ describe('commitMenuItems', () => {
         const actions = actionsWith()
         const [, , , , , , copyHash, copyMessage] = commitMenuItems(commit, actions)
 
-        copyHash.onSelect()
-        copyMessage.onSelect()
+        copyHash.onSelect?.()
+        copyMessage.onSelect?.()
 
         expect(actions.copyText).toHaveBeenNthCalledWith(1, commit.hash)
         expect(actions.copyText).toHaveBeenNthCalledWith(2, 'Fix login\n\nThe token was never refreshed.')
@@ -176,7 +176,7 @@ describe('commitMenuItems', () => {
     it('copies only the subject of a commit with no body', () => {
         const actions = actionsWith()
 
-        commitMenuItems({ ...commit, body: '' }, actions)[7].onSelect()
+        commitMenuItems({ ...commit, body: '' }, actions)[7].onSelect?.()
 
         expect(actions.copyText).toHaveBeenCalledWith('Fix login')
     })
@@ -184,7 +184,7 @@ describe('commitMenuItems', () => {
     it('opens the branch dialog for the commit', () => {
         const actions = actionsWith()
 
-        commitMenuItems(commit, actions)[1].onSelect()
+        commitMenuItems(commit, actions)[1].onSelect?.()
 
         expect(actions.createBranch).toHaveBeenCalledWith(commit.hash)
     })
@@ -192,7 +192,7 @@ describe('commitMenuItems', () => {
     it('opens the tag dialog for the commit', () => {
         const actions = actionsWith()
 
-        commitMenuItems(commit, actions)[2].onSelect()
+        commitMenuItems(commit, actions)[2].onSelect?.()
 
         expect(actions.createTag).toHaveBeenCalledWith(commit.hash)
     })

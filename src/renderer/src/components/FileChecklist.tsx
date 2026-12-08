@@ -10,6 +10,7 @@ import {
     unstageAllPreview,
     unstageFilePreview
 } from '../file-action-previews'
+import { changesFileMenuItems } from '../file-menu-items'
 import type { FileSelection, SelectedChange } from '../selected-change'
 import { useStaging } from '../use-staging'
 import { CommandControl } from './CommandControl'
@@ -128,15 +129,10 @@ export function FileChecklist({
                             </button>
                         </li>
                     )
-                    return unstaged === undefined || unstaged.status === 'U' ? (
-                        row
-                    ) : (
-                        <RowMenu
-                            key={file.path}
-                            items={[
-                                { label: 'Restore…', preview: null, onSelect: () => onRestore([unstaged]) }
-                            ]}
-                        >
+                    const restore =
+                        unstaged === undefined || unstaged.status === 'U' ? null : () => onRestore([unstaged])
+                    return (
+                        <RowMenu key={file.path} items={changesFileMenuItems(change, restore)}>
                             {row}
                         </RowMenu>
                     )

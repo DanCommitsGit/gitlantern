@@ -124,6 +124,15 @@ export function applyPatchAction(operation: PatchOperation, patch: string): GitA
     }
 }
 
+// With `fromParent`, reads the file from the commit's first parent, as for a file the commit deletes.
+export function showFileVersionAction(commitHash: string, path: string, fromParent: boolean): GitAction {
+    const parent = fromParent ? '^' : ''
+    return {
+        typedArguments: ['show', `${shortHashOf(commitHash)}${parent}:${path}`],
+        gitArguments: ['show', '--no-textconv', `${commitHash}${parent}:${path}`]
+    }
+}
+
 export function commitAction(request: CommitRequest): GitAction {
     const optionArguments: string[] = []
     const environment: Record<string, string> = {}

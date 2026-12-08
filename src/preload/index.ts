@@ -114,6 +114,13 @@ const api: GitlanternApi = {
         ipcRenderer.invoke(IPC_CHANNELS.deleteTag, tagName, alsoFromRemote),
     saveIdentity: (name, email) => ipcRenderer.invoke(IPC_CHANNELS.saveIdentity, name, email),
     copyText: (text) => ipcRenderer.invoke(IPC_CHANNELS.copyText, text),
+    copyFullPath: (path) => ipcRenderer.invoke(IPC_CHANNELS.copyFullPath, path),
+    openFile: (path) => ipcRenderer.invoke(IPC_CHANNELS.openFile, path),
+    showFileInFolder: (path) => ipcRenderer.invoke(IPC_CHANNELS.showFileInFolder, path),
+    readExistingPaths: (paths) => ipcRenderer.invoke(IPC_CHANNELS.readExistingPaths, paths),
+    addToGitignore: (line) => ipcRenderer.invoke(IPC_CHANNELS.addToGitignore, line),
+    openFileVersion: (commitHash, path, fromParent) =>
+        ipcRenderer.invoke(IPC_CHANNELS.openFileVersion, commitHash, path, fromParent),
     setDialogOpen: (open) => ipcRenderer.invoke(IPC_CHANNELS.setDialogOpen, open),
     readOpenSourceNotices: () => ipcRenderer.invoke(IPC_CHANNELS.readOpenSourceNotices),
     readSettings: () => ipcRenderer.invoke(IPC_CHANNELS.readSettings),

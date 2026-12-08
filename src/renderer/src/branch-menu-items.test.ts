@@ -60,7 +60,7 @@ describe('branchMenuItems', () => {
 
     it('switches to the local branch', () => {
         const onSwitch = vi.fn()
-        branchMenuItems('fix', { ...menu, onSwitch })[0].onSelect()
+        branchMenuItems('fix', { ...menu, onSwitch })[0].onSelect?.()
         expect(onSwitch).toHaveBeenCalledWith({ name: 'fix', isRemote: false })
     })
 })

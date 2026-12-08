@@ -5,6 +5,7 @@ import type { FileChange, RepositoryStatus } from '../../../shared/repository-ty
 import { pathLabelOf } from '../changed-files'
 import type { CommitFormRequest } from '../commit-form-request'
 import { conflictSidesOf } from '../conflict-sides'
+import { changesFileMenuItems } from '../file-menu-items'
 import { patchOperationsOf } from '../selected-change'
 import { useSettings } from '../settings/settings-context'
 import type { CommitMessage } from '../use-amend'
@@ -131,6 +132,16 @@ export function ChangesView({
                     }
                     diff={state.diff}
                     onShowLarge={state.showLargeDiff}
+                    titleMenuItems={
+                        selected === null
+                            ? []
+                            : changesFileMenuItems(
+                                  selected.change,
+                                  selected.staged || selected.change.status === 'U'
+                                      ? null
+                                      : () => setChangesToRestore([selected.change])
+                              )
+                    }
                     hunkActions={hunkActions}
                 >
                     {status.hasCommits ? (

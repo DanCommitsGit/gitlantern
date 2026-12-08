@@ -9,8 +9,11 @@ import {
     type IpcMainInvokeEvent,
     type OpenDialogOptions
 } from 'electron'
+import { existsSync } from 'node:fs'
 import { basename, join } from 'node:path'
+import { isIgnoreLine } from '../shared/gitignore-lines'
 import { IPC_CHANNELS } from '../shared/gitlantern-api'
+import { isOpenableFile } from '../shared/openable-files'
 import { APP_WIDE_NOTIFICATION_SOURCES } from '../shared/notifications'
 import { sendToAllWindows } from './broadcast'
 import {
@@ -57,6 +60,25 @@ interface SendingWindow {
     windowId: number
     window: BrowserWindow
     session: RepositorySession
+}
+
+/** The folder Open this version writes its copies to. */
+export function versionCopiesFolder(): string {
+    return join(app.getPath('temp'), 'GitLantern', 'versions')
+}
+
+function requireExistingFile(fullPath: string, path: string): string {
+    if (!existsSync(fullPath)) throw new Error(`${path} isn't in the working tree`)
+    return fullPath
+}
+
+async function openPath(fullPath: string, path: string): Promise<void> {
+    if (!isOpenableFile(path)) {
+        shell.showItemInFolder(fullPath)
+        return
+    }
+    const failure = await shell.openPath(fullPath)
+    if (failure !== '') throw new Error(`Couldn't open ${path}: ${failure}`)
 }
 
 async function choosePath(window: BrowserWindow, options: OpenDialogOptions): Promise<string | null> {
@@ -300,6 +322,37 @@ export function registerIpcHandlers(
         session.saveIdentity(requireString(name), requireString(email))
     )
     handle(IPC_CHANNELS.copyText, (_sender, text) => clipboard.writeText(requireString(text)))
+    handle(IPC_CHANNELS.copyFullPath, ({ session }, path) => {
+        const fullPath = session.fullPathOf(requireNonEmptyString(path))
+        clipboard.writeText(fullPath)
+        return fullPath
+    })
+    handle(IPC_CHANNELS.openFile, ({ session }, path) => {
+        const checkedPath = requireNonEmptyString(path)
+        return openPath(requireExistingFile(session.fullPathOf(checkedPath), checkedPath), checkedPath)
+    })
+    handle(IPC_CHANNELS.showFileInFolder, ({ session }, path) => {
+        const checkedPath = requireNonEmptyString(path)
+        shell.showItemInFolder(requireExistingFile(session.fullPathOf(checkedPath), checkedPath))
+    })
+    handle(IPC_CHANNELS.addToGitignore, ({ session }, line) => {
+        if (typeof line !== 'string' || !isIgnoreLine(line))
+            throw new TypeError('Expected one line for .gitignore')
+        return session.addToGitignore(line)
+    })
+    handle(IPC_CHANNELS.openFileVersion, async ({ session }, commitHash, path, fromParent) => {
+        const checkedPath = requireNonEmptyString(path)
+        const copyPath = await session.writeFileVersion(
+            requireCommitHash(commitHash),
+            checkedPath,
+            requireBoolean(fromParent),
+            versionCopiesFolder()
+        )
+        await openPath(copyPath, checkedPath)
+    })
+    handle(IPC_CHANNELS.readExistingPaths, ({ session }, paths) =>
+        session.existingPaths(requireStrings(paths))
+    )
     handle(IPC_CHANNELS.setDialogOpen, ({ window }, open) => setDialogOpen(window, requireBoolean(open)))
     handle(IPC_CHANNELS.readOpenSourceNotices, () =>
         // The build writes the lists to out/notices, next to the bundled out/main folder that holds this code.

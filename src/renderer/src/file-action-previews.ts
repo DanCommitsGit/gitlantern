@@ -1,4 +1,5 @@
 import {
+    showFileVersionAction,
     stageAllAction,
     stageFilesAction,
     unstageAllAction,
@@ -35,5 +36,18 @@ export function unstageAllPreview(hasCommits: boolean): CommandPreview {
     return previewAction(
         unstageAllAction(hasCommits),
         'Takes everything out of the next commit and keeps your files as they are'
+    )
+}
+
+export function openFileVersionPreview(
+    commitHash: string,
+    path: string,
+    fromParent: boolean
+): CommandPreview {
+    return previewAction(
+        showFileVersionAction(commitHash, path, fromParent),
+        fromParent
+            ? 'Opens a read-only copy of this file as it was just before this commit'
+            : 'Opens a read-only copy of this file as it was in this commit'
     )
 }

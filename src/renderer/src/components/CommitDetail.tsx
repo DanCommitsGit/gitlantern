@@ -1,10 +1,15 @@
+import { useMemo } from 'react'
+import type { FileChange } from '../../../shared/repository-types'
 import type { Commit } from '../../../shared/history-types'
 import type { CommitDetailPlace } from '../../../shared/settings'
 import { pathLabelOf } from '../changed-files'
+import { historyFileMenuItems } from '../file-menu-items'
+import { useExistingPaths } from '../use-existing-paths'
 import { useCommitFiles } from '../use-commit-files'
 import { ChangedFileList } from './ChangedFileList'
 import { DiffMessage } from './DiffMessage'
 import { DiffView } from './DiffView'
+import type { RowMenuItem } from './RowMenu'
 import { CommitSummary } from './CommitSummary'
 
 interface CommitDetailProps {
@@ -15,6 +20,10 @@ interface CommitDetailProps {
 export function CommitDetail({ commit, place }: CommitDetailProps): React.JSX.Element {
     const commitFiles = useCommitFiles(commit.hash)
     const { files, selectedFile } = commitFiles
+    const filePaths = useMemo(() => files?.map((file) => file.path) ?? null, [files])
+    const existingPaths = useExistingPaths(filePaths)
+    const menuItemsOf = (file: FileChange): RowMenuItem[] =>
+        historyFileMenuItems(commit.hash, file, existingPaths?.has(file.path) ?? false)
 
     const summaryAndFiles = (
         <>
@@ -27,6 +36,7 @@ export function CommitDetail({ commit, place }: CommitDetailProps): React.JSX.El
                         ? 'list-scroll'
                         : 'max-h-36 flex-none overflow-auto border-b border-line'
                 }
+                menuItemsOf={menuItemsOf}
                 onSelect={commitFiles.selectFile}
             />
         </>
@@ -35,6 +45,7 @@ export function CommitDetail({ commit, place }: CommitDetailProps): React.JSX.El
     const diffView = (
         <DiffView
             title={selectedFile && pathLabelOf(selectedFile)}
+            titleMenuItems={selectedFile === null ? [] : menuItemsOf(selectedFile)}
             diff={commitFiles.diff}
             onShowLarge={commitFiles.showLargeDiff}
         >

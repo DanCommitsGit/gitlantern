@@ -41,6 +41,7 @@ import { StoppedJoinDialog } from './StoppedJoinDialog'
 import { StoppedReplayDialog } from './StoppedReplayDialog'
 import { SyncButtons } from './SyncButtons'
 import { TagList } from './TagList'
+import { Toasts } from './Toasts'
 import { TitleBar } from './TitleBar'
 
 const VIEWS = ['changes', 'history'] as const
@@ -414,6 +415,7 @@ export function RepositoryWindow({
                     />
                 )}
                 {commandBar && <CommandStrip preview={preview} records={records} />}
+                <Toasts aboveCommandBar={commandBar} />
             </div>
         </SetCommandPreviewContext>
     )

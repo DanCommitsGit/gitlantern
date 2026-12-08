@@ -9,6 +9,7 @@ import {
     unstageAllPreview,
     unstageFilePreview
 } from '../file-action-previews'
+import { changesFileMenuItems } from '../file-menu-items'
 import { GLOSSARY } from '../glossary'
 import { useStaging } from '../use-staging'
 import type { FileSelection, SelectedChange } from '../selected-change'
@@ -63,19 +64,23 @@ export function FileLists({
                 )}
             </div>
             <ul>
-                {status.unstaged.map((change) => (
-                    <FileRow
-                        key={change.path}
-                        change={change}
-                        isSelected={isSelected(change, false)}
-                        actionLabel="Stage"
-                        actionIcon={Plus}
-                        actionPreview={stageFilePreview(change.path)}
-                        onSelect={() => onSelect({ path: change.path, staged: false })}
-                        onAction={() => staging.stageFiles([change.path])}
-                        onRestore={change.status === 'U' ? undefined : () => onRestore([change])}
-                    />
-                ))}
+                {status.unstaged.map((change) => {
+                    const restore = change.status === 'U' ? undefined : () => onRestore([change])
+                    return (
+                        <FileRow
+                            key={change.path}
+                            change={change}
+                            isSelected={isSelected(change, false)}
+                            actionLabel="Stage"
+                            actionIcon={Plus}
+                            actionPreview={stageFilePreview(change.path)}
+                            onSelect={() => onSelect({ path: change.path, staged: false })}
+                            onAction={() => staging.stageFiles([change.path])}
+                            onRestore={restore}
+                            menuItems={changesFileMenuItems(change, restore ?? null)}
+                        />
+                    )
+                })}
             </ul>
 
             <div className="pane-head border-t border-line">
@@ -104,6 +109,7 @@ export function FileLists({
                         actionPreview={unstageFilePreview(change, status.hasCommits)}
                         onSelect={() => onSelect({ path: change.path, staged: true })}
                         onAction={() => runCommand(() => window.api.unstageFiles(pathsOf(change)))}
+                        menuItems={changesFileMenuItems(change, null)}
                     />
                 ))}
             </ul>

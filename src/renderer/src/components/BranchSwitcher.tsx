@@ -115,7 +115,7 @@ export function BranchSwitcher({
             ...menuItem,
             onSelect: () => {
                 close()
-                menuItem.onSelect()
+                menuItem.onSelect?.()
             }
         }))
     }
