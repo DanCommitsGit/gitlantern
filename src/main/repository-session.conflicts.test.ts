@@ -1,5 +1,4 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { join } from 'node:path'
 import { createMemoryAppDataStore } from './app-data-store'
 import { createTestRepository, isolateGitEnvironment, type TestRepository } from './git/test-repository'
 import { RepositorySession } from './repository-session'
@@ -109,14 +108,6 @@ describe('conflicts in a repository session', () => {
 
         await expect(session.writeConflictFile('other.txt', 'y\n')).rejects.toThrow('has no conflict')
         await expect(session.writeConflictFile('../outside.txt', 'y\n')).rejects.toThrow()
-    })
-
-    it('gives the full path to open only for a file with a conflict', async () => {
-        makeConflict('merge')
-        repository.writeFile('other.txt', 'x\n')
-
-        await expect(session.conflictFilePath('f.txt')).resolves.toBe(join(repository.path, 'f.txt'))
-        await expect(session.conflictFilePath('other.txt')).rejects.toThrow('has no conflict')
     })
 
     it('names the sides of each operation', async () => {

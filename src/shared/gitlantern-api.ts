@@ -246,11 +246,6 @@ export interface GitlanternApi {
     checkoutConflictSide(paths: string[], side: ConflictSide): Promise<CommandRecord>
     /** Deletes files and stages their deletion. */
     removeFiles(paths: string[]): Promise<CommandRecord>
-    /**
-     * Opens a conflicted file in the system's app for its type, unless the system would run the file. Resolves
-     * with null, or with why the file didn't open. Rejects for a file without a conflict.
-     */
-    openConflictFile(path: string): Promise<string | null>
     /** Commits the resolved files with this message and continues the operation git stopped in. */
     continueOperation(summary: string, description: string): Promise<ContinueResult>
     abortOperation(): Promise<CommandRecord>
@@ -405,7 +400,6 @@ export const IPC_CHANNELS = {
     writeConflictFile: 'repository:write-conflict-file',
     checkoutConflictSide: 'repository:checkout-conflict-side',
     removeFiles: 'repository:remove-files',
-    openConflictFile: 'repository:open-conflict-file',
     continueOperation: 'repository:continue-operation',
     abortOperation: 'repository:abort-operation',
     unstageFiles: 'repository:unstage-files',

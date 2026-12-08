@@ -14,17 +14,21 @@ function reportFailure(action: Promise<unknown>): void {
     action.catch((error: unknown) => raiseNotification('error', errorMessage(error)))
 }
 
+/** Opens the file in its usual app, or shows it in its folder when opening it could run it. */
+export function openFileItem(path: string, isInWorkingTree = true): RowMenuItem {
+    return {
+        label: 'Open',
+        preview: null,
+        disabled: !isInWorkingTree,
+        ...(isOpenableFile(path) ? {} : { tooltip: RUN_RISK_NOTE }),
+        onSelect: () => reportFailure(window.api.openFile(path))
+    }
+}
+
 // Open, Show in folder and the Copy items. `isInWorkingTree` greys out the first two.
 function workingTreeItems(path: string, isInWorkingTree: boolean): RowMenuItem[] {
     return [
-        {
-            label: 'Open',
-            preview: null,
-            disabled: !isInWorkingTree,
-            startsGroup: true,
-            ...(isOpenableFile(path) ? {} : { tooltip: RUN_RISK_NOTE }),
-            onSelect: () => reportFailure(window.api.openFile(path))
-        },
+        { ...openFileItem(path, isInWorkingTree), startsGroup: true },
         {
             label: 'Show in folder',
             preview: null,

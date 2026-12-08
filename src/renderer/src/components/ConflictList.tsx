@@ -1,11 +1,10 @@
 import type { CommandRecord } from '../../../shared/command-record'
 import { stageFilesAction } from '../../../shared/git-actions'
-import { NOTIFICATION_SOURCES } from '../../../shared/notifications'
 import type { FileChange } from '../../../shared/repository-types'
 import { previewAction } from '../command-preview'
 import { sideLabelOf, type ConflictSides } from '../conflict-sides'
+import { openFileItem } from '../file-menu-items'
 import { GLOSSARY } from '../glossary'
-import { raiseNotification } from '../notifications/raise-notification'
 import type { FileSelection, SelectedChange } from '../selected-change'
 import { keepSidePreview, useKeepSide } from '../use-keep-side'
 import { useStaging } from '../use-staging'
@@ -19,7 +18,6 @@ interface ConflictListProps {
     sides: ConflictSides
     onSelect(selection: FileSelection): void
     runCommand(command: () => Promise<CommandRecord | null>): Promise<CommandRecord | null>
-    reportError(error: unknown): void
 }
 
 export function ConflictList({
@@ -27,8 +25,7 @@ export function ConflictList({
     selected,
     sides,
     onSelect,
-    runCommand,
-    reportError
+    runCommand
 }: ConflictListProps): React.JSX.Element {
     const staging = useStaging()
     const keepSide = useKeepSide(runCommand)
@@ -40,15 +37,7 @@ export function ConflictList({
                 preview: keepSidePreview(sides, side, path),
                 onSelect: () => void keepSide(path, side)
             })),
-            {
-                label: 'Open in editor',
-                preview: null,
-                onSelect: () =>
-                    void window.api.openConflictFile(path).then((problem) => {
-                        if (problem !== null)
-                            raiseNotification('error', problem, NOTIFICATION_SOURCES.conflicts)
-                    }, reportError)
-            },
+            openFileItem(path),
             {
                 label: 'Mark as resolved',
                 preview: previewAction(

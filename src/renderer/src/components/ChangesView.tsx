@@ -89,7 +89,6 @@ export function ChangesView({
                         sides={sides}
                         onSelect={state.select}
                         runCommand={state.runCommand}
-                        reportError={state.reportError}
                     />
                 )}
                 <FileList
