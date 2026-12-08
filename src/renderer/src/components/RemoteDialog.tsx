@@ -4,6 +4,7 @@ import { addRemoteAction, editRemoteActions, formatCommand } from '../../../shar
 import type { Remote } from '../../../shared/repository-types'
 import { useNameValidity } from '../use-name-validity'
 import { DimWindowControls } from './DimWindowControls'
+import { NameField } from './NameField'
 
 interface RemoteDialogProps {
     // The remote to edit, or null to add a new one.
@@ -17,7 +18,6 @@ interface RemoteDialogProps {
 export function RemoteDialog({ remote, remotes, onSubmit, onCancel }: RemoteDialogProps): React.JSX.Element {
     const [name, setName] = useState(remote?.name ?? '')
     const [url, setUrl] = useState(remote?.url ?? '')
-    const nameFieldId = useId()
     const urlFieldId = useId()
     const trimmedName = name.trim()
     const trimmedUrl = url.trim()
@@ -49,31 +49,17 @@ export function RemoteDialog({ remote, remotes, onSubmit, onCancel }: RemoteDial
                         <AlertDialog.Title className="text-title">
                             {remote === null ? 'Add remote' : `Edit remote ${remote.name}`}
                         </AlertDialog.Title>
-                        <div className="flex flex-col gap-1">
-                            <label className="text-label text-ink-2" htmlFor={nameFieldId}>
-                                Name
-                            </label>
-                            <input
-                                className="input font-mono"
-                                id={nameFieldId}
-                                value={name}
-                                autoFocus
-                                aria-invalid={isTaken || (!isNameUnchanged && isNameValid === false)}
-                                aria-describedby={`${nameFieldId}-problem`}
-                                onChange={(event) => setName(event.target.value)}
-                            />
-                            <span
-                                id={`${nameFieldId}-problem`}
-                                className="text-small text-danger"
-                                aria-live="polite"
-                            >
-                                {isTaken
+                        <NameField
+                            value={name}
+                            problem={
+                                isTaken
                                     ? `A remote named ${trimmedName} already exists`
                                     : !isNameUnchanged && isNameValid === false
                                       ? "Git doesn't allow this name"
-                                      : ''}
-                            </span>
-                        </div>
+                                      : null
+                            }
+                            onChange={setName}
+                        />
                         <div className="flex flex-col gap-1">
                             <label className="text-label text-ink-2" htmlFor={urlFieldId}>
                                 URL

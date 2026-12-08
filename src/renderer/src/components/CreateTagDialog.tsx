@@ -6,6 +6,7 @@ import type { Tag } from '../../../shared/repository-types'
 import { shortHashOf } from '../../../shared/short-hash'
 import { useNameValidity } from '../use-name-validity'
 import { DimWindowControls } from './DimWindowControls'
+import { NameField } from './NameField'
 
 interface CreateTagDialogProps {
     commitHash: string
@@ -30,7 +31,6 @@ export function CreateTagDialog({
     const isNameValid = useNameValidity(trimmedName, window.api.isValidTagName)
     const trimmedMessage = message.trim()
     const isTaken = tags.some((tag) => tag.name === trimmedName)
-    const isInvalid = isNameValid === false
     const hasIdentity = identity.name !== null && identity.email !== null
     const request: TagRequest = {
         name: trimmedName,
@@ -58,27 +58,17 @@ export function CreateTagDialog({
                         <AlertDialog.Title className="text-title">
                             Create tag on {shortHashOf(commitHash)}
                         </AlertDialog.Title>
-                        <div className="flex flex-col gap-1">
-                            <label className="text-label text-ink-2" htmlFor="tag-name">
-                                Name
-                            </label>
-                            <input
-                                className="input font-mono"
-                                id="tag-name"
-                                value={name}
-                                autoFocus
-                                aria-invalid={isTaken || isInvalid}
-                                aria-describedby="tag-name-problem"
-                                onChange={(event) => setName(event.target.value)}
-                            />
-                            <span id="tag-name-problem" className="text-small text-danger" aria-live="polite">
-                                {isTaken
+                        <NameField
+                            value={name}
+                            problem={
+                                isTaken
                                     ? `A tag named ${trimmedName} already exists`
-                                    : isInvalid
+                                    : isNameValid === false
                                       ? "Git doesn't allow this name"
-                                      : ''}
-                            </span>
-                        </div>
+                                      : null
+                            }
+                            onChange={setName}
+                        />
                         <label className="flex items-center gap-2 text-ink-2">
                             <input
                                 type="checkbox"

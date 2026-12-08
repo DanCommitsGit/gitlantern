@@ -1,9 +1,10 @@
 import { AlertDialog } from '@base-ui/react/alert-dialog'
-import { useId, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { formatCommand, type GitAction } from '../../../shared/git-actions'
 import type { Branch } from '../../../shared/repository-types'
 import { useNameValidity } from '../use-name-validity'
 import { DimWindowControls } from './DimWindowControls'
+import { NameField } from './NameField'
 
 interface BranchNameDialogProps {
     title: string
@@ -33,7 +34,6 @@ export function BranchNameDialog({
     onCancel
 }: BranchNameDialogProps): React.JSX.Element {
     const [name, setName] = useState(initialName)
-    const fieldId = useId()
     const trimmedName = name.trim()
     const isNameValid = useNameValidity(trimmedName, window.api.isValidBranchName)
     const isTaken = trimmedName !== initialName && branches.some((branch) => branch.name === trimmedName)
@@ -52,32 +52,18 @@ export function BranchNameDialog({
                 <AlertDialog.Popup className="dialog">
                     <form className="flex flex-col gap-3.5" onSubmit={submit}>
                         <AlertDialog.Title className="text-title">{title}</AlertDialog.Title>
-                        <div className="flex flex-col gap-1">
-                            <label className="text-label text-ink-2" htmlFor={fieldId}>
-                                Name
-                            </label>
-                            <input
-                                className="input font-mono"
-                                id={fieldId}
-                                value={name}
-                                autoFocus
-                                aria-invalid={isTaken || isNameValid === false}
-                                aria-describedby={`${fieldId}-problem`}
-                                onFocus={(event) => event.target.select()}
-                                onChange={(event) => setName(event.target.value)}
-                            />
-                            <span
-                                id={`${fieldId}-problem`}
-                                className="text-small text-danger"
-                                aria-live="polite"
-                            >
-                                {isTaken
+                        <NameField
+                            value={name}
+                            problem={
+                                isTaken
                                     ? `A branch named ${trimmedName} already exists`
                                     : isNameValid === false
                                       ? "Git doesn't allow this name"
-                                      : ''}
-                            </span>
-                        </div>
+                                      : null
+                            }
+                            selectsOnFocus
+                            onChange={setName}
+                        />
                         {children}
                         {note !== undefined && <AlertDialog.Description>{note}</AlertDialog.Description>}
                         <span className="command-box">
