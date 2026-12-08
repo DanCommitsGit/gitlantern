@@ -109,6 +109,17 @@ describe('commit history', () => {
         expect(await subjects('first-parent')).toEqual(['Merge side', 'Add main.txt', 'Add base.txt'])
     })
 
+    it('leaves stashes out of the log of all branches', async () => {
+        commitFile('a.txt', 'a\n')
+        repository.writeFile('a.txt', 'b\n')
+        repository.writeFile('untracked.txt', 'a\n')
+        repository.git('stash', 'push', '-q', '--include-untracked', '-m', 'half-done refactor')
+
+        const page = await readCommitLog(location(), 'all-branches', '', 0)
+
+        expect(page.commits.map((commit) => commit.subject)).toEqual(['Add a.txt'])
+    })
+
     it('searches the message and author loosely and the hash by its start, without regard to case', async () => {
         const first = commitFile('a.txt', 'a\n', 'Fix the parser')
         commitFile('b.txt', 'a\n', 'Add a lexer')

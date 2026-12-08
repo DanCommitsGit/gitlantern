@@ -13,7 +13,8 @@ export const COMMIT_PAGE_SIZE = 200
 const LOG_FIELDS = ['%H', '%P', '%D', '%an', '%ae', '%aI', '%cI', '%m', '%s', '%b']
 
 const SCOPE_ARGUMENTS: Record<LogScope, string[]> = {
-    'all-branches': ['--all'],
+    // Stashes are listed in the sidebar, not as commits. `--exclude` applies only to an `--all` after it.
+    'all-branches': ['--exclude=refs/stash', '--all'],
     'this-branch': [],
     'first-parent': ['--first-parent']
 }
