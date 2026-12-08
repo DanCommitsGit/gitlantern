@@ -204,11 +204,12 @@ export function RepositoryWindow({
                         )}
                     </div>
                 )}
-                {status && (
+                {status && branchMenu && (
                     <BranchSwitcher
                         placement={switcherPlacement}
                         branches={state.branches}
                         currentBranchName={status.branchName}
+                        branchMenu={branchMenu}
                         onClose={() => setSwitcherPlacement(null)}
                         onSwitch={branchSwitching.switchTo}
                         onCreate={branchSwitching.createBranch}

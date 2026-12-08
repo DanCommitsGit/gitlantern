@@ -4,6 +4,7 @@ import { Plus } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import type { SwitchTarget } from '../../../shared/git-actions'
 import type { Branch, RemoteBranch } from '../../../shared/repository-types'
+import { branchMenuItems, type BranchMenu } from '../branch-menu-items'
 import { createBranchPreview, switchPreview } from '../branch-previews'
 import { switcherGroups, type SwitcherGroup, type SwitcherItem } from '../branch-switcher-items'
 import { useSetCommandPreview, type CommandPreview } from '../command-preview'
@@ -12,6 +13,7 @@ import { raiseNotification } from '../notifications/raise-notification'
 import { HighlightedText, SearchHighlight } from '../search/SearchHighlight'
 import { useSearchFocus } from '../search/use-search-focus'
 import { formatDateAgo } from '../time-ago'
+import { RowMenu, type RowMenuItem } from './RowMenu'
 
 function previewOf(item: SwitcherItem): CommandPreview {
     return item.kind === 'create' ? createBranchPreview(item.branchName) : switchPreview(item.target)
@@ -33,6 +35,7 @@ interface BranchSwitcherProps {
     placement: SwitcherPlacement | null
     branches: Branch[]
     currentBranchName: string | null
+    branchMenu: BranchMenu
     onClose(): void
     onSwitch(target: SwitchTarget): void
     onCreate(branchName: string): void
@@ -42,6 +45,7 @@ export function BranchSwitcher({
     placement,
     branches,
     currentBranchName,
+    branchMenu,
     onClose,
     onSwitch,
     onCreate
@@ -89,6 +93,16 @@ export function BranchSwitcher({
         else onSwitch(item.target)
     }
 
+    function menuItemsOf(branchName: string): RowMenuItem[] {
+        return branchMenuItems(branchName, branchMenu).map((menuItem) => ({
+            ...menuItem,
+            onSelect: () => {
+                close()
+                menuItem.onSelect()
+            }
+        }))
+    }
+
     const startPoint = currentBranchName ?? headShortHash ?? 'HEAD'
 
     return (
@@ -128,45 +142,57 @@ export function BranchSwitcher({
                                                 </Autocomplete.GroupLabel>
                                             )}
                                             <Autocomplete.Collection>
-                                                {(item: SwitcherItem) => (
-                                                    <Autocomplete.Item
-                                                        key={itemKey(item)}
-                                                        value={item}
-                                                        className="menu-item"
-                                                        onClick={() => pick(item)}
-                                                    >
-                                                        {item.kind === 'create' ? (
-                                                            <>
-                                                                <Plus
-                                                                    className="size-4 flex-none"
-                                                                    aria-hidden="true"
-                                                                />
-                                                                <span className="min-w-0 grow truncate">
-                                                                    Create branch from {startPoint}
-                                                                </span>
-                                                                <kbd className="text-small text-ink-3">
-                                                                    Enter
-                                                                </kbd>
-                                                            </>
-                                                        ) : (
-                                                            <>
-                                                                <span
-                                                                    className={`min-w-0 grow truncate ${item.target.isRemote ? 'text-ink-2' : ''}`}
-                                                                >
-                                                                    <HighlightedText
-                                                                        text={item.target.name}
+                                                {(item: SwitcherItem) => {
+                                                    const row = (
+                                                        <Autocomplete.Item
+                                                            key={itemKey(item)}
+                                                            value={item}
+                                                            className="menu-item"
+                                                            onClick={() => pick(item)}
+                                                        >
+                                                            {item.kind === 'create' ? (
+                                                                <>
+                                                                    <Plus
+                                                                        className="size-4 flex-none"
+                                                                        aria-hidden="true"
                                                                     />
-                                                                </span>
-                                                                <span className="flex-none text-small text-ink-3">
-                                                                    {formatDateAgo(
-                                                                        item.committedAt * 1000,
-                                                                        Date.now()
-                                                                    )}
-                                                                </span>
-                                                            </>
-                                                        )}
-                                                    </Autocomplete.Item>
-                                                )}
+                                                                    <span className="min-w-0 grow truncate">
+                                                                        Create branch from {startPoint}
+                                                                    </span>
+                                                                    <kbd className="text-small text-ink-3">
+                                                                        Enter
+                                                                    </kbd>
+                                                                </>
+                                                            ) : (
+                                                                <>
+                                                                    <span
+                                                                        className={`min-w-0 grow truncate ${item.target.isRemote ? 'text-ink-2' : ''}`}
+                                                                    >
+                                                                        <HighlightedText
+                                                                            text={item.target.name}
+                                                                        />
+                                                                    </span>
+                                                                    <span className="flex-none text-small text-ink-3">
+                                                                        {formatDateAgo(
+                                                                            item.committedAt * 1000,
+                                                                            Date.now()
+                                                                        )}
+                                                                    </span>
+                                                                </>
+                                                            )}
+                                                        </Autocomplete.Item>
+                                                    )
+                                                    return item.kind === 'create' || item.target.isRemote ? (
+                                                        row
+                                                    ) : (
+                                                        <RowMenu
+                                                            key={itemKey(item)}
+                                                            items={menuItemsOf(item.target.name)}
+                                                        >
+                                                            {row}
+                                                        </RowMenu>
+                                                    )
+                                                }}
                                             </Autocomplete.Collection>
                                         </Autocomplete.Group>
                                     )}
