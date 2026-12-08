@@ -11,6 +11,7 @@ import {
     unstageFilePreview
 } from '../file-action-previews'
 import type { FileSelection, SelectedChange } from '../selected-change'
+import { useStaging } from '../use-staging'
 import { CommandControl } from './CommandControl'
 import { RowMenu } from './RowMenu'
 import { StatusBadge } from './StatusBadge'
@@ -30,6 +31,7 @@ export function FileChecklist({
     runCommand,
     onRestore
 }: FileChecklistProps): React.JSX.Element {
+    const staging = useStaging()
     const files = listChangedFiles(status)
     const stagedCount = files.filter((file) => stagedStateOf(file) === 'staged').length
     const allStaged = files.length > 0 && stagedCount === files.length
@@ -40,7 +42,7 @@ export function FileChecklist({
             const paths = pathsOf(file.staged)
             runCommand(() => window.api.unstageFiles(paths))
         } else {
-            runCommand(() => window.api.stageFiles([file.path]))
+            staging.stageFiles([file.path])
         }
     }
 
@@ -71,9 +73,7 @@ export function FileChecklist({
                                     if (input) input.indeterminate = !allStaged && !noneStaged
                                 }}
                                 onChange={() =>
-                                    runCommand(() =>
-                                        allStaged ? window.api.unstageAll() : window.api.stageAll()
-                                    )
+                                    allStaged ? runCommand(() => window.api.unstageAll()) : staging.stageAll()
                                 }
                             />
                         }

@@ -5,6 +5,7 @@ export function ChangesSettings(): React.JSX.Element {
         <div className="flex flex-col gap-3">
             <ChoiceSetting settingKey="fileListStyle" />
             <ChoiceSetting settingKey="summaryLimit" />
+            <ChoiceSetting settingKey="conflictLayout" />
         </div>
     )
 }

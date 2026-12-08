@@ -6,6 +6,7 @@ import type {
     BranchJoin,
     BranchJoinRequest,
     CommitReplay,
+    ConflictSide,
     PatchRequest,
     PullMode,
     ResetRequest,
@@ -119,6 +120,17 @@ export type CloneResult =
     | { kind: 'failed'; message: string }
     | { kind: 'cancelled' }
 
+// Continuing can stop again at new conflicts, which git reports as a failure.
+export interface ContinueResult {
+    record: CommandRecord
+    hasNewConflicts: boolean
+}
+
+export type StageResult =
+    | { kind: 'staged'; record: CommandRecord }
+    // Nothing was staged, because these files still have conflict markers.
+    | { kind: 'has-conflict-markers'; paths: string[] }
+
 export interface RecentRepository {
     path: string
     name: string
@@ -202,8 +214,24 @@ export interface GitlanternApi {
         change: FileChange,
         showLarge: boolean
     ): Promise<FileDiff>
-    stageFiles(paths: string[]): Promise<CommandRecord>
-    stageAll(): Promise<CommandRecord>
+    /** Unless `allowConflictMarkers`, stages nothing when a conflicted file among `paths` still has conflict markers. */
+    stageFiles(paths: string[], allowConflictMarkers: boolean): Promise<StageResult>
+    /** Unless `allowConflictMarkers`, stages nothing when a conflicted file still has conflict markers. */
+    stageAll(allowConflictMarkers: boolean): Promise<StageResult>
+    /** Saves text over a file that has a conflict, without staging it. */
+    writeConflictFile(path: string, text: string): Promise<void>
+    /** Replaces conflicted files with one side's version, without staging them. */
+    checkoutConflictSide(paths: string[], side: ConflictSide): Promise<CommandRecord>
+    /** Deletes files and stages their deletion. */
+    removeFiles(paths: string[]): Promise<CommandRecord>
+    /**
+     * Opens a conflicted file in the system's app for its type, unless the system would run the file. Resolves
+     * with null, or with why the file didn't open. Rejects for a file without a conflict.
+     */
+    openConflictFile(path: string): Promise<string | null>
+    /** Commits the resolved files with this message and continues the operation git stopped in. */
+    continueOperation(summary: string, description: string): Promise<ContinueResult>
+    abortOperation(): Promise<CommandRecord>
     unstageFiles(paths: string[]): Promise<CommandRecord>
     unstageAll(): Promise<CommandRecord>
     /** Throws away the unstaged changes to `paths`; new files go to the trash. Null when git didn't run. */
@@ -336,6 +364,12 @@ export const IPC_CHANNELS = {
     readComparedFileDiff: 'repository:compared-file-diff',
     stageFiles: 'repository:stage-files',
     stageAll: 'repository:stage-all',
+    writeConflictFile: 'repository:write-conflict-file',
+    checkoutConflictSide: 'repository:checkout-conflict-side',
+    removeFiles: 'repository:remove-files',
+    openConflictFile: 'repository:open-conflict-file',
+    continueOperation: 'repository:continue-operation',
+    abortOperation: 'repository:abort-operation',
     unstageFiles: 'repository:unstage-files',
     unstageAll: 'repository:unstage-all',
     restoreFiles: 'repository:restore-files',

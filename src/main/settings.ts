@@ -7,6 +7,7 @@ import {
     type BranchOrder,
     DEFAULT_SETTINGS,
     DIFF_VIEW_MODES,
+    CONFLICT_LAYOUTS,
     FILE_LIST_STYLES,
     GIT_SOURCES,
     LOG_STYLES,
@@ -19,6 +20,7 @@ import {
     type CommitDetailPlace,
     type ComparedCommitsStyle,
     type DiffViewMode,
+    type ConflictLayout,
     type FileListStyle,
     type GitSource,
     type LogStyle,
@@ -45,6 +47,7 @@ export const SETTING_CHECKS: { [Key in SettingKey]: (value: unknown) => value is
     diffViewMode: (value): value is DiffViewMode => DIFF_VIEW_MODES.includes(value as DiffViewMode),
     fileListStyle: (value): value is FileListStyle => FILE_LIST_STYLES.includes(value as FileListStyle),
     summaryLimit: (value): value is SummaryLimit => SUMMARY_LIMITS.includes(value as SummaryLimit),
+    conflictLayout: (value): value is ConflictLayout => CONFLICT_LAYOUTS.includes(value as ConflictLayout),
     logStyle: (value): value is LogStyle => LOG_STYLES.includes(value as LogStyle),
     commitDetailPlace: (value): value is CommitDetailPlace =>
         COMMIT_DETAIL_PLACES.includes(value as CommitDetailPlace),

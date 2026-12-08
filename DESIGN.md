@@ -35,6 +35,19 @@
 - Date sets the author date. Committer date is a separate option. Under each, the form shows the date git understood.
 - After each commit, except a dry run, the form clears everything, including Amend and the options.
 
+## Conflicts
+
+- Files with a conflict get their own Conflicts list above the changed files. Selecting one opens the resolver where the diff goes.
+- By default each conflict shows in place in the file, with Use ours, Use theirs and Use both above it. A setting shows three panes instead, ours, the result and theirs, which scroll together. The result is editable in either layout.
+- Each side is named by its branch or commit with git's term after it, such as "main (ours)". Ours is blue and theirs is violet. During a rebase a hint explains that ours is the branch being rebased onto.
+- Mark as resolved saves the file as shown and stages it.
+- Right-clicking a file in Conflicts offers each side's whole version, Open in editor, and Mark as resolved, which stages the file as it is on disk. For a file the system would run, such as a `.cmd` file on Windows, Open in editor says so instead.
+- A file deleted on one side says which side deleted it, with Keep the file and Delete. A binary file, or one that isn't UTF-8 text, offers each side's whole version.
+- Staging a conflicted file that still has conflict marker lines asks once, listing every such file, with Keep editing and Stage anyway. Files without a conflict aren't checked.
+- While git is stopped in a merge, rebase, cherry-pick or revert, an orange banner under the title bar names the operation, the commit git stopped at and how many files are left, with Abort and Continue. Other conflicts, as after `git stash pop`, show only the number of files.
+- The commit form fills with the message git prepared, and its button becomes Continue merge, Continue rebase and so on, which does the same as the banner's Continue. Both are off until no conflict is left, and Amend is off while git is stopped.
+- Abort asks first unless no file changed since git stopped.
+
 ## History
 
 - The log is a table of commits with a lane graph beside it, the way `git log --graph` draws one. A setting hides the graph and leaves the plain table.

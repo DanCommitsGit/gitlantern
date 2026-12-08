@@ -49,6 +49,13 @@ export const SETTING_TEXT = {
             { value: '72', label: '72 characters' }
         ]
     },
+    conflictLayout: {
+        label: 'Files with conflicts',
+        choices: [
+            { value: 'blocks', label: 'Each conflict in place in the file' },
+            { value: 'three-panes', label: 'Three panes: ours, result and theirs' }
+        ]
+    },
     logStyle: {
         label: 'Commit log',
         choices: [

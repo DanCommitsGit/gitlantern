@@ -5,6 +5,7 @@ import {
     dialog,
     ipcMain,
     nativeTheme,
+    shell,
     type IpcMainInvokeEvent,
     type OpenDialogOptions
 } from 'electron'
@@ -22,6 +23,7 @@ import {
     requireCommitHash,
     requireCommitRequest,
     requireComparedCommits,
+    requireConflictSide,
     requireCount,
     requireFileChange,
     requireLogScope,
@@ -43,6 +45,7 @@ import { logError, logInfo, showLogFile } from './log'
 import { setDialogOpen } from './main-window'
 import type { Notifications } from './notifications'
 import { readOpenSourceNotices } from './open-source-notices'
+import { runsWhenOpened } from './program-files'
 import type { RepositorySession } from './repository-session'
 import { readSettings, saveSetting, type SettingsStore } from './settings'
 import type { Updater } from './updater'
@@ -193,8 +196,32 @@ export function registerIpcHandlers(
             requireBoolean(showLarge)
         )
     )
-    handle(IPC_CHANNELS.stageFiles, ({ session }, paths) => session.stageFiles(requireNonEmptyStrings(paths)))
-    handle(IPC_CHANNELS.stageAll, ({ session }) => session.stageAll())
+    handle(IPC_CHANNELS.stageFiles, ({ session }, paths, allowConflictMarkers) =>
+        session.stageFiles(requireNonEmptyStrings(paths), requireBoolean(allowConflictMarkers))
+    )
+    handle(IPC_CHANNELS.stageAll, ({ session }, allowConflictMarkers) =>
+        session.stageAll(requireBoolean(allowConflictMarkers))
+    )
+    handle(IPC_CHANNELS.writeConflictFile, ({ session }, path, text) =>
+        session.writeConflictFile(requireNonEmptyString(path), requireString(text))
+    )
+    handle(IPC_CHANNELS.checkoutConflictSide, ({ session }, paths, side) =>
+        session.checkoutConflictSide(requireNonEmptyStrings(paths), requireConflictSide(side))
+    )
+    handle(IPC_CHANNELS.removeFiles, ({ session }, paths) =>
+        session.removeFiles(requireNonEmptyStrings(paths))
+    )
+    handle(IPC_CHANNELS.openConflictFile, async ({ session }, path) => {
+        const fullPath = await session.conflictFilePath(requireNonEmptyString(path))
+        if (await runsWhenOpened(fullPath))
+            return `${basename(fullPath)} would run as a program instead of opening in an editor.`
+        const failure = await shell.openPath(fullPath)
+        return failure === '' ? null : failure
+    })
+    handle(IPC_CHANNELS.continueOperation, ({ session }, summary, description) =>
+        session.continueOperation(requireString(summary), requireString(description))
+    )
+    handle(IPC_CHANNELS.abortOperation, ({ session }) => session.abortOperation())
     handle(IPC_CHANNELS.unstageFiles, ({ session }, paths) =>
         session.unstageFiles(requireNonEmptyStrings(paths))
     )

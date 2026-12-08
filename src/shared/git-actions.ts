@@ -1,6 +1,7 @@
 import { type CommitRequest, commitOptionDefinition } from './commit-options'
 import type { DiffHunk, FileChange } from './repository-types'
 import { shortHashOf } from './short-hash'
+import type { OperationKind } from './repository-types'
 
 // Used by the main process to run an action, and by the renderer to preview it.
 
@@ -27,6 +28,36 @@ export function stageFilesAction(paths: string[]): GitAction {
 
 export function stageAllAction(): GitAction {
     return { typedArguments: ['add', '--all'], gitArguments: ['add', '--all'] }
+}
+
+export type ConflictSide = 'ours' | 'theirs'
+
+// Replaces a conflicted file with one side's whole version.
+export function checkoutSideAction(side: ConflictSide, paths: string[]): GitAction {
+    return {
+        typedArguments: ['checkout', `--${side}`, ...paths],
+        gitArguments: [LITERAL_PATHS, 'checkout', `--${side}`, '--', ...paths]
+    }
+}
+
+export function removeFilesAction(paths: string[]): GitAction {
+    return {
+        typedArguments: ['rm', ...paths],
+        gitArguments: [LITERAL_PATHS, 'rm', '--quiet', '--', ...paths]
+    }
+}
+
+// GIT_EDITOR=true keeps the message already written to the git folder instead of opening an editor.
+export function continueOperationAction(kind: OperationKind): GitAction {
+    return {
+        typedArguments: [kind, '--continue'],
+        gitArguments: [kind, '--continue'],
+        environment: { GIT_EDITOR: 'true' }
+    }
+}
+
+export function abortOperationAction(kind: OperationKind): GitAction {
+    return { typedArguments: [kind, '--abort'], gitArguments: [kind, '--abort'] }
 }
 
 // `git restore --staged` needs a commit to restore from, so a repository without one uses `git rm --cached`.
@@ -119,13 +150,16 @@ export function commitAction(request: CommitRequest): GitAction {
             ...(trimmedDescription === '' ? [] : ['-m', trimmedDescription])
         ],
         gitArguments: [...leadingArguments, '-F', '-'],
-        stdin:
-            trimmedDescription === ''
-                ? `${request.summary}\n`
-                : `${request.summary}\n\n${trimmedDescription}\n`,
+        stdin: commitMessageText(request.summary, request.description),
         differsFromTyped: true,
         ...shared
     }
+}
+
+/** A commit message as git stores it: the summary, then the description after a blank line when there is one. */
+export function commitMessageText(summary: string, description: string): string {
+    const trimmedDescription = description.trim()
+    return trimmedDescription === '' ? `${summary}\n` : `${summary}\n\n${trimmedDescription}\n`
 }
 
 export function fetchAction(): GitAction {

@@ -15,6 +15,7 @@ import {
     type BranchJoin,
     type BranchJoinRequest,
     type CommitReplay,
+    type ConflictSide,
     type PatchOperation,
     type PatchRequest,
     type PullMode,
@@ -168,6 +169,11 @@ export function requireBranchJoinRequest(value: unknown): BranchJoinRequest {
         throw new TypeError('Expected a merge message, or null for a fast-forward')
     }
     return { join, branchName, fastForward: requireBoolean(request.fastForward), message: request.message }
+}
+
+export function requireConflictSide(value: unknown): ConflictSide {
+    if (value !== 'ours' && value !== 'theirs') throw new TypeError('Expected ours or theirs')
+    return value
 }
 
 export function requireSeverity(value: unknown): Severity {

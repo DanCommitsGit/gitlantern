@@ -51,8 +51,16 @@ const api: GitlanternApi = {
         ipcRenderer.invoke(IPC_CHANNELS.readComparedCommits, comparison, commits, skip),
     readComparedFileDiff: (comparison, change, showLarge) =>
         ipcRenderer.invoke(IPC_CHANNELS.readComparedFileDiff, comparison, change, showLarge),
-    stageFiles: (paths) => ipcRenderer.invoke(IPC_CHANNELS.stageFiles, paths),
-    stageAll: () => ipcRenderer.invoke(IPC_CHANNELS.stageAll),
+    stageFiles: (paths, allowConflictMarkers) =>
+        ipcRenderer.invoke(IPC_CHANNELS.stageFiles, paths, allowConflictMarkers),
+    stageAll: (allowConflictMarkers) => ipcRenderer.invoke(IPC_CHANNELS.stageAll, allowConflictMarkers),
+    writeConflictFile: (path, text) => ipcRenderer.invoke(IPC_CHANNELS.writeConflictFile, path, text),
+    checkoutConflictSide: (paths, side) => ipcRenderer.invoke(IPC_CHANNELS.checkoutConflictSide, paths, side),
+    removeFiles: (paths) => ipcRenderer.invoke(IPC_CHANNELS.removeFiles, paths),
+    openConflictFile: (path) => ipcRenderer.invoke(IPC_CHANNELS.openConflictFile, path),
+    continueOperation: (summary, description) =>
+        ipcRenderer.invoke(IPC_CHANNELS.continueOperation, summary, description),
+    abortOperation: () => ipcRenderer.invoke(IPC_CHANNELS.abortOperation),
     unstageFiles: (paths) => ipcRenderer.invoke(IPC_CHANNELS.unstageFiles, paths),
     unstageAll: () => ipcRenderer.invoke(IPC_CHANNELS.unstageAll),
     restoreFiles: (paths) => ipcRenderer.invoke(IPC_CHANNELS.restoreFiles, paths),

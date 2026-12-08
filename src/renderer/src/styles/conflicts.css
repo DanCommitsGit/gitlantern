@@ -1,0 +1,64 @@
+@layer components {
+    .conflict-scroll {
+        flex: 1 1 0;
+        min-height: 0;
+        overflow: auto;
+        padding: 8px 0;
+        font: var(--text-code) / 20px var(--font-mono);
+    }
+
+    /* Grows with its text, so the file reads as one block and the pane does the scrolling. */
+    .conflict-text {
+        display: block;
+        field-sizing: content;
+        min-width: 100%;
+        padding: 0 12px;
+        border: 0;
+        background-color: transparent;
+        color: var(--color-ink);
+        font: inherit;
+        white-space: pre;
+        resize: none;
+        overflow: hidden;
+    }
+
+    .conflict-text:focus-visible {
+        outline: 1px solid var(--color-line-strong);
+        outline-offset: -1px;
+    }
+
+    .conflict-block {
+        width: max-content;
+        min-width: 100%;
+        margin: 4px 0;
+        border-block: 1px solid var(--color-line);
+    }
+
+    .conflict-side {
+        padding: 2px 12px 2px 9px;
+        border-left: 3px solid;
+        white-space: pre;
+    }
+
+    .conflict-side[data-side='ours'] {
+        border-left-color: var(--color-ours);
+        background-color: var(--color-ours-tint);
+    }
+
+    .conflict-side[data-side='theirs'] {
+        border-left-color: var(--color-theirs);
+        background-color: var(--color-theirs-tint);
+    }
+
+    .conflict-side-name {
+        font: var(--text-label--font-weight) var(--text-small) / 20px var(--font-sans);
+    }
+
+    .conflict-side[data-side='ours'] .conflict-side-name {
+        color: var(--color-ours);
+    }
+
+    .conflict-side[data-side='theirs'] .conflict-side-name {
+        color: var(--color-theirs);
+    }
+}

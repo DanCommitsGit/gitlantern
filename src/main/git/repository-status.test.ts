@@ -44,7 +44,8 @@ describe('readRepositoryStatus', () => {
             upstream: null,
             remotes: [],
             unstaged: [],
-            staged: []
+            staged: [],
+            operation: null
         })
     })
 
@@ -58,7 +59,8 @@ describe('readRepositoryStatus', () => {
             upstream: null,
             remotes: [],
             unstaged: [],
-            staged: []
+            staged: [],
+            operation: null
         })
     })
 

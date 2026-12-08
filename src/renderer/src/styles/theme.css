@@ -31,6 +31,10 @@
     --color-del: #fce9e7;
     --color-del-ink: #8a1d16;
     --color-del-word: #f7c5c0;
+    --color-ours: #1d5fbf;
+    --color-ours-tint: #e6effb;
+    --color-theirs: #6a35b0;
+    --color-theirs-tint: #f1eafb;
     --color-lane-0: #b57a00;
     --color-lane-1: #1d5fbf;
     --color-lane-2: #0e8a7d;
@@ -95,6 +99,10 @@
             --color-del: #321b19;
             --color-del-ink: #ffada6;
             --color-del-word: #5e2b27;
+            --color-ours: #7db0ff;
+            --color-ours-tint: #172a48;
+            --color-theirs: #c79bf2;
+            --color-theirs-tint: #2b1f3f;
             --color-lane-0: #f5c04e;
             --color-lane-1: #7db0ff;
             --color-lane-2: #4fd1c5;

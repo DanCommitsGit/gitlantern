@@ -140,7 +140,8 @@ describe('restoreFiles', () => {
             upstream: null,
             remotes: [],
             unstaged: [{ path: 'conflict.txt', status: 'U' }],
-            staged: [{ path: 'other.txt', status: 'M' }]
+            staged: [{ path: 'other.txt', status: 'M' }],
+            operation: null
         }
 
         await expect(

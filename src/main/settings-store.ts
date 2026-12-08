@@ -12,6 +12,7 @@ const SETTING_REPAIRS: StoredDataRepairs<Settings> = {
     diffViewMode: (value) => (SETTING_CHECKS.diffViewMode(value) ? value : undefined),
     fileListStyle: (value) => (SETTING_CHECKS.fileListStyle(value) ? value : undefined),
     summaryLimit: (value) => (SETTING_CHECKS.summaryLimit(value) ? value : undefined),
+    conflictLayout: (value) => (SETTING_CHECKS.conflictLayout(value) ? value : undefined),
     logStyle: (value) => (SETTING_CHECKS.logStyle(value) ? value : undefined),
     commitDetailPlace: (value) => (SETTING_CHECKS.commitDetailPlace(value) ? value : undefined),
     comparedCommitsStyle: (value) => (SETTING_CHECKS.comparedCommitsStyle(value) ? value : undefined),

@@ -1,0 +1,59 @@
+import type { Operation, OperationKind } from '../../shared/repository-types'
+
+const OPERATION_VERBS: Record<OperationKind, string> = {
+    merge: 'merging',
+    rebase: 'rebasing',
+    'cherry-pick': 'cherry-picking',
+    revert: 'reverting'
+}
+
+function titleOf(operation: Operation): string {
+    switch (operation.kind) {
+        case 'merge':
+            return `Merging ${operation.theirsName} into ${operation.oursName}`
+        case 'rebase':
+            return `Rebasing ${operation.theirsName} onto ${operation.oursName}`
+        case 'cherry-pick':
+            return `Cherry-picking onto ${operation.oursName}`
+        case 'revert':
+            return `Reverting on ${operation.oursName}`
+    }
+}
+
+function fileCountText(count: number): string {
+    return `${count} ${count === 1 ? 'file' : 'files'}`
+}
+
+/** The banner's title and the details after it, such as "stopped at a1b2c3d Add login form" and "1 file left". */
+export function operationBannerText(
+    operation: Operation | null,
+    conflictCount: number
+): { title: string; details: string[] } | null {
+    if (operation === null) {
+        return conflictCount === 0
+            ? null
+            : { title: `Conflicts in ${fileCountText(conflictCount)}`, details: [] }
+    }
+    const { stoppedAt } = operation
+    return {
+        title: titleOf(operation),
+        details: [
+            ...(stoppedAt === null ? [] : [`stopped at ${stoppedAt.shortHash} ${stoppedAt.summary}`]),
+            conflictCount === 0 ? 'No conflicts left' : `${fileCountText(conflictCount)} left`
+        ]
+    }
+}
+
+/** "Keep merging", the button that closes the Abort dialog. */
+export function keepGoingLabel(kind: OperationKind): string {
+    return `Keep ${OPERATION_VERBS[kind]}`
+}
+
+/** What aborting throws away, for a count of changed files that is unknown (null) or more than 0. */
+export function abortLossText(operation: Operation): string {
+    const count = operation.changedSinceStopCount
+    const before = `before the ${operation.kind}`
+    if (count === null) return `Files you changed since git stopped go back to how they were ${before}.`
+    if (count === 1) return `The file you changed since git stopped goes back to how it was ${before}.`
+    return `The ${count} files you changed since git stopped go back to how they were ${before}.`
+}

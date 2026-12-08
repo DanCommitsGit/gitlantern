@@ -1,14 +1,17 @@
 import { createHash } from 'node:crypto'
 import { existsSync } from 'node:fs'
-import { rm } from 'node:fs/promises'
-import { basename, isAbsolute, normalize, sep } from 'node:path'
+import { rm, writeFile } from 'node:fs/promises'
+import { basename, isAbsolute, join, normalize, sep } from 'node:path'
 import type { BranchComparison, ComparedCommits, ComparisonSummary } from '../shared/branch-comparison'
 import { cloneDestination } from '../shared/clone-destination'
 import {
     abortBranchJoinAction,
+    abortOperationAction,
     branchJoinAction,
     cloneAction,
     commitAction,
+    commitMessageText,
+    continueOperationAction,
     applyStashAction,
     branchFromStashAction,
     createBranchAction,
@@ -34,6 +37,8 @@ import {
     pushTagAction,
     renameBranchAction,
     saveIdentityActions,
+    checkoutSideAction,
+    removeFilesAction,
     stageAllAction,
     stageFilesAction,
     switchAction,
@@ -42,6 +47,7 @@ import {
     type BranchJoin,
     type BranchJoinRequest,
     type PatchRequest,
+    type ConflictSide,
     type PullMode,
     type SwitchTarget,
     type BranchAtRequest,
@@ -59,10 +65,12 @@ import type {
     BranchJoinResult,
     CloneResult,
     CommitReplayResult,
+    ContinueResult,
     GitCheck,
     Identity,
     MergePreview,
     OpenResult,
+    StageResult,
     SwitchResult
 } from '../shared/gitlantern-api'
 import type { CommitLogPage, LogScope } from '../shared/history-types'
@@ -70,6 +78,7 @@ import type {
     Branch,
     FileChange,
     FileDiff,
+    Operation,
     RemoteBranch,
     RemoteOnlyCommits,
     RepositoryStatus,
@@ -85,8 +94,12 @@ import { readReplayStop } from './git/commit-replay'
 import { readStashes, readStashHashAt } from './git/stashes'
 import { isValidTagName, readRemoteTagNames, readTags } from './git/tags'
 import { readCommitFiles } from './git/commit-files'
+import { writeConflictFile } from './git/conflict-file'
+import { workingFilePath } from './git/file-contents'
+import { findPathsWithConflictMarkers } from './git/conflict-markers'
 import { readCommitLog, readComparedCommits } from './git/commit-log'
 import { readGitFolders } from './git/git-folders'
+import { messageFileOf } from './git/operation'
 import { readCommitFileDiff, readComparedFileDiff, readFileDiff } from './git/file-diff'
 import { readAuthors } from './git/authors'
 import { readLastCommit } from './git/last-commit'
@@ -587,12 +600,68 @@ export class RepositorySession {
         return readComparedFileDiff(this.requireRepository(), comparison, change, showLarge)
     }
 
-    async stageFiles(paths: string[]): Promise<CommandRecord> {
-        return runAction(this.requireRepository(), stageFilesAction(paths))
+    async stageFiles(paths: string[], allowConflictMarkers: boolean): Promise<StageResult> {
+        const markerPaths = allowConflictMarkers ? [] : await this.findConflictMarkers(paths)
+        if (markerPaths.length > 0) return { kind: 'has-conflict-markers', paths: markerPaths }
+        return { kind: 'staged', record: await runAction(this.requireRepository(), stageFilesAction(paths)) }
     }
 
-    async stageAll(): Promise<CommandRecord> {
-        return runAction(this.requireRepository(), stageAllAction())
+    async stageAll(allowConflictMarkers: boolean): Promise<StageResult> {
+        const markerPaths = allowConflictMarkers ? [] : await this.findConflictMarkers(null)
+        if (markerPaths.length > 0) return { kind: 'has-conflict-markers', paths: markerPaths }
+        return { kind: 'staged', record: await runAction(this.requireRepository(), stageAllAction()) }
+    }
+
+    // Only conflicted files are checked, so marker-like lines in other files, such as a Markdown underline, pass.
+    private async findConflictMarkers(paths: string[] | null): Promise<string[]> {
+        const conflictedPaths = (await this.readStatus()).unstaged
+            .filter((change) => change.status === 'U' && (paths === null || paths.includes(change.path)))
+            .map((change) => change.path)
+        return findPathsWithConflictMarkers(this.requireRepository(), conflictedPaths)
+    }
+
+    async writeConflictFile(path: string, text: string): Promise<void> {
+        return writeConflictFile(this.requireRepository(), path, text)
+    }
+
+    async checkoutConflictSide(paths: string[], side: ConflictSide): Promise<CommandRecord> {
+        return runAction(this.requireRepository(), checkoutSideAction(side, paths))
+    }
+
+    async removeFiles(paths: string[]): Promise<CommandRecord> {
+        return runAction(this.requireRepository(), removeFilesAction(paths))
+    }
+
+    private async requireOperation(): Promise<Operation> {
+        const { operation } = await this.readStatus()
+        if (operation === null) throw new Error('No merge, rebase, cherry-pick or revert is stopped')
+        return operation
+    }
+
+    async continueOperation(summary: string, description: string): Promise<ContinueResult> {
+        const repository = this.requireRepository()
+        const { kind } = await this.requireOperation()
+        const [gitFolder] = await readGitFolders(repository)
+        await writeFile(join(gitFolder, messageFileOf(kind)), commitMessageText(summary, description))
+        const record = await runAction(repository, continueOperationAction(kind))
+        const hasNewConflicts =
+            record.exitCode !== 0 &&
+            (await this.readStatus()).unstaged.some((change) => change.status === 'U')
+        return { record, hasNewConflicts }
+    }
+
+    async abortOperation(): Promise<CommandRecord> {
+        const { kind } = await this.requireOperation()
+        return runAction(this.requireRepository(), abortOperationAction(kind))
+    }
+
+    async conflictFilePath(path: string): Promise<string> {
+        const { unstaged } = await this.readStatus()
+        if (!unstaged.some((change) => change.path === path && change.status === 'U'))
+            throw new Error(`${path} has no conflict`)
+        const fullPath = workingFilePath(this.requireRepository(), path)
+        if (fullPath === null) throw new Error(`${path} is outside the repository`)
+        return fullPath
     }
 
     async unstageFiles(paths: string[]): Promise<CommandRecord> {
