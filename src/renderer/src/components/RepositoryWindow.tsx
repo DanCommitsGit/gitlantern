@@ -21,6 +21,7 @@ import { useCommitActions } from '../use-commit-actions'
 import { useBranchSwitching } from '../use-branch-switching'
 import { useCommitMessage } from '../use-commit-message'
 import { useMenuCommand } from '../use-menu-command'
+import { useRemoteActions } from '../use-remote-actions'
 import { useRepositoryState } from '../use-repository-state'
 import { useStashActions } from '../use-stash-actions'
 import { useTagActions } from '../use-tag-actions'
@@ -39,6 +40,9 @@ import { MergeDialog } from './MergeDialog'
 import { NotificationBanner } from './NotificationBanner'
 import { OperationBanner } from './OperationBanner'
 import { OverwrittenChangesDialog } from './OverwrittenChangesDialog'
+import { RemoteDialog } from './RemoteDialog'
+import { RemoteList } from './RemoteList'
+import { RemoveRemoteDialog } from './RemoveRemoteDialog'
 import { RepositorySidebar } from './RepositorySidebar'
 import { RepositorySwitcher } from './RepositorySwitcher'
 import { ResetBranchDialog } from './ResetBranchDialog'
@@ -92,6 +96,7 @@ export function RepositoryWindow({
     const { status } = state
     const branchSwitching = useBranchSwitching(state.runCommand, onRecord)
     const tagActions = useTagActions(state.runCommand, onRecord)
+    const remoteActions = useRemoteActions(state.runCommand, onRecord)
     const branchActions = useBranchActions(state.runCommand, onRecord)
     const [commitFormRequest, setCommitFormRequest] = useState<CommitFormRequest | null>(null)
     const branchJoining = useBranchJoining(state.runCommand, onRecord, (summary, description) => {
@@ -259,6 +264,18 @@ export function RepositoryWindow({
                             initialCollapsedBranchGroups={repository.collapsedBranchGroups}
                             branchMenu={branchMenu}
                             onNewBranch={(button) => setSwitcherPlacement({ anchor: button, align: 'start' })}
+                            remoteList={
+                                <RemoteList
+                                    remotes={state.remotes}
+                                    initialIsCollapsed={repository.isRemoteListCollapsed}
+                                    isRunning={remoteActions.isRunning}
+                                    fetchingRemoteName={remoteActions.fetchingRemoteName}
+                                    onAdd={remoteActions.openAdd}
+                                    onFetch={remoteActions.fetch}
+                                    onEdit={remoteActions.openEdit}
+                                    onRemove={remoteActions.openRemove}
+                                />
+                            }
                             tagList={
                                 <TagList
                                     tags={state.tags}
@@ -468,6 +485,35 @@ export function RepositoryWindow({
                             tagActions.deleteTag(tagActions.tagToDelete.name, alsoFromRemote)
                         }
                         onCancel={tagActions.closeDialog}
+                    />
+                )}
+                {remoteActions.isAddOpen && (
+                    <RemoteDialog
+                        remote={null}
+                        remotes={state.remotes}
+                        onSubmit={remoteActions.add}
+                        onCancel={remoteActions.closeDialog}
+                    />
+                )}
+                {remoteActions.remoteToEdit !== null && (
+                    <RemoteDialog
+                        remote={remoteActions.remoteToEdit}
+                        remotes={state.remotes}
+                        onSubmit={(newName, newUrl) =>
+                            remoteActions.remoteToEdit &&
+                            remoteActions.edit(remoteActions.remoteToEdit.name, newName, newUrl)
+                        }
+                        onCancel={remoteActions.closeDialog}
+                    />
+                )}
+                {remoteActions.remoteToRemove !== null && (
+                    <RemoveRemoteDialog
+                        remote={remoteActions.remoteToRemove}
+                        onRemove={() =>
+                            remoteActions.remoteToRemove &&
+                            remoteActions.remove(remoteActions.remoteToRemove.name)
+                        }
+                        onCancel={remoteActions.closeDialog}
                     />
                 )}
                 {stashActions.stashToDrop !== null && (

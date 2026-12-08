@@ -18,6 +18,12 @@ describe('settings', () => {
         expect(readSettings(store)).toEqual({ ...DEFAULT_SETTINGS, fileListStyle: 'checkboxes' })
     })
 
+    it('saves URL rules', () => {
+        const rules = [{ name: 'Work', expression: '(?<repo>.+)' }]
+
+        expect(saveSetting(createMemoryStore(), 'remoteUrlRules', rules).remoteUrlRules).toEqual(rules)
+    })
+
     it.each([
         ['an unknown setting', 'fontSize', true],
         ['a setting named after an object property', 'constructor', true],
@@ -29,7 +35,10 @@ describe('settings', () => {
         ['a whole file option that is not a boolean', 'showWholeFile', 1],
         ['a startup place that does not exist', 'startupPlace', 'recent'],
         ['a theme that does not exist', 'theme', 'sepia'],
-        ['a git source that does not exist', 'gitSource', 'system']
+        ['a git source that does not exist', 'gitSource', 'system'],
+        ['URL rules that are not a list', 'remoteUrlRules', { name: 'Work', expression: 'x' }],
+        ['a URL rule without an expression', 'remoteUrlRules', [{ name: 'Work' }]],
+        ['a URL rule with another field', 'remoteUrlRules', [{ name: 'Work', expression: 'x', flags: 'g' }]]
     ])('rejects %s', (_description, key, value) => {
         const store = createMemoryStore()
 

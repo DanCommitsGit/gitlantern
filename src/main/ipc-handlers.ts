@@ -43,6 +43,8 @@ import {
     requireCommitReplay,
     requireResetRequest,
     requireSwitchTarget,
+    requireRemoteName,
+    requireRemoteUrl,
     requireTagName,
     requireTagRequest
 } from './ipc-validation'
@@ -171,6 +173,29 @@ export function registerIpcHandlers(
         session.saveStashListCollapsed(requireBoolean(isCollapsed))
     )
     handle(IPC_CHANNELS.readStashes, ({ session }) => session.readStashes())
+    handle(IPC_CHANNELS.readRemotes, ({ session }) => session.readRemotes())
+    handle(IPC_CHANNELS.isValidRemoteName, ({ session }, remoteName) =>
+        session.isValidRemoteName(requireString(remoteName))
+    )
+    handle(IPC_CHANNELS.fetchRemote, ({ session }, remoteName) =>
+        session.fetchRemote(requireRemoteName(remoteName))
+    )
+    handle(IPC_CHANNELS.addRemote, ({ session }, remoteName, url) =>
+        session.addRemote(requireRemoteName(remoteName), requireRemoteUrl(url))
+    )
+    handle(IPC_CHANNELS.editRemote, ({ session }, remoteName, newName, newUrl) =>
+        session.editRemote(
+            requireRemoteName(remoteName),
+            requireRemoteName(newName),
+            requireRemoteUrl(newUrl)
+        )
+    )
+    handle(IPC_CHANNELS.removeRemote, ({ session }, remoteName) =>
+        session.removeRemote(requireRemoteName(remoteName))
+    )
+    handle(IPC_CHANNELS.saveRemoteListCollapsed, ({ session }, isCollapsed) =>
+        session.saveRemoteListCollapsed(requireBoolean(isCollapsed))
+    )
     handle(IPC_CHANNELS.pushStash, ({ session }, message, includeUntracked) =>
         session.pushStash(requireString(message), requireBoolean(includeUntracked))
     )
@@ -385,7 +410,7 @@ export function registerIpcHandlers(
         const previousGitSource = settingsStore.get('gitSource')
         const previousRefreshTrigger = settingsStore.get('refreshTrigger')
         const savedSettings = saveSetting(settingsStore, key, value)
-        // Safe to log: saveSetting has checked the key and value, and every setting value is a fixed choice or a boolean.
+        // Safe to log: saveSetting has checked the key and value, and every setting value is a fixed choice, a boolean or remote URL rules, which are patterns rather than URLs.
         logInfo(`Changed the ${String(key)} setting to ${JSON.stringify(value)}`)
         nativeTheme.themeSource = savedSettings.theme
         if (savedSettings.refreshTrigger !== previousRefreshTrigger) {

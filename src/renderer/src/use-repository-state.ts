@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { CommandRecord } from '../../shared/command-record'
-import type { Branch, FileDiff, RepositoryStatus, Stash, Tag } from '../../shared/repository-types'
+import type { Branch, FileDiff, Remote, RepositoryStatus, Stash, Tag } from '../../shared/repository-types'
 import {
     resolveCheckboxSelection,
     resolveSelectedChange,
@@ -19,6 +19,8 @@ export interface RepositoryState {
     stashes: Stash[]
     // Newest first.
     tags: Tag[]
+    // In the order they're configured.
+    remotes: Remote[]
     selected: SelectedChange | null
     diff: FileDiff | null
     /** Goes up each time the repository is read again, so other views can read again too. */
@@ -39,6 +41,7 @@ export function useRepositoryState(onRecord: (record: CommandRecord) => void): R
     const [branches, setBranches] = useState<Branch[]>([])
     const [stashes, setStashes] = useState<Stash[]>([])
     const [tags, setTags] = useState<Tag[]>([])
+    const [remotes, setRemotes] = useState<Remote[]>([])
     const [selection, setSelection] = useState<FileSelection | null>(null)
     const [diff, setDiff] = useState<FileDiff | null>(null)
     const [largeDiffPath, setLargeDiffPath] = useState<string | null>(null)
@@ -54,13 +57,15 @@ export function useRepositoryState(onRecord: (record: CommandRecord) => void): R
             window.api.readStatus(),
             window.api.readBranches(),
             window.api.readTags(),
-            window.api.readStashes()
+            window.api.readStashes(),
+            window.api.readRemotes()
         ]).then(
-            ([nextStatus, nextBranches, nextTags, nextStashes]) => {
+            ([nextStatus, nextBranches, nextTags, nextStashes, nextRemotes]) => {
                 setStatus(nextStatus)
                 setBranches(nextBranches)
                 setTags(nextTags)
                 setStashes(nextStashes)
+                setRemotes(nextRemotes)
                 setRefreshCount((count) => count + 1)
                 resolveNotifications(NOTIFICATION_SOURCES.repositoryStatus)
             },
@@ -145,6 +150,7 @@ export function useRepositoryState(onRecord: (record: CommandRecord) => void): R
         branches,
         stashes,
         tags,
+        remotes,
         selected,
         diff: selected === null ? null : diff,
         refreshCount,

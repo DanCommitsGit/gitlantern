@@ -22,6 +22,7 @@ import type {
     FileChange,
     FileDiff,
     FileSource,
+    Remote,
     RemoteBranch,
     RemoteOnlyCommits,
     RepositoryStatus,
@@ -49,6 +50,7 @@ export interface OpenedRepository {
     collapsedBranchGroups: string[]
     isTagListCollapsed: boolean
     isStashListCollapsed: boolean
+    isRemoteListCollapsed: boolean
 }
 
 export type RepositoryProgramSummary =
@@ -196,6 +198,16 @@ export interface GitlanternApi {
     readRemoteBranches(): Promise<RemoteBranch[]>
     /** Whether git accepts `branchName` as the name of a branch; doesn't check whether the name is taken. */
     isValidBranchName(branchName: string): Promise<boolean>
+    /** In the order they're configured. */
+    readRemotes(): Promise<Remote[]>
+    /** Whether git accepts `remoteName` as the name of a remote; doesn't check whether the name is taken. */
+    isValidRemoteName(remoteName: string): Promise<boolean>
+    fetchRemote(remoteName: string): Promise<CommandRecord>
+    addRemote(remoteName: string, url: string): Promise<CommandRecord>
+    /** Renames the remote and then changes its URL, skipping what stays the same, and stops after a failure. */
+    editRemote(remoteName: string, newName: string, newUrl: string): Promise<CommandRecord[]>
+    removeRemote(remoteName: string): Promise<CommandRecord>
+    saveRemoteListCollapsed(isCollapsed: boolean): Promise<void>
     /** Newest first. */
     readStashes(): Promise<Stash[]>
     saveStashListCollapsed(isCollapsed: boolean): Promise<void>
@@ -394,6 +406,13 @@ export const IPC_CHANNELS = {
     readStatus: 'repository:status',
     readBranches: 'repository:branches',
     readRemoteBranches: 'repository:remote-branches',
+    readRemotes: 'repository:remotes',
+    isValidRemoteName: 'repository:is-valid-remote-name',
+    fetchRemote: 'repository:fetch-remote',
+    addRemote: 'repository:add-remote',
+    editRemote: 'repository:edit-remote',
+    removeRemote: 'repository:remove-remote',
+    saveRemoteListCollapsed: 'repository:save-remote-list-collapsed',
     readStashes: 'repository:stashes',
     saveStashListCollapsed: 'repository:save-stash-list-collapsed',
     pushStash: 'repository:push-stash',

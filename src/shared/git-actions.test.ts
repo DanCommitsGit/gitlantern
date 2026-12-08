@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyPatchAction, formatCommand } from './git-actions'
+import { addRemoteAction, applyPatchAction, editRemoteActions, formatCommand } from './git-actions'
 
 describe('applyPatchAction', () => {
     it('sends the patch through stdin and shows the command without it', () => {
@@ -24,5 +24,35 @@ describe('applyPatchAction', () => {
             '--whitespace=nowarn',
             '-'
         ])
+    })
+})
+
+describe('formatCommand', () => {
+    it('hides credentials written into a URL', () => {
+        const action = addRemoteAction('origin', 'https://name:token@example.com/repo.git')
+        expect(formatCommand(action.typedArguments)).toBe(
+            'git remote add origin https://***@example.com/repo.git'
+        )
+        expect(formatCommand(action.gitArguments)).not.toContain('token')
+    })
+})
+
+describe('editRemoteActions', () => {
+    const remote = { name: 'origin', url: 'https://example.com/old.git' }
+
+    it('renames before changing the URL, so set-url names the remote by its new name', () => {
+        expect(
+            editRemoteActions(remote, 'upstream', 'https://example.com/new.git').map((action) =>
+                formatCommand(action.typedArguments)
+            )
+        ).toEqual([
+            'git remote rename origin upstream',
+            'git remote set-url upstream https://example.com/new.git'
+        ])
+    })
+
+    it('leaves out what stays the same', () => {
+        expect(editRemoteActions(remote, 'origin', remote.url)).toEqual([])
+        expect(editRemoteActions(remote, 'upstream', remote.url)).toHaveLength(1)
     })
 })

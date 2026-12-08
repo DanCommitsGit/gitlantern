@@ -10,7 +10,9 @@ interface RepositorySidebarProps {
     initialCollapsedBranchGroups: string[]
     branchMenu: BranchMenu
     onNewBranch(button: HTMLElement): void
-    // The Tags section, shown under the branches.
+    // The Remotes section, shown under the branches.
+    remoteList: ReactNode
+    // The Tags section, shown under the remotes.
     tagList: ReactNode
     // The Stashes section, shown under the tags.
     stashList: ReactNode
@@ -21,6 +23,7 @@ export function RepositorySidebar({
     initialCollapsedBranchGroups,
     branchMenu,
     onNewBranch,
+    remoteList,
     tagList,
     stashList
 }: RepositorySidebarProps): React.JSX.Element {
@@ -47,6 +50,7 @@ export function RepositorySidebar({
                     initialCollapsedGroups={initialCollapsedBranchGroups}
                     menu={branchMenu}
                 />
+                {remoteList}
                 {tagList}
                 {stashList}
             </div>

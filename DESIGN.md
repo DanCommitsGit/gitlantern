@@ -115,14 +115,26 @@
 - Right-clicking a recent repository, in the switcher or on the welcome screen, offers Open in new window, Show in folder and Remove from list.
 - The recent list keeps the last 20 repositories.
 
+## Remotes
+
+- A Remotes section between Branches and Tags lists remotes in the order git has them, each with its URL under its name. The section collapses, and stays collapsed for that repository. With no remotes it says "No remotes".
+- By default the URL shows short, as the site and the repository's name: "GitHub · gitlantern". Known sites show by name, other hosts by host name, and folders on this computer by folder name alone. When two remotes' repositories have the same name, even on different sites, those two also show the owner: "GitHub · dan/gitlantern". The Remote URLs setting can show the whole URL instead, without `https://`, and a URL GitLantern can't read always shows that way. The tooltip shows the whole URL.
+- URL rules, under Remotes in Settings, teach GitLantern to read other sites' URLs. Each rule has a site name and is written as a host and a path with `{owner}` and `{repo}`, or as a regular expression naming `(?<owner>…)` and `(?<repo>…)`. Changing one form rewrites the other. When the expression was written by hand, the Simple form warns that editing its fields replaces the expression. Under each rule, each remote of the open repository shows what the rule reads from its URL, or "Not matched".
+- A user name, password or token written into a URL shows as `***` in the row, in command previews and in the command history.
+- Clicking a remote lists its remote branches under it by name, as of the last fetch. Every remote starts closed each time the repository opens.
+- The New button on the Remotes heading opens Add remote, with Name and URL fields and the `git remote add` command. The name is checked as it's typed, against existing remotes and git's naming rules.
+- Right-clicking a remote offers Fetch, Copy URL, Edit… and Remove…. Fetch runs `git fetch <remote>`, and "Fetching…" replaces the URL while git runs. Copy URL copies the URL as git has it, credentials included.
+- Edit… opens the same dialog filled in. It runs `git remote rename` and then `git remote set-url`, each only when that field changed, and leaves the URL alone when the rename fails.
+- Remove… asks first. It says how many remote-tracking branches will be deleted and which local branches will stop tracking the remote, then runs `git remote remove`.
+
 ## Tags
 
-- A Tags section under the branches lists tags newest first. It collapses, and stays collapsed for that repository.
+- A Tags section under Remotes lists tags newest first. It collapses, and stays collapsed for that repository.
 - Clicking a tag selects its commit in History, showing all branches with the search cleared.
 - Right-clicking a commit in History, or the New button on Tags for the current commit, opens Create tag. The tag is annotated by default, which needs a message. Unticking Annotated makes a lightweight tag. The name is checked as it's typed, against existing tags and git's naming rules.
 - Right-clicking the label of a local branch on a commit in History opens the sidebar's branch menu instead of Create tag.
 - A tag that isn't on the remote shows ↑, and a Push button appears while the row is hovered or the button has keyboard focus. Push tag and Delete tag are also in the tag's right-click menu.
-- Which tags the remote has is read after each Fetch, Push, force push, tag push and remote tag delete, never on opening a repository, so ↑ shows only after one of those.
+- Which tags the remote has is read after each Fetch, Push, force push, tag push and remote tag delete, and after Fetch in Remotes on the remote tags go to, never on opening a repository, so ↑ shows only after one of those.
 - Push also sends the annotated tags on the commits it pushes.
 - Delete tag asks first. Also delete from origin (the tag's remote) is ticked when the tag is on it, and the remote copy is deleted first, so a failure there keeps the tag on this computer.
 - Tags go to the current branch's remote, or else origin, or else the first remote.

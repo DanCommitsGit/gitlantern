@@ -1,0 +1,85 @@
+import { ChevronDown, ChevronRight } from 'lucide-react'
+import type { Remote } from '../../../shared/repository-types'
+import { withoutUrlCredentials } from '../../../shared/url-credentials'
+import { copyText } from '../clipboard'
+import { editRemotePreview, fetchRemotePreview, removeRemotePreview } from '../remote-previews'
+import { RowMenu, type RowMenuItem } from './RowMenu'
+import { TextTooltip } from './TextTooltip'
+
+interface RemoteRowProps {
+    remote: Remote
+    // Shown in place of the URL, or null to show the URL.
+    shortUrl: string | null
+    isExpanded: boolean
+    isFetching: boolean
+    isRunning: boolean
+    onToggle(): void
+    onFetch(): void
+    onEdit(): void
+    onRemove(): void
+}
+
+export function RemoteRow({
+    remote,
+    shortUrl,
+    isExpanded,
+    isFetching,
+    isRunning,
+    onToggle,
+    onFetch,
+    onEdit,
+    onRemove
+}: RemoteRowProps): React.JSX.Element {
+    const shownUrl = withoutUrlCredentials(remote.url)
+    const Chevron = isExpanded ? ChevronDown : ChevronRight
+    const menuItems: RowMenuItem[] = [
+        { label: 'Fetch', preview: fetchRemotePreview(remote.name), disabled: isRunning, onSelect: onFetch },
+        { label: 'Copy URL', preview: null, onSelect: () => copyText(remote.url, shownUrl) },
+        { label: 'Edit…', preview: editRemotePreview(remote), disabled: isRunning, onSelect: onEdit },
+        {
+            label: 'Remove…',
+            preview: removeRemotePreview(remote.name),
+            disabled: isRunning,
+            onSelect: onRemove
+        }
+    ]
+
+    return (
+        <>
+            <RowMenu items={menuItems}>
+                <div className="py-0.5 pr-3 pl-8.5 whitespace-nowrap">
+                    <button
+                        className="flex w-full min-w-0 cursor-pointer items-center gap-1.5 text-left"
+                        type="button"
+                        aria-expanded={isExpanded}
+                        onClick={onToggle}
+                    >
+                        <Chevron className="size-4 flex-none" aria-hidden="true" />
+                        <span className="truncate">{remote.name}</span>
+                    </button>
+                    {isFetching ? (
+                        <span className="block truncate pl-5.5 text-small text-ink-2">Fetching…</span>
+                    ) : (
+                        <TextTooltip text={shownUrl}>
+                            <span
+                                className="block cursor-help truncate pl-5.5 font-mono text-small text-ink-2"
+                                tabIndex={0}
+                            >
+                                {shortUrl ?? shownUrl.replace(/^https:\/\//, '')}
+                            </span>
+                        </TextTooltip>
+                    )}
+                </div>
+            </RowMenu>
+            {isExpanded && remote.branches.length === 0 && (
+                <p className="py-0.5 pr-3 pl-14 text-small text-ink-2">No remote branches</p>
+            )}
+            {isExpanded &&
+                remote.branches.map((branch) => (
+                    <div key={branch.name} className="flex min-h-7 items-center py-0.5 pr-3 pl-14">
+                        <span className="min-w-0 truncate">{branch.name.slice(remote.name.length + 1)}</span>
+                    </div>
+                ))}
+        </>
+    )
+}

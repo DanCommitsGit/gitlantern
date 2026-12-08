@@ -15,6 +15,8 @@ import {
     requireSeverity,
     requireString,
     requireSwitchTarget,
+    requireRemoteName,
+    requireRemoteUrl,
     requireTagName,
     requireStashReference,
     requireTagRequest
@@ -31,6 +33,8 @@ describe('IPC validation', () => {
         expect(requireLogScope('first-parent')).toBe('first-parent')
         expect(requireSeverity('warning')).toBe('warning')
         expect(requireNonEmptyString('a')).toBe('a')
+        expect(requireRemoteName('upstream')).toBe('upstream')
+        expect(requireRemoteUrl('C:\\repos\\site.git')).toBe('C:\\repos\\site.git')
         expect(requireFileChange({ path: 'a', status: 'R', originalPath: 'b' })).toEqual({
             path: 'a',
             status: 'R',
@@ -171,6 +175,11 @@ describe('IPC validation', () => {
                 })
         ],
         ['an option as a tag name', () => requireTagName('--delete')],
+        ['an option as a remote name', () => requireRemoteName('--mirror')],
+        ['an empty remote name', () => requireRemoteName('')],
+        ['an option as a remote URL', () => requireRemoteUrl('--upload-pack=touch x')],
+        ['an empty remote URL', () => requireRemoteUrl('')],
+        ['a remote URL with a line break', () => requireRemoteUrl('https://example.com\n[core]')],
         ['an empty tag name', () => requireTagName('')],
         [
             'a tag request without a message',

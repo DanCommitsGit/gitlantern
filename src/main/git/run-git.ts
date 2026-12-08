@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs'
 import { StringDecoder } from 'node:string_decoder'
 import { execa } from 'execa'
-import { withoutUrlCredentials } from '../log-text'
+import { withoutUrlCredentials } from '../../shared/url-credentials'
 import { closeOutputAfterStop } from './close-output-after-stop'
 import { reportGitWarning } from './git-reports'
 

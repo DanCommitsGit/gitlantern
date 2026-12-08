@@ -102,6 +102,22 @@ export function requireTagName(value: unknown): string {
     return value
 }
 
+// A name starting with "-" would be read as an option; git checks the rest of the name.
+export function requireRemoteName(value: unknown): string {
+    if (typeof value !== 'string' || value === '' || value.startsWith('-')) {
+        throw new TypeError('Expected a remote name')
+    }
+    return value
+}
+
+// A URL starting with "-" could be read as an option, and a line break would end the config value.
+export function requireRemoteUrl(value: unknown): string {
+    if (typeof value !== 'string' || value === '' || value.startsWith('-') || /[\0\n\r]/.test(value)) {
+        throw new TypeError('Expected a remote URL')
+    }
+    return value
+}
+
 export function requireTagRequest(value: unknown): TagRequest {
     const request = value as Partial<TagRequest> | null
     if (request === null || typeof request !== 'object') throw new TypeError('Expected a tag request')
