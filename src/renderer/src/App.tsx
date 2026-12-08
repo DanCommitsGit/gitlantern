@@ -3,6 +3,8 @@ import { useCallback, useEffect, useState } from 'react'
 import type { CommandRecord } from '../../shared/command-record'
 import type { GitCheck, OpenedRepository, OpenResult } from '../../shared/gitlantern-api'
 import { errorMessage } from './error-message'
+import { foldersToOpen, MAX_DROPPED_FOLDERS } from './dropped-folders'
+import { FolderDropOverlay } from './components/FolderDropOverlay'
 import { GitProblemScreen } from './components/GitProblemScreen'
 import { NotificationBanner } from './components/NotificationBanner'
 import { RepositoryWindow } from './components/RepositoryWindow'
@@ -11,6 +13,7 @@ import { TrustDialog } from './components/TrustDialog'
 import { WelcomeScreen } from './components/WelcomeScreen'
 import { NOTIFICATION_SOURCES } from '../../shared/notifications'
 import { raiseNotification, resolveNotifications } from './notifications/raise-notification'
+import { useFileDrop } from './use-file-drop'
 
 type NeedsTrust = Extract<OpenResult, { kind: 'needs-trust' }>
 type OpenProblem = Extract<OpenResult, { kind: 'not-a-repository' | 'failed' }>
@@ -105,6 +108,24 @@ function App(): React.JSX.Element {
         }
     }
 
+    // With a repository open, every dropped folder opens in a new window, so this window keeps its repository.
+    function openDroppedFolders(paths: string[]): void {
+        const { folders, isTruncated } = foldersToOpen(paths)
+        if (isTruncated)
+            raiseNotification('warning', `Only the first ${MAX_DROPPED_FOLDERS} folders were opened`)
+        const [firstFolder, ...otherFolders] = folders
+        const foldersForNewWindows = repository === null ? otherFolders : folders
+        if (repository === null && firstFolder !== undefined)
+            void open(window.api.openRepository(firstFolder))
+        for (const folder of foldersForNewWindows) {
+            window.api
+                .openRepositoryInNewWindow(folder)
+                .catch((error: unknown) => raiseNotification('error', errorMessage(error)))
+        }
+    }
+
+    const isDraggingFiles = useFileDrop(repository !== null || gitCheck?.state === 'ok', openDroppedFolders)
+
     function closeRepository(): void {
         void window.api.closeRepository()
         setRepository(null)
@@ -125,6 +146,7 @@ function App(): React.JSX.Element {
                     onCreate={(folder) => void createInFolder(folder)}
                     onCloned={applyOpenResult}
                 />
+                {isDraggingFiles && <FolderDropOverlay opensInNewWindow />}
             </Tooltip.Provider>
         )
     }
@@ -159,6 +181,7 @@ function App(): React.JSX.Element {
                     onCancel={() => setTrustRequest(null)}
                 />
             )}
+            {isDraggingFiles && <FolderDropOverlay opensInNewWindow={false} />}
         </div>
     )
 }

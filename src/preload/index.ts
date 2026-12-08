@@ -1,5 +1,5 @@
 import type { MenuCommand } from '../shared/app-menus'
-import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
+import { contextBridge, ipcRenderer, webUtils, type IpcRendererEvent } from 'electron'
 import { IPC_CHANNELS, type GitCheck, type GitlanternApi } from '../shared/gitlantern-api'
 import type { Notification } from '../shared/notifications'
 import type { UpdateStatus } from '../shared/update-types'
@@ -19,6 +19,7 @@ const api: GitlanternApi = {
     removeRecentRepository: (path) => ipcRenderer.invoke(IPC_CHANNELS.removeRecentRepository, path),
     showRecentRepositoryFolder: (path) => ipcRenderer.invoke(IPC_CHANNELS.showRecentRepositoryFolder, path),
     chooseFolder: () => ipcRenderer.invoke(IPC_CHANNELS.chooseFolder),
+    pathOfFile: (file) => webUtils.getPathForFile(file),
     openRepository: (folder) => ipcRenderer.invoke(IPC_CHANNELS.openRepository, folder),
     openRepositoryInNewWindow: (folder) => ipcRenderer.invoke(IPC_CHANNELS.openRepositoryInNewWindow, folder),
     openStartupRepository: () => ipcRenderer.invoke(IPC_CHANNELS.openStartupRepository),

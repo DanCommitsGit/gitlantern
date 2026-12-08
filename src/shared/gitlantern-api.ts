@@ -174,8 +174,14 @@ export interface GitlanternApi {
     /** Opens the system's file manager on a recent repository's folder. */
     showRecentRepositoryFolder(path: string): Promise<void>
     chooseFolder(): Promise<string | null>
+    /** The path of a dropped file or folder, or an empty string when `file` isn't on disk. */
+    pathOfFile(file: File): string
+    /** Opens the repository containing `folder`, which may be a file's path. */
     openRepository(folder: string): Promise<OpenResult>
-    /** Opens a window on the repository `folder` is in, or brings forward the window that already shows it. */
+    /**
+     * Opens a window on the repository containing `folder` (which may be a file's path), or brings forward the window
+     * already showing that repository.
+     */
     openRepositoryInNewWindow(folder: string): Promise<void>
     /** Null when the app should start on the welcome screen. */
     openStartupRepository(): Promise<OpenResult | null>

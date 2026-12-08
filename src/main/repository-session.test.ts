@@ -154,6 +154,15 @@ describe('RepositorySession', () => {
         expect(result).toMatchObject({ repository: { path: normalize(repository.path) } })
     })
 
+    it('opens the repository a file is in', async () => {
+        repository.writeFile('folder/a.txt', 'a\n')
+        await session.checkGit()
+
+        const result = await session.open(join(repository.path, 'folder', 'a.txt'))
+
+        expect(result).toMatchObject({ repository: { path: normalize(repository.path) } })
+    })
+
     it('reports a folder that is not a repository', async () => {
         const folder = realpathSync(mkdtempSync(join(tmpdir(), 'gitlantern-not-repo-')))
         await session.checkGit()

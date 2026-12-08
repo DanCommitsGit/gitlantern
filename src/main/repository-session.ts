@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { existsSync } from 'node:fs'
-import { rm, writeFile } from 'node:fs/promises'
-import { basename, isAbsolute, join, normalize, sep } from 'node:path'
+import { rm, stat, writeFile } from 'node:fs/promises'
+import { basename, dirname, isAbsolute, join, normalize, sep } from 'node:path'
 import type { BranchComparison, ComparedCommits, ComparisonSummary } from '../shared/branch-comparison'
 import { cloneDestination } from '../shared/clone-destination'
 import {
@@ -176,13 +176,15 @@ export interface WindowLink {
     onRepositoryChanged(): void
 }
 
-/** The top folder of the repository that `folder` is in, or why there is none. */
+/** The top folder of the repository containing `path` (a folder or file), or why there is none. */
 export async function readRepositoryTop(
     git: Git,
-    folder: string
+    path: string
 ): Promise<
     { kind: 'repository'; path: string } | Extract<OpenResult, { kind: 'not-a-repository' | 'failed' }>
 > {
+    const isFile = (await stat(path).catch(() => null))?.isFile() === true
+    const folder = isFile ? dirname(path) : path
     // Git's messages are translated, and this one is matched below.
     const topLevelResult = await runGit({
         ...git,
