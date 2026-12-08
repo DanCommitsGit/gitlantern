@@ -387,7 +387,7 @@ export function registerIpcHandlers(
         const previousGitSource = settingsStore.get('gitSource')
         const previousRefreshTrigger = settingsStore.get('refreshTrigger')
         const savedSettings = saveSetting(settingsStore, key, value)
-        // Safe to log: saveSetting has checked the key and value, and every setting value is a fixed choice or a boolean.
+        // Safe to log: saveSetting has checked the key and value, and every setting value is a fixed choice, a boolean or remote URL rules, which are patterns rather than URLs.
         logInfo(`Changed the ${String(key)} setting to ${JSON.stringify(value)}`)
         nativeTheme.themeSource = savedSettings.theme
         if (savedSettings.refreshTrigger !== previousRefreshTrigger) {

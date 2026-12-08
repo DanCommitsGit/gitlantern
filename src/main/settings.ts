@@ -12,6 +12,7 @@ import {
     GIT_SOURCES,
     LOG_STYLES,
     REFRESH_TRIGGERS,
+    REMOTE_URL_STYLES,
     SQUASH_MESSAGES,
     STARTUP_PLACES,
     STASH_LIST_STYLES,
@@ -25,6 +26,8 @@ import {
     type GitSource,
     type LogStyle,
     type RefreshTrigger,
+    type RemoteUrlRule,
+    type RemoteUrlStyle,
     type SettingKey,
     type SquashMessage,
     type Settings,
@@ -37,6 +40,27 @@ import {
 export interface SettingsStore {
     get<Key extends SettingKey>(key: Key): Settings[Key]
     set(key: SettingKey, value: Settings[SettingKey]): void
+}
+
+// Generous limits that keep a damaged or hostile value from filling the settings file.
+const MAX_REMOTE_URL_RULES = 100
+const MAX_RULE_TEXT_LENGTH = 1000
+
+function isRemoteUrlRules(value: unknown): value is RemoteUrlRule[] {
+    return (
+        Array.isArray(value) &&
+        value.length <= MAX_REMOTE_URL_RULES &&
+        value.every(
+            (rule: unknown) =>
+                typeof rule === 'object' &&
+                rule !== null &&
+                Object.keys(rule).length === 2 &&
+                ['name', 'expression'].every((key) => {
+                    const text: unknown = (rule as Record<string, unknown>)[key]
+                    return typeof text === 'string' && text.length <= MAX_RULE_TEXT_LENGTH
+                })
+        )
+    )
 }
 
 export const SETTING_CHECKS: { [Key in SettingKey]: (value: unknown) => value is Settings[Key] } = {
@@ -59,6 +83,8 @@ export const SETTING_CHECKS: { [Key in SettingKey]: (value: unknown) => value is
     fastForwardMerges: (value): value is boolean => typeof value === 'boolean',
     squashMessage: (value): value is SquashMessage => SQUASH_MESSAGES.includes(value as SquashMessage),
     stashListStyle: (value): value is StashListStyle => STASH_LIST_STYLES.includes(value as StashListStyle),
+    remoteUrlStyle: (value): value is RemoteUrlStyle => REMOTE_URL_STYLES.includes(value as RemoteUrlStyle),
+    remoteUrlRules: isRemoteUrlRules,
     refreshTrigger: (value): value is RefreshTrigger => REFRESH_TRIGGERS.includes(value as RefreshTrigger),
     refreshOnlyWhenFocused: (value): value is boolean => typeof value === 'boolean',
     autoUpdate: (value): value is boolean => typeof value === 'boolean',

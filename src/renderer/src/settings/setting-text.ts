@@ -111,6 +111,18 @@ export const SETTING_TEXT = {
             { value: 'grouped', label: 'Grouped by the branch the stash was made on' }
         ]
     },
+    remoteUrlStyle: {
+        label: 'Remote URLs',
+        choices: [
+            { value: 'short', label: 'Short, like GitHub · gitlantern' },
+            { value: 'whole', label: 'The whole URL' }
+        ]
+    },
+    remoteUrlRules: {
+        label: 'URL rules',
+        description:
+            'Teach GitLantern to read URLs from other sites. Rules are tried in order, before the sites GitLantern already knows.'
+    },
     refreshTrigger: {
         label: 'Refresh automatically',
         description: 'GitLantern always refreshes after commands you run in it.',

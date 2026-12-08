@@ -7,6 +7,7 @@ import { GitSettings } from './GitSettings'
 import { HistorySettings } from './HistorySettings'
 import { HintsAndCommandsSettings } from './HintsAndCommandsSettings'
 import { RefreshSettings } from './RefreshSettings'
+import { RemotesSettings } from './RemotesSettings'
 import type { SettingsPageKey } from './setting-text'
 import { StartupSettings } from './StartupSettings'
 import { StashesSettings } from './StashesSettings'
@@ -45,6 +46,12 @@ export const SETTINGS_SECTIONS = [
         name: 'Branches',
         settings: ['branchListStyle', 'branchOrder', 'fastForwardMerges', 'squashMessage'],
         Panel: BranchesSettings
+    },
+    {
+        id: 'remotes',
+        name: 'Remotes',
+        settings: ['remoteUrlStyle', 'remoteUrlRules'],
+        Panel: RemotesSettings
     },
     { id: 'stashes', name: 'Stashes', settings: ['stashListStyle'], Panel: StashesSettings },
     {

@@ -54,6 +54,17 @@ export const SUMMARY_LIMITS = ['off', '50', '72'] as const
 
 export type SummaryLimit = (typeof SUMMARY_LIMITS)[number]
 
+export const REMOTE_URL_STYLES = ['short', 'whole'] as const
+
+export type RemoteUrlStyle = (typeof REMOTE_URL_STYLES)[number]
+
+/** Tells GitLantern how to read a remote URL: `expression` names its parts with (?<owner>…) and (?<repo>…). */
+export interface RemoteUrlRule {
+    /** Shown for the site, as in "Work · repo". */
+    name: string
+    expression: string
+}
+
 export const THEMES = ['system', 'light', 'dark'] as const
 
 export type Theme = (typeof THEMES)[number]
@@ -75,6 +86,8 @@ export interface Settings {
     fastForwardMerges: boolean
     squashMessage: SquashMessage
     stashListStyle: StashListStyle
+    remoteUrlStyle: RemoteUrlStyle
+    remoteUrlRules: RemoteUrlRule[]
     refreshTrigger: RefreshTrigger
     refreshOnlyWhenFocused: boolean
     autoUpdate: boolean
@@ -100,6 +113,8 @@ export const DEFAULT_SETTINGS: Settings = {
     fastForwardMerges: true,
     squashMessage: 'commit-subjects',
     stashListStyle: 'one-list',
+    remoteUrlStyle: 'short',
+    remoteUrlRules: [],
     refreshTrigger: 'repository-change',
     refreshOnlyWhenFocused: true,
     autoUpdate: true,

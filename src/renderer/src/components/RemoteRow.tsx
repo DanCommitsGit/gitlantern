@@ -8,6 +8,8 @@ import { TextTooltip } from './TextTooltip'
 
 interface RemoteRowProps {
     remote: Remote
+    // Shown in place of the URL, or null to show the URL.
+    shortUrl: string | null
     isExpanded: boolean
     isFetching: boolean
     isRunning: boolean
@@ -19,6 +21,7 @@ interface RemoteRowProps {
 
 export function RemoteRow({
     remote,
+    shortUrl,
     isExpanded,
     isFetching,
     isRunning,
@@ -62,7 +65,7 @@ export function RemoteRow({
                                 className="block cursor-help truncate pl-5.5 font-mono text-small text-ink-2"
                                 tabIndex={0}
                             >
-                                {shownUrl.replace(/^https:\/\//, '')}
+                                {shortUrl ?? shownUrl.replace(/^https:\/\//, '')}
                             </span>
                         </TextTooltip>
                     )}

@@ -107,7 +107,9 @@
 
 ## Remotes
 
-- A Remotes section between Branches and Tags lists remotes in the order git has them, each with its URL under its name, without `https://`. The tooltip keeps `https://`. The section collapses, and stays collapsed for that repository. With no remotes it says "No remotes".
+- A Remotes section between Branches and Tags lists remotes in the order git has them, each with its URL under its name. The section collapses, and stays collapsed for that repository. With no remotes it says "No remotes".
+- By default the URL shows short, as the site and the repository's name: "GitHub · gitlantern". Known sites show by name, other hosts by host name, and folders on this computer by folder name alone. When two remotes' repositories have the same name, even on different sites, those two also show the owner: "GitHub · dan/gitlantern". The Remote URLs setting can show the whole URL instead, without `https://`, and a URL GitLantern can't read always shows that way. The tooltip shows the whole URL.
+- URL rules, under Remotes in Settings, teach GitLantern to read other sites' URLs. Each rule has a site name and is written as a host and a path with `{owner}` and `{repo}`, or as a regular expression naming `(?<owner>…)` and `(?<repo>…)`. Changing one form rewrites the other. When the expression was written by hand, the Simple form warns that editing its fields replaces the expression. Under each rule, each remote of the open repository shows what the rule reads from its URL, or "Not matched".
 - A user name, password or token written into a URL shows as `***` in the row, in command previews and in the command history.
 - Clicking a remote lists its remote branches under it by name, as of the last fetch. Every remote starts closed each time the repository opens.
 - The New button on the Remotes heading opens Add remote, with Name and URL fields and the `git remote add` command. The name is checked as it's typed, against existing remotes and git's naming rules.

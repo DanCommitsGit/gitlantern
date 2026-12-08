@@ -1,6 +1,8 @@
 import { ChevronDown, ChevronRight, Plus } from 'lucide-react'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import type { Remote } from '../../../shared/repository-types'
+import { shortRemoteUrls } from '../remote-urls/short-remote-urls'
+import { useSettings } from '../settings/settings-context'
 import { RemoteRow } from './RemoteRow'
 
 interface RemoteListProps {
@@ -29,6 +31,8 @@ export function RemoteList({
     // Remotes whose branches are shown. Not saved.
     const [expandedRemoteNames, setExpandedRemoteNames] = useState<string[]>([])
     const Chevron = isCollapsed ? ChevronRight : ChevronDown
+    const { remoteUrlStyle, remoteUrlRules } = useSettings().settings
+    const shortUrls = useMemo(() => shortRemoteUrls(remotes, remoteUrlRules), [remotes, remoteUrlRules])
 
     function toggle(): void {
         setIsCollapsed(!isCollapsed)
@@ -74,6 +78,7 @@ export function RemoteList({
                     <RemoteRow
                         key={remote.name}
                         remote={remote}
+                        shortUrl={remoteUrlStyle === 'short' ? (shortUrls.get(remote.name) ?? null) : null}
                         isExpanded={expandedRemoteNames.includes(remote.name)}
                         isFetching={fetchingRemoteName === remote.name}
                         isRunning={isRunning}
