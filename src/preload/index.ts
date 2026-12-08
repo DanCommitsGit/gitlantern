@@ -68,6 +68,8 @@ const api: GitlanternApi = {
     createBranch: (branchName) => ipcRenderer.invoke(IPC_CHANNELS.createBranch, branchName),
     createBranchFrom: (branchName, startBranchName) =>
         ipcRenderer.invoke(IPC_CHANNELS.createBranchFrom, branchName, startBranchName),
+    readRemoteBranchOf: (branchName) => ipcRenderer.invoke(IPC_CHANNELS.readRemoteBranchOf, branchName),
+    renameBranch: (branchName, newName) => ipcRenderer.invoke(IPC_CHANNELS.renameBranch, branchName, newName),
     forcePush: (checkIncludes) => ipcRenderer.invoke(IPC_CHANNELS.forcePush, checkIncludes),
     readRemoteOnlyCommits: () => ipcRenderer.invoke(IPC_CHANNELS.readRemoteOnlyCommits),
     readAuthors: () => ipcRenderer.invoke(IPC_CHANNELS.readAuthors),

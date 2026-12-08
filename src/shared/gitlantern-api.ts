@@ -171,6 +171,9 @@ export interface GitlanternApi {
     createBranch(branchName: string): Promise<CommandRecord>
     /** Creates a branch at the tip of `startBranchName` without switching to it. */
     createBranchFrom(branchName: string, startBranchName: string): Promise<CommandRecord>
+    /** The remote-tracking branch `branchName` follows, such as "origin/fix"; null when there's none. */
+    readRemoteBranchOf(branchName: string): Promise<string | null>
+    renameBranch(branchName: string, newName: string): Promise<CommandRecord>
     /** Replaces the upstream branch with the current one; see forcePushAction for what `checkIncludes` adds. */
     forcePush(checkIncludes: boolean): Promise<CommandRecord>
     /** What the upstream has that the current branch doesn't, as of the last fetch. */
@@ -256,6 +259,8 @@ export const IPC_CHANNELS = {
     stashAndSwitch: 'repository:stash-and-switch',
     createBranch: 'repository:create-branch',
     createBranchFrom: 'repository:create-branch-from',
+    readRemoteBranchOf: 'repository:read-remote-branch-of',
+    renameBranch: 'repository:rename-branch',
     forcePush: 'repository:force-push',
     readRemoteOnlyCommits: 'repository:remote-only-commits',
     readAuthors: 'repository:authors',

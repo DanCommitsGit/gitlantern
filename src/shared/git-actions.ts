@@ -258,6 +258,13 @@ export function createBranchAction(branchName: string): GitAction {
     return { typedArguments: gitArguments, gitArguments }
 }
 
+export function renameBranchAction(branchName: string, newName: string): GitAction {
+    return {
+        typedArguments: ['branch', '-m', branchName, newName],
+        gitArguments: ['branch', '-m', '--end-of-options', branchName, newName]
+    }
+}
+
 // The full ref keeps git from using a tag named like startBranchName.
 export function createBranchFromAction(branchName: string, startBranchName: string): GitAction {
     return {

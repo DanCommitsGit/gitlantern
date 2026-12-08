@@ -10,7 +10,8 @@ const menu: BranchMenu = {
     onSquash: () => {},
     onRebase: () => {},
     onSwitch: () => {},
-    onCreateFrom: () => {}
+    onCreateFrom: () => {},
+    onRename: () => {}
 }
 
 function summaryOf(branchName: string, branchMenu: BranchMenu): [string, string | null, boolean][] {
@@ -22,13 +23,14 @@ function summaryOf(branchName: string, branchMenu: BranchMenu): [string, string 
 }
 
 describe('branchMenuItems', () => {
-    it('lists switching, the joins, creating and copying for another branch', () => {
+    it('lists every item for another branch', () => {
         expect(summaryOf('fix', menu)).toEqual([
             ['Switch to fix', 'git switch fix', false],
             ['Merge into main…', null, false],
             ['Rebase main onto fix', 'git rebase fix', false],
             ['Squash into main', 'git merge --squash fix', false],
             ['Create branch from fix…', null, false],
+            ['Rename…', null, false],
             ['Copy name', null, false]
         ])
     })
@@ -37,6 +39,7 @@ describe('branchMenuItems', () => {
         expect(summaryOf('main', menu)).toEqual([
             ['Switch to main', 'git switch main', true],
             ['Create branch from main…', null, false],
+            ['Rename…', null, false],
             ['Copy name', null, false]
         ])
     })

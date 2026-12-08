@@ -7,6 +7,7 @@ export interface BranchMenu extends BranchJoinMenu {
     isSwitching: boolean
     onSwitch(target: SwitchTarget): void
     onCreateFrom(branchName: string): void
+    onRename(branchName: string): void
 }
 
 // The right-click menu of a local branch.
@@ -26,6 +27,7 @@ export function branchMenuItems(branchName: string, menu: BranchMenu): RowMenuIt
             preview: null,
             onSelect: () => menu.onCreateFrom(branchName)
         },
+        { label: 'Rename…', preview: null, onSelect: () => menu.onRename(branchName) },
         { label: 'Copy name', preview: null, onSelect: () => void window.api.copyText(branchName) }
     ]
 }

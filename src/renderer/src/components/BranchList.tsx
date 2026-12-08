@@ -90,6 +90,9 @@ export function BranchList({ branches, initialCollapsedGroups, menu }: BranchLis
         } else if (event.key === 'Enter' && branchName !== currentBranchName && !menu.isSwitching) {
             event.preventDefault()
             menu.onSwitch({ name: branchName, isRemote: false })
+        } else if (event.key === 'F2') {
+            event.preventDefault()
+            menu.onRename(branchName)
         }
     }
 

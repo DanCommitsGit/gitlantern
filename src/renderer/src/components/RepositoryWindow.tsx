@@ -1,7 +1,6 @@
 import { ChevronDown } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { CommandRecord } from '../../../shared/command-record'
-import { createBranchFromAction } from '../../../shared/git-actions'
 import type { Identity, OpenedRepository } from '../../../shared/gitlantern-api'
 import { tagRemoteOf } from '../../../shared/remote-choice'
 import { currentBranchLabel } from '../branch-join-text'
@@ -15,7 +14,7 @@ import { useBranchSwitching } from '../use-branch-switching'
 import { useRepositoryState } from '../use-repository-state'
 import { useTagActions } from '../use-tag-actions'
 import { BlockedJoinDialog } from './BlockedJoinDialog'
-import { BranchNameDialog } from './BranchNameDialog'
+import { BranchDialogs } from './BranchDialogs'
 import { BranchSwitcher, type SwitcherPlacement } from './BranchSwitcher'
 import { ChangesView } from './ChangesView'
 import { CreateTagDialog } from './CreateTagDialog'
@@ -119,7 +118,8 @@ export function RepositoryWindow({
         onSquash: (branchName) => branchJoining.join({ join: 'squash', branchName }),
         onRebase: (branchName) => branchJoining.join({ join: 'rebase', branchName }),
         onSwitch: branchSwitching.switchTo,
-        onCreateFrom: branchActions.openCreateFrom
+        onCreateFrom: (branchName) => branchActions.openDialog({ kind: 'create-from', branchName }),
+        onRename: (branchName) => branchActions.openDialog({ kind: 'rename', branchName })
     }
 
     return (
@@ -249,22 +249,7 @@ export function RepositoryWindow({
                         }}
                     />
                 )}
-                {branchActions.createFromBranchName !== null && (
-                    <BranchNameDialog
-                        title={`Create branch from ${branchActions.createFromBranchName}`}
-                        initialName=""
-                        branches={state.branches}
-                        submitLabel="Create branch"
-                        actionOf={(branchName) =>
-                            createBranchFromAction(branchName, branchActions.createFromBranchName ?? '')
-                        }
-                        onSubmit={(branchName) =>
-                            branchActions.createFromBranchName &&
-                            branchActions.createBranchFrom(branchName, branchActions.createFromBranchName)
-                        }
-                        onCancel={branchActions.closeDialog}
-                    />
-                )}
+                <BranchDialogs actions={branchActions} branches={state.branches} />
                 {tagActions.createTagCommitHash !== null && (
                     <CreateTagDialog
                         commitHash={tagActions.createTagCommitHash}

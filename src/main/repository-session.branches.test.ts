@@ -73,4 +73,45 @@ describe('branch actions in a repository session', () => {
             expect(await branchNames()).toEqual(['fix', 'main'])
         })
     })
+
+    describe('readRemoteBranchOf', () => {
+        it('names the remote-tracking branch a branch follows', async () => {
+            expect(await session.readRemoteBranchOf('main')).toBe('origin/main')
+        })
+
+        it('names the remote-tracking branch when its name differs from the branch', async () => {
+            repository.git('push', '-q', '-u', 'origin', 'fix:other')
+
+            expect(await session.readRemoteBranchOf('fix')).toBe('origin/other')
+        })
+
+        it('gives null for no upstream, a local upstream and a gone upstream', async () => {
+            expect(await session.readRemoteBranchOf('fix')).toBeNull()
+
+            repository.git('branch', '-q', '-u', 'main', 'fix')
+            expect(await session.readRemoteBranchOf('fix')).toBeNull()
+
+            repository.git('push', '-q', '-u', 'origin', 'fix')
+            repository.git('push', '-q', '--delete', 'origin', 'fix')
+            expect(await session.readRemoteBranchOf('fix')).toBeNull()
+        })
+    })
+
+    describe('renameBranch', () => {
+        it('renames the branch and keeps its upstream', async () => {
+            const record = await session.renameBranch('main', 'trunk')
+
+            expect(record).toMatchObject({ exitCode: 0, typedCommand: 'git branch -m main trunk' })
+            expect(await branchNames()).toEqual(['fix', 'trunk'])
+            expect((await session.readStatus()).branchName).toBe('trunk')
+            expect(await session.readRemoteBranchOf('trunk')).toBe('origin/main')
+        })
+
+        it('refuses a name git would refuse', async () => {
+            await expect(session.renameBranch('fix', 'a..b')).rejects.toThrow(
+                "a..b isn't a valid branch name"
+            )
+            expect(await branchNames()).toEqual(['fix', 'main'])
+        })
+    })
 })

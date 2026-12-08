@@ -10,6 +10,8 @@ interface BranchNameDialogProps {
     // The name the field starts with, selected. Submitting it unchanged isn't allowed.
     initialName: string
     branches: Branch[]
+    // A sentence under the name field.
+    note?: string
     submitLabel: string
     actionOf(branchName: string): GitAction
     onSubmit(branchName: string): void
@@ -21,6 +23,7 @@ export function BranchNameDialog({
     title,
     initialName,
     branches,
+    note,
     submitLabel,
     actionOf,
     onSubmit,
@@ -72,6 +75,7 @@ export function BranchNameDialog({
                                       : ''}
                             </span>
                         </div>
+                        {note !== undefined && <AlertDialog.Description>{note}</AlertDialog.Description>}
                         <span className="command-box">
                             {formatCommand(actionOf(trimmedName || '<name>').typedArguments)}
                         </span>

@@ -11,6 +11,7 @@ import {
     createBranchAction,
     createBranchFromAction,
     createTagAction,
+    renameBranchAction,
     deleteRemoteTagAction,
     deleteTagAction,
     fetchAction,
@@ -57,7 +58,7 @@ import type {
     Tag
 } from '../shared/repository-types'
 import { readJoinStop, readMergePreview, readSquashMessage } from './git/branch-joins'
-import { isValidBranchName, readBranches, readRemoteBranches } from './git/branches'
+import { isValidBranchName, readBranches, readRemoteBranches, readUpstream } from './git/branches'
 import { isValidTagName, readRemoteTagNames, readTags } from './git/tags'
 import { readCommitFiles } from './git/commit-files'
 import { readCommitLog } from './git/commit-log'
@@ -642,6 +643,18 @@ export class RepositorySession {
         if (!(await isValidBranchName(repository, branchName)))
             throw new Error(`${branchName} isn't a valid branch name`)
         return runAction(repository, createBranchFromAction(branchName, startBranchName))
+    }
+
+    async readRemoteBranchOf(branchName: string): Promise<string | null> {
+        const upstream = await readUpstream(this.requireRepository(), branchName)
+        return upstream?.remote ? upstream.shortName : null
+    }
+
+    async renameBranch(branchName: string, newName: string): Promise<CommandRecord> {
+        const repository = this.requireRepository()
+        if (!(await isValidBranchName(repository, newName)))
+            throw new Error(`${newName} isn't a valid branch name`)
+        return runAction(repository, renameBranchAction(branchName, newName))
     }
 
     async forcePush(checkIncludes: boolean): Promise<CommandRecord> {
