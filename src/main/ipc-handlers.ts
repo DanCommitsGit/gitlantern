@@ -31,6 +31,7 @@ import {
     requireFileChange,
     requireFileSource,
     requireLogScope,
+    requireMenuCommands,
     requireNonEmptyStrings,
     requirePatchRequest,
     requireNonEmptyString,
@@ -53,6 +54,7 @@ import type { RepositorySession } from './repository-session'
 import { readSettings, saveSetting, type SettingsStore } from './settings'
 import type { Updater } from './updater'
 import { isSameOrigin } from './url-policy'
+import type { AppMenuControl } from './app-menu'
 import type { AppWindows } from './app-windows'
 
 /** The window a message came from, with its repository session. `windowId` is the id of the window's webContents. */
@@ -96,6 +98,7 @@ export function registerIpcHandlers(
     settingsStore: SettingsStore,
     updater: Updater,
     notifications: Notifications,
+    appMenu: AppMenuControl,
     rendererUrl: string
 ): void {
     const { sessions } = windows
@@ -362,7 +365,14 @@ export function registerIpcHandlers(
     handle(IPC_CHANNELS.readExistingPaths, ({ session }, paths) =>
         session.existingPaths(requireStrings(paths))
     )
-    handle(IPC_CHANNELS.setDialogOpen, ({ window }, open) => setDialogOpen(window, requireBoolean(open)))
+    handle(IPC_CHANNELS.setDialogOpen, ({ window }, open) => {
+        setDialogOpen(window, requireBoolean(open))
+        appMenu.refresh()
+    })
+    handle(IPC_CHANNELS.setRunnableMenuCommands, ({ window }, commands) =>
+        appMenu.setRunnableCommands(window, requireMenuCommands(commands))
+    )
+    handle(IPC_CHANNELS.runMenuItem, ({ window }, id) => appMenu.runItem(requireString(id), window))
     handle(IPC_CHANNELS.readOpenSourceNotices, () =>
         // The build writes the lists to out/notices, next to the bundled out/main folder that holds this code.
         readOpenSourceNotices(join(__dirname, '../notices'), {

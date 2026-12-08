@@ -2,7 +2,7 @@ import { BrowserWindow, nativeTheme } from 'electron'
 import { join } from 'node:path'
 import icon from '../../resources/icon.png?asset'
 
-const TITLE_BAR_HEIGHT = 44
+const TITLE_BAR_HEIGHT = 32
 
 // Same values as --color-sunken (background), --color-ink (symbol) and --color-scrim in theme.css.
 const THEME_COLORS = {
@@ -42,6 +42,10 @@ function titleBarOverlay(window: BrowserWindow | null): {
     const { background, symbol } = currentThemeColors(window)
     // One pixel short so the title bar's bottom border stays visible under the buttons.
     return { color: background, symbolColor: symbol, height: TITLE_BAR_HEIGHT - 1 }
+}
+
+export function hasDialogOpen(window: BrowserWindow): boolean {
+    return windowsWithDialogOpen.has(window)
 }
 
 /** Tints the window controls like the dialog scrim, because the page's scrim can't cover them. No-op on macOS. */

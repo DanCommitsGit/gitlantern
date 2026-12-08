@@ -10,8 +10,10 @@ import App from './App'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { reportErrors } from './report-errors'
 import { SettingsProvider } from './settings/SettingsProvider'
+import { listenForMenuCommands } from './use-menu-command'
 
 reportErrors()
+listenForMenuCommands()
 document.documentElement.dataset['platform'] = window.api.platform
 
 createRoot(document.getElementById('root')!).render(

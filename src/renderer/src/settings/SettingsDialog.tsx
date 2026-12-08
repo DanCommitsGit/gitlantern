@@ -2,12 +2,14 @@ import { Dialog } from '@base-ui/react/dialog'
 import { Settings2, X } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { DimWindowControls } from '../components/DimWindowControls'
+import { ShortcutTooltip } from '../components/ShortcutTooltip'
 import { UpdateButton } from '../components/UpdateButton'
 import { searchSettingsSections } from './search-settings'
 import { useSettings } from './settings-context'
 import { SETTINGS_SECTIONS } from './settings-sections'
 import { HighlightedText, SearchHighlight } from '../search/SearchHighlight'
 import { useSearchFocus } from '../search/use-search-focus'
+import { useMenuCommand } from '../use-menu-command'
 
 const UPDATES_SECTION = SETTINGS_SECTIONS.find((section) => section.id === 'updates')!
 
@@ -42,6 +44,8 @@ export function SettingsDialog(): React.JSX.Element {
         if (section) setCurrentId(section.id)
     }
 
+    useMenuCommand('settings', () => setOpen(true))
+
     function showUpdates(): void {
         setQuery('')
         sectionToScrollTo.current = UPDATES_SECTION.id
@@ -53,9 +57,11 @@ export function SettingsDialog(): React.JSX.Element {
     return (
         <Dialog.Root open={open} onOpenChange={setOpen}>
             <UpdateButton onShowUpdates={showUpdates} />
-            <Dialog.Trigger className="button button-quiet button-icon" aria-label="Settings">
-                <Settings2 className="size-4 flex-none" />
-            </Dialog.Trigger>
+            <ShortcutTooltip command="settings">
+                <Dialog.Trigger className="button button-quiet button-icon" aria-label="Settings">
+                    <Settings2 className="size-4 flex-none" />
+                </Dialog.Trigger>
+            </ShortcutTooltip>
             <Dialog.Portal>
                 <DimWindowControls />
                 <Dialog.Backdrop className="dialog-backdrop" />

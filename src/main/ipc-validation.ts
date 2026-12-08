@@ -1,3 +1,4 @@
+import { MENU_COMMAND_NAMES, type MenuCommand } from '../shared/app-menus'
 import { COMPARED_COMMITS, type BranchComparison, type ComparedCommits } from '../shared/branch-comparison'
 import {
     COMMITTER_DATE,
@@ -191,6 +192,13 @@ export function requireSeverity(value: unknown): Severity {
 export function requireNonEmptyString(value: unknown): string {
     if (typeof value !== 'string' || value === '') throw new TypeError('Expected a non-empty string')
     return value
+}
+
+export function requireMenuCommands(value: unknown): MenuCommand[] {
+    if (!Array.isArray(value) || !value.every((name) => MENU_COMMAND_NAMES.includes(name as MenuCommand))) {
+        throw new TypeError('Expected a list of menu commands')
+    }
+    return value as MenuCommand[]
 }
 
 export function requireStrings(value: unknown): string[] {

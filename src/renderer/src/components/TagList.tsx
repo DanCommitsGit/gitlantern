@@ -1,6 +1,7 @@
 import { ChevronDown, ChevronRight, Plus } from 'lucide-react'
 import { useState } from 'react'
 import type { Tag } from '../../../shared/repository-types'
+import { ShortcutTooltip } from './ShortcutTooltip'
 import { TagRow } from './TagRow'
 
 interface TagListProps {
@@ -47,16 +48,18 @@ export function TagList({
                     <Chevron className="size-4 flex-none" aria-hidden="true" />
                     Tags
                 </button>
-                <button
-                    className="button button-quiet min-h-6 px-1.5"
-                    type="button"
-                    aria-label="New tag"
-                    disabled={!canCreate || isRunning}
-                    onClick={onNewTag}
-                >
-                    <Plus className="size-4" aria-hidden="true" />
-                    New
-                </button>
+                <ShortcutTooltip command="newTag">
+                    <button
+                        className="button button-quiet min-h-6 px-1.5"
+                        type="button"
+                        aria-label="New tag"
+                        disabled={!canCreate || isRunning}
+                        onClick={onNewTag}
+                    >
+                        <Plus className="size-4" aria-hidden="true" />
+                        New
+                    </button>
+                </ShortcutTooltip>
             </div>
             {!isCollapsed &&
                 tags.map((tag) => (

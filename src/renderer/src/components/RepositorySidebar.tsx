@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import type { Branch } from '../../../shared/repository-types'
 import type { BranchMenu } from '../branch-menu-items'
 import { BranchList } from './BranchList'
+import { ShortcutTooltip } from './ShortcutTooltip'
 
 interface RepositorySidebarProps {
     branches: Branch[]
@@ -28,16 +29,18 @@ export function RepositorySidebar({
             <div className="list-scroll">
                 <div className="flex items-center gap-2 pt-2 pr-1.5 pb-1 pl-3">
                     <span className="flex-1 text-label text-ink-2">Branches</span>
-                    <button
-                        className="button button-quiet min-h-6 px-1.5"
-                        type="button"
-                        aria-label="New branch"
-                        disabled={branchMenu.isSwitching}
-                        onClick={(event) => onNewBranch(event.currentTarget)}
-                    >
-                        <Plus className="size-4" aria-hidden="true" />
-                        New
-                    </button>
+                    <ShortcutTooltip command="newBranch">
+                        <button
+                            className="button button-quiet min-h-6 px-1.5"
+                            type="button"
+                            aria-label="New branch"
+                            disabled={branchMenu.isSwitching}
+                            onClick={(event) => onNewBranch(event.currentTarget)}
+                        >
+                            <Plus className="size-4" aria-hidden="true" />
+                            New
+                        </button>
+                    </ShortcutTooltip>
                 </div>
                 <BranchList
                     branches={branches}

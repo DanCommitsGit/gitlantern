@@ -1,3 +1,4 @@
+import type { MenuCommand } from '../shared/app-menus'
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 import { IPC_CHANNELS, type GitCheck, type GitlanternApi } from '../shared/gitlantern-api'
 import type { Notification } from '../shared/notifications'
@@ -130,6 +131,13 @@ const api: GitlanternApi = {
     openFileVersion: (commitHash, path, fromParent) =>
         ipcRenderer.invoke(IPC_CHANNELS.openFileVersion, commitHash, path, fromParent),
     setDialogOpen: (open) => ipcRenderer.invoke(IPC_CHANNELS.setDialogOpen, open),
+    setRunnableMenuCommands: (commands) => ipcRenderer.invoke(IPC_CHANNELS.setRunnableMenuCommands, commands),
+    runMenuItem: (id) => ipcRenderer.invoke(IPC_CHANNELS.runMenuItem, id),
+    onMenuCommand: (listener) => {
+        const forward = (_event: IpcRendererEvent, command: MenuCommand): void => listener(command)
+        ipcRenderer.on(IPC_CHANNELS.menuCommand, forward)
+        return () => ipcRenderer.removeListener(IPC_CHANNELS.menuCommand, forward)
+    },
     readOpenSourceNotices: () => ipcRenderer.invoke(IPC_CHANNELS.readOpenSourceNotices),
     readSettings: () => ipcRenderer.invoke(IPC_CHANNELS.readSettings),
     saveSetting: (key, value) => ipcRenderer.invoke(IPC_CHANNELS.saveSetting, key, value),

@@ -2,12 +2,22 @@
 
 ## Layout
 
-- The window has two views, Changes and History, with tabs in the top bar.
+- The window has two views, Changes and History, with tabs in the toolbar.
 - A repository sidebar on the left holds branches, remotes, tags and stashes, and stays visible in both views.
 - A new feature becomes a view or a group in the repository sidebar. Don't add a permanent pane for it.
 - The diff gets all the width left over. In Changes that means a 230 px repository sidebar, a 320 px file pane, and the diff filling the rest.
 - The window opens at 1360×840, and its minimum size is 960×600.
-- The window's title bar and the app's top bar are one bar, with the system's own window buttons inside it.
+- The top of the window has two rows. The title bar holds the logo, the menu names, the notifications and settings icons, and the system's own window buttons. On macOS it has the logo and the app name in place of the menu names. The toolbar under it holds the repository and branch buttons, the Changes and History tabs, and Fetch, Pull and Push.
+
+## Menus and shortcuts
+
+- The menus are File, Edit, View, Repository, Branch and Window. On macOS a GitLantern menu comes first and holds Settings.
+- File has New window (Ctrl+Shift+N), Switch repository… (Ctrl+O), Close repository (Ctrl+W) and Settings… (Ctrl+,). View has Changes (Ctrl+1) and History (Ctrl+2). Repository has Fetch (Ctrl+Shift+F), Pull (Ctrl+Shift+L) and Push (Ctrl+Shift+P). Branch has Switch branch… (Ctrl+B), New branch… (Ctrl+Shift+B) and New tag… (Ctrl+Shift+T). macOS uses Cmd where Windows and Linux use Ctrl.
+- On Windows and Linux the menu names sit in the title bar, drawn in the app's own style, and the system's menu bar is hidden. Alt or F10 moves focus to the menu names, the arrow keys move between them and through a menu, and Escape puts focus back where it was. macOS keeps its own menu bar.
+- Close window uses Alt+F4 on Windows and Linux and Cmd+Shift+W on macOS, because Ctrl+W closes the repository.
+- A menu item acts on the focused window and does what the button for the same action does. It is greyed out while the action can't run there, such as Push in a repository with no remote, anything that needs a repository on the welcome screen, and every Repository, Branch and View command while a dialog is open.
+- Pointing at a button that a menu item also runs, such as Fetch, the Changes tab or the branch button, shows the item's name and shortcut. When the command card is on, the card shows only the shortcut, beside the git command.
+- Commit has no menu item. It stays on Ctrl+Enter in the commit form.
 
 ## Commands
 
@@ -44,7 +54,7 @@
 - Right-clicking a file in Conflicts offers each side's whole version, Open, and Mark as resolved, which stages the file as it is on disk. Open works like Open in the right-click menu of a changed file.
 - A file deleted on one side says which side deleted it, with Keep the file and Delete. A binary file, or one that isn't UTF-8 text, offers each side's whole version.
 - Staging a conflicted file that still has conflict marker lines asks once, listing every such file, with Keep editing and Stage anyway. Files without a conflict aren't checked.
-- While git is stopped in a merge, rebase, cherry-pick or revert, an orange banner under the title bar names the operation, the commit git stopped at and how many files are left, with Abort and Continue. Other conflicts, as after `git stash pop`, show only the number of files.
+- While git is stopped in a merge, rebase, cherry-pick or revert, an orange banner under the toolbar names the operation, the commit git stopped at and how many files are left, with Abort and Continue. Other conflicts, as after `git stash pop`, show only the number of files.
 - The commit form fills with the message git prepared, and its button becomes Continue merge, Continue rebase and so on, which does the same as the banner's Continue. Both are off until no conflict is left, and Amend is off while git is stopped.
 - Abort asks first unless no file changed since git stopped.
 
@@ -83,7 +93,7 @@
 - Each branch shows how many commits it is ahead of and behind its upstream.
 - A Switch button appears right after a branch's name while the row is hovered. The current branch has none.
 - In the branch list, Tab stops on only one branch, at first the current one. The up and down arrow keys move between branches, Enter switches to the focused branch, F2 opens Rename… for it, and Delete opens Delete….
-- The branch switcher opens under the sidebar's New button, or centered under the title bar with Ctrl+B (Cmd+B on macOS). It lists local branches, then remote branches that have no local branch, each newest first with the age of its last commit. The current branch is left out. Typing keeps the local and remote branches whose names loosely match, best match first, mixed in one list, and a name that isn't a local branch adds "Create branch from" the current branch, or the commit when no branch is checked out. Creating runs `git switch -c`, so the new branch is checked out right away. Picking a remote branch makes a local branch that tracks it. The command for the highlighted row shows at the bottom of the switcher. Right-clicking a local branch in the switcher opens the sidebar's branch menu, and picking an item closes the switcher.
+- The branch switcher opens under the branch button in the toolbar or the sidebar's New button, or centered under the toolbar with Ctrl+B (Cmd+B on macOS). It lists local branches, then remote branches that have no local branch, each newest first with the age of its last commit. The current branch is left out. Typing keeps the local and remote branches whose names loosely match, best match first, mixed in one list, and a name that isn't a local branch adds "Create branch from" the current branch, or the commit when no branch is checked out. Creating runs `git switch -c`, so the new branch is checked out right away. Picking a remote branch makes a local branch that tracks it. The command for the highlighted row shows at the bottom of the switcher. Right-clicking a local branch in the switcher opens the sidebar's branch menu, and picking an item closes the switcher.
 - When a switch would overwrite changed files, a dialog shows git's message and the commands that would get past the refusal, with Stay here and Stash and switch. The stash includes untracked files only when one of them is in the way, and it stays in the stash list after the switch. If the switch still fails, the stash this made is applied again and dropped.
 - Right-clicking a branch opens a menu with Switch to fix, Merge into main…, Rebase main onto fix, Squash into main, Compare with main, Create branch from fix…, Rename…, Copy name and, below a line, Delete…, where main is the current branch and fix the one right-clicked. On the current branch, Switch to and Delete… are greyed out and the merge, rebase, squash and compare items are left out. When no branch is checked out, those items name HEAD, and all of them but Compare with HEAD are greyed out. All four are greyed out while the current branch has no commits.
 - Merge into… opens a dialog with git's merge message to edit, a Fast-forward if possible checkbox and the command. The checkbox starts ticked unless the Branches setting for it is off. While it's ticked and the merge can fast-forward, no merge commit is made, so the message field is greyed out. Unticked runs `git merge --no-ff`. The dialog lists the files git expects to conflict, from `git merge-tree`, which changes no files. When the current branch already has every commit from the branch, the dialog says so and Merge is greyed out.
@@ -98,7 +108,7 @@
 
 ## Repositories
 
-- The repository name in the title bar opens the repository switcher, and so does Ctrl+O (Cmd+O on macOS). It lists recent repositories, most recently opened first, leaving out the one that is open. Typing keeps the repositories whose names loosely match, best match first.
+- The repository button in the toolbar opens the repository switcher, and so does Ctrl+O (Cmd+O on macOS). It lists recent repositories, most recently opened first, leaving out the one that is open. Typing keeps the repositories whose names loosely match, best match first.
 - Each row shows the repository's name, how long ago it was opened, its current branch, a gold dot when it has uncommitted changes, ↑ and a count when it has commits not yet pushed, and its folder. The branch and changes are read each time the switcher opens, and each row fills in when its own read finishes. A repository git can't read, or with programs that haven't been trusted, shows no branch or changes. A row whose folder is gone says Folder not found and doesn't open.
 - Picking a row opens the repository in this window, and Ctrl+click (Cmd+click on macOS) opens it in a new window. When another window already has it open, that window comes forward instead and this one keeps its repository.
 - Under the list are Open…, Create…, Clone… and Close repository, which goes back to the welcome screen.
@@ -176,8 +186,9 @@
 ## Logo
 
 - The logo is a lantern with a green frame, gold glass and a git branch inside, drawn in `build/logo.svg`.
-- The app icon shows it on a near-black tile, with a near-black branch. On macOS the tile is 824 px wide on a 1024 px icon, with a clear margin.- The title bar shows it without the tile, left of the app name. The branch takes the title bar's background color. The frame and glass keep the same colors in light and dark.
-- The title bar and the welcome screen heading write "Git" in a lighter weight than "Lantern". The lantern doesn't replace a letter in the name.
+- The app icon shows it on a near-black tile, with a near-black branch. On macOS the tile is 824 px wide on a 1024 px icon, with a clear margin.
+- The title bar shows it without the tile, at its left end. The branch takes the title bar's background color. The frame and glass keep the same colors in light and dark.
+- Wherever the app name is written, as in the macOS title bar and the welcome screen heading, "Git" is in a lighter weight than "Lantern". The lantern doesn't replace a letter in the name.
 
 ## Options
 

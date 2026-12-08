@@ -1,7 +1,9 @@
 import { Tooltip } from '@base-ui/react/tooltip'
+import type { MenuCommand } from '../../../shared/app-menus'
 import { cloneElement, type HTMLAttributes, type MouseEvent, type ReactElement } from 'react'
 import { useSetCommandPreview, type CommandPreview } from '../command-preview'
 import { useSettings } from '../settings/settings-context'
+import { ShortcutLine, ShortcutText } from './ShortcutTooltip'
 
 interface CommandControlProps {
     preview: CommandPreview
@@ -9,10 +11,17 @@ interface CommandControlProps {
     // Shown on hover even when the command card setting is off, and in the card when it is on. A card with a note
     // goes to the right of the control, so in a menu it doesn't cover the next item.
     note?: string
+    // The menu command this control also runs. Its shortcut is shown on hover.
+    menuCommand?: MenuCommand
 }
 
 // Shows a control's command in the strip, and in a card when that setting is on.
-export function CommandControl({ preview, render, note }: CommandControlProps): React.JSX.Element {
+export function CommandControl({
+    preview,
+    render,
+    note,
+    menuCommand
+}: CommandControlProps): React.JSX.Element {
     const setPreview = useSetCommandPreview()
     const { settings } = useSettings()
 
@@ -27,7 +36,7 @@ export function CommandControl({ preview, render, note }: CommandControlProps): 
         }
     })
 
-    if (!settings.commandCard && note === undefined) return control
+    if (!settings.commandCard && note === undefined && menuCommand === undefined) return control
 
     return (
         <Tooltip.Root>
@@ -39,7 +48,10 @@ export function CommandControl({ preview, render, note }: CommandControlProps): 
                     >
                         {settings.commandCard && (
                             <>
-                                <span className="command-box">{preview.typedCommand}</span>
+                                <span className="flex items-center gap-3">
+                                    <span className="command-box flex-1">{preview.typedCommand}</span>
+                                    {menuCommand !== undefined && <ShortcutText command={menuCommand} />}
+                                </span>
                                 {preview.ranCommand && (
                                     <span className="text-small text-ink-2">
                                         Runs <span className="font-mono text-code">{preview.ranCommand}</span>
@@ -47,6 +59,9 @@ export function CommandControl({ preview, render, note }: CommandControlProps): 
                                 )}
                                 <span className="text-ink-2">{preview.explanation}</span>
                             </>
+                        )}
+                        {!settings.commandCard && menuCommand !== undefined && (
+                            <ShortcutLine command={menuCommand} />
                         )}
                         {note !== undefined && <span>{note}</span>}
                     </Tooltip.Popup>

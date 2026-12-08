@@ -86,8 +86,8 @@ function whenReady(): void {
         })
     )
     const windows = createAppWindows(appData, settingsStore, notifications, rendererUrl)
-    setApplicationMenu(() => windows.open())
-    registerIpcHandlers(windows, settingsStore, updater, notifications, rendererUrl)
+    const appMenu = setApplicationMenu(() => windows.open())
+    registerIpcHandlers(windows, settingsStore, updater, notifications, appMenu, rendererUrl)
 
     windows.openStartupWindows(launchFolder)
     void updater.check()

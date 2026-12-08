@@ -1,22 +1,22 @@
-import type { ReactNode, Ref } from 'react'
 import { SettingsDialog } from '../settings/SettingsDialog'
+import { AppMenubar } from './AppMenubar'
 import { AppName } from './AppName'
+import { LogoMark } from './LogoMark'
 import { NotificationButton } from './NotificationButton'
 
-interface TitleBarProps {
-    children?: ReactNode
-    // Shown on the right, before the notifications button.
-    actions?: ReactNode
-    ref?: Ref<HTMLElement>
-}
-
-export function TitleBar({ children, actions, ref }: TitleBarProps): React.JSX.Element {
+export function TitleBar(): React.JSX.Element {
     return (
-        <header ref={ref} className="title-bar">
-            <AppName />
-            {children}
+        <header className="title-bar">
+            {/* macOS shows the menus in its own menu bar. */}
+            {window.api.platform === 'darwin' ? (
+                <AppName />
+            ) : (
+                <>
+                    <LogoMark />
+                    <AppMenubar />
+                </>
+            )}
             <span className="min-w-0 flex-1" />
-            {actions}
             <NotificationButton />
             <SettingsDialog />
         </header>

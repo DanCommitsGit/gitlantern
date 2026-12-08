@@ -1,39 +1,74 @@
-import { app, Menu, type MenuItemConstructorOptions } from 'electron'
+import { app, BrowserWindow, Menu, type BaseWindow } from 'electron'
+import { appMenus, MENU_COMMAND_NAMES, menuEntryId, type MenuCommand } from '../shared/app-menus'
+import { IPC_CHANNELS } from '../shared/gitlantern-api'
+import { menuTemplate } from './app-menu-template'
+import { hasDialogOpen } from './main-window'
+
+export interface AppMenuControl {
+    /** Records the commands `window` can run right now, replacing the ones it sent before. */
+    setRunnableCommands(window: BrowserWindow, commands: MenuCommand[]): void
+    /** Greys out the command items the focused window can't run right now, and enables the rest. */
+    refresh(): void
+    /** Runs the menu item with `id` in `window`, the way clicking it in the menu bar does. */
+    runItem(id: string, window: BrowserWindow): void
+}
+
+function commandItemId(command: MenuCommand): string {
+    return menuEntryId({ kind: 'command', command }) as string
+}
 
 // Replaces Electron's default menu, whose reload and DevTools keys shouldn't reach a packaged app.
-export function setApplicationMenu(openNewWindow: () => void): void {
-    const template: MenuItemConstructorOptions[] = [
-        ...(process.platform === 'darwin' ? [{ role: 'appMenu' as const }] : []),
-        {
-            label: 'File',
-            submenu: [
-                { label: 'New window', accelerator: 'CommandOrControl+Shift+N', click: openNewWindow },
-                { type: 'separator' },
-                process.platform === 'darwin' ? { role: 'close' } : { role: 'quit' }
-            ]
-        },
-        { role: 'editMenu' },
-        {
-            label: 'View',
-            submenu: [
-                ...(app.isPackaged
-                    ? []
-                    : ([
-                          { role: 'reload' },
-                          { role: 'toggleDevTools' },
-                          { type: 'separator' }
-                      ] as MenuItemConstructorOptions[])),
-                { role: 'resetZoom' },
-                { role: 'zoomIn' },
-                // The zoomIn role is bound to Ctrl+Plus, which needs Shift on most layouts.
-                { role: 'zoomIn', accelerator: 'CommandOrControl+=', visible: false },
-                { role: 'zoomOut' },
-                { type: 'separator' },
-                { role: 'togglefullscreen' }
-            ]
-        },
-        { role: 'windowMenu' }
-    ]
+export function setApplicationMenu(openNewWindow: () => void): AppMenuControl {
+    // The commands each window can run, by the id of its webContents.
+    const runnableCommands = new Map<number, ReadonlySet<MenuCommand>>()
 
-    Menu.setApplicationMenu(Menu.buildFromTemplate(template))
+    // No command runs while a dialog covers the window.
+    function canRun(window: BrowserWindow, command: MenuCommand): boolean {
+        return !hasDialogOpen(window) && (runnableCommands.get(window.webContents.id)?.has(command) ?? false)
+    }
+
+    function runCommand(command: MenuCommand, window: BaseWindow | undefined): void {
+        if (!(window instanceof BrowserWindow) || !canRun(window, command)) return
+        window.webContents.send(IPC_CHANNELS.menuCommand, command)
+    }
+
+    const menu = Menu.buildFromTemplate(
+        menuTemplate(appMenus(process.platform, !app.isPackaged), { runCommand, openNewWindow })
+    )
+    Menu.setApplicationMenu(menu)
+
+    function refresh(): void {
+        const focusedWindow = BrowserWindow.getFocusedWindow()
+        for (const command of MENU_COMMAND_NAMES) {
+            const item = menu.getMenuItemById(commandItemId(command))
+            if (item !== null) item.enabled = focusedWindow !== null && canRun(focusedWindow, command)
+        }
+    }
+
+    app.on('browser-window-focus', refresh)
+    app.on('browser-window-created', (_event, window) => {
+        const windowId = window.webContents.id
+        window.on('closed', () => {
+            runnableCommands.delete(windowId)
+            refresh()
+        })
+    })
+
+    return {
+        setRunnableCommands: (window, commands) => {
+            runnableCommands.set(window.webContents.id, new Set(commands))
+            if (window.isFocused()) refresh()
+        },
+        refresh,
+        runItem: (id, window) => {
+            const command = MENU_COMMAND_NAMES.find((name) => commandItemId(name) === id)
+            if (command !== undefined) {
+                runCommand(command, window)
+                return
+            }
+            const item = menu.getMenuItemById(id)
+            if (item === null) throw new Error('Unknown menu item')
+            item.click({}, window, window.webContents)
+        }
+    }
 }
