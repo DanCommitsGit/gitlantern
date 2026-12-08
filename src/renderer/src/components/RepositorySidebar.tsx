@@ -2,6 +2,7 @@ import { Plus } from 'lucide-react'
 import type { ReactNode } from 'react'
 import type { SwitchTarget } from '../../../shared/git-actions'
 import type { Branch } from '../../../shared/repository-types'
+import type { BranchJoinMenu } from '../branch-join-menu'
 import { BranchList } from './BranchList'
 
 interface RepositorySidebarProps {
@@ -9,6 +10,8 @@ interface RepositorySidebarProps {
     currentBranchName: string | null
     initialCollapsedBranchGroups: string[]
     isSwitching: boolean
+    // Items for each branch's right-click menu.
+    joinMenu: BranchJoinMenu
     onSwitch(target: SwitchTarget): void
     onNewBranch(button: HTMLElement): void
     // The Tags section, shown under the branches.
@@ -20,6 +23,7 @@ export function RepositorySidebar({
     currentBranchName,
     initialCollapsedBranchGroups,
     isSwitching,
+    joinMenu,
     onSwitch,
     onNewBranch,
     tagList
@@ -45,6 +49,7 @@ export function RepositorySidebar({
                     currentBranchName={currentBranchName}
                     initialCollapsedGroups={initialCollapsedBranchGroups}
                     isSwitching={isSwitching}
+                    joinMenu={joinMenu}
                     onSwitch={onSwitch}
                 />
                 {tagList}

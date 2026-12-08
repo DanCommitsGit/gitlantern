@@ -4,7 +4,15 @@ import {
     type CommitOption,
     type CommitRequest
 } from '../shared/commit-options'
-import { PULL_MODES, type PullMode, type SwitchTarget, type TagRequest } from '../shared/git-actions'
+import {
+    BRANCH_JOINS,
+    PULL_MODES,
+    type BranchJoin,
+    type BranchJoinRequest,
+    type PullMode,
+    type SwitchTarget,
+    type TagRequest
+} from '../shared/git-actions'
 import { LOG_SCOPES, type LogScope } from '../shared/history-types'
 import { SEVERITIES, type Severity } from '../shared/notifications'
 import type { FileChange, FileStatus } from '../shared/repository-types'
@@ -79,6 +87,28 @@ export function requireSwitchTarget(value: unknown): SwitchTarget {
     const target = value as Partial<SwitchTarget> | null
     if (target === null || typeof target !== 'object') throw new TypeError('Expected a branch to switch to')
     return { name: requireBranchName(target.name), isRemote: requireBoolean(target.isRemote) }
+}
+
+export function requireBranchJoin(value: unknown): BranchJoin {
+    if (!BRANCH_JOINS.includes(value as BranchJoin)) throw new TypeError('Unknown branch join')
+    return value as BranchJoin
+}
+
+export function requireBranchJoinRequest(value: unknown): BranchJoinRequest {
+    const request = value as {
+        join?: unknown
+        branchName?: unknown
+        fastForward?: unknown
+        message?: unknown
+    } | null
+    if (request === null || typeof request !== 'object') throw new TypeError('Expected a branch join request')
+    const branchName = requireBranchName(request.branchName)
+    const join = requireBranchJoin(request.join)
+    if (join !== 'merge') return { join, branchName }
+    if (request.message !== null && typeof request.message !== 'string') {
+        throw new TypeError('Expected a merge message, or null for a fast-forward')
+    }
+    return { join, branchName, fastForward: requireBoolean(request.fastForward), message: request.message }
 }
 
 export function requireSeverity(value: unknown): Severity {

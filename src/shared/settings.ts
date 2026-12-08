@@ -18,6 +18,10 @@ export const BRANCH_ORDERS = ['current-first', 'name', 'newest-commit'] as const
 
 export type BranchOrder = (typeof BRANCH_ORDERS)[number]
 
+export const SQUASH_MESSAGES = ['commit-subjects', 'git'] as const
+
+export type SquashMessage = (typeof SQUASH_MESSAGES)[number]
+
 export const DIFF_VIEW_MODES = ['unified', 'split', 'words'] as const
 
 export type DiffViewMode = (typeof DIFF_VIEW_MODES)[number]
@@ -54,6 +58,8 @@ export interface Settings {
     commitDetailPlace: CommitDetailPlace
     branchListStyle: BranchListStyle
     branchOrder: BranchOrder
+    fastForwardMerges: boolean
+    squashMessage: SquashMessage
     refreshTrigger: RefreshTrigger
     refreshOnlyWhenFocused: boolean
     autoUpdate: boolean
@@ -74,6 +80,8 @@ export const DEFAULT_SETTINGS: Settings = {
     commitDetailPlace: 'under',
     branchListStyle: 'one-list',
     branchOrder: 'current-first',
+    fastForwardMerges: true,
+    squashMessage: 'commit-subjects',
     refreshTrigger: 'repository-change',
     refreshOnlyWhenFocused: true,
     autoUpdate: true,

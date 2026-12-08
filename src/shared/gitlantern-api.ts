@@ -1,6 +1,6 @@
 import type { CommandRecord } from './command-record'
 import type { CommitRequest, LastCommit } from './commit-options'
-import type { PullMode, SwitchTarget, TagRequest } from './git-actions'
+import type { BranchJoin, BranchJoinRequest, PullMode, SwitchTarget, TagRequest } from './git-actions'
 import type { CommitLogPage, LogScope } from './history-types'
 import type { Notification, Severity } from './notifications'
 import type { OpenSourceNotice } from './open-source-notices'
@@ -49,6 +49,30 @@ export interface SwitchResult {
     record: CommandRecord
     // The files git named when it refused to switch because the switch would overwrite them; empty otherwise.
     overwrittenPaths: string[]
+}
+
+export interface MergePreview {
+    // The message git would write for the merge commit.
+    message: string
+    // The current branch already has every commit from the branch being merged.
+    isMerged: boolean
+    // The current branch has no commits the merged branch lacks, so a merge can just move it forward.
+    canFastForward: boolean
+    // The files git expects to conflict; null when git can't tell.
+    conflictingPaths: string[] | null
+}
+
+export interface BranchJoinResult {
+    record: CommandRecord
+    // Git stopped partway and left the merge, squash or rebase to finish or abort.
+    isStopped: boolean
+    hasConflicts: boolean
+    // Git refused before starting while files had changes, which a stash may get out of the way.
+    isBlockedByChanges: boolean
+    // The files git named as in the way; empty when it named none.
+    overwrittenPaths: string[]
+    // After a squash that worked, the message for the commit that finishes it.
+    squashMessage?: { summary: string; description: string }
 }
 
 export type CloneResult =
@@ -123,6 +147,19 @@ export interface GitlanternApi {
     readDate(text: string): Promise<number | null>
     fetch(): Promise<CommandRecord>
     pull(mode: PullMode): Promise<CommandRecord>
+    /** What merging the local branch into the current one would do, without changing any files. */
+    readMergePreview(branchName: string): Promise<MergePreview>
+    /** Merges or squashes a local branch into the current one, or rebases the current one onto it. */
+    joinBranch(request: BranchJoinRequest): Promise<BranchJoinResult>
+    /**
+     * Stashes changes, then joins the branch. If git refuses again, the stash this made is applied again and dropped.
+     * result is null when the stash failed.
+     */
+    stashAndJoinBranch(
+        request: BranchJoinRequest,
+        overwrittenPaths: string[]
+    ): Promise<{ records: CommandRecord[]; result: BranchJoinResult | null }>
+    abortBranchJoin(join: BranchJoin): Promise<CommandRecord>
     /** Pushes the current branch, setting its upstream when it has none. */
     push(): Promise<CommandRecord>
     switchBranch(target: SwitchTarget): Promise<SwitchResult>
@@ -205,6 +242,10 @@ export const IPC_CHANNELS = {
     readDate: 'git:read-date',
     fetch: 'repository:fetch',
     pull: 'repository:pull',
+    readMergePreview: 'repository:read-merge-preview',
+    joinBranch: 'repository:join-branch',
+    stashAndJoinBranch: 'repository:stash-and-join-branch',
+    abortBranchJoin: 'repository:abort-branch-join',
     push: 'repository:push',
     switchBranch: 'repository:switch-branch',
     stashAndSwitch: 'repository:stash-and-switch',

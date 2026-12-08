@@ -4,6 +4,8 @@ import { rm } from 'node:fs/promises'
 import { basename, isAbsolute, normalize, sep } from 'node:path'
 import { cloneDestination } from '../shared/clone-destination'
 import {
+    abortBranchJoinAction,
+    branchJoinAction,
     cloneAction,
     commitAction,
     createBranchAction,
@@ -23,6 +25,8 @@ import {
     switchAction,
     unstageAllAction,
     unstageFilesAction,
+    type BranchJoin,
+    type BranchJoinRequest,
     type PullMode,
     type SwitchTarget,
     type TagRequest
@@ -30,9 +34,17 @@ import {
 import { tagRemoteOf } from '../shared/remote-choice'
 import type { CommitRequest, LastCommit } from '../shared/commit-options'
 import { publishTargetOf } from '../shared/publish-target'
-import { stashBeforeSwitchAction } from '../shared/stash-before-switch'
+import { stashBeforeJoinAction, stashBeforeSwitchAction } from '../shared/stash-before-switch'
 import type { CommandRecord } from '../shared/command-record'
-import type { CloneResult, GitCheck, Identity, OpenResult, SwitchResult } from '../shared/gitlantern-api'
+import type {
+    BranchJoinResult,
+    CloneResult,
+    GitCheck,
+    Identity,
+    MergePreview,
+    OpenResult,
+    SwitchResult
+} from '../shared/gitlantern-api'
 import type { CommitLogPage, LogScope } from '../shared/history-types'
 import type {
     Branch,
@@ -43,6 +55,7 @@ import type {
     RepositoryStatus,
     Tag
 } from '../shared/repository-types'
+import { readJoinStop, readMergePreview, readSquashMessage } from './git/branch-joins'
 import { readBranches, readRemoteBranches } from './git/branches'
 import { isValidTagName, readRemoteTagNames, readTags } from './git/tags'
 import { readCommitFiles } from './git/commit-files'
@@ -526,6 +539,67 @@ export class RepositorySession {
 
     async pull(mode: PullMode): Promise<CommandRecord> {
         return runAction(this.requireRepository(), pullAction(mode))
+    }
+
+    async readMergePreview(branchName: string): Promise<MergePreview> {
+        return readMergePreview(this.requireRepository(), branchName)
+    }
+
+    async joinBranch(request: BranchJoinRequest): Promise<BranchJoinResult> {
+        const repository = this.requireRepository()
+        const record = await runAction(repository, branchJoinAction(request))
+        const result = {
+            record,
+            isStopped: false,
+            hasConflicts: false,
+            isBlockedByChanges: false,
+            overwrittenPaths: []
+        }
+        if (record.exitCode === 0) {
+            return request.join === 'squash'
+                ? {
+                      ...result,
+                      squashMessage: await readSquashMessage(
+                          repository,
+                          request.branchName,
+                          this.settings.get('squashMessage')
+                      )
+                  }
+                : result
+        }
+        const stop = await readJoinStop(repository)
+        if (stop.isStopped) return { ...result, ...stop }
+        // Git's messages can be in any language, so any changed files are taken as the reason.
+        const status = await this.readStatus()
+        return {
+            ...result,
+            isBlockedByChanges: status.staged.length + status.unstaged.length > 0,
+            overwrittenPaths: overwrittenPaths(record.output)
+        }
+    }
+
+    async stashAndJoinBranch(
+        request: BranchJoinRequest,
+        overwrittenPaths: string[]
+    ): Promise<{ records: CommandRecord[]; result: BranchJoinResult | null }> {
+        const repository = this.requireRepository()
+        const status = await this.readStatus()
+        const stashTipBefore = await readStashTip(repository)
+        const records = [
+            await runAction(repository, stashBeforeJoinAction(status, overwrittenPaths, request.join))
+        ]
+        if (records[0].exitCode !== 0) return { records, result: null }
+        // With nothing to save, git makes no stash, and popping would apply an older one.
+        const madeStash = (await readStashTip(repository)) !== stashTipBefore
+        const result = await this.joinBranch(request)
+        records.push(result.record)
+        if (result.record.exitCode !== 0 && !result.isStopped && madeStash)
+            records.push(await runAction(repository, popStashAction()))
+        return { records, result }
+    }
+
+    async abortBranchJoin(join: BranchJoin): Promise<CommandRecord> {
+        return runAction(this.requireRepository(), abortBranchJoinAction(join))
     }
 
     // Pushes with -u to publishTargetOf's remote when the branch has no upstream; otherwise git push --follow-tags.

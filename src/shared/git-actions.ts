@@ -119,6 +119,47 @@ export function pullAction(mode: PullMode): GitAction {
     return { typedArguments: gitArguments, gitArguments, contactsRemote: true }
 }
 
+// Ways to bring another local branch into the current one.
+export const BRANCH_JOINS = ['merge', 'squash', 'rebase'] as const
+
+export type BranchJoin = (typeof BRANCH_JOINS)[number]
+
+export type BranchJoinRequest =
+    // message is null when the merge will fast-forward, which makes no merge commit.
+    | { join: 'merge'; branchName: string; fastForward: boolean; message: string | null }
+    | { join: 'squash'; branchName: string }
+    | { join: 'rebase'; branchName: string }
+
+// -m keeps git from opening an editor; git merge has no way to read the message from stdin. --ff is always passed
+// so a merge.ff config can't override the fast-forward choice.
+export function branchJoinAction(request: BranchJoinRequest): GitAction {
+    const options =
+        request.join === 'merge'
+            ? [
+                  request.fastForward ? '--ff' : '--no-ff',
+                  ...(request.message === null ? [] : ['-m', request.message])
+              ]
+            : request.join === 'squash'
+              ? ['--squash']
+              : []
+    const command = request.join === 'rebase' ? 'rebase' : 'merge'
+    return {
+        typedArguments: [command, ...options, request.branchName],
+        gitArguments: [command, ...options, '--end-of-options', request.branchName]
+    }
+}
+
+// A stopped squash leaves no MERGE_HEAD, so git merge --abort refuses it; git reset --merge undoes it instead.
+export function abortBranchJoinAction(join: BranchJoin): GitAction {
+    const gitArguments =
+        join === 'merge'
+            ? ['merge', '--abort']
+            : join === 'squash'
+              ? ['reset', '--merge']
+              : ['rebase', '--abort']
+    return { typedArguments: gitArguments, gitArguments }
+}
+
 export interface PublishTarget {
     remote: string
     branchName: string
