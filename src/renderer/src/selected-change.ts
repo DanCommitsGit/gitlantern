@@ -1,3 +1,4 @@
+import type { PatchOperation } from '../../shared/git-actions'
 import type { FileChange, RepositoryStatus } from '../../shared/repository-types'
 import { listChangedFiles, type ChangedFile } from './changed-files'
 
@@ -45,4 +46,14 @@ export function resolveCheckboxSelection(
     const files = listChangedFiles(status)
     const selectedFile = files.find((file) => file.path === selection?.path) ?? files[0]
     return selectedFile === undefined ? null : diffSideOf(selectedFile)
+}
+
+/**
+ * What the hunk buttons can do with the selected diff. A new file has nothing to restore its lines to, and a conflicted
+ * file has no hunks.
+ */
+export function patchOperationsOf(selected: SelectedChange): PatchOperation[] {
+    if (selected.change.status === 'U') return []
+    if (selected.staged) return ['unstage']
+    return selected.change.status === '?' ? ['stage'] : ['stage', 'restore']
 }

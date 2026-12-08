@@ -26,6 +26,7 @@ import {
     requireFileChange,
     requireLogScope,
     requireNonEmptyStrings,
+    requirePatchRequest,
     requireNonEmptyString,
     requirePullMode,
     requireSeverity,
@@ -200,6 +201,9 @@ export function registerIpcHandlers(
     handle(IPC_CHANNELS.unstageAll, ({ session }) => session.unstageAll())
     handle(IPC_CHANNELS.restoreFiles, ({ session }, paths) =>
         session.restoreFiles(requireNonEmptyStrings(paths))
+    )
+    handle(IPC_CHANNELS.applyPatch, ({ session }, request) =>
+        session.applyPatch(requirePatchRequest(request))
     )
     handle(IPC_CHANNELS.commit, ({ session }, request) => session.commit(requireCommitRequest(request)))
     handle(IPC_CHANNELS.readLastCommit, ({ session }) => session.readLastCommit())

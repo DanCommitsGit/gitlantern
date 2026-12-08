@@ -6,6 +6,7 @@ import type {
     BranchJoin,
     BranchJoinRequest,
     CommitReplay,
+    PatchRequest,
     PullMode,
     ResetRequest,
     SwitchTarget,
@@ -207,6 +208,8 @@ export interface GitlanternApi {
     unstageAll(): Promise<CommandRecord>
     /** Throws away the unstaged changes to `paths`; new files go to the trash. Null when git didn't run. */
     restoreFiles(paths: string[]): Promise<CommandRecord | null>
+    /** Stages, unstages or restores one hunk or some of its lines. Fails when the hunk is no longer in the diff. */
+    applyPatch(request: PatchRequest): Promise<CommandRecord>
     commit(request: CommitRequest): Promise<CommandRecord>
     /** The commit HEAD points to. Fails in a repository with no commits. */
     readLastCommit(): Promise<LastCommit>
@@ -336,6 +339,7 @@ export const IPC_CHANNELS = {
     unstageFiles: 'repository:unstage-files',
     unstageAll: 'repository:unstage-all',
     restoreFiles: 'repository:restore-files',
+    applyPatch: 'repository:apply-patch',
     commit: 'repository:commit',
     readLastCommit: 'repository:last-commit',
     readDate: 'git:read-date',

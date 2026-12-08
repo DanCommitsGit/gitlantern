@@ -1,4 +1,5 @@
-import { memo } from 'react'
+import { memo, useEffect, useRef } from 'react'
+import type { PatchOperation } from '../../../shared/git-actions'
 import type { DiffHunk, DiffLine } from '../../../shared/repository-types'
 import type { DiffViewMode } from '../../../shared/settings'
 import { alignDiff, type AlignedHunk, type WordSegment } from '../diff-alignment'
@@ -10,6 +11,16 @@ import {
     type MarkedLine,
     type WordLine
 } from '../diff-rows'
+import { isLinePicked, pickedLineIndexes } from '../hunk-picking'
+import { useHunkPick } from '../use-hunk-pick'
+import { HunkButtons } from './HunkButtons'
+
+/** What the hunk buttons can do with this diff. The first operation is the one Space runs. */
+export interface HunkActions {
+    operations: PatchOperation[]
+    // pickedLineIndexes index into hunk.lines, or are null for the whole hunk.
+    onApply(operation: PatchOperation, hunk: DiffHunk, pickedLineIndexes: number[] | null): void
+}
 
 const LINE_CLASSES: Record<DiffLine['kind'], string> = {
     context: '',
@@ -49,8 +60,42 @@ const WORD_CLASSES: Record<WordLine['segments'][number]['kind'], string> = {
     removed: 'bg-del-word text-del-ink line-through'
 }
 
-function LineNumber({ kind, number }: { kind: DiffLine['kind']; number: number | null }): React.JSX.Element {
-    return <span className={`pr-2 text-right select-none ${LINE_NUMBER_COLORS[kind]}`}>{number}</span>
+// Picking lines of one hunk by their line numbers.
+interface LinePicking {
+    isPicked(line: DiffLine): boolean
+    start(line: DiffLine, extend: boolean): void
+    dragOver(line: DiffLine): void
+    // The data-pick-line key that keyboard picks scroll to.
+    keyOf(line: DiffLine): string
+}
+
+interface LineNumberProps {
+    kind: DiffLine['kind']
+    number: number | null
+    line: DiffLine
+    picking: LinePicking | null
+}
+
+function LineNumber({ kind, number, line, picking }: LineNumberProps): React.JSX.Element {
+    const isPickable = picking !== null && (kind === 'added' || kind === 'removed')
+    if (!isPickable) {
+        return <span className={`pr-2 text-right select-none ${LINE_NUMBER_COLORS[kind]}`}>{number}</span>
+    }
+    const color = picking.isPicked(line) ? 'bg-lamp-fill text-lamp-on' : LINE_NUMBER_COLORS[kind]
+    return (
+        <span
+            className={`cursor-pointer pr-2 text-right select-none ${color}`}
+            data-pick-line={picking.keyOf(line)}
+            onMouseDown={(event) => {
+                if (event.button !== 0) return
+                event.preventDefault()
+                picking.start(line, event.shiftKey)
+            }}
+            onMouseEnter={() => picking.dragOver(line)}
+        >
+            {number}
+        </span>
+    )
 }
 
 // Marks the words that differ from the line's partner on the other side.
@@ -67,25 +112,42 @@ function LineText({ marked }: { marked: MarkedLine }): React.JSX.Element {
     )
 }
 
-function UnifiedLine({ marked }: { marked: MarkedLine }): React.JSX.Element {
+function UnifiedLine({
+    marked,
+    picking
+}: {
+    marked: MarkedLine
+    picking: LinePicking | null
+}): React.JSX.Element {
     const { line, kind } = marked
     return (
         <div className={`${UNIFIED_LINE_CLASS} ${LINE_CLASSES[kind]}`}>
-            <LineNumber kind={kind} number={line.oldLineNumber} />
-            <LineNumber kind={kind} number={line.newLineNumber} />
+            <LineNumber kind={kind} number={line.oldLineNumber} line={line} picking={picking} />
+            <LineNumber kind={kind} number={line.newLineNumber} line={line} picking={picking} />
             <span>{LINE_MARKERS[kind]}</span>
             <LineText marked={marked} />
         </div>
     )
 }
 
-function SplitCell({ marked, side }: { marked: MarkedLine | null; side: 'old' | 'new' }): React.JSX.Element {
+interface SplitCellProps {
+    marked: MarkedLine | null
+    side: 'old' | 'new'
+    picking: LinePicking | null
+}
+
+function SplitCell({ marked, side, picking }: SplitCellProps): React.JSX.Element {
     const divider = side === 'new' ? 'border-l border-line' : ''
     if (marked === null) return <div className={`${SPLIT_CELL_CLASS} ${divider} min-h-5 bg-sunken`} />
     const { line, kind } = marked
     return (
         <div className={`${SPLIT_CELL_CLASS} ${divider} ${LINE_CLASSES[kind]}`}>
-            <LineNumber kind={kind} number={side === 'old' ? line.oldLineNumber : line.newLineNumber} />
+            <LineNumber
+                kind={kind}
+                number={side === 'old' ? line.oldLineNumber : line.newLineNumber}
+                line={line}
+                picking={picking}
+            />
             <span>{LINE_MARKERS[kind]}</span>
             <LineText marked={marked} />
         </div>
@@ -95,8 +157,8 @@ function SplitCell({ marked, side }: { marked: MarkedLine | null; side: 'old' | 
 function WordsLine({ line }: { line: WordLine }): React.JSX.Element {
     return (
         <div className={`${UNIFIED_LINE_CLASS} ${line.isNote ? LINE_CLASSES['no-newline'] : ''}`}>
-            <LineNumber kind="context" number={line.oldLineNumber} />
-            <LineNumber kind="context" number={line.newLineNumber} />
+            <span className="pr-2 text-right text-ink-3 select-none">{line.oldLineNumber}</span>
+            <span className="pr-2 text-right text-ink-3 select-none">{line.newLineNumber}</span>
             <span />
             <span>
                 {line.segments.map((segment, index) => (
@@ -109,13 +171,19 @@ function WordsLine({ line }: { line: WordLine }): React.JSX.Element {
     )
 }
 
-function HunkLines({ hunk, mode }: { hunk: AlignedHunk; mode: DiffViewMode }): React.JSX.Element {
+interface HunkLinesProps {
+    hunk: AlignedHunk
+    mode: DiffViewMode
+    picking: LinePicking | null
+}
+
+function HunkLines({ hunk, mode, picking }: HunkLinesProps): React.JSX.Element {
     switch (mode) {
         case 'unified':
             return (
                 <>
                     {unifiedLines(hunk).map((marked, index) => (
-                        <UnifiedLine key={index} marked={marked} />
+                        <UnifiedLine key={index} marked={marked} picking={picking} />
                     ))}
                 </>
             )
@@ -124,8 +192,8 @@ function HunkLines({ hunk, mode }: { hunk: AlignedHunk; mode: DiffViewMode }): R
                 <div>
                     {splitRows(hunk).map((row, index) => (
                         <div key={index} className="grid grid-cols-2">
-                            <SplitCell marked={row.left} side="old" />
-                            <SplitCell marked={row.right} side="new" />
+                            <SplitCell marked={row.left} side="old" picking={picking} />
+                            <SplitCell marked={row.right} side="new" picking={picking} />
                         </div>
                     ))}
                 </div>
@@ -141,29 +209,105 @@ function HunkLines({ hunk, mode }: { hunk: AlignedHunk; mode: DiffViewMode }): R
     }
 }
 
+const KEY_STEPS: Record<string, 1 | -1> = { ArrowDown: 1, ArrowUp: -1 }
+
+interface DiffHunksProps {
+    hunks: DiffHunk[]
+    reachesEndOfFile: boolean
+    mode: DiffViewMode
+    // null for a diff that can't be changed from here, such as a commit's.
+    hunkActions: HunkActions | null
+}
+
 // Memoized so a hover redraw skips building every line again.
 export const DiffHunks = memo(function DiffHunks({
     hunks,
     reachesEndOfFile,
-    mode
-}: {
-    hunks: DiffHunk[]
-    reachesEndOfFile: boolean
-    mode: DiffViewMode
-}): React.JSX.Element {
+    mode,
+    hunkActions
+}: DiffHunksProps): React.JSX.Element {
+    const picking = useHunkPick(hunks)
+    const { pick } = picking
+    const scrollRef = useRef<HTMLDivElement>(null)
+    // True when the keyboard made the pick, so it scrolls into view once drawn.
+    const isPickedByKeyboard = useRef(false)
     const shownHunks = reachesEndOfFile ? withEndOfFileLine(hunks) : hunks
     const alignedHunks = alignDiff(shownHunks)
+
+    useEffect(() => {
+        if (!isPickedByKeyboard.current || pick === null) return
+        isPickedByKeyboard.current = false
+        const selector =
+            pick.lines === null
+                ? `[data-hunk="${pick.hunkIndex}"]`
+                : `[data-pick-line="${pick.hunkIndex}-${pick.lines.focus}"]`
+        scrollRef.current?.querySelector(selector)?.scrollIntoView({ block: 'nearest' })
+    }, [pick])
+
+    function apply(operation: PatchOperation, hunkIndex: number): void {
+        const isThisHunk = pick?.hunkIndex === hunkIndex
+        hunkActions?.onApply(operation, hunks[hunkIndex], isThisHunk ? pickedLineIndexes(hunks, pick) : null)
+    }
+
+    function linePickingOf(hunkIndex: number): LinePicking | null {
+        if (hunkActions === null || mode === 'words') return null
+        const indexes = new Map(hunks[hunkIndex].lines.map((line, index) => [line, index]))
+        const indexOf = (line: DiffLine): number => indexes.get(line) ?? -1
+        return {
+            isPicked: (line) => isLinePicked(hunks, pick, hunkIndex, indexOf(line)),
+            start: (line, extend) => picking.startLinePick(hunkIndex, indexOf(line), extend),
+            dragOver: (line) => picking.dragOverLine(hunkIndex, indexOf(line)),
+            keyOf: (line) => `${hunkIndex}-${indexOf(line)}`
+        }
+    }
+
+    function handleKeyDown(event: React.KeyboardEvent): void {
+        // Keys pressed on a hunk button act on the button.
+        if (hunkActions === null || event.target !== event.currentTarget) return
+        const step = KEY_STEPS[event.key]
+        if (step !== undefined && !event.altKey && !event.ctrlKey && !event.metaKey) {
+            event.preventDefault()
+            isPickedByKeyboard.current = true
+            if (event.shiftKey && mode !== 'words') picking.extendPick(step)
+            else picking.pickNextHunk(step)
+        } else if (event.key === ' ' && pick !== null) {
+            event.preventDefault()
+            apply(hunkActions.operations[0], pick.hunkIndex)
+        }
+    }
+
     return (
-        <div className="min-h-0 flex-1 overflow-auto">
+        <div
+            ref={scrollRef}
+            className="min-h-0 flex-1 overflow-auto"
+            tabIndex={hunkActions === null ? undefined : 0}
+            onKeyDown={handleKeyDown}
+        >
             <div className="w-fit min-w-full font-mono text-code leading-5">
-                {shownHunks.map((hunk, index) => (
-                    <div key={hunk.header}>
-                        <div className="flex min-h-7.5 items-center border-y border-line bg-sunken px-3 py-0.5 font-mono text-small leading-[1.4] whitespace-pre text-ink-3">
-                            {hunk.header}
+                {shownHunks.map((hunk, index) => {
+                    const isPicked = pick?.hunkIndex === index
+                    const lineCount = isPicked ? (pickedLineIndexes(hunks, pick)?.length ?? null) : null
+                    return (
+                        <div key={hunk.header} className="group" data-hunk={index}>
+                            <div className="flex min-h-7.5 items-center gap-3 border-y border-line bg-sunken px-3 py-0.5 font-mono text-small leading-[1.4] text-ink-3">
+                                <span className="min-w-0 flex-1 whitespace-pre">{hunk.header}</span>
+                                {hunkActions !== null && (
+                                    <HunkButtons
+                                        operations={hunkActions.operations}
+                                        lineCount={lineCount}
+                                        isPicked={isPicked}
+                                        onApply={(operation) => apply(operation, index)}
+                                    />
+                                )}
+                            </div>
+                            <HunkLines
+                                hunk={alignedHunks[index]}
+                                mode={mode}
+                                picking={linePickingOf(index)}
+                            />
                         </div>
-                        <HunkLines hunk={alignedHunks[index]} mode={mode} />
-                    </div>
-                ))}
+                    )
+                })}
             </div>
         </div>
     )

@@ -1,4 +1,5 @@
 import { type CommitRequest, commitOptionDefinition } from './commit-options'
+import type { DiffHunk, FileChange } from './repository-types'
 import { shortHashOf } from './short-hash'
 
 // Used by the main process to run an action, and by the renderer to preview it.
@@ -58,6 +59,37 @@ export function restoreFilesAction(paths: string[]): GitAction {
     return {
         typedArguments: ['restore', ...paths],
         gitArguments: [LITERAL_PATHS, 'restore', '--', ...paths]
+    }
+}
+
+/** stage applies a patch from the unstaged diff to the staging area, unstage takes a patch from the staged diff back
+ * out of it, and restore takes a patch from the unstaged diff back out of the working tree. */
+export type PatchOperation = 'stage' | 'unstage' | 'restore'
+
+export const PATCH_OPERATIONS: readonly PatchOperation[] = ['stage', 'unstage', 'restore']
+
+export interface PatchRequest {
+    change: FileChange
+    operation: PatchOperation
+    // The hunk as the diff showed it, so a file that changed since is refused instead of patched in the wrong place.
+    hunk: DiffHunk
+    // Indexes into hunk.lines, or null for the whole hunk.
+    pickedLineIndexes: number[] | null
+}
+
+const APPLY_OPTIONS: Record<PatchOperation, string[]> = {
+    stage: ['--cached'],
+    unstage: ['--cached', '-R'],
+    restore: ['-R']
+}
+
+// The patch goes through stdin. --whitespace=nowarn keeps an apply.whitespace setting from refusing or changing lines.
+export function applyPatchAction(operation: PatchOperation, patch: string): GitAction {
+    return {
+        typedArguments: ['apply', ...APPLY_OPTIONS[operation]],
+        gitArguments: ['apply', ...APPLY_OPTIONS[operation], '--whitespace=nowarn', '-'],
+        stdin: patch,
+        differsFromTyped: true
     }
 }
 

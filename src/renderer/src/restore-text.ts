@@ -1,4 +1,5 @@
 import type { FileChange } from '../../shared/repository-types'
+import { countOf } from './count-text'
 
 export interface RestoreText {
     title: string
@@ -6,10 +7,6 @@ export interface RestoreText {
     description: string
     // The paths git restore runs on; new files go to the trash instead.
     trackedPaths: string[]
-}
-
-function countOf(count: number, noun: string): string {
-    return `${count} ${noun}${count === 1 ? '' : 's'}`
 }
 
 export function restoreTextOf(changes: FileChange[], trashName: string): RestoreText {
@@ -42,5 +39,16 @@ export function restoreTextOf(changes: FileChange[], trashName: string): Restore
             ...(newCount > 0 ? [`${countOf(newCount, 'new file')} will be moved to the ${trashName}.`] : [])
         ].join(' '),
         trackedPaths
+    }
+}
+
+/** The Restore dialog's text for one hunk of a file, or for `lineCount` of its lines. */
+export function restorePatchTextOf(
+    path: string,
+    lineCount: number | null
+): { title: string; description: string } {
+    return {
+        title: `Restore ${lineCount === null ? 'this hunk' : countOf(lineCount, 'line')} in ${path}?`,
+        description: 'These unstaged changes will be lost.'
     }
 }

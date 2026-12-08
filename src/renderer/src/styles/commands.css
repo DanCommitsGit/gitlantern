@@ -1,4 +1,4 @@
-/* Gold marks only the command layer and HEAD. */
+/* Gold marks only the command layer, HEAD and picked diff lines. */
 @layer components {
     .command {
         font-family: var(--font-mono);

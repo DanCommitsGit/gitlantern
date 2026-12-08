@@ -1,17 +1,21 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
+import type { PatchRequest } from '../../../shared/git-actions'
 import type { Identity } from '../../../shared/gitlantern-api'
 import type { FileChange, RepositoryStatus } from '../../../shared/repository-types'
 import { pathLabelOf } from '../changed-files'
 import type { CommitFormRequest } from '../commit-form-request'
+import { patchOperationsOf } from '../selected-change'
 import { useSettings } from '../settings/settings-context'
 import type { RepositoryState } from '../use-repository-state'
 import { CommitForm } from './CommitForm'
 import { DiffMessage } from './DiffMessage'
+import type { HunkActions } from './DiffHunks'
 import { DiffView } from './DiffView'
 import { FileChecklist } from './FileChecklist'
 import { FileLists } from './FileLists'
 import { IdentityForm } from './IdentityForm'
 import { RestoreDialog } from './RestoreDialog'
+import { RestorePatchDialog } from './RestorePatchDialog'
 
 interface ChangesViewProps {
     status: RepositoryStatus
@@ -32,6 +36,23 @@ export function ChangesView({
     const { selected } = state
     // The files the Restore dialog is open for, or null when it's closed.
     const [changesToRestore, setChangesToRestore] = useState<FileChange[] | null>(null)
+    // The hunk or lines RestorePatchDialog is open for, or null when it's closed.
+    const [patchToRestore, setPatchToRestore] = useState<PatchRequest | null>(null)
+    const { runCommand } = state
+
+    // Memoized so the diff isn't drawn again when nothing it shows changed.
+    const hunkActions = useMemo<HunkActions | null>(() => {
+        const operations = selected === null ? [] : patchOperationsOf(selected)
+        if (selected === null || operations.length === 0) return null
+        return {
+            operations,
+            onApply: (operation, hunk, pickedLineIndexes) => {
+                const request = { change: selected.change, operation, hunk, pickedLineIndexes }
+                if (operation === 'restore') setPatchToRestore(request)
+                else void runCommand(() => window.api.applyPatch(request))
+            }
+        }
+    }, [selected, runCommand])
 
     function restore(changes: FileChange[]): void {
         setChangesToRestore(null)
@@ -69,6 +90,7 @@ export function ChangesView({
                 }
                 diff={state.diff}
                 onShowLarge={state.showLargeDiff}
+                hunkActions={hunkActions}
             >
                 {status.hasCommits ? (
                     <DiffMessage
@@ -87,6 +109,16 @@ export function ChangesView({
                     changes={changesToRestore}
                     onRestore={() => restore(changesToRestore)}
                     onCancel={() => setChangesToRestore(null)}
+                />
+            )}
+            {patchToRestore !== null && (
+                <RestorePatchDialog
+                    request={patchToRestore}
+                    onRestore={() => {
+                        setPatchToRestore(null)
+                        void runCommand(() => window.api.applyPatch(patchToRestore))
+                    }}
+                    onCancel={() => setPatchToRestore(null)}
                 />
             )}
         </>
