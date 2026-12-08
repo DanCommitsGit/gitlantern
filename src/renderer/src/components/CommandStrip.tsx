@@ -1,11 +1,10 @@
 import { Terminal } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import type { CommandRecord } from '../../../shared/command-record'
 import type { CommandPreview } from '../command-preview'
 import { formatTimeAgo } from '../time-ago'
+import { useNow } from '../use-now'
 import { CommandHistory } from './CommandHistory'
-
-const TIME_REFRESH_MILLISECONDS = 30_000
 
 interface CommandStripProps {
     preview: CommandPreview | null
@@ -31,13 +30,8 @@ function PreviewLine({ preview }: { preview: CommandPreview }): React.JSX.Elemen
 
 export function CommandStrip({ preview, records }: CommandStripProps): React.JSX.Element {
     const [isHistoryOpen, setIsHistoryOpen] = useState(false)
-    const [now, setNow] = useState(() => Date.now())
+    const now = useNow()
     const lastRecord = records.at(0) ?? null
-
-    useEffect(() => {
-        const timer = setInterval(() => setNow(Date.now()), TIME_REFRESH_MILLISECONDS)
-        return () => clearInterval(timer)
-    }, [])
 
     return (
         <footer className="flex-none border-t border-line bg-sunken">

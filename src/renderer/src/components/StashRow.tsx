@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import type { Stash } from '../../../shared/repository-types'
 import {
     applyStashPreview,
@@ -6,8 +5,9 @@ import {
     dropStashPreview,
     popStashPreview
 } from '../stash-previews'
-import { formatDateAgo } from '../time-ago'
+import { useNow } from '../use-now'
 import { CommandButton } from './CommandButton'
+import { RelativeTime } from './RelativeTime'
 import { RowMenu, type RowMenuItem } from './RowMenu'
 
 interface StashRowProps {
@@ -32,9 +32,8 @@ export function StashRow({
     onCreateBranch,
     onDrop
 }: StashRowProps): React.JSX.Element {
-    const [now] = useState(() => Date.now())
-    const age = formatDateAgo(Date.parse(stash.authorDate), now)
-    const details = stash.branchName !== null && !isGrouped ? `${stash.branchName} · ${age}` : age
+    const now = useNow()
+    const age = <RelativeTime timestamp={Date.parse(stash.authorDate)} now={now} />
     const menuItems: RowMenuItem[] = [
         { label: 'Apply', preview: applyStashPreview(stash.index), disabled: isRunning, onSelect: onApply },
         { label: 'Pop', preview: popStashPreview(stash.index), disabled: isRunning, onSelect: onPop },
@@ -60,7 +59,10 @@ export function StashRow({
                     >
                         {stash.message}
                     </button>
-                    <span className="truncate text-small text-ink-2">{details}</span>
+                    <span className="truncate text-small text-ink-2">
+                        {stash.branchName !== null && !isGrouped && <>{stash.branchName} · </>}
+                        {age}
+                    </span>
                 </div>
                 {/* Hidden until the row is hovered or the button has keyboard focus, so Tab still reaches it. */}
                 <CommandButton

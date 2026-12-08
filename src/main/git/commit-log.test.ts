@@ -63,6 +63,8 @@ describe('commit history', () => {
         // Git prints a UTC offset as `Z` or `+00:00` depending on its version.
         const authorTimestamps = page.commits.map((commit) => new Date(commit.authorDate).getTime())
         expect(authorTimestamps).toEqual([Date.UTC(2026, 0, 1), Date.UTC(2026, 0, 1)])
+        const committerTimestamps = page.commits.map((commit) => new Date(commit.committerDate).getTime())
+        expect(committerTimestamps).toEqual([Date.UTC(2026, 0, 1), Date.UTC(2026, 0, 1)])
         expect(page.commits).toMatchObject([
             {
                 hash: second,

@@ -34,7 +34,8 @@ function commitOfStash(stash: Stash): Commit {
         body: '',
         authorName: stash.authorName,
         authorEmail: stash.authorEmail,
-        authorDate: stash.authorDate
+        authorDate: stash.authorDate,
+        committerDate: stash.authorDate
     }
 }
 

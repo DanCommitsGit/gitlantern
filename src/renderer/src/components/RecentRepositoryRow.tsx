@@ -1,6 +1,6 @@
 import type { RecentRepository, RecentRepositoryStatus } from '../../../shared/gitlantern-api'
 import { HighlightedText } from '../search/SearchHighlight'
-import { formatDateAgo } from '../time-ago'
+import { RelativeTime } from './RelativeTime'
 
 interface RecentRepositoryRowProps {
     repository: RecentRepository
@@ -24,9 +24,11 @@ export function RecentRepositoryRow({
                     <HighlightedText text={repository.name} />
                 </span>
                 {repository.openedAt !== null && (
-                    <span className="flex-none text-small text-ink-3">
-                        {formatDateAgo(repository.openedAt, now)}
-                    </span>
+                    <RelativeTime
+                        className="flex-none text-small text-ink-3"
+                        timestamp={repository.openedAt}
+                        now={now}
+                    />
                 )}
             </span>
             <span className="flex min-w-0 items-center gap-2 text-small">

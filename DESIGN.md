@@ -194,6 +194,7 @@
 
 - The app follows the system's light or dark theme unless the theme setting in the Appearance section is set to light or dark.
 - Text is IBM Plex Sans and code is IBM Plex Mono, both bundled with the app.
+- A time shown as how long ago, such as "3 days ago", shows the date and time when pointed at. In History and Stashes those times keep counting while the window is open. A commit in History committed later than it was authored, as after a rebase or amend, shows both times in that tooltip, labelled Authored and Committed.
 - Search boxes match loosely, so typos and missing letters still find things. Author, Co-author, the branch switcher and the repository switcher list the best matches first. History matches a commit's message and author loosely, and its hash by the start only. While a search box has focus, the matching parts of the results have a tinted background. When focus leaves the box, the results stay filtered and the highlights go away.
 
 ## Logo

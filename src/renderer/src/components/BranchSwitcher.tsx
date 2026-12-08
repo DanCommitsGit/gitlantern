@@ -15,7 +15,7 @@ import { raiseNotification } from '../notifications/raise-notification'
 import { HighlightedText, SearchHighlight } from '../search/SearchHighlight'
 import { useSettings } from '../settings/settings-context'
 import { useSearchFocus } from '../search/use-search-focus'
-import { formatDateAgo } from '../time-ago'
+import { RelativeTime } from './RelativeTime'
 import { RowMenu, type RowMenuItem } from './RowMenu'
 
 function itemKey(item: SwitcherItem): string {
@@ -191,12 +191,11 @@ export function BranchSwitcher({
                                                                             text={item.target.name}
                                                                         />
                                                                     </span>
-                                                                    <span className="flex-none text-small text-ink-3">
-                                                                        {formatDateAgo(
-                                                                            item.committedAt * 1000,
-                                                                            Date.now()
-                                                                        )}
-                                                                    </span>
+                                                                    <RelativeTime
+                                                                        className="flex-none text-small text-ink-3"
+                                                                        timestamp={item.committedAt * 1000}
+                                                                        now={Date.now()}
+                                                                    />
                                                                 </>
                                                             )}
                                                         </Autocomplete.Item>

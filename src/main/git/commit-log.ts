@@ -10,7 +10,7 @@ import { fuzzyFilter } from '../../shared/text-search'
 
 export const COMMIT_PAGE_SIZE = 200
 
-const LOG_FIELDS = ['%H', '%P', '%D', '%an', '%ae', '%aI', '%m', '%s', '%b']
+const LOG_FIELDS = ['%H', '%P', '%D', '%an', '%ae', '%aI', '%cI', '%m', '%s', '%b']
 
 const SCOPE_ARGUMENTS: Record<LogScope, string[]> = {
     'all-branches': ['--all'],
@@ -42,8 +42,18 @@ export function parseLog(logOutput: string, hasSides = false): Commit[] {
     const fields = logOutput.split('\0')
     const commits: Commit[] = []
     for (let start = 0; start + LOG_FIELDS.length <= fields.length; start += LOG_FIELDS.length) {
-        const [hash, parents, decoration, authorName, authorEmail, authorDate, mark, subject, body] =
-            fields.slice(start, start + LOG_FIELDS.length)
+        const [
+            hash,
+            parents,
+            decoration,
+            authorName,
+            authorEmail,
+            authorDate,
+            committerDate,
+            mark,
+            subject,
+            body
+        ] = fields.slice(start, start + LOG_FIELDS.length)
         commits.push({
             hash,
             parentHashes: parents === '' ? [] : parents.split(' '),
@@ -53,6 +63,7 @@ export function parseLog(logOutput: string, hasSides = false): Commit[] {
             authorName,
             authorEmail,
             authorDate,
+            committerDate,
             ...(hasSides ? { side: mark === '<' ? 'base' : 'branch' } : {})
         })
     }

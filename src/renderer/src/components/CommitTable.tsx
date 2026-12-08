@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, type ReactNode } from 'react'
 import type { Commit } from '../../../shared/history-types'
 import type { BranchMenu } from '../branch-menu-items'
 import { commitMenuItems, type CommitMenuActions } from '../commit-menu-items'
 import { graphColumnCount, layoutCommitGraph } from '../commit-graph'
 import { graphWidth } from '../graph-drawing'
 import { SearchHighlight } from '../search/SearchHighlight'
+import { useNow } from '../use-now'
 import { CommitRow } from './CommitRow'
 
 const SIDE_MARK_WIDTH = 20
@@ -56,7 +57,7 @@ export function CommitTable({
     branchMenu,
     commitActions
 }: CommitTableProps): React.JSX.Element {
-    const [now] = useState(() => Date.now())
+    const now = useNow()
     const listRef = useRef<HTMLDivElement>(null)
     const listEndRef = useRef<HTMLLIElement>(null)
     const isFirstParent = graph?.isFirstParent ?? false

@@ -11,7 +11,8 @@ const commit: Commit = {
     body: 'The token was never refreshed.',
     authorName: 'Test Author',
     authorEmail: 'author@example.com',
-    authorDate: '2026-01-01T00:00:00Z'
+    authorDate: '2026-01-01T00:00:00Z',
+    committerDate: '2026-01-01T00:00:00Z'
 }
 
 function actionsWith(overrides: Partial<CommitMenuActions> = {}): CommitMenuActions {

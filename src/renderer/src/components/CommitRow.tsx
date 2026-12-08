@@ -3,9 +3,10 @@ import type { Commit } from '../../../shared/history-types'
 import { shortHashOf } from '../../../shared/short-hash'
 import type { BranchMenu } from '../branch-menu-items'
 import type { GraphRow } from '../commit-graph'
-import { formatDateAgo } from '../time-ago'
+import { commitDateText } from '../date-text'
 import { CommitGraphCell } from './CommitGraphCell'
 import { RefLabels } from './RefLabels'
+import { RelativeTime } from './RelativeTime'
 import { RowMenu, type RowMenuItem } from './RowMenu'
 import { HighlightedText } from '../search/SearchHighlight'
 
@@ -39,7 +40,13 @@ export function CommitRow({
     onSelect
 }: CommitRowProps): React.JSX.Element {
     const height = isCompact ? COMPACT_ROW_HEIGHT : ROW_HEIGHT
-    const date = formatDateAgo(new Date(commit.authorDate).getTime(), now)
+    const date = (
+        <RelativeTime
+            timestamp={Date.parse(commit.authorDate)}
+            now={now}
+            exactText={commitDateText(commit.authorDate, commit.committerDate)}
+        />
+    )
     const shortHash = shortHashOf(commit.hash)
     const rowRef = useRef<HTMLLIElement>(null)
 
