@@ -1,6 +1,6 @@
 # Use real git terms in the UI
 
-Status: Accepted
+Status: Superseded by [explain-git-on-hover-without-the-command-card.md](explain-git-on-hover-without-the-command-card.md)
 
 ## Context
 
