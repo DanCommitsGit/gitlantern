@@ -27,15 +27,6 @@ function loadHighlighter(): Promise<HighlighterCore> {
     return highlighter
 }
 
-// shortcut: matches only extensions and file names that are Shiki language ids or aliases (so `.h` stays
-// uncolored), add a lookup table when a common type is missing.
-export function languageOf(path: string): BundledLanguage | null {
-    const name = (path.split('/').at(-1) ?? path).toLowerCase()
-    const dot = name.lastIndexOf('.')
-    const extension = dot === -1 ? name : name.slice(dot + 1)
-    return Object.hasOwn(bundledLanguages, extension) ? (extension as BundledLanguage) : null
-}
-
 /** The tokens of each of `lines`, read in order as one piece of code. */
 export async function highlightLines(lines: string[], language: BundledLanguage): Promise<CodeToken[][]> {
     const shiki = await loadHighlighter()

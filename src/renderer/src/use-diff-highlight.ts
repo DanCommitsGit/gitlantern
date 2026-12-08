@@ -1,6 +1,7 @@
 import { createContext, useEffect, useState } from 'react'
 import type { DiffHunk, DiffLine } from '../../shared/repository-types'
-import { highlightLines, languageOf, type CodeToken } from './code-highlighter'
+import { highlightLines, type CodeToken } from './code-highlighter'
+import { languageOf } from './code-languages'
 import type { DiffPiece } from './diff-context'
 import { codeSides } from './diff-highlight'
 import { logError } from './report-errors'

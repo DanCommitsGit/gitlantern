@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { DiffLine } from '../../shared/repository-types'
-import { languageOf, type CodeToken } from './code-highlighter'
+import type { CodeToken } from './code-highlighter'
 import { alignDiff } from './diff-alignment'
 import { codeSides, segmentSpans, spansBetween, wordLineSpans } from './diff-highlight'
 import { wordLines } from './diff-rows'
@@ -113,14 +113,5 @@ describe('codeSides', () => {
         )
 
         expect(sides).toEqual({ old: [unchanged, removed, shown], new: [unchanged, added, shown] })
-    })
-})
-
-describe('languageOf', () => {
-    it('finds the language from the extension or the file name', () => {
-        expect(languageOf('src/app.tsx')).toBe('tsx')
-        expect(languageOf('Dockerfile')).toBe('dockerfile')
-        expect(languageOf('notes.txt')).toBeNull()
-        expect(languageOf('README')).toBeNull()
     })
 })
