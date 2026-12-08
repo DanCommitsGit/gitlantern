@@ -1,7 +1,7 @@
 import { ChevronDown } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { CommandRecord } from '../../../shared/command-record'
-import type { SwitchTarget } from '../../../shared/git-actions'
+import { branchFromStashAction, stashNameOf, type SwitchTarget } from '../../../shared/git-actions'
 import type { Identity, OpenedRepository, OpenResult } from '../../../shared/gitlantern-api'
 import { tagRemoteOf } from '../../../shared/remote-choice'
 import type { Stash } from '../../../shared/repository-types'
@@ -23,10 +23,10 @@ import { useStashActions } from '../use-stash-actions'
 import { useTagActions } from '../use-tag-actions'
 import { BlockedJoinDialog } from './BlockedJoinDialog'
 import { BranchDialogs } from './BranchDialogs'
+import { BranchNameDialog } from './BranchNameDialog'
 import { BranchSwitcher, type SwitcherPlacement } from './BranchSwitcher'
 import { ChangesView } from './ChangesView'
 import { CreateBranchDialog } from './CreateBranchDialog'
-import { CreateBranchFromStashDialog } from './CreateBranchFromStashDialog'
 import { CreateTagDialog } from './CreateTagDialog'
 import { DeleteTagDialog } from './DeleteTagDialog'
 import { DropStashDialog } from './DropStashDialog'
@@ -178,6 +178,8 @@ export function RepositoryWindow({
         onRename: (branchName) => branchActions.openDialog({ kind: 'rename', branchName }),
         onDelete: (branchName) => branchActions.openDialog({ kind: 'delete', branchName })
     }
+
+    const { stashToBranch } = stashActions
 
     return (
         <SetCommandPreviewContext value={setPreview}>
@@ -447,14 +449,14 @@ export function RepositoryWindow({
                         onCancel={stashActions.closeDialog}
                     />
                 )}
-                {stashActions.stashToBranch !== null && (
-                    <CreateBranchFromStashDialog
-                        stash={stashActions.stashToBranch}
+                {stashToBranch !== null && (
+                    <BranchNameDialog
+                        title={`Create branch from ${stashNameOf(stashToBranch.index)}`}
+                        initialName=""
                         branches={state.branches}
-                        onCreate={(branchName) =>
-                            stashActions.stashToBranch &&
-                            stashActions.createBranch(stashActions.stashToBranch, branchName)
-                        }
+                        submitLabel="Create branch"
+                        actionOf={(branchName) => branchFromStashAction(branchName, stashToBranch.index)}
+                        onSubmit={(branchName) => stashActions.createBranch(stashToBranch, branchName)}
                         onCancel={stashActions.closeDialog}
                     />
                 )}

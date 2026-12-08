@@ -12,6 +12,8 @@ interface BranchNameDialogProps {
     branches: Branch[]
     // A sentence under the name field.
     note?: string
+    // More fields under the name field, such as a checkbox.
+    children?: React.ReactNode
     submitLabel: string
     actionOf(branchName: string): GitAction
     onSubmit(branchName: string): void
@@ -24,6 +26,7 @@ export function BranchNameDialog({
     initialName,
     branches,
     note,
+    children,
     submitLabel,
     actionOf,
     onSubmit,
@@ -75,6 +78,7 @@ export function BranchNameDialog({
                                       : ''}
                             </span>
                         </div>
+                        {children}
                         {note !== undefined && <AlertDialog.Description>{note}</AlertDialog.Description>}
                         <span className="command-box">
                             {formatCommand(actionOf(trimmedName || '<name>').typedArguments)}
