@@ -60,6 +60,7 @@
     "react-dom": "^19.3.0",
     "react-resizable-panels": "^4.27.2",
     "rollup-plugin-license": "^3.7.2",
+    "shiki": "^4.6.1",
     "tailwindcss": "^4.3.5",
     "typescript": "^5.9.3",
     "vite": "^8.3.6",

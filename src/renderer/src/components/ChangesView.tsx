@@ -133,6 +133,7 @@ export function ChangesView({
                         />
                     ) : (
                         <DiffView
+                            path={selected?.change.path ?? null}
                             title={
                                 selected &&
                                 `${pathLabelOf(selected.change)}${selected.staged ? ', staged' : ', unstaged'}`

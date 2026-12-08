@@ -19,6 +19,9 @@ export interface WordLine {
     newLineNumber: number | null
     isNote: boolean
     segments: WordSegment[]
+    // The diff lines the segments' text comes from: common and added text from newLine, removed text from oldLine.
+    oldLine: DiffLine | null
+    newLine: DiffLine | null
 }
 
 const isNote = (line: DiffLine): boolean => line.kind === 'no-newline'
@@ -59,7 +62,13 @@ function wholeLine(
     kind: WordSegment['kind'],
     numbers: Pick<WordLine, 'oldLineNumber' | 'newLineNumber'>
 ): WordLine {
-    return { ...numbers, isNote: isNote(line), segments: [{ kind, text: line.text }] }
+    return {
+        ...numbers,
+        isNote: isNote(line),
+        segments: [{ kind, text: line.text }],
+        oldLine: kind === 'added' ? null : line,
+        newLine: kind === 'removed' ? null : line
+    }
 }
 
 // Shows each changed line once with its removed and added words marked, when its two versions
@@ -81,7 +90,7 @@ export function wordLines(hunk: AlignedHunk): WordLine[] {
         const words = hunk.rowWords.get(row)
         if (words) {
             flush()
-            result.push({ oldLineNumber, newLineNumber, isNote: false, segments: words })
+            result.push({ oldLineNumber, newLineNumber, isNote: false, segments: words, oldLine, newLine })
         } else if (row.isChanged) {
             if (oldLine) removed.push(wholeLine(oldLine, 'removed', { oldLineNumber, newLineNumber: null }))
             if (newLine) added.push(wholeLine(newLine, 'added', { oldLineNumber: null, newLineNumber }))

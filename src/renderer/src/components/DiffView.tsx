@@ -42,6 +42,7 @@ function DiffContent({
     diff,
     context,
     mode,
+    path,
     wrapLines,
     hunkActions,
     onShowLarge
@@ -49,6 +50,7 @@ function DiffContent({
     diff: FileDiff
     context: DiffContext
     mode: DiffViewMode
+    path: string | null
     wrapLines: boolean
     hunkActions: HunkActions | null
     onShowLarge(): void
@@ -64,6 +66,7 @@ function DiffContent({
                     blockedReason={diff.ignoresWhitespace ? PATCH_BLOCKED_BY_WHITESPACE : null}
                     pieces={context.pieces}
                     newSource={diff.newSource}
+                    path={path}
                     wrapLines={wrapLines}
                     onReveal={context.reveal}
                 />
@@ -111,6 +114,8 @@ interface DiffViewProps {
     title: string | null
     // The right-click menu of the file name above the diff; none when empty.
     titleMenuItems?: RowMenuItem[]
+    // The file's path, which picks the language its code is colored as.
+    path: string | null
     diff: FileDiff | null
     onShowLarge(): void
     // What the hunk buttons do, or null when the diff can't be changed here.
@@ -123,6 +128,7 @@ interface DiffViewProps {
 export function DiffView({
     title,
     titleMenuItems = [],
+    path,
     diff,
     onShowLarge,
     hunkActions = null,
@@ -201,6 +207,7 @@ export function DiffView({
                             diff={diff}
                             context={context}
                             mode={shownMode}
+                            path={path}
                             wrapLines={settings.wrapDiffLines}
                             hunkActions={hunkActions}
                             onShowLarge={onShowLarge}

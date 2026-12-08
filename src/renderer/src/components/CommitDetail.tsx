@@ -45,6 +45,7 @@ export function CommitDetail({ commit, place }: CommitDetailProps): React.JSX.El
 
     const diffView = (
         <DiffView
+            path={selectedFile?.path ?? null}
             title={selectedFile && pathLabelOf(selectedFile)}
             titleMenuItems={selectedFile === null ? [] : menuItemsOf(selectedFile)}
             diff={commitFiles.diff}

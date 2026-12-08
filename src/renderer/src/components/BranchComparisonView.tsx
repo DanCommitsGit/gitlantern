@@ -137,6 +137,7 @@ export function BranchComparisonView({
     const detail =
         commitsTab === null ? (
             <DiffView
+                path={selectedFile?.path ?? null}
                 title={selectedFile && pathLabelOf(selectedFile)}
                 diff={selectedFileDiff.diff}
                 onShowLarge={selectedFileDiff.showLargeDiff}

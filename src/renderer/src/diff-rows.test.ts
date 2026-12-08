@@ -211,7 +211,9 @@ describe('unifiedLines', () => {
 
 describe('wordLines', () => {
     it('marks the changed words of a replaced line and keeps both line numbers', () => {
-        expect(wordLines(align([removed(4, 'search(terms)'), added(5, 'search(words)')]))).toEqual([
+        const oldLine = removed(4, 'search(terms)')
+        const newLine = added(5, 'search(words)')
+        expect(wordLines(align([oldLine, newLine]))).toEqual([
             {
                 oldLineNumber: 4,
                 newLineNumber: 5,
@@ -221,7 +223,9 @@ describe('wordLines', () => {
                     { kind: 'removed', text: 'terms' },
                     { kind: 'added', text: 'words' },
                     { kind: 'common', text: ')' }
-                ]
+                ],
+                oldLine,
+                newLine
             }
         ])
     })
@@ -243,35 +247,47 @@ describe('wordLines', () => {
     })
 
     it('shows a replaced line whole when it shares no text with the new one', () => {
-        expect(wordLines(align([removed(1, 'open file'), added(1, 'quit')]))).toEqual([
+        const oldLine = removed(1, 'open file')
+        const newLine = added(1, 'quit')
+        expect(wordLines(align([oldLine, newLine]))).toEqual([
             {
                 oldLineNumber: 1,
                 newLineNumber: null,
                 isNote: false,
-                segments: [{ kind: 'removed', text: 'open file' }]
+                segments: [{ kind: 'removed', text: 'open file' }],
+                oldLine,
+                newLine: null
             },
             {
                 oldLineNumber: null,
                 newLineNumber: 1,
                 isNote: false,
-                segments: [{ kind: 'added', text: 'quit' }]
+                segments: [{ kind: 'added', text: 'quit' }],
+                oldLine: null,
+                newLine
             }
         ])
     })
 
     it('shows unmatched lines whole', () => {
-        expect(wordLines(align([context(1, 1, 'a'), added(2, 'new')]))).toEqual([
+        const unchanged = context(1, 1, 'a')
+        const newLine = added(2, 'new')
+        expect(wordLines(align([unchanged, newLine]))).toEqual([
             {
                 oldLineNumber: 1,
                 newLineNumber: 1,
                 isNote: false,
-                segments: [{ kind: 'common', text: 'a' }]
+                segments: [{ kind: 'common', text: 'a' }],
+                oldLine: unchanged,
+                newLine: unchanged
             },
             {
                 oldLineNumber: null,
                 newLineNumber: 2,
                 isNote: false,
-                segments: [{ kind: 'added', text: 'new' }]
+                segments: [{ kind: 'added', text: 'new' }],
+                oldLine: null,
+                newLine
             }
         ])
     })
