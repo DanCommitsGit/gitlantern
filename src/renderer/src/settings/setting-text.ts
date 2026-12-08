@@ -41,6 +41,14 @@ export const SETTING_TEXT = {
             { value: 'checkboxes', label: 'One list with checkboxes' }
         ]
     },
+    summaryLimit: {
+        label: 'Warn when the summary is longer than',
+        choices: [
+            { value: 'off', label: 'Never' },
+            { value: '50', label: '50 characters' },
+            { value: '72', label: '72 characters' }
+        ]
+    },
     logStyle: {
         label: 'Commit log',
         choices: [

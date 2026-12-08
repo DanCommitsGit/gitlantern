@@ -9,12 +9,14 @@ import { errorMessage } from '../error-message'
 import { useSettings } from '../settings/settings-context'
 import { GLOSSARY } from '../glossary'
 import { splitPerson } from '../../../shared/person'
+import { summaryCount } from '../summary-count'
 import { useAmend } from '../use-amend'
 import { useCommitOptions } from '../use-commit-options'
 import { CommandButton } from './CommandButton'
 import { CommitOptionList } from './CommitOptionList'
 import { CommitOptionMenu } from './CommitOptionMenu'
 import { Hint } from './Hint'
+import { TextTooltip } from './TextTooltip'
 
 // The checkbox list has no Staged list, so the button says how many files go in.
 function commitButtonLabel(branchName: string | null, fileCount: number): string {
@@ -45,11 +47,12 @@ export function CommitForm({
 }: CommitFormProps): React.JSX.Element {
     const [message, setMessage] = useState({ summary: '', description: '' })
     const [failureMessage, setFailureMessage] = useState<string | null>(null)
-    const { fileListStyle } = useSettings().settings
+    const { fileListStyle, summaryLimit } = useSettings().settings
     const amendState = useAmend(message, setMessage)
     const optionsState = useCommitOptions()
 
     const trimmedSummary = message.summary.trim()
+    const count = summaryCount(message.summary, summaryLimit)
     const { amend, lastCommit } = amendState
     const request: CommitRequest = {
         summary: trimmedSummary,
@@ -110,9 +113,18 @@ export function CommitForm({
                 <label className="text-label text-ink-2" htmlFor="commit-summary">
                     <Hint entry={GLOSSARY.summary}>Summary</Hint>
                 </label>
-                <span className="text-small text-ink-3">
-                    {message.summary.length > 0 ? message.summary.length : ''}
-                </span>
+                {count.hint === null ? (
+                    <span className="text-small text-ink-3">{count.text}</span>
+                ) : (
+                    <TextTooltip text={count.hint}>
+                        <span
+                            className={`cursor-help text-small ${count.overLimit ? 'text-attn' : 'text-ink-3'}`}
+                            tabIndex={0}
+                        >
+                            {count.text}
+                        </span>
+                    </TextTooltip>
+                )}
             </div>
             <input
                 className="input"
