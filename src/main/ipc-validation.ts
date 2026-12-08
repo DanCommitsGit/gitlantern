@@ -1,3 +1,4 @@
+import { COMPARED_COMMITS, type BranchComparison, type ComparedCommits } from '../shared/branch-comparison'
 import {
     COMMITTER_DATE,
     commitOptionDefinition,
@@ -87,6 +88,21 @@ export function requireSwitchTarget(value: unknown): SwitchTarget {
     const target = value as Partial<SwitchTarget> | null
     if (target === null || typeof target !== 'object') throw new TypeError('Expected a branch to switch to')
     return { name: requireBranchName(target.name), isRemote: requireBoolean(target.isRemote) }
+}
+
+export function requireBranchComparison(value: unknown): BranchComparison {
+    const comparison = value as Partial<BranchComparison> | null
+    if (comparison === null || typeof comparison !== 'object')
+        throw new TypeError('Expected a branch comparison')
+    return {
+        baseName: requireBranchName(comparison.baseName),
+        branchName: requireBranchName(comparison.branchName)
+    }
+}
+
+export function requireComparedCommits(value: unknown): ComparedCommits {
+    if (!COMPARED_COMMITS.includes(value as ComparedCommits)) throw new TypeError('Unknown compared commits')
+    return value as ComparedCommits
 }
 
 export function requireBranchJoin(value: unknown): BranchJoin {

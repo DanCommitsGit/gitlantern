@@ -1,6 +1,7 @@
 import { lstat, readFile } from 'node:fs/promises'
 import { resolve, sep } from 'node:path'
 import parseDiff from 'parse-diff'
+import { comparedFilesRange, type BranchComparison } from '../../shared/branch-comparison'
 import type { DiffHunk, DiffLine, FileChange, FileDiff } from '../../shared/repository-types'
 import { COMMIT_SHOW_OPTIONS } from './commit-files'
 import { runGit, type GitRepository } from './run-git'
@@ -181,5 +182,33 @@ export async function readCommitFileDiff(
 
     return toFileDiff(result.stdout, showLarge, async () =>
         change.status === 'D' ? DELETED_FILE : readBlob(repository, `${commitHash}:${change.path}`)
+    )
+}
+
+export async function readComparedFileDiff(
+    repository: GitRepository,
+    comparison: BranchComparison,
+    change: FileChange,
+    showLarge: boolean
+): Promise<FileDiff> {
+    const result = await runGit({
+        ...repository,
+        gitArguments: [
+            '--literal-pathspecs',
+            '--no-optional-locks',
+            'diff',
+            ...COMMON_DIFF_OPTIONS,
+            '--find-renames',
+            '--end-of-options',
+            comparedFilesRange(comparison),
+            '--',
+            change.path,
+            ...(change.originalPath === undefined ? [] : [change.originalPath])
+        ]
+    })
+    if (result.exitCode !== 0) throw new Error(result.stderr.toString().trim())
+
+    return toFileDiff(result.stdout, showLarge, async () =>
+        change.status === 'D' ? DELETED_FILE : readBlob(repository, `${comparison.branchName}:${change.path}`)
     )
 }

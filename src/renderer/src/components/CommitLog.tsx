@@ -1,12 +1,9 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useId } from 'react'
 import { LOG_SCOPES, type LogScope } from '../../../shared/history-types'
 import type { BranchMenu } from '../branch-menu-items'
-import { graphColumnCount, layoutCommitGraph } from '../commit-graph'
 import type { CommitLog as CommitLogState } from '../use-commit-log'
-import { graphWidth } from '../graph-drawing'
-import { SearchHighlight } from '../search/SearchHighlight'
 import { useSearchFocus } from '../search/use-search-focus'
-import { CommitRow } from './CommitRow'
+import { CommitTable } from './CommitTable'
 import { DiffMessage } from './DiffMessage'
 
 const SCOPE_LABELS: Record<LogScope, string> = {
@@ -24,6 +21,8 @@ interface CommitLogProps {
     branchMenu: BranchMenu
     onSelect(commitHash: string): void
     onCreateTag(commitHash: string): void
+    // Opens the list of branches to compare the current branch with, under `button`.
+    onCompare(button: HTMLElement): void
 }
 
 export function CommitLog({
@@ -33,44 +32,13 @@ export function CommitLog({
     isCompact,
     branchMenu,
     onSelect,
-    onCreateTag
+    onCreateTag,
+    onCompare
 }: CommitLogProps): React.JSX.Element {
     const searchId = useId()
     const { isSearchFocused, focusHandlers } = useSearchFocus()
-    const [now] = useState(() => Date.now())
-    const listRef = useRef<HTMLDivElement>(null)
-    const listEndRef = useRef<HTMLLIElement>(null)
-    const { commits, scope, hasMore, loadMore } = log
     // Lines between search results would join commits that aren't parent and child.
     const isGraphShown = showGraph && log.appliedSearch === ''
-
-    const graphRows = useMemo(() => {
-        if (!isGraphShown || commits === null) return null
-        // A first-parent log leaves out every other parent, so no line should lead to one.
-        return layoutCommitGraph(
-            scope === 'first-parent'
-                ? commits.map(({ hash, parentHashes }) => ({
-                      hash,
-                      parentHashes: parentHashes.slice(0, 1)
-                  }))
-                : commits
-        )
-    }, [isGraphShown, commits, scope])
-    const columnCount = graphRows === null ? 0 : graphColumnCount(graphRows)
-
-    useEffect(() => {
-        const listEnd = listEndRef.current
-        if (listEnd === null) return
-
-        const observer = new IntersectionObserver(
-            (entries) => {
-                if (entries.some((entry) => entry.isIntersecting)) loadMore()
-            },
-            { root: listRef.current, rootMargin: '400px' }
-        )
-        observer.observe(listEnd)
-        return () => observer.disconnect()
-    }, [loadMore, hasMore])
 
     return (
         <>
@@ -80,7 +48,7 @@ export function CommitLog({
                         <button
                             key={logScope}
                             type="button"
-                            aria-pressed={logScope === scope}
+                            aria-pressed={logScope === log.scope}
                             onClick={() => log.setScope(logScope)}
                         >
                             {SCOPE_LABELS[logScope]}
@@ -100,43 +68,28 @@ export function CommitLog({
                         {...focusHandlers}
                     />
                 </label>
+                <button
+                    className="button flex-none"
+                    type="button"
+                    onClick={(event) => onCompare(event.currentTarget)}
+                >
+                    Compare…
+                </button>
             </div>
-            {!isCompact && (
-                <div className="flex flex-none items-center gap-2 border-b border-line py-1.5 pr-3 pl-1 text-label text-ink-2">
-                    <span
-                        className="flex-none"
-                        style={{ width: graphRows === null ? 8 : graphWidth(columnCount) }}
-                    />
-                    <span className="min-w-0 flex-1">Commit</span>
-                    <span className="w-30 flex-none">Author</span>
-                    <span className="w-22.5 flex-none">Date</span>
-                    <span className="w-16 flex-none">SHA</span>
-                </div>
-            )}
-            {commits?.length === 0 ? (
-                <DiffMessage title="No commits found" message="Nothing matches this search." />
-            ) : (
-                <div className="list-scroll" ref={listRef}>
-                    <SearchHighlight query={log.appliedSearch} mode="fuzzy" isSearchFocused={isSearchFocused}>
-                        <ul>
-                            {commits?.map((commit, index) => (
-                                <CommitRow
-                                    key={commit.hash}
-                                    commit={commit}
-                                    graph={graphRows === null ? null : { row: graphRows[index], columnCount }}
-                                    isSelected={commit.hash === selectedHash}
-                                    isCompact={isCompact}
-                                    now={now}
-                                    branchMenu={branchMenu}
-                                    onSelect={() => onSelect(commit.hash)}
-                                    onCreateTag={() => onCreateTag(commit.hash)}
-                                />
-                            ))}
-                            {hasMore && <li className="h-px" ref={listEndRef} />}
-                        </ul>
-                    </SearchHighlight>
-                </div>
-            )}
+            <CommitTable
+                commits={log.commits}
+                hasMore={log.hasMore}
+                loadMore={log.loadMore}
+                graph={isGraphShown ? { isFirstParent: log.scope === 'first-parent' } : null}
+                search={{ query: log.appliedSearch, isFocused: isSearchFocused }}
+                sideNames={null}
+                selectedHash={selectedHash}
+                isCompact={isCompact}
+                emptyMessage={<DiffMessage title="No commits found" message="Nothing matches this search." />}
+                onSelect={onSelect}
+                branchMenu={branchMenu}
+                onCreateTag={onCreateTag}
+            />
         </>
     )
 }

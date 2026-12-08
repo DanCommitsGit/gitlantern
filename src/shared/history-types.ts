@@ -20,6 +20,8 @@ export interface Commit {
     authorEmail: string
     // ISO 8601.
     authorDate: string
+    // Only in a list of both sides of a comparison: which branch alone has the commit.
+    side?: 'base' | 'branch'
 }
 
 export interface CommitLogPage {

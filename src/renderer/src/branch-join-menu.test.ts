@@ -7,17 +7,19 @@ const menu: BranchJoinMenu = {
     isRunning: false,
     onMerge: () => {},
     onSquash: () => {},
-    onRebase: () => {}
+    onRebase: () => {},
+    onCompare: () => {}
 }
 
 describe('branchJoinMenuItems', () => {
-    it('offers merge, rebase and squash with the current branch named', () => {
+    it('offers merge, rebase, squash and compare with the current branch named', () => {
         const items = branchJoinMenuItems('fix', menu)
 
         expect(items.map((item) => [item.label, item.preview?.typedCommand ?? null, item.disabled])).toEqual([
             ['Merge into main…', null, false],
             ['Rebase main onto fix', 'git rebase fix', false],
-            ['Squash into main', 'git merge --squash fix', false]
+            ['Squash into main', 'git merge --squash fix', false],
+            ['Compare with main', null, false]
         ])
     })
 
@@ -25,10 +27,20 @@ describe('branchJoinMenuItems', () => {
         expect(branchJoinMenuItems('main', menu)).toEqual([])
     })
 
-    it('greys the items out when no branch is checked out', () => {
+    it('greys out merge, rebase and squash when no branch is checked out, and still compares with HEAD', () => {
         const items = branchJoinMenuItems('fix', { ...menu, currentBranchName: null })
 
-        expect(items[0].label).toBe('Merge into HEAD…')
+        expect(items.map((item) => [item.label, item.disabled])).toEqual([
+            ['Merge into HEAD…', true],
+            ['Rebase HEAD onto fix', true],
+            ['Squash into HEAD', true],
+            ['Compare with HEAD', false]
+        ])
+    })
+
+    it('greys out every item while the current branch has no commits', () => {
+        const items = branchJoinMenuItems('fix', { ...menu, hasCommits: false })
+
         expect(items.every((item) => item.disabled)).toBe(true)
     })
 })

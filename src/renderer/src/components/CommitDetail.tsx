@@ -2,10 +2,10 @@ import type { Commit } from '../../../shared/history-types'
 import type { CommitDetailPlace } from '../../../shared/settings'
 import { pathLabelOf } from '../changed-files'
 import { useCommitFiles } from '../use-commit-files'
+import { ChangedFileList } from './ChangedFileList'
 import { DiffMessage } from './DiffMessage'
 import { DiffView } from './DiffView'
 import { CommitSummary } from './CommitSummary'
-import { StatusBadge } from './StatusBadge'
 
 interface CommitDetailProps {
     commit: Commit
@@ -19,32 +19,16 @@ export function CommitDetail({ commit, place }: CommitDetailProps): React.JSX.El
     const summaryAndFiles = (
         <>
             <CommitSummary commit={commit} />
-            <ul
+            <ChangedFileList
+                files={files}
+                selectedPath={selectedFile?.path ?? null}
                 className={
                     place === 'under'
                         ? 'list-scroll'
                         : 'max-h-36 flex-none overflow-auto border-b border-line'
                 }
-            >
-                {files?.map((file) => (
-                    <li
-                        key={file.path}
-                        className="list-row pr-0"
-                        data-selected={file.path === selectedFile?.path}
-                    >
-                        <button
-                            className="list-row-select"
-                            type="button"
-                            title={pathLabelOf(file)}
-                            aria-current={file.path === selectedFile?.path}
-                            onClick={() => commitFiles.selectFile(file.path)}
-                        >
-                            <StatusBadge status={file.status} />
-                            <span className="min-w-0 flex-1 truncate">{file.path}</span>
-                        </button>
-                    </li>
-                ))}
-            </ul>
+                onSelect={commitFiles.selectFile}
+            />
         </>
     )
 

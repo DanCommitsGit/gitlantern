@@ -1,8 +1,11 @@
 import { useEffect, useState } from 'react'
 import type { CommandRecord } from '../../../shared/command-record'
+import type { SwitchTarget } from '../../../shared/git-actions'
 import type { BranchMenu } from '../branch-menu-items'
+import { currentBranchLabel } from '../branch-join-text'
 import { useSettings } from '../settings/settings-context'
 import { useCommitLog } from '../use-commit-log'
+import { BranchComparisonView } from './BranchComparisonView'
 import { CommitDetail } from './CommitDetail'
 import { CommitLog } from './CommitLog'
 import { DiffMessage } from './DiffMessage'
@@ -18,10 +21,20 @@ interface HistoryViewProps {
     /** History reads the log again each time this changes. */
     refreshCount: number
     commitToShow: CommitToShow | null
+    // The branch the current branch is compared with; null shows the log.
+    comparedBranch: SwitchTarget | null
     branchMenu: BranchMenu
     onRecord(record: CommandRecord): void
     onCreateTag(commitHash: string): void
+    // Opens the list of branches to compare the current branch with, under `button`.
+    onCompare(button: HTMLElement): void
+    onCloseComparison(): void
 }
+
+type CommitHistoryProps = Pick<
+    HistoryViewProps,
+    'isShown' | 'refreshCount' | 'commitToShow' | 'branchMenu' | 'onRecord' | 'onCreateTag' | 'onCompare'
+>
 
 function CommitHistory({
     isShown,
@@ -29,8 +42,9 @@ function CommitHistory({
     commitToShow,
     branchMenu,
     onRecord,
-    onCreateTag
-}: Omit<HistoryViewProps, 'hasCommits'>): React.JSX.Element {
+    onCreateTag,
+    onCompare
+}: CommitHistoryProps): React.JSX.Element {
     const log = useCommitLog(isShown, refreshCount, onRecord)
     const [selectedHash, setSelectedHash] = useState<string | null>(null)
     // The last commitToShow acted on.
@@ -73,6 +87,7 @@ function CommitHistory({
             branchMenu={branchMenu}
             onSelect={setSelectedHash}
             onCreateTag={onCreateTag}
+            onCompare={onCompare}
         />
     )
     const commitDetail = selectedCommit && <CommitDetail commit={selectedCommit} place={commitDetailPlace} />
@@ -90,7 +105,12 @@ function CommitHistory({
     )
 }
 
-export function HistoryView({ hasCommits, ...historyProps }: HistoryViewProps): React.JSX.Element {
+export function HistoryView({
+    hasCommits,
+    comparedBranch,
+    onCloseComparison,
+    ...historyProps
+}: HistoryViewProps): React.JSX.Element {
     if (!hasCommits) {
         return (
             <section className="pane flex-1">
@@ -101,5 +121,25 @@ export function HistoryView({ hasCommits, ...historyProps }: HistoryViewProps): 
             </section>
         )
     }
-    return <CommitHistory {...historyProps} />
+    // The log stays mounted, so closing the comparison returns to the same commit.
+    return (
+        <>
+            <div className={comparedBranch === null ? 'contents' : 'hidden'}>
+                <CommitHistory {...historyProps} isShown={historyProps.isShown && comparedBranch === null} />
+            </div>
+            {comparedBranch !== null && (
+                <BranchComparisonView
+                    baseName={currentBranchLabel(historyProps.branchMenu.currentBranchName)}
+                    comparedBranch={comparedBranch}
+                    isShown={historyProps.isShown}
+                    refreshCount={historyProps.refreshCount}
+                    branchMenu={historyProps.branchMenu}
+                    onRecord={historyProps.onRecord}
+                    onCreateTag={historyProps.onCreateTag}
+                    onPickBranch={historyProps.onCompare}
+                    onClose={onCloseComparison}
+                />
+            )}
+        </>
+    )
 }

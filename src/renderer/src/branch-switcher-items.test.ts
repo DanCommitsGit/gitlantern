@@ -47,4 +47,16 @@ describe('switcherGroups', () => {
     it('offers only to create when nothing matches', () => {
         expect(names('spike')).toEqual([['', ['create spike']]])
     })
+
+    it('lists every remote branch and offers no new branch when comparing', () => {
+        const groups = switcherGroups('', branches, remoteBranches, 'main', 'compare')
+
+        expect(
+            groups.map((group) => [
+                group.value,
+                group.items.map((item) => (item.kind === 'create' ? 'create' : item.target.name))
+            ])
+        ).toEqual([['Branches', ['fix/new', 'fix/old', 'origin/main', 'origin/fix/remote-only']]])
+        expect(switcherGroups('new-name', branches, remoteBranches, 'main', 'compare')).toEqual([])
+    })
 })

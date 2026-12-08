@@ -20,14 +20,16 @@ function newestFirst(first: { committedAt: number }, second: { committedAt: numb
     return second.committedAt - first.committedAt
 }
 
-// With nothing typed: local branches, then remote branches that have no local branch of the same name, each newest
-// first. With text typed: those branches whose names loosely match it, best match first, local and remote mixed.
-// The current branch is left out. Text that isn't the name of a local branch also offers to create a branch by that name.
+// With nothing typed: local branches, then remote branches, each newest first. With text typed: those branches whose
+// names loosely match it, best match first, local and remote mixed. The current branch is left out.
+// For switching, a remote branch with a local branch of the same name is left out, and text that isn't the name of a
+// local branch also offers to create a branch by that name. For comparing, every remote branch is listed.
 export function switcherGroups(
     query: string,
     branches: Branch[],
     remoteBranches: RemoteBranch[],
-    currentBranchName: string | null
+    currentBranchName: string | null,
+    purpose: 'switch' | 'compare' = 'switch'
 ): SwitcherGroup[] {
     const typedName = query.trim()
     const localNames = new Set(branches.map((branch) => branch.name))
@@ -41,7 +43,7 @@ export function switcherGroups(
             committedAt: branch.committedAt
         }))
     const remoteItems: SwitcherItem[] = remoteBranches
-        .filter((branch) => !localNames.has(localNameOf(branch.name)))
+        .filter((branch) => purpose === 'compare' || !localNames.has(localNameOf(branch.name)))
         .toSorted(newestFirst)
         .map((branch) => ({
             kind: 'switch',
@@ -50,7 +52,7 @@ export function switcherGroups(
         }))
 
     const groups: SwitcherGroup[] = []
-    if (typedName !== '' && !localNames.has(typedName)) {
+    if (purpose === 'switch' && typedName !== '' && !localNames.has(typedName)) {
         groups.push({ value: '', items: [{ kind: 'create', branchName: typedName }] })
     }
     const branchItems = fuzzyFilter([...localItems, ...remoteItems], typedName, ['target.name'])

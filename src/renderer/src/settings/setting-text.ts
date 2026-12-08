@@ -63,6 +63,13 @@ export const SETTING_TEXT = {
             { value: 'right', label: 'Right of the log' }
         ]
     },
+    comparedCommitsStyle: {
+        label: 'Compared commits',
+        choices: [
+            { value: 'two-tabs', label: 'Two tabs, one for each branch' },
+            { value: 'one-list', label: 'One list with ← and → marks' }
+        ]
+    },
     branchListStyle: {
         label: 'Branch list',
         choices: [

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import type { Commit } from '../../../shared/history-types'
 import { shortHashOf } from '../../../shared/short-hash'
 import type { BranchMenu } from '../branch-menu-items'
@@ -16,6 +16,8 @@ interface CommitRowProps {
     commit: Commit
     // null when the graph is hidden.
     graph: { row: GraphRow; columnCount: number } | null
+    // Shown where the graph would be, when it is hidden.
+    sideMark?: ReactNode
     isSelected: boolean
     // Two lines per commit, for a narrow log.
     isCompact: boolean
@@ -28,6 +30,7 @@ interface CommitRowProps {
 export function CommitRow({
     commit,
     graph,
+    sideMark,
     isSelected,
     isCompact,
     now,
@@ -57,7 +60,7 @@ export function CommitRow({
                     {graph ? (
                         <CommitGraphCell row={graph.row} columnCount={graph.columnCount} height={height} />
                     ) : (
-                        <span className="w-2 flex-none" />
+                        (sideMark ?? <span className="w-2 flex-none" />)
                     )}
                     {isCompact ? (
                         <span className="flex min-w-0 flex-1 flex-col">
