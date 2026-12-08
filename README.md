@@ -1,12 +1,50 @@
 # GitLantern
 
-An open source desktop git client.
+GitLantern is a free, open source git client for Windows, macOS and Linux. It aims to do everything you'd use the git command line for, while staying easy to use if you're new to git.
 
-GitLantern is in early development.
+<picture>
+  <source srcset="docs/images/history-dark.png" media="(prefers-color-scheme: dark)" />
+  <img src="docs/images/history-light.png" alt="GitLantern's History view, with the commit graph at the top and the selected commit's files and changes below it" />
+</picture>
+
+## Features
+
+- See what changed in a file side by side or line by line, and stage or unstage whole files, single hunks or selected lines.
+- Browse the History view's commit graph, and compare your branch with any other branch.
+- Create, switch, rename, merge, rebase and delete branches, and manage tags, stashes and remotes from the sidebar.
+- Cherry-pick and revert commits, amend the last commit, and squash a branch into another.
+- Resolve merge conflicts by choosing a side for each conflicting block.
+- Clone from a URL, and fetch, pull and push from the toolbar.
+- See the git command behind each button, and every command that ran, by turning on the command card or command bar in Settings.
+- Hover over a git term, such as "staged" or "ahead", to see what it means.
+- GitLantern includes git, so you don't have to install it first.
 
 ## Download
 
-Installers for Windows, macOS and Linux are on the [releases page](https://github.com/DanCommitsGit/gitlantern/releases).
+Download GitLantern from the [releases page](https://github.com/DanCommitsGit/gitlantern/releases). Pick the file for your computer:
+
+| Computer                                    | File                                |
+| ------------------------------------------- | ----------------------------------- |
+| Windows                                     | `gitlantern-<version>-setup.exe`    |
+| Windows, without installing                 | `gitlantern-<version>-portable.exe` |
+| Mac with Apple silicon                      | `gitlantern-<version>-arm64.dmg`    |
+| Mac with an Intel chip                      | `gitlantern-<version>-x64.dmg`      |
+| Linux: Debian or Ubuntu                     | `gitlantern_<version>_amd64.deb`    |
+| Linux: Fedora or openSUSE                   | `gitlantern-<version>.x86_64.rpm`   |
+| Linux, any distribution, without installing | `gitlantern-<version>.AppImage`     |
+
+GitLantern's downloads aren't signed yet, so Windows and macOS warn you the first time you open GitLantern.
+
+- On Windows, if SmartScreen says "Windows protected your PC", choose More info, then Run anyway.
+- On macOS, if a message says Apple can't check GitLantern for malicious software, choose Done. Then open System Settings > Privacy & Security, scroll to Security, and choose Open Anyway.
+
+## Status
+
+GitLantern is in early development, and every release so far is a pre-release. Expect missing features and bugs.
+
+## Get help
+
+Report bugs and ask for features in [GitHub Issues](https://github.com/DanCommitsGit/gitlantern/issues).
 
 ## Build from source
 
@@ -19,12 +57,12 @@ npm install
 npm run build:win
 ```
 
-On macOS or Linux, use `npm run build:mac` or `npm run build:linux` instead. The installer is written to `dist/`.
-
-## License
-
-GitLantern is licensed under the [MIT License](LICENSE). GitLantern includes git, which is licensed separately, mainly under the GNU GPL version 2. Every license is listed in the app, under Settings > About > Open source notices.
+On macOS or Linux, use `npm run build:mac` or `npm run build:linux` instead. The built files are written to `dist/`.
 
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## License
+
+GitLantern is licensed under the [MIT License](LICENSE). GitLantern includes git, which is licensed separately, mainly under the GNU GPL version 2. The licenses of everything GitLantern includes are in Settings > About > Open source notices.
