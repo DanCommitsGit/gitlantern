@@ -9,6 +9,7 @@ import { HintsAndCommandsSettings } from './HintsAndCommandsSettings'
 import { RefreshSettings } from './RefreshSettings'
 import type { SettingsPageKey } from './setting-text'
 import { StartupSettings } from './StartupSettings'
+import { StashesSettings } from './StashesSettings'
 import { UpdatesSettings } from './UpdatesSettings'
 
 export interface SettingsSection {
@@ -40,6 +41,7 @@ export const SETTINGS_SECTIONS = [
         settings: ['branchListStyle', 'branchOrder', 'fastForwardMerges', 'squashMessage'],
         Panel: BranchesSettings
     },
+    { id: 'stashes', name: 'Stashes', settings: ['stashListStyle'], Panel: StashesSettings },
     {
         id: 'refresh',
         name: 'Refresh',

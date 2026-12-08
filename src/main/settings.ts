@@ -13,6 +13,7 @@ import {
     REFRESH_TRIGGERS,
     SQUASH_MESSAGES,
     STARTUP_PLACES,
+    STASH_LIST_STYLES,
     SUMMARY_LIMITS,
     THEMES,
     type CommitDetailPlace,
@@ -26,6 +27,7 @@ import {
     type SquashMessage,
     type Settings,
     type StartupPlace,
+    type StashListStyle,
     type SummaryLimit,
     type Theme
 } from '../shared/settings'
@@ -53,6 +55,7 @@ export const SETTING_CHECKS: { [Key in SettingKey]: (value: unknown) => value is
     branchOrder: (value): value is BranchOrder => BRANCH_ORDERS.includes(value as BranchOrder),
     fastForwardMerges: (value): value is boolean => typeof value === 'boolean',
     squashMessage: (value): value is SquashMessage => SQUASH_MESSAGES.includes(value as SquashMessage),
+    stashListStyle: (value): value is StashListStyle => STASH_LIST_STYLES.includes(value as StashListStyle),
     refreshTrigger: (value): value is RefreshTrigger => REFRESH_TRIGGERS.includes(value as RefreshTrigger),
     refreshOnlyWhenFocused: (value): value is boolean => typeof value === 'boolean',
     autoUpdate: (value): value is boolean => typeof value === 'boolean',

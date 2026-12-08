@@ -97,6 +97,13 @@ export const SETTING_TEXT = {
             { value: 'git', label: "Git's squash message, with each commit in full" }
         ]
     },
+    stashListStyle: {
+        label: 'Stash list',
+        choices: [
+            { value: 'one-list', label: 'One list' },
+            { value: 'grouped', label: 'Grouped by the branch the stash was made on' }
+        ]
+    },
     refreshTrigger: {
         label: 'Refresh automatically',
         description: 'GitLantern always refreshes after commands you run in it.',

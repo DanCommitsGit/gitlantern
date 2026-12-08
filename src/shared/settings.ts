@@ -18,6 +18,10 @@ export const BRANCH_LIST_STYLES = ['one-list', 'grouped'] as const
 
 export type BranchListStyle = (typeof BRANCH_LIST_STYLES)[number]
 
+export const STASH_LIST_STYLES = ['one-list', 'grouped'] as const
+
+export type StashListStyle = (typeof STASH_LIST_STYLES)[number]
+
 export const BRANCH_ORDERS = ['current-first', 'name', 'newest-commit'] as const
 
 export type BranchOrder = (typeof BRANCH_ORDERS)[number]
@@ -65,6 +69,7 @@ export interface Settings {
     branchOrder: BranchOrder
     fastForwardMerges: boolean
     squashMessage: SquashMessage
+    stashListStyle: StashListStyle
     refreshTrigger: RefreshTrigger
     refreshOnlyWhenFocused: boolean
     autoUpdate: boolean
@@ -88,6 +93,7 @@ export const DEFAULT_SETTINGS: Settings = {
     branchOrder: 'current-first',
     fastForwardMerges: true,
     squashMessage: 'commit-subjects',
+    stashListStyle: 'one-list',
     refreshTrigger: 'repository-change',
     refreshOnlyWhenFocused: true,
     autoUpdate: true,

@@ -33,6 +33,7 @@ export const NOTIFICATION_SOURCES = {
     branches: 'branches',
     tags: 'tags',
     commitActions: 'commit-actions',
+    stashes: 'stashes',
     windowCrash: 'window-crash'
 } as const
 

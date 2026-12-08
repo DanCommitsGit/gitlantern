@@ -14,6 +14,7 @@ describe('searchSettingsSections', () => {
             'Changes',
             'History',
             'Branches',
+            'Stashes',
             'Refresh',
             'Git',
             'Updates',

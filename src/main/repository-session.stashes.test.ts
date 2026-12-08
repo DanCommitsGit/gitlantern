@@ -1,0 +1,158 @@
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { createMemoryAppDataStore } from './app-data-store'
+import { createTestRepository, isolateGitEnvironment, type TestRepository } from './git/test-repository'
+import { RepositorySession } from './repository-session'
+import { createMemorySettingsStore } from './test-settings-store'
+
+describe('stashes in a repository session', () => {
+    let repository: TestRepository
+    let session: RepositorySession
+
+    function stashNew(fileContents: string, message: string): void {
+        repository.writeFile('notes.txt', fileContents)
+        repository.git('stash', 'push', '-q', '-m', message)
+    }
+
+    function stashMessages(): string[] {
+        return repository.git('stash', 'list', '--format=%gs').trim().split('\n').filter(Boolean)
+    }
+
+    beforeAll(() => {
+        isolateGitEnvironment()
+    })
+
+    beforeEach(async () => {
+        repository = createTestRepository()
+        repository.writeFile('notes.txt', 'one\n')
+        repository.git('add', '.')
+        repository.git('commit', '-q', '-m', 'First')
+        session = new RepositorySession(
+            createMemoryAppDataStore(),
+            createMemorySettingsStore({ gitSource: 'installed' })
+        )
+        await session.checkGit()
+        await session.open(repository.path)
+    })
+
+    afterEach(() => {
+        repository.remove()
+    })
+
+    it('stashes the changes with the message it was given', async () => {
+        repository.writeFile('notes.txt', 'two\n')
+
+        const record = await session.pushStash('Try this', false)
+
+        expect(record.typedCommand).toBe('git stash push -m "Try this"')
+        expect(record.exitCode).toBe(0)
+        expect(stashMessages()).toEqual(['On main: Try this'])
+        expect(repository.git('status', '--porcelain').trim()).toBe('')
+    })
+
+    it('leaves the message to git when it is empty', async () => {
+        repository.writeFile('notes.txt', 'two\n')
+
+        const record = await session.pushStash('', false)
+
+        expect(record.typedCommand).toBe('git stash push')
+        expect(stashMessages()).toEqual([expect.stringMatching(/^WIP on main: [0-9a-f]+ First$/)])
+    })
+
+    it('stashes untracked files only when asked to', async () => {
+        repository.writeFile('added.txt', 'new\n')
+        repository.writeFile('notes.txt', 'two\n')
+
+        await session.pushStash('Tracked only', false)
+        expect(repository.git('status', '--porcelain').trim()).toBe('?? added.txt')
+
+        repository.writeFile('notes.txt', 'three\n')
+        await session.pushStash('Everything', true)
+        expect(repository.git('status', '--porcelain').trim()).toBe('')
+    })
+
+    it('applies a stash and keeps it', async () => {
+        stashNew('two\n', 'older')
+        stashNew('three\n', 'newer')
+        const [, older] = await session.readStashes()
+
+        const record = await session.applyStash(older)
+
+        expect(record.typedCommand).toBe('git stash apply "stash@{1}"')
+        expect(record.exitCode).toBe(0)
+        expect(repository.git('status', '--porcelain').trim()).toBe('M notes.txt')
+        expect(stashMessages()).toHaveLength(2)
+    })
+
+    it('pops the stash that was picked, not the newest one', async () => {
+        stashNew('two\n', 'older')
+        stashNew('three\n', 'newer')
+        const [, older] = await session.readStashes()
+
+        const record = await session.popStash(older)
+
+        expect(record.typedCommand).toBe('git stash pop "stash@{1}"')
+        expect(record.exitCode).toBe(0)
+        expect(stashMessages()).toEqual(['On main: newer'])
+    })
+
+    it('keeps the stash when popping it stops on a conflict', async () => {
+        stashNew('two\n', 'conflicting')
+        repository.writeFile('notes.txt', 'other\n')
+        repository.git('commit', '-q', '-am', 'Second')
+        const [stash] = await session.readStashes()
+
+        const record = await session.popStash(stash)
+
+        expect(record.exitCode).not.toBe(0)
+        expect(record.output).toContain('CONFLICT')
+        expect(stashMessages()).toEqual(['On main: conflicting'])
+    })
+
+    it('drops one stash and leaves the others', async () => {
+        stashNew('two\n', 'older')
+        stashNew('three\n', 'newer')
+        const [newer] = await session.readStashes()
+
+        const record = await session.dropStash(newer)
+
+        expect(record.exitCode).toBe(0)
+        expect(stashMessages()).toEqual(['On main: older'])
+    })
+
+    it('refuses to drop a stash that moved since the list was read', async () => {
+        stashNew('two\n', 'listed')
+        const [listed] = await session.readStashes()
+        stashNew('three\n', 'pushed meanwhile')
+
+        await expect(session.dropStash(listed)).rejects.toThrow('The stashes changed')
+        expect(stashMessages()).toEqual(['On main: pushed meanwhile', 'On main: listed'])
+    })
+
+    it('refuses a stash that is gone', async () => {
+        stashNew('two\n', 'listed')
+        const [listed] = await session.readStashes()
+        repository.git('stash', 'drop', '-q')
+
+        await expect(session.popStash(listed)).rejects.toThrow('The stashes changed')
+    })
+
+    it('creates a branch from a stash, applies it there and drops it', async () => {
+        stashNew('two\n', 'to branch')
+        const [stash] = await session.readStashes()
+
+        const record = await session.branchFromStash(stash, 'from-stash')
+
+        expect(record.typedCommand).toBe('git stash branch from-stash "stash@{0}"')
+        expect(record.exitCode).toBe(0)
+        expect(repository.git('branch', '--show-current').trim()).toBe('from-stash')
+        expect(repository.git('status', '--porcelain').trim()).toBe('M notes.txt')
+        expect(stashMessages()).toEqual([])
+    })
+
+    it('checks branch names with git', async () => {
+        expect(await session.isValidBranchName('feature/one')).toBe(true)
+        expect(await session.isValidBranchName('a..b')).toBe(false)
+        expect(await session.isValidBranchName('-x')).toBe(false)
+        expect(await session.isValidBranchName('')).toBe(false)
+    })
+})

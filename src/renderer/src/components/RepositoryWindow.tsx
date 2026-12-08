@@ -4,6 +4,7 @@ import type { CommandRecord } from '../../../shared/command-record'
 import type { SwitchTarget } from '../../../shared/git-actions'
 import type { Identity, OpenedRepository } from '../../../shared/gitlantern-api'
 import { tagRemoteOf } from '../../../shared/remote-choice'
+import type { Stash } from '../../../shared/repository-types'
 import { currentBranchLabel } from '../branch-join-text'
 import type { BranchMenu } from '../branch-menu-items'
 import { SetCommandPreviewContext, type CommandPreview } from '../command-preview'
@@ -14,22 +15,26 @@ import { useBranchJoining } from '../use-branch-joining'
 import { useCommitActions } from '../use-commit-actions'
 import { useBranchSwitching } from '../use-branch-switching'
 import { useRepositoryState } from '../use-repository-state'
+import { useStashActions } from '../use-stash-actions'
 import { useTagActions } from '../use-tag-actions'
 import { BlockedJoinDialog } from './BlockedJoinDialog'
 import { BranchDialogs } from './BranchDialogs'
 import { BranchSwitcher, type SwitcherPlacement } from './BranchSwitcher'
 import { ChangesView } from './ChangesView'
 import { CreateBranchDialog } from './CreateBranchDialog'
+import { CreateBranchFromStashDialog } from './CreateBranchFromStashDialog'
 import { CreateTagDialog } from './CreateTagDialog'
 import { DeleteTagDialog } from './DeleteTagDialog'
+import { DropStashDialog } from './DropStashDialog'
 import { CommandStrip } from './CommandStrip'
-import { HistoryView, type CommitToShow } from './HistoryView'
+import { HistoryView, type CommitToShow, type StashToShow } from './HistoryView'
 import { MergeDialog } from './MergeDialog'
 import { NotificationBanner } from './NotificationBanner'
 import { OverwrittenChangesDialog } from './OverwrittenChangesDialog'
 import { RepositorySidebar } from './RepositorySidebar'
 import { ResetBranchDialog } from './ResetBranchDialog'
 import { SoftResetPushedDialog } from './SoftResetPushedDialog'
+import { StashList } from './StashList'
 import { StoppedJoinDialog } from './StoppedJoinDialog'
 import { StoppedReplayDialog } from './StoppedReplayDialog'
 import { SyncButtons } from './SyncButtons'
@@ -81,6 +86,8 @@ export function RepositoryWindow({
     })
     const [commitToShow, setCommitToShow] = useState<CommitToShow | null>(null)
     const [comparedBranch, setComparedBranch] = useState<SwitchTarget | null>(null)
+    const stashActions = useStashActions(state.runCommand)
+    const [stashToShow, setStashToShow] = useState<StashToShow | null>(null)
     const tagRemote = status && tagRemoteOf(status)
     const [switcherPlacement, setSwitcherPlacement] = useState<SwitcherPlacement | null>(null)
     const titleBarRef = useRef<HTMLElement>(null)
@@ -119,6 +126,11 @@ export function RepositoryWindow({
     // Once the compared branch is checked out, it would be compared with itself.
     if (comparedBranch !== null && !comparedBranch.isRemote && comparedBranch.name === status?.branchName) {
         setComparedBranch(null)
+    }
+
+    function showStash(stash: Stash): void {
+        showView('history')
+        setStashToShow({ stash })
     }
 
     async function saveIdentity(name: string, email: string): Promise<void> {
@@ -202,6 +214,22 @@ export function RepositoryWindow({
                                     onDelete={tagActions.openDeleteTag}
                                 />
                             }
+                            stashList={
+                                <StashList
+                                    stashes={state.stashes}
+                                    initialIsCollapsed={repository.isStashListCollapsed}
+                                    isRunning={stashActions.isRunning}
+                                    canStash={
+                                        status.hasCommits && status.unstaged.length + status.staged.length > 0
+                                    }
+                                    onStash={stashActions.push}
+                                    onShow={showStash}
+                                    onApply={stashActions.apply}
+                                    onPop={stashActions.pop}
+                                    onCreateBranch={stashActions.openBranch}
+                                    onDrop={stashActions.openDrop}
+                                />
+                            }
                         />
                         {/* Both views stay mounted, so a half-written commit message survives a look at History. */}
                         <div className={viewClassName(view === 'changes')}>
@@ -220,6 +248,8 @@ export function RepositoryWindow({
                                     hasCommits={status.hasCommits}
                                     refreshCount={state.refreshCount}
                                     commitToShow={commitToShow}
+                                    stashToShow={stashToShow}
+                                    stashes={state.stashes}
                                     comparedBranch={comparedBranch}
                                     branchMenu={branchMenu}
                                     commitActions={{
@@ -354,6 +384,24 @@ export function RepositoryWindow({
                             tagActions.deleteTag(tagActions.tagToDelete.name, alsoFromRemote)
                         }
                         onCancel={tagActions.closeDialog}
+                    />
+                )}
+                {stashActions.stashToDrop !== null && (
+                    <DropStashDialog
+                        stash={stashActions.stashToDrop}
+                        onDrop={() => stashActions.stashToDrop && stashActions.drop(stashActions.stashToDrop)}
+                        onCancel={stashActions.closeDialog}
+                    />
+                )}
+                {stashActions.stashToBranch !== null && (
+                    <CreateBranchFromStashDialog
+                        stash={stashActions.stashToBranch}
+                        branches={state.branches}
+                        onCreate={(branchName) =>
+                            stashActions.stashToBranch &&
+                            stashActions.createBranch(stashActions.stashToBranch, branchName)
+                        }
+                        onCancel={stashActions.closeDialog}
                     />
                 )}
                 {commandBar && <CommandStrip preview={preview} records={records} />}

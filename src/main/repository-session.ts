@@ -9,11 +9,14 @@ import {
     branchJoinAction,
     cloneAction,
     commitAction,
+    applyStashAction,
+    branchFromStashAction,
     createBranchAction,
     abortCommitReplayAction,
     commitReplayAction,
     createBranchAtAction,
     createBranchFromAction,
+    dropStashAction,
     resetAction,
     softResetLastCommitAction,
     createTagAction,
@@ -26,6 +29,7 @@ import {
     initAction,
     popStashAction,
     pullAction,
+    stashAction,
     pushAction,
     pushTagAction,
     renameBranchAction,
@@ -68,6 +72,8 @@ import type {
     RemoteBranch,
     RemoteOnlyCommits,
     RepositoryStatus,
+    Stash,
+    StashReference,
     Tag
 } from '../shared/repository-types'
 import { readBranchDeletion, readWorktreeOf } from './git/branch-deletion'
@@ -75,6 +81,7 @@ import { readJoinStop, readMergePreview, readSquashMessage } from './git/branch-
 import { readComparisonSummary } from './git/branch-comparison'
 import { isValidBranchName, readBranches, readRemoteBranches, readUpstream } from './git/branches'
 import { readReplayStop } from './git/commit-replay'
+import { readStashes, readStashHashAt } from './git/stashes'
 import { isValidTagName, readRemoteTagNames, readTags } from './git/tags'
 import { readCommitFiles } from './git/commit-files'
 import { readCommitLog, readComparedCommits } from './git/commit-log'
@@ -111,6 +118,8 @@ export interface AppData {
     collapsedBranchGroups: Record<string, string[]>
     // The repositories whose Tags section is collapsed in the repository sidebar.
     collapsedTagLists: string[]
+    // The repositories whose Stashes section is collapsed in the repository sidebar.
+    collapsedStashLists: string[]
 }
 
 export interface AppDataStore {
@@ -444,6 +453,41 @@ export class RepositorySession {
         const { repositoryPath } = this.requireRepository()
         const otherPaths = this.store.get('collapsedTagLists').filter((path) => path !== repositoryPath)
         this.store.set('collapsedTagLists', isCollapsed ? [...otherPaths, repositoryPath] : otherPaths)
+    }
+
+    saveStashListCollapsed(isCollapsed: boolean): void {
+        const { repositoryPath } = this.requireRepository()
+        const otherPaths = this.store.get('collapsedStashLists').filter((path) => path !== repositoryPath)
+        this.store.set('collapsedStashLists', isCollapsed ? [...otherPaths, repositoryPath] : otherPaths)
+    }
+
+    /** Newest first. */
+    async readStashes(): Promise<Stash[]> {
+        return readStashes(this.requireRepository())
+    }
+
+    async pushStash(message: string, includeUntracked: boolean): Promise<CommandRecord> {
+        return runAction(this.requireRepository(), stashAction(message, includeUntracked))
+    }
+
+    async applyStash(stash: StashReference): Promise<CommandRecord> {
+        const repository = await this.requireUnchangedStash(stash)
+        return runAction(repository, applyStashAction(stash.index))
+    }
+
+    async popStash(stash: StashReference): Promise<CommandRecord> {
+        const repository = await this.requireUnchangedStash(stash)
+        return runAction(repository, popStashAction(stash.index))
+    }
+
+    async dropStash(stash: StashReference): Promise<CommandRecord> {
+        const repository = await this.requireUnchangedStash(stash)
+        return runAction(repository, dropStashAction(stash.index))
+    }
+
+    async branchFromStash(stash: StashReference, branchName: string): Promise<CommandRecord> {
+        const repository = await this.requireUnchangedStash(stash)
+        return runAction(repository, branchFromStashAction(branchName, stash.index))
     }
 
     async isValidBranchName(branchName: string): Promise<boolean> {
@@ -796,6 +840,15 @@ export class RepositorySession {
         }
     }
 
+    // Another program or window adding or dropping a stash shifts the older stashes' indexes, so an index can end up pointing at a different stash.
+    private async requireUnchangedStash(stash: StashReference): Promise<GitRepository> {
+        const repository = this.requireRepository()
+        if ((await readStashHashAt(repository, stash.index)) !== stash.hash) {
+            throw new Error('The stashes changed since the list was read. Try again.')
+        }
+        return repository
+    }
+
     private async requireTagRemote(): Promise<string> {
         const remote = tagRemoteOf(await this.readStatus())
         if (remote === null) throw new Error('This repository has no remote')
@@ -819,7 +872,8 @@ export class RepositorySession {
                 name: basename(repositoryPath),
                 identity: await this.readIdentity(this.requireRepository()),
                 collapsedBranchGroups: this.store.get('collapsedBranchGroups')[repositoryPath] ?? [],
-                isTagListCollapsed: this.store.get('collapsedTagLists').includes(repositoryPath)
+                isTagListCollapsed: this.store.get('collapsedTagLists').includes(repositoryPath),
+                isStashListCollapsed: this.store.get('collapsedStashLists').includes(repositoryPath)
             }
         }
     }

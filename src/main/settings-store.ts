@@ -19,6 +19,7 @@ const SETTING_REPAIRS: StoredDataRepairs<Settings> = {
     branchOrder: (value) => (SETTING_CHECKS.branchOrder(value) ? value : undefined),
     fastForwardMerges: (value) => (SETTING_CHECKS.fastForwardMerges(value) ? value : undefined),
     squashMessage: (value) => (SETTING_CHECKS.squashMessage(value) ? value : undefined),
+    stashListStyle: (value) => (SETTING_CHECKS.stashListStyle(value) ? value : undefined),
     refreshTrigger: (value) => (SETTING_CHECKS.refreshTrigger(value) ? value : undefined),
     refreshOnlyWhenFocused: (value) => (SETTING_CHECKS.refreshOnlyWhenFocused(value) ? value : undefined),
     autoUpdate: (value) => (SETTING_CHECKS.autoUpdate(value) ? value : undefined),

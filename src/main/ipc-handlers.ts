@@ -18,6 +18,7 @@ import {
     requireBranchJoin,
     requireBranchJoinRequest,
     requireBranchName,
+    requireStashReference,
     requireCommitHash,
     requireCommitRequest,
     requireComparedCommits,
@@ -129,6 +130,19 @@ export function registerIpcHandlers(
     handle(IPC_CHANNELS.readRemoteBranches, ({ session }) => session.readRemoteBranches())
     handle(IPC_CHANNELS.saveTagListCollapsed, ({ session }, isCollapsed) =>
         session.saveTagListCollapsed(requireBoolean(isCollapsed))
+    )
+    handle(IPC_CHANNELS.saveStashListCollapsed, ({ session }, isCollapsed) =>
+        session.saveStashListCollapsed(requireBoolean(isCollapsed))
+    )
+    handle(IPC_CHANNELS.readStashes, ({ session }) => session.readStashes())
+    handle(IPC_CHANNELS.pushStash, ({ session }, message, includeUntracked) =>
+        session.pushStash(requireString(message), requireBoolean(includeUntracked))
+    )
+    handle(IPC_CHANNELS.applyStash, ({ session }, stash) => session.applyStash(requireStashReference(stash)))
+    handle(IPC_CHANNELS.popStash, ({ session }, stash) => session.popStash(requireStashReference(stash)))
+    handle(IPC_CHANNELS.dropStash, ({ session }, stash) => session.dropStash(requireStashReference(stash)))
+    handle(IPC_CHANNELS.branchFromStash, ({ session }, stash, branchName) =>
+        session.branchFromStash(requireStashReference(stash), requireBranchName(branchName))
     )
     handle(IPC_CHANNELS.isValidBranchName, ({ session }, branchName) =>
         session.isValidBranchName(requireString(branchName))

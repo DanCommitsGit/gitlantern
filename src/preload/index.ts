@@ -86,6 +86,16 @@ const api: GitlanternApi = {
     forcePush: (checkIncludes) => ipcRenderer.invoke(IPC_CHANNELS.forcePush, checkIncludes),
     readRemoteOnlyCommits: () => ipcRenderer.invoke(IPC_CHANNELS.readRemoteOnlyCommits),
     readAuthors: () => ipcRenderer.invoke(IPC_CHANNELS.readAuthors),
+    saveStashListCollapsed: (isCollapsed) =>
+        ipcRenderer.invoke(IPC_CHANNELS.saveStashListCollapsed, isCollapsed),
+    readStashes: () => ipcRenderer.invoke(IPC_CHANNELS.readStashes),
+    pushStash: (message, includeUntracked) =>
+        ipcRenderer.invoke(IPC_CHANNELS.pushStash, message, includeUntracked),
+    applyStash: (stash) => ipcRenderer.invoke(IPC_CHANNELS.applyStash, stash),
+    popStash: (stash) => ipcRenderer.invoke(IPC_CHANNELS.popStash, stash),
+    dropStash: (stash) => ipcRenderer.invoke(IPC_CHANNELS.dropStash, stash),
+    branchFromStash: (stash, branchName) =>
+        ipcRenderer.invoke(IPC_CHANNELS.branchFromStash, stash, branchName),
     isValidBranchName: (branchName) => ipcRenderer.invoke(IPC_CHANNELS.isValidBranchName, branchName),
     readTags: () => ipcRenderer.invoke(IPC_CHANNELS.readTags),
     isValidTagName: (tagName) => ipcRenderer.invoke(IPC_CHANNELS.isValidTagName, tagName),

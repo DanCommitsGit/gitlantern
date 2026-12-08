@@ -3,7 +3,7 @@
 ## Layout
 
 - The window has two views, Changes and History, with tabs in the top bar.
-- A repository sidebar on the left holds branches, remotes and tags, and stays visible in both views.
+- A repository sidebar on the left holds branches, remotes, tags and stashes, and stays visible in both views.
 - A new feature becomes a view or a group in the repository sidebar. Don't add a permanent pane for it.
 - The diff gets all the width left over. In Changes that means a 230 px repository sidebar, a 320 px file pane, and the diff filling the rest.
 - The window opens at 1360×840, and its minimum size is 960×600.
@@ -81,6 +81,18 @@
 - Push also sends the annotated tags on the commits it pushes.
 - Delete tag asks first. Also delete from origin (the tag's remote) is ticked when the tag is on it, and the remote copy is deleted first, so a failure there keeps the tag on this computer.
 - Tags go to the current branch's remote, or else origin, or else the first remote.
+
+## Stashes
+
+- A Stashes section under Tags lists every stash `git stash list` knows, newest first, including ones made outside the app. It collapses, and stays collapsed for that repository. With no stashes it says "No stashes".
+- A row shows the stash's message on the first line, and the branch it was made on with its age under it. The "On main:" prefix git adds is left off. A stash made without a message reads "WIP", then the short hash and subject of the commit it was made on.
+- Clicking a stash shows its message, files and diff in History's commit detail, with no row selected in the log. Clicking a commit in the log shows that commit again.
+- The New button on the Stashes heading opens a popover under it, with a message field, an Include untracked files checkbox that starts unticked, and the `git stash push` command the Stash button will run. With the message left empty, git writes one, shown as in a row without a message above. New is disabled when no file has changed, when the repository has no commits, and while a stash action runs.
+- A setting groups the stashes by the branch they were made on, in the order of each branch's newest stash. A stash with no branch comes first, outside any group. A group's rows leave the branch out of their second line. Groups collapse, but the choice isn't saved, so every group is open again when the window is reopened. The default is one list.
+- A Pop button appears while the row is hovered or the button has keyboard focus. The stash's right-click menu has Apply, Pop, Create branch from stash… and Drop…. Only Drop asks for confirmation, because it deletes the stash's changes.
+- Create branch from stash… asks for a name, checked as it's typed against existing branches and git's naming rules. It runs `git stash branch`, so the new branch is checked out, the stash's changes are put back on it, and the stash is removed unless there's a conflict.
+- When Apply, Pop or Create branch from stash… stops on a conflict, an error banner shows git's message. Git keeps the stash.
+- Apply, Pop, Create branch from stash… and Drop… act on the clicked stash, even if another program changed the list since it was read. If that stash is no longer in the same place in the list, nothing runs and the banner says so.
 
 ## Diffs
 
