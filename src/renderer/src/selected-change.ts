@@ -1,6 +1,6 @@
 import type { PatchOperation } from '../../shared/git-actions'
 import type { FileChange, RepositoryStatus } from '../../shared/repository-types'
-import { listChangedFiles, type ChangedFile } from './changed-files'
+import { listChangedFiles, pathLabelOf, type ChangedFile } from './changed-files'
 
 export interface FileSelection {
     path: string
@@ -56,4 +56,9 @@ export function patchOperationsOf(selected: SelectedChange): PatchOperation[] {
     if (selected.change.status === 'U') return []
     if (selected.staged) return ['unstage']
     return selected.change.status === '?' ? ['stage'] : ['stage', 'restore']
+}
+
+/** The file name above the diff, such as "src/app.ts, staged". */
+export function selectedChangeTitleOf(selected: SelectedChange): string {
+    return `${pathLabelOf(selected.change)}${selected.staged ? ', staged' : ', unstaged'}`
 }

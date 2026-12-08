@@ -1,3 +1,4 @@
+import type { CommandRecord } from '../../../shared/command-record'
 import { formatCommand, restoreFilesAction } from '../../../shared/git-actions'
 import type { FileChange } from '../../../shared/repository-types'
 import { trashNameOf } from '../../../shared/trash-name'
@@ -6,11 +7,11 @@ import { RestoreAlert } from './RestoreAlert'
 
 interface RestoreDialogProps {
     changes: FileChange[]
-    onRestore(): void
-    onCancel(): void
+    runCommand(command: () => Promise<CommandRecord | null>): Promise<CommandRecord | null>
+    onClose(): void
 }
 
-export function RestoreDialog({ changes, onRestore, onCancel }: RestoreDialogProps): React.JSX.Element {
+export function RestoreDialog({ changes, runCommand, onClose }: RestoreDialogProps): React.JSX.Element {
     const text = restoreTextOf(changes, trashNameOf(window.api.platform))
     return (
         <RestoreAlert
@@ -22,8 +23,12 @@ export function RestoreDialog({ changes, onRestore, onCancel }: RestoreDialogPro
                     : null
             }
             buttonLabel={text.buttonLabel}
-            onRestore={onRestore}
-            onCancel={onCancel}
+            onRestore={() => {
+                onClose()
+                const paths = changes.map((change) => change.path)
+                void runCommand(() => window.api.restoreFiles(paths))
+            }}
+            onCancel={onClose}
         />
     )
 }

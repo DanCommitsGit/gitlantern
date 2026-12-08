@@ -4,7 +4,7 @@ import type { BranchMenu } from '../branch-menu-items'
 import type { CommitLog as CommitLogState } from '../use-commit-log'
 import type { CommitMenuActions } from '../commit-menu-items'
 import { useSearchFocus } from '../search/use-search-focus'
-import { CommitTable } from './CommitTable'
+import { CommitTable, type UncommittedChanges } from './CommitTable'
 import { DiffMessage } from './DiffMessage'
 
 const SCOPE_LABELS: Record<LogScope, string> = {
@@ -16,6 +16,8 @@ const SCOPE_LABELS: Record<LogScope, string> = {
 interface CommitLogProps {
     log: CommitLogState
     selectedHash: string | null
+    // null leaves the row out.
+    uncommitted: UncommittedChanges | null
     showGraph: boolean
     // Two lines per commit and no column headings, for a narrow log.
     isCompact: boolean
@@ -29,6 +31,7 @@ interface CommitLogProps {
 export function CommitLog({
     log,
     selectedHash,
+    uncommitted,
     showGraph,
     isCompact,
     branchMenu,
@@ -85,6 +88,7 @@ export function CommitLog({
                 search={{ query: log.appliedSearch, isFocused: isSearchFocused }}
                 sideNames={null}
                 selectedHash={selectedHash}
+                uncommitted={uncommitted}
                 isCompact={isCompact}
                 emptyMessage={<DiffMessage title="No commits found" message="Nothing matches this search." />}
                 branchMenu={branchMenu}

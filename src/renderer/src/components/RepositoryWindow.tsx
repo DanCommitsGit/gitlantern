@@ -335,7 +335,7 @@ export function RepositoryWindow({
                                     <div className={viewClassName(view === 'history')}>
                                         <HistoryView
                                             isShown={view === 'history'}
-                                            hasCommits={status.hasCommits}
+                                            status={status}
                                             refreshCount={state.refreshCount}
                                             commitToShow={commitToShow}
                                             stashToShow={stashToShow}
@@ -357,6 +357,11 @@ export function RepositoryWindow({
                                                 copyText
                                             }}
                                             onRecord={onRecord}
+                                            runCommand={state.runCommand}
+                                            onOpenChanges={(selection) => {
+                                                if (selection !== null) state.select(selection)
+                                                showView('changes')
+                                            }}
                                             onCompare={(button) =>
                                                 setSwitcherPlacement({
                                                     anchor: button,

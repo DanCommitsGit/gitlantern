@@ -1,4 +1,5 @@
 import type { FileChange, RepositoryStatus } from '../../shared/repository-types'
+import { countOf } from './count-text'
 
 export type StagedState = 'unstaged' | 'partly-staged' | 'staged'
 
@@ -36,4 +37,21 @@ export function displayedChangeOf(file: ChangedFile): FileChange {
 // Files in conflict (status 'U') can't be restored.
 export function restorableChangesOf(status: RepositoryStatus): FileChange[] {
     return status.unstaged.filter((change) => change.status !== 'U')
+}
+
+export interface UncommittedCount {
+    // Such as "1 conflict", "3 unstaged" or "2 staged".
+    text: string
+    isConflict: boolean
+}
+
+/** How many files are in conflict, unstaged and staged, leaving out zeros. */
+export function uncommittedCountsOf(status: RepositoryStatus): UncommittedCount[] {
+    const conflictCount = status.unstaged.filter((change) => change.status === 'U').length
+    const unstagedCount = status.unstaged.length - conflictCount
+    return [
+        ...(conflictCount > 0 ? [{ text: countOf(conflictCount, 'conflict'), isConflict: true }] : []),
+        ...(unstagedCount > 0 ? [{ text: `${unstagedCount} unstaged`, isConflict: false }] : []),
+        ...(status.staged.length > 0 ? [{ text: `${status.staged.length} staged`, isConflict: false }] : [])
+    ]
 }

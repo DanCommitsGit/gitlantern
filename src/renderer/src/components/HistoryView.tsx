@@ -2,10 +2,12 @@ import { useEffect, useState } from 'react'
 import type { CommandRecord } from '../../../shared/command-record'
 import type { SwitchTarget } from '../../../shared/git-actions'
 import type { Commit } from '../../../shared/history-types'
-import type { Stash } from '../../../shared/repository-types'
+import type { RepositoryStatus, Stash } from '../../../shared/repository-types'
 import type { BranchMenu } from '../branch-menu-items'
 import { currentBranchLabel } from '../branch-join-text'
+import { uncommittedCountsOf } from '../changed-files'
 import type { CommitMenuActions } from '../commit-menu-items'
+import type { FileSelection } from '../selected-change'
 import { useSettings } from '../settings/settings-context'
 import { useCommitLog } from '../use-commit-log'
 import { BranchComparisonView } from './BranchComparisonView'
@@ -13,6 +15,7 @@ import { CommitDetail } from './CommitDetail'
 import { CommitLog } from './CommitLog'
 import { DiffMessage } from './DiffMessage'
 import { ResizableSplit } from './ResizableSplit'
+import { UncommittedDetail } from './UncommittedDetail'
 
 // A commit to select in the log. Each request is a new object, so asking for the same commit again selects it again.
 export interface CommitToShow {
@@ -41,7 +44,7 @@ function commitOfStash(stash: Stash): Commit {
 
 interface HistoryViewProps {
     isShown: boolean
-    hasCommits: boolean
+    status: RepositoryStatus
     /** History reads the log again each time this changes. */
     refreshCount: number
     commitToShow: CommitToShow | null
@@ -53,6 +56,9 @@ interface HistoryViewProps {
     branchMenu: BranchMenu
     commitActions: CommitMenuActions
     onRecord(record: CommandRecord): void
+    runCommand(command: () => Promise<CommandRecord | null>): Promise<CommandRecord | null>
+    // Opens Changes, selecting `selection` unless it is null.
+    onOpenChanges(selection: FileSelection | null): void
     // Opens the list of branches to compare the current branch with, under `button`.
     onCompare(button: HTMLElement): void
     onCloseComparison(): void
@@ -61,28 +67,35 @@ interface HistoryViewProps {
 type CommitHistoryProps = Pick<
     HistoryViewProps,
     | 'isShown'
+    | 'status'
     | 'refreshCount'
     | 'commitToShow'
     | 'stashToShow'
     | 'stashes'
     | 'branchMenu'
     | 'onRecord'
+    | 'runCommand'
+    | 'onOpenChanges'
     | 'commitActions'
     | 'onCompare'
 >
 
 function CommitHistory({
     isShown,
+    status,
     refreshCount,
     commitToShow,
     stashToShow,
     stashes,
     branchMenu,
     onRecord,
+    runCommand,
+    onOpenChanges,
     commitActions,
     onCompare
 }: CommitHistoryProps): React.JSX.Element {
     const log = useCommitLog(isShown, refreshCount, onRecord)
+    // The commit picked in the log; null selects the uncommitted changes row while it shows, or else the newest commit.
     const [selectedHash, setSelectedHash] = useState<string | null>(null)
     // The last commitToShow acted on.
     const [shownRequest, setShownRequest] = useState<CommitToShow | null>(null)
@@ -114,6 +127,11 @@ function CommitHistory({
         isStashShown && shownStashRequest !== null
             ? stashes.find((stash) => stash.hash === shownStashRequest.stash.hash)
             : undefined
+    const uncommittedCounts = uncommittedCountsOf(status)
+    // Hidden while searching, since the changes aren't a match.
+    const isUncommittedShown =
+        uncommittedCounts.length > 0 && status.headHash !== null && log.appliedSearch === ''
+    const isUncommittedSelected = isUncommittedShown && selectedHash === null && shownStash === undefined
     // More pages load until the asked-for commit is listed, while it is still the one selected.
     const isLoadingShownCommit =
         shownRequest !== null &&
@@ -131,7 +149,22 @@ function CommitHistory({
     const commitLog = (
         <CommitLog
             log={log}
-            selectedHash={shownStash === undefined ? (selectedCommit?.hash ?? null) : null}
+            selectedHash={
+                shownStash === undefined && !isUncommittedSelected ? (selectedCommit?.hash ?? null) : null
+            }
+            uncommitted={
+                isUncommittedShown && status.headHash !== null
+                    ? {
+                          counts: uncommittedCounts,
+                          headHash: status.headHash,
+                          isSelected: isUncommittedSelected,
+                          onSelect: () => {
+                              setSelectedHash(null)
+                              setIsStashShown(false)
+                          }
+                      }
+                    : null
+            }
             showGraph={logStyle === 'graph'}
             isCompact={commitDetailPlace === 'right'}
             branchMenu={branchMenu}
@@ -144,7 +177,16 @@ function CommitHistory({
         />
     )
     const detailCommit = shownStash === undefined ? selectedCommit : commitOfStash(shownStash)
-    const commitDetail = detailCommit && <CommitDetail commit={detailCommit} place={commitDetailPlace} />
+    const commitDetail = isUncommittedSelected ? (
+        <UncommittedDetail
+            status={status}
+            place={commitDetailPlace}
+            runCommand={runCommand}
+            onOpenChanges={onOpenChanges}
+        />
+    ) : (
+        detailCommit && <CommitDetail commit={detailCommit} place={commitDetailPlace} />
+    )
 
     return commitDetailPlace === 'under' ? (
         <section className="pane flex-1">
@@ -168,12 +210,11 @@ function CommitHistory({
 }
 
 export function HistoryView({
-    hasCommits,
     comparedBranch,
     onCloseComparison,
     ...historyProps
 }: HistoryViewProps): React.JSX.Element {
-    if (!hasCommits) {
+    if (!historyProps.status.hasCommits) {
         return (
             <section className="pane flex-1">
                 <DiffMessage

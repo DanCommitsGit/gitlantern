@@ -16,6 +16,8 @@ export interface GraphDot {
     isMerge: boolean
     // The commit HEAD points to.
     isHead: boolean
+    // The dot of the Uncommitted changes row, a dashed ring.
+    isUncommitted?: boolean
 }
 
 interface CommitGraphProps {
@@ -48,11 +50,11 @@ export function CommitGraph({
             height={height}
             aria-hidden="true"
         >
-            {/* Cuts a hole in the lines under each merge dot, so the dot is hollow. */}
+            {/* Cuts a hole in the lines under each merge dot and dashed ring, so they are hollow. */}
             <mask id={maskId} maskUnits="userSpaceOnUse">
                 <rect width="100%" height="100%" fill="white" />
                 {graph.rows.map((row, index) =>
-                    dots[index].isMerge ? (
+                    dots[index].isMerge || dots[index].isUncommitted ? (
                         <circle
                             key={index}
                             cx={laneCenter(row.column, laneWidth)}
@@ -75,7 +77,7 @@ export function CommitGraph({
             {graph.rows.map((row, index) => {
                 const centerX = laneCenter(row.column, laneWidth)
                 const centerY = rowCenter(index, rowHeight)
-                const { isMerge, isHead } = dots[index]
+                const { isMerge, isHead, isUncommitted } = dots[index]
                 return (
                     <g key={index}>
                         {isHead && (
@@ -86,9 +88,9 @@ export function CommitGraph({
                                 r={HEAD_RING_RADIUS}
                             />
                         )}
-                        {isMerge ? (
+                        {isMerge || isUncommitted ? (
                             <circle
-                                className={`graph-ring ${lineStrokeClass(row.color)}`}
+                                className={`graph-ring ${isUncommitted ? '[stroke-dasharray:2_1.5]' : ''} ${lineStrokeClass(row.color)}`}
                                 cx={centerX}
                                 cy={centerY}
                                 r={DOT_RADIUS - 0.75}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { FileChange, RepositoryStatus } from '../../shared/repository-types'
-import { displayedChangeOf, listChangedFiles, stagedStateOf } from './changed-files'
+import { displayedChangeOf, listChangedFiles, stagedStateOf, uncommittedCountsOf } from './changed-files'
 
 function status(unstaged: FileChange[], staged: FileChange[]): RepositoryStatus {
     return {
@@ -52,5 +52,28 @@ describe('displayedChangeOf', () => {
         expect(
             displayedChangeOf({ path: 'a.txt', staged: { ...deleted, status: 'M' }, unstaged: deleted })
         ).toBe(deleted)
+    })
+})
+
+describe('uncommittedCountsOf', () => {
+    it('counts conflicts apart from the other unstaged files, and counts untracked files as unstaged', () => {
+        const conflict = { path: 'c.txt', status: 'U' as const }
+        const modified = { path: 'm.txt', status: 'M' as const }
+        const untracked = { path: 'u.txt', status: '?' as const }
+
+        expect(uncommittedCountsOf(status([conflict, modified, untracked], [modified]))).toEqual([
+            { text: '1 conflict', isConflict: true },
+            { text: '2 unstaged', isConflict: false },
+            { text: '1 staged', isConflict: false }
+        ])
+    })
+
+    it('leaves out empty lists', () => {
+        const added = { path: 'a.txt', status: 'A' as const }
+
+        expect(uncommittedCountsOf(status([], [added, added]))).toEqual([
+            { text: '2 staged', isConflict: false }
+        ])
+        expect(uncommittedCountsOf(status([], []))).toEqual([])
     })
 })

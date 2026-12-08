@@ -9,7 +9,7 @@ import { useCommitFiles } from '../use-commit-files'
 import { ChangedFileList } from './ChangedFileList'
 import { DiffMessage } from './DiffMessage'
 import { DiffView } from './DiffView'
-import { ResizableSplit } from './ResizableSplit'
+import { DetailPanes } from './DetailPanes'
 import type { RowMenuItem } from './RowMenu'
 import { CommitSummary } from './CommitSummary'
 
@@ -26,23 +26,6 @@ export function CommitDetail({ commit, place }: CommitDetailProps): React.JSX.El
     const menuItemsOf = (file: FileChange): RowMenuItem[] =>
         historyFileMenuItems(commit.hash, file, existingPaths?.has(file.path) ?? false)
 
-    const summaryAndFiles = (
-        <>
-            <CommitSummary commit={commit} />
-            <ChangedFileList
-                files={files}
-                selectedPath={selectedFile?.path ?? null}
-                className={
-                    place === 'under'
-                        ? 'list-scroll'
-                        : 'max-h-36 flex-none overflow-auto border-b border-line'
-                }
-                menuItemsOf={menuItemsOf}
-                onSelect={commitFiles.selectFile}
-            />
-        </>
-    )
-
     const diffView = (
         <DiffView
             path={selectedFile?.path ?? null}
@@ -58,18 +41,20 @@ export function CommitDetail({ commit, place }: CommitDetailProps): React.JSX.El
         </DiffView>
     )
 
-    return place === 'under' ? (
-        <ResizableSplit
-            sizeSetting="listWidth"
-            separatorLabel="Resize file list"
-            className="min-h-0 min-w-0 flex-1"
-            first={<section className="pane flex-1">{summaryAndFiles}</section>}
-            second={diffView}
+    return (
+        <DetailPanes
+            place={place}
+            summary={<CommitSummary commit={commit} />}
+            files={(className) => (
+                <ChangedFileList
+                    files={files}
+                    selectedPath={selectedFile?.path ?? null}
+                    className={className}
+                    menuItemsOf={menuItemsOf}
+                    onSelect={commitFiles.selectFile}
+                />
+            )}
+            diff={diffView}
         />
-    ) : (
-        <section className="pane min-w-0 flex-1">
-            {summaryAndFiles}
-            {diffView}
-        </section>
     )
 }

@@ -2,11 +2,10 @@ import { useMemo, useState } from 'react'
 import type { PatchRequest } from '../../../shared/git-actions'
 import type { Identity } from '../../../shared/gitlantern-api'
 import type { FileChange, RepositoryStatus } from '../../../shared/repository-types'
-import { pathLabelOf } from '../changed-files'
 import type { CommitFormRequest } from '../commit-form-request'
 import { conflictSidesOf } from '../conflict-sides'
 import { changesFileMenuItems } from '../file-menu-items'
-import { patchOperationsOf } from '../selected-change'
+import { patchOperationsOf, selectedChangeTitleOf } from '../selected-change'
 import { useSettings } from '../settings/settings-context'
 import type { CommitMessage } from '../use-amend'
 import type { RepositoryState } from '../use-repository-state'
@@ -74,12 +73,6 @@ export function ChangesView({
         }
     }, [selected, runCommand])
 
-    function restore(changes: FileChange[]): void {
-        setChangesToRestore(null)
-        const paths = changes.map((change) => change.path)
-        void state.runCommand(() => window.api.restoreFiles(paths))
-    }
-
     return (
         <StagingContext value={stagingState.staging}>
             <ResizableSplit
@@ -134,10 +127,7 @@ export function ChangesView({
                     ) : (
                         <DiffView
                             path={selected?.change.path ?? null}
-                            title={
-                                selected &&
-                                `${pathLabelOf(selected.change)}${selected.staged ? ', staged' : ', unstaged'}`
-                            }
+                            title={selected && selectedChangeTitleOf(selected)}
                             diff={state.diff}
                             onShowLarge={state.showLargeDiff}
                             titleMenuItems={
@@ -176,8 +166,8 @@ export function ChangesView({
             {changesToRestore !== null && (
                 <RestoreDialog
                     changes={changesToRestore}
-                    onRestore={() => restore(changesToRestore)}
-                    onCancel={() => setChangesToRestore(null)}
+                    runCommand={runCommand}
+                    onClose={() => setChangesToRestore(null)}
                 />
             )}
             {patchToRestore !== null && (
