@@ -87,8 +87,8 @@ export function CommitTable({
             })),
         [commits]
     )
-    const shownGraphWidth = commitGraph === null ? null : graphWidth(commitGraph.columnCount, laneWidth)
-    const leadingWidth = shownGraphWidth ?? (sideNames !== null ? SIDE_MARK_WIDTH : 8)
+    const leadingWidth =
+        commitGraph !== null ? graphWidth(1, laneWidth) : sideNames !== null ? SIDE_MARK_WIDTH : 8
 
     useEffect(() => {
         const listEnd = listEndRef.current
@@ -127,10 +127,13 @@ export function CommitTable({
                                         key={commit.hash}
                                         commit={commit}
                                         graph={
-                                            commitGraph === null || shownGraphWidth === null
+                                            commitGraph === null
                                                 ? null
                                                 : {
-                                                      width: shownGraphWidth,
+                                                      width: graphWidth(
+                                                          commitGraph.rows[index].laneCount,
+                                                          laneWidth
+                                                      ),
                                                       color: commitGraph.rows[index].color
                                                   }
                                         }

@@ -2,6 +2,8 @@ export interface GraphRow {
     column: number
     // The color number of the line the commit sits on.
     color: number
+    // How many lanes the row's dot and lines reach across, counted from the left.
+    laneCount: number
 }
 
 /** The line from a commit down to one of its parents. */
@@ -72,8 +74,15 @@ export function layoutCommitGraph(
             awaitedHashes[lane] = parentHash
         })
 
-        return { column, color }
+        return { column, color, laneCount: column + 1 }
     })
+
+    for (const edge of edges) {
+        const lastRow = edge.toRow ?? rows.length - 1
+        for (let rowIndex = edge.fromRow; rowIndex <= lastRow; rowIndex++) {
+            rows[rowIndex].laneCount = Math.max(rows[rowIndex].laneCount, edge.lane + 1)
+        }
+    }
 
     const columnCount = Math.max(
         rows.length > 0 ? 1 : 0,

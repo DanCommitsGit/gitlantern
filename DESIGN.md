@@ -61,7 +61,7 @@
 
 ## History
 
-- The log is a table of commits with a lane graph beside it. A setting hides the graph and leaves the plain table.
+- The log is a table of commits with a lane graph beside it. A setting hides the graph and leaves the plain table. Each commit message starts right after the graph lines in its own row.
 - A line keeps its own lane down to its parent, so a merged branch bends back into the commit it started from. Each new line takes the next of 8 colors, none of them gold, and keeps it. Lines are 2 px wide.
 - The commit HEAD points to has a ring around its dot, and a merge commit's dot is hollow. Branch labels, local and remote, take the color of their commit's line.
 - The Graph lines setting is a slider of 8 steps from square corners through rounded corners and straight slants to curves, with a small graph beside it that shows the chosen step. Rounded corners is the default. A bend reaches at most a row down and is shortened when the next commit is closer.

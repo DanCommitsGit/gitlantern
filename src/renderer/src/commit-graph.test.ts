@@ -10,9 +10,9 @@ describe('layoutCommitGraph', () => {
         ])
 
         expect(graph.rows).toEqual([
-            { column: 0, color: 0 },
-            { column: 0, color: 0 },
-            { column: 0, color: 0 }
+            { column: 0, color: 0, laneCount: 1 },
+            { column: 0, color: 0, laneCount: 1 },
+            { column: 0, color: 0, laneCount: 1 }
         ])
         expect(graph.edges).toEqual([
             { fromRow: 0, fromColumn: 0, lane: 0, toRow: 1, toColumn: 0, color: 0 },
@@ -49,6 +49,18 @@ describe('layoutCommitGraph', () => {
             color: graph.rows[2].color
         })
         expect(graph.columnCount).toBe(2)
+        expect(graph.rows.map((row) => row.laneCount)).toEqual([2, 2, 2, 2])
+    })
+
+    it('counts only the lanes a row reaches across', () => {
+        const graph = layoutCommitGraph([
+            { hash: 'merge', parentHashes: ['main', 'side'] },
+            { hash: 'side', parentHashes: ['main'] },
+            { hash: 'main', parentHashes: ['base'] },
+            { hash: 'base', parentHashes: [] }
+        ])
+
+        expect(graph.rows.map((row) => row.laneCount)).toEqual([2, 2, 2, 1])
     })
 
     it('puts a second branch tip in its own column and color', () => {
@@ -59,9 +71,9 @@ describe('layoutCommitGraph', () => {
         ])
 
         expect(graph.rows).toEqual([
-            { column: 0, color: 0 },
-            { column: 1, color: 1 },
-            { column: 0, color: 0 }
+            { column: 0, color: 0, laneCount: 1 },
+            { column: 1, color: 1, laneCount: 2 },
+            { column: 0, color: 0, laneCount: 2 }
         ])
         expect(graph.edges[1]).toEqual({
             fromRow: 1,
