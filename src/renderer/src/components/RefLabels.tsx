@@ -1,5 +1,6 @@
 import type { Commit, CommitRef } from '../../../shared/history-types'
 import { branchMenuItems, type BranchMenu } from '../branch-menu-items'
+import { lineLabelClass } from '../graph-drawing'
 import { RowMenu } from './RowMenu'
 
 // A local branch, including the current one; not a detached HEAD.
@@ -9,16 +10,27 @@ function isLocalBranch(ref: CommitRef): boolean {
 
 export function RefLabels({
     commit,
-    branchMenu
+    branchMenu,
+    lineColor
 }: {
     commit: Commit
     branchMenu: BranchMenu
+    // The color of the commit's line in the graph, which branch labels take; null when the graph is hidden.
+    lineColor: number | null
 }): React.JSX.Element {
     return (
         <>
             {commit.refs.map((ref) => {
                 const label = (
-                    <span key={`${ref.kind} ${ref.name}`} className="ref-label" data-kind={ref.kind}>
+                    <span
+                        key={`${ref.kind} ${ref.name}`}
+                        className={
+                            lineColor !== null && (ref.kind === 'branch' || ref.kind === 'remote')
+                                ? `ref-label ${lineLabelClass(lineColor)}`
+                                : 'ref-label'
+                        }
+                        data-kind={ref.kind}
+                    >
                         <span className="truncate">{ref.name}</span>
                     </span>
                 )

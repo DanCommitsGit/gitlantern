@@ -61,7 +61,11 @@
 
 ## History
 
-- The log is a table of commits with a lane graph beside it, the way `git log --graph` draws one. A setting hides the graph and leaves the plain table.
+- The log is a table of commits with a lane graph beside it. A setting hides the graph and leaves the plain table.
+- A line keeps its own lane down to its parent, so a merged branch bends back into the commit it started from. Each new line takes the next of 8 colors, none of them gold, and keeps it. Lines are 2 px wide.
+- The commit HEAD points to has a ring around its dot, and a merge commit's dot is hollow. Branch labels, local and remote, take the color of their commit's line.
+- The Graph lines setting is a slider of 8 steps from square corners through rounded corners and straight slants to curves, with a small graph beside it that shows the chosen step. Rounded corners is the default. A bend reaches at most a row down and is shortened when the next commit is closer.
+- The Graph spacing setting puts lanes 12, 16 or 22 px apart, and 16 is the default.
 - Buttons above the log show all branches, this branch, or first parents only, and a search box matches the message, author or commit.
 - More commits load as you scroll to the end of the log.
 - Right-clicking a commit opens a menu with a line between the groups of items. On the commit HEAD points to, Amend… and Soft reset last commit come first, in a group of their own. Switch to this commit, Create branch here… and Create tag… are in the next group, Cherry-pick and Revert are after that, then Reset branch to here…, and Copy hash and Copy message are in the last. Copy hash and Copy message copy the full hash and the whole message with no confirmation. Switch to this commit, Cherry-pick and Reset branch to here… are greyed out on the commit HEAD points to, Cherry-pick and Revert are greyed out on a merge commit, and Soft reset last commit is greyed out on the first commit.

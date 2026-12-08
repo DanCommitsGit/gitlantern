@@ -2,21 +2,20 @@ import { useEffect, useRef, type ReactNode } from 'react'
 import type { Commit } from '../../../shared/history-types'
 import { shortHashOf } from '../../../shared/short-hash'
 import type { BranchMenu } from '../branch-menu-items'
-import type { GraphRow } from '../commit-graph'
 import { commitDateText } from '../date-text'
-import { CommitGraphCell } from './CommitGraphCell'
 import { RefLabels } from './RefLabels'
 import { RelativeTime } from './RelativeTime'
 import { RowMenu, type RowMenuItem } from './RowMenu'
 import { HighlightedText } from '../search/SearchHighlight'
 
-const ROW_HEIGHT = 28
-const COMPACT_ROW_HEIGHT = 44
+export const ROW_HEIGHT = 28
+export const COMPACT_ROW_HEIGHT = 44
 
 interface CommitRowProps {
     commit: Commit
-    // null when the graph is hidden.
-    graph: { row: GraphRow; columnCount: number } | null
+    // The graph is drawn over the whole list. `width` is the space left for it and `color` is the commit's line
+    // color. null when the graph is hidden.
+    graph: { width: number; color: number } | null
     // Shown where the graph would be, when it is hidden.
     sideMark?: ReactNode
     isSelected: boolean
@@ -65,14 +64,18 @@ export function CommitRow({
                     onClick={onSelect}
                 >
                     {graph ? (
-                        <CommitGraphCell row={graph.row} columnCount={graph.columnCount} height={height} />
+                        <span className="flex-none" style={{ width: graph.width }} />
                     ) : (
                         (sideMark ?? <span className="w-2 flex-none" />)
                     )}
                     {isCompact ? (
                         <span className="flex min-w-0 flex-1 flex-col">
                             <span className="flex min-w-0 items-center gap-2">
-                                <RefLabels commit={commit} branchMenu={branchMenu} />
+                                <RefLabels
+                                    commit={commit}
+                                    branchMenu={branchMenu}
+                                    lineColor={graph?.color ?? null}
+                                />
                                 <span className="min-w-0 flex-1 truncate">
                                     <HighlightedText text={commit.subject} />
                                 </span>
@@ -86,7 +89,11 @@ export function CommitRow({
                         </span>
                     ) : (
                         <>
-                            <RefLabels commit={commit} branchMenu={branchMenu} />
+                            <RefLabels
+                                commit={commit}
+                                branchMenu={branchMenu}
+                                lineColor={graph?.color ?? null}
+                            />
                             <span className="min-w-0 flex-1 truncate">
                                 <HighlightedText text={commit.subject} />
                             </span>

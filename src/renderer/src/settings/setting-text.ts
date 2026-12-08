@@ -69,6 +69,27 @@ export const SETTING_TEXT = {
             { value: 'plain', label: 'Without the graph' }
         ]
     },
+    graphLineShape: {
+        label: 'Graph lines',
+        choices: [
+            { value: 'square-corners', label: 'Square corners' },
+            { value: 'rounded-corners', label: 'Rounded corners' },
+            { value: 'soft-corners', label: 'Soft corners' },
+            { value: 'straight', label: 'Straight' },
+            { value: 'gentle-curves', label: 'Gentle curves' },
+            { value: 'curves', label: 'Curves' },
+            { value: 'full-curves', label: 'Full curves' },
+            { value: 'deep-curves', label: 'Deep curves' }
+        ]
+    },
+    graphSpacing: {
+        label: 'Graph spacing',
+        choices: [
+            { value: 'compact', label: 'Compact' },
+            { value: 'normal', label: 'Normal' },
+            { value: 'roomy', label: 'Roomy' }
+        ]
+    },
     commitDetailPlace: {
         label: 'Selected commit',
         choices: [

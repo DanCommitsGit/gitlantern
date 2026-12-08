@@ -1,66 +1,84 @@
-export interface GraphLine {
-    fromColumn: number
-    toColumn: number
-    // 'top' ends at the commit's dot, 'bottom' starts from it, and 'through' passes the row.
-    part: 'top' | 'bottom' | 'through'
-    // The lane the line belongs to, which picks its color.
-    lane: number
-}
-
 export interface GraphRow {
     column: number
-    lines: GraphLine[]
+    // The color number of the line the commit sits on.
+    color: number
 }
 
-function firstFreeLane(lanes: (string | null)[]): number {
+/** The line from a commit down to one of its parents. */
+export interface GraphEdge {
+    fromRow: number
+    fromColumn: number
+    // The column the line runs down between the two commits.
+    lane: number
+    // null when the parent isn't loaded yet. The line then runs to the bottom of the graph.
+    toRow: number | null
+    toColumn: number | null
+    color: number
+}
+
+export interface CommitGraph {
+    rows: GraphRow[]
+    edges: GraphEdge[]
+    columnCount: number
+}
+
+export const LINE_COLOR_COUNT = 8
+
+function firstFreeLane(lanes: readonly (GraphEdge | null)[]): number {
     const freeLane = lanes.indexOf(null)
     return freeLane === -1 ? lanes.length : freeLane
 }
 
 /**
- * Gives each commit a column and the lines to draw in its row. Commits must come with no parent
- * before its children, the order `git log --topo-order` prints.
+ * Gives each commit a column and draws a line from it to each parent. A line keeps its own lane until it reaches
+ * its parent, so a branch bends back into the commit it started from. Commits must come with no parent before its
+ * children, the order `git log --topo-order` prints.
  */
 export function layoutCommitGraph(
     commits: readonly { hash: string; parentHashes: readonly string[] }[]
-): GraphRow[] {
-    // The hash each lane is drawing a line down to, or null for a free lane.
-    const lanes: (string | null)[] = []
+): CommitGraph {
+    // The line each lane is drawing down to a parent, or null for a free lane.
+    const lanes: (GraphEdge | null)[] = []
+    const awaitedHashes: (string | null)[] = []
+    const edges: GraphEdge[] = []
+    let nextColor = 0
+    const takeColor = (): number => nextColor++ % LINE_COLOR_COUNT
 
-    return commits.map((commit) => {
-        const lines: GraphLine[] = []
-        const waitingLane = lanes.indexOf(commit.hash)
-        const column = waitingLane === -1 ? firstFreeLane(lanes) : waitingLane
+    const rows = commits.map((commit, rowIndex) => {
+        const waitingLanes = awaitedHashes.flatMap((hash, lane) => (hash === commit.hash ? [lane] : []))
+        const column = waitingLanes[0] ?? firstFreeLane(lanes)
+        const color = waitingLanes.length > 0 ? (lanes[column] as GraphEdge).color : takeColor()
 
-        lanes.forEach((awaitedHash, lane) => {
-            if (awaitedHash === commit.hash) {
-                lines.push({ fromColumn: lane, toColumn: column, part: 'top', lane })
-                lanes[lane] = null
-            } else if (awaitedHash !== null) {
-                lines.push({ fromColumn: lane, toColumn: lane, part: 'through', lane })
-            }
-        })
+        for (const lane of waitingLanes) {
+            const edge = lanes[lane] as GraphEdge
+            edge.toRow = rowIndex
+            edge.toColumn = column
+            lanes[lane] = null
+            awaitedHashes[lane] = null
+        }
 
         commit.parentHashes.forEach((parentHash, parentIndex) => {
-            let lane = lanes.indexOf(parentHash)
-            if (lane === -1) {
-                lane = parentIndex === 0 ? column : firstFreeLane(lanes)
-                lanes[lane] = parentHash
+            const lane = parentIndex === 0 ? column : firstFreeLane(lanes)
+            const edge: GraphEdge = {
+                fromRow: rowIndex,
+                fromColumn: column,
+                lane,
+                toRow: null,
+                toColumn: null,
+                color: parentIndex === 0 ? color : takeColor()
             }
-            lines.push({ fromColumn: column, toColumn: lane, part: 'bottom', lane })
+            edges.push(edge)
+            lanes[lane] = edge
+            awaitedHashes[lane] = parentHash
         })
 
-        return { column, lines }
+        return { column, color }
     })
-}
 
-export function graphColumnCount(rows: readonly GraphRow[]): number {
-    return (
-        Math.max(
-            0,
-            ...rows.map((row) =>
-                Math.max(row.column, ...row.lines.map((line) => Math.max(line.fromColumn, line.toColumn)))
-            )
-        ) + (rows.length > 0 ? 1 : 0)
+    const columnCount = Math.max(
+        rows.length > 0 ? 1 : 0,
+        ...rows.map((row) => row.column + 1),
+        ...edges.map((edge) => edge.lane + 1)
     )
+    return { rows, edges, columnCount }
 }

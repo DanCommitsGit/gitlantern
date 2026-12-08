@@ -10,6 +10,24 @@ export const LOG_STYLES = ['graph', 'plain'] as const
 
 export type LogStyle = (typeof LOG_STYLES)[number]
 
+/** From square corners to the curviest, in the order the slider shows them. */
+export const GRAPH_LINE_SHAPES = [
+    'square-corners',
+    'rounded-corners',
+    'soft-corners',
+    'straight',
+    'gentle-curves',
+    'curves',
+    'full-curves',
+    'deep-curves'
+] as const
+
+export type GraphLineShape = (typeof GRAPH_LINE_SHAPES)[number]
+
+export const GRAPH_SPACINGS = ['compact', 'normal', 'roomy'] as const
+
+export type GraphSpacing = (typeof GRAPH_SPACINGS)[number]
+
 export const COMMIT_DETAIL_PLACES = ['under', 'right'] as const
 
 export type CommitDetailPlace = (typeof COMMIT_DETAIL_PLACES)[number]
@@ -87,6 +105,8 @@ export interface Settings {
     summaryLimit: SummaryLimit
     conflictLayout: ConflictLayout
     logStyle: LogStyle
+    graphLineShape: GraphLineShape
+    graphSpacing: GraphSpacing
     commitDetailPlace: CommitDetailPlace
     comparedCommitsStyle: ComparedCommitsStyle
     branchListStyle: BranchListStyle
@@ -120,6 +140,8 @@ export const DEFAULT_SETTINGS: Settings = {
     summaryLimit: 'off',
     conflictLayout: 'blocks',
     logStyle: 'graph',
+    graphLineShape: 'rounded-corners',
+    graphSpacing: 'normal',
     commitDetailPlace: 'under',
     comparedCommitsStyle: 'two-tabs',
     branchListStyle: 'one-list',

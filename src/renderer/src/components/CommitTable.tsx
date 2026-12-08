@@ -2,11 +2,13 @@ import { useEffect, useMemo, useRef, type ReactNode } from 'react'
 import type { Commit } from '../../../shared/history-types'
 import type { BranchMenu } from '../branch-menu-items'
 import { commitMenuItems, type CommitMenuActions } from '../commit-menu-items'
-import { graphColumnCount, layoutCommitGraph } from '../commit-graph'
-import { graphWidth } from '../graph-drawing'
+import { layoutCommitGraph } from '../commit-graph'
+import { graphWidth, laneWidthOf } from '../graph-drawing'
 import { SearchHighlight } from '../search/SearchHighlight'
+import { useSettings } from '../settings/settings-context'
 import { useNow } from '../use-now'
-import { CommitRow } from './CommitRow'
+import { CommitGraph, type GraphDot } from './CommitGraph'
+import { COMPACT_ROW_HEIGHT, CommitRow, ROW_HEIGHT } from './CommitRow'
 
 const SIDE_MARK_WIDTH = 20
 
@@ -58,12 +60,14 @@ export function CommitTable({
     commitActions
 }: CommitTableProps): React.JSX.Element {
     const now = useNow()
+    const { graphLineShape, graphSpacing } = useSettings().settings
+    const laneWidth = laneWidthOf(graphSpacing)
     const listRef = useRef<HTMLDivElement>(null)
     const listEndRef = useRef<HTMLLIElement>(null)
     const isFirstParent = graph?.isFirstParent ?? false
     const isGraphShown = graph !== null
 
-    const graphRows = useMemo(() => {
+    const commitGraph = useMemo(() => {
         if (!isGraphShown || commits === null) return null
         return layoutCommitGraph(
             isFirstParent
@@ -74,9 +78,17 @@ export function CommitTable({
                 : commits
         )
     }, [isGraphShown, isFirstParent, commits])
-    const columnCount = graphRows === null ? 0 : graphColumnCount(graphRows)
-    const leadingWidth =
-        graphRows !== null ? graphWidth(columnCount) : sideNames !== null ? SIDE_MARK_WIDTH : 8
+    // Taken from the commits themselves, so a first-parent log still shows merges.
+    const graphDots = useMemo(
+        (): GraphDot[] =>
+            (commits ?? []).map((commit) => ({
+                isMerge: commit.parentHashes.length > 1,
+                isHead: commit.refs.some((ref) => ref.kind === 'head')
+            })),
+        [commits]
+    )
+    const shownGraphWidth = commitGraph === null ? null : graphWidth(commitGraph.columnCount, laneWidth)
+    const leadingWidth = shownGraphWidth ?? (sideNames !== null ? SIDE_MARK_WIDTH : 8)
 
     useEffect(() => {
         const listEnd = listEndRef.current
@@ -108,31 +120,50 @@ export function CommitTable({
             ) : (
                 <div className="list-scroll" ref={listRef}>
                     <SearchHighlight query={search.query} mode="fuzzy" isSearchFocused={search.isFocused}>
-                        <ul>
-                            {commits?.map((commit, index) => (
-                                <CommitRow
-                                    key={commit.hash}
-                                    commit={commit}
-                                    graph={graphRows === null ? null : { row: graphRows[index], columnCount }}
-                                    sideMark={
-                                        sideNames !== null && commit.side !== undefined ? (
-                                            commit.side === 'base' ? (
-                                                <SideMark name={sideNames.base} arrow="←" />
-                                            ) : (
-                                                <SideMark name={sideNames.branch} arrow="→" />
-                                            )
-                                        ) : null
-                                    }
-                                    isSelected={commit.hash === selectedHash}
-                                    isCompact={isCompact}
-                                    now={now}
-                                    branchMenu={branchMenu}
-                                    menuItems={commitMenuItems(commit, commitActions)}
-                                    onSelect={() => onSelect(commit.hash)}
+                        <div className="relative">
+                            <ul>
+                                {commits?.map((commit, index) => (
+                                    <CommitRow
+                                        key={commit.hash}
+                                        commit={commit}
+                                        graph={
+                                            commitGraph === null || shownGraphWidth === null
+                                                ? null
+                                                : {
+                                                      width: shownGraphWidth,
+                                                      color: commitGraph.rows[index].color
+                                                  }
+                                        }
+                                        sideMark={
+                                            sideNames !== null && commit.side !== undefined ? (
+                                                commit.side === 'base' ? (
+                                                    <SideMark name={sideNames.base} arrow="←" />
+                                                ) : (
+                                                    <SideMark name={sideNames.branch} arrow="→" />
+                                                )
+                                            ) : null
+                                        }
+                                        isSelected={commit.hash === selectedHash}
+                                        isCompact={isCompact}
+                                        now={now}
+                                        branchMenu={branchMenu}
+                                        menuItems={commitMenuItems(commit, commitActions)}
+                                        onSelect={() => onSelect(commit.hash)}
+                                    />
+                                ))}
+                                {hasMore && <li className="h-px" ref={listEndRef} />}
+                            </ul>
+                            {commitGraph !== null && (
+                                <CommitGraph
+                                    className="absolute top-0 left-1"
+                                    graph={commitGraph}
+                                    dots={graphDots}
+                                    laneWidth={laneWidth}
+                                    rowHeight={isCompact ? COMPACT_ROW_HEIGHT : ROW_HEIGHT}
+                                    lineShape={graphLineShape}
                                 />
-                            ))}
-                            {hasMore && <li className="h-px" ref={listEndRef} />}
-                        </ul>
+                            )}
+                        </div>
                     </SearchHighlight>
                 </div>
             )}

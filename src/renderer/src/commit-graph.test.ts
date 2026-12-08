@@ -1,64 +1,80 @@
 import { describe, expect, it } from 'vitest'
-import { graphColumnCount, layoutCommitGraph } from './commit-graph'
+import { layoutCommitGraph } from './commit-graph'
 
 describe('layoutCommitGraph', () => {
-    it('keeps a straight history in one column', () => {
-        const rows = layoutCommitGraph([
+    it('keeps a straight history in one column and one color', () => {
+        const graph = layoutCommitGraph([
             { hash: 'c', parentHashes: ['b'] },
             { hash: 'b', parentHashes: ['a'] },
             { hash: 'a', parentHashes: [] }
         ])
 
-        expect(rows.map((row) => row.column)).toEqual([0, 0, 0])
-        expect(rows[1].lines).toEqual([
-            { fromColumn: 0, toColumn: 0, part: 'top', lane: 0 },
-            { fromColumn: 0, toColumn: 0, part: 'bottom', lane: 0 }
+        expect(graph.rows).toEqual([
+            { column: 0, color: 0 },
+            { column: 0, color: 0 },
+            { column: 0, color: 0 }
         ])
-        expect(rows[2].lines).toEqual([{ fromColumn: 0, toColumn: 0, part: 'top', lane: 0 }])
-        expect(graphColumnCount(rows)).toBe(1)
+        expect(graph.edges).toEqual([
+            { fromRow: 0, fromColumn: 0, lane: 0, toRow: 1, toColumn: 0, color: 0 },
+            { fromRow: 1, fromColumn: 0, lane: 0, toRow: 2, toColumn: 0, color: 0 }
+        ])
+        expect(graph.columnCount).toBe(1)
     })
 
-    it('opens a lane for a merged branch and closes it where the branch started', () => {
-        const rows = layoutCommitGraph([
+    it('keeps a merged branch in its own lane down to the commit it started from', () => {
+        const graph = layoutCommitGraph([
             { hash: 'merge', parentHashes: ['main', 'side'] },
             { hash: 'main', parentHashes: ['base'] },
             { hash: 'side', parentHashes: ['base'] },
             { hash: 'base', parentHashes: [] }
         ])
 
-        expect(rows.map((row) => row.column)).toEqual([0, 0, 1, 0])
-        expect(rows[0].lines).toEqual([
-            { fromColumn: 0, toColumn: 0, part: 'bottom', lane: 0 },
-            { fromColumn: 0, toColumn: 1, part: 'bottom', lane: 1 }
-        ])
-        expect(rows[1].lines).toContainEqual({ fromColumn: 1, toColumn: 1, part: 'through', lane: 1 })
-        // The side branch joins the lane already going down to the base.
-        expect(rows[2].lines).toContainEqual({ fromColumn: 1, toColumn: 0, part: 'bottom', lane: 0 })
-        expect(rows[3].lines).toEqual([{ fromColumn: 0, toColumn: 0, part: 'top', lane: 0 }])
-        expect(graphColumnCount(rows)).toBe(2)
+        expect(graph.rows.map((row) => row.column)).toEqual([0, 0, 1, 0])
+        expect(graph.rows[2].color).not.toBe(graph.rows[0].color)
+        expect(graph.edges).toContainEqual({
+            fromRow: 0,
+            fromColumn: 0,
+            lane: 1,
+            toRow: 2,
+            toColumn: 1,
+            color: graph.rows[2].color
+        })
+        // The side branch's line bends into base in base's own row, keeping the side branch's color.
+        expect(graph.edges).toContainEqual({
+            fromRow: 2,
+            fromColumn: 1,
+            lane: 1,
+            toRow: 3,
+            toColumn: 0,
+            color: graph.rows[2].color
+        })
+        expect(graph.columnCount).toBe(2)
     })
 
-    it('puts a second branch tip in its own column, joined to the lane of its parent', () => {
-        const rows = layoutCommitGraph([
+    it('puts a second branch tip in its own column and color', () => {
+        const graph = layoutCommitGraph([
             { hash: 'tip-one', parentHashes: ['base'] },
             { hash: 'tip-two', parentHashes: ['base'] },
-            { hash: 'base', parentHashes: ['root'] },
-            { hash: 'root', parentHashes: [] }
+            { hash: 'base', parentHashes: [] }
         ])
 
-        expect(rows.map((row) => row.column)).toEqual([0, 1, 0, 0])
-        expect(rows[1].lines).toEqual([
-            { fromColumn: 0, toColumn: 0, part: 'through', lane: 0 },
-            { fromColumn: 1, toColumn: 0, part: 'bottom', lane: 0 }
+        expect(graph.rows).toEqual([
+            { column: 0, color: 0 },
+            { column: 1, color: 1 },
+            { column: 0, color: 0 }
         ])
-        expect(rows[2].lines).toEqual([
-            { fromColumn: 0, toColumn: 0, part: 'top', lane: 0 },
-            { fromColumn: 0, toColumn: 0, part: 'bottom', lane: 0 }
-        ])
+        expect(graph.edges[1]).toEqual({
+            fromRow: 1,
+            fromColumn: 1,
+            lane: 1,
+            toRow: 2,
+            toColumn: 0,
+            color: 1
+        })
     })
 
-    it('reuses a lane once its branch has ended', () => {
-        const rows = layoutCommitGraph([
+    it('reuses a lane once its line has ended, with a new color', () => {
+        const graph = layoutCommitGraph([
             { hash: 'main-tip', parentHashes: ['main-root'] },
             { hash: 'old-root', parentHashes: [] },
             { hash: 'other-tip', parentHashes: ['other-root'] },
@@ -66,10 +82,19 @@ describe('layoutCommitGraph', () => {
             { hash: 'other-root', parentHashes: [] }
         ])
 
-        expect(rows.map((row) => row.column)).toEqual([0, 1, 1, 0, 1])
+        expect(graph.rows.map((row) => row.column)).toEqual([0, 1, 1, 0, 1])
+        expect(graph.rows[2].color).not.toBe(graph.rows[1].color)
+    })
+
+    it('runs a line to the end of the log when its parent is not loaded yet', () => {
+        const graph = layoutCommitGraph([{ hash: 'tip', parentHashes: ['not-loaded'] }])
+
+        expect(graph.edges).toEqual([
+            { fromRow: 0, fromColumn: 0, lane: 0, toRow: null, toColumn: null, color: 0 }
+        ])
     })
 
     it('has no columns for an empty log', () => {
-        expect(graphColumnCount([])).toBe(0)
+        expect(layoutCommitGraph([])).toEqual({ rows: [], edges: [], columnCount: 0 })
     })
 })

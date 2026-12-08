@@ -10,6 +10,8 @@ import {
     CONFLICT_LAYOUTS,
     FILE_LIST_STYLES,
     GIT_SOURCES,
+    GRAPH_LINE_SHAPES,
+    GRAPH_SPACINGS,
     LOG_STYLES,
     PANEL_WIDTH_LIMITS,
     REFRESH_TRIGGERS,
@@ -25,6 +27,8 @@ import {
     type ConflictLayout,
     type FileListStyle,
     type GitSource,
+    type GraphLineShape,
+    type GraphSpacing,
     type LogStyle,
     type RefreshTrigger,
     type RemoteUrlRule,
@@ -80,6 +84,8 @@ export const SETTING_CHECKS: { [Key in SettingKey]: (value: unknown) => value is
     summaryLimit: (value): value is SummaryLimit => SUMMARY_LIMITS.includes(value as SummaryLimit),
     conflictLayout: (value): value is ConflictLayout => CONFLICT_LAYOUTS.includes(value as ConflictLayout),
     logStyle: (value): value is LogStyle => LOG_STYLES.includes(value as LogStyle),
+    graphLineShape: (value): value is GraphLineShape => GRAPH_LINE_SHAPES.includes(value as GraphLineShape),
+    graphSpacing: (value): value is GraphSpacing => GRAPH_SPACINGS.includes(value as GraphSpacing),
     commitDetailPlace: (value): value is CommitDetailPlace =>
         COMMIT_DETAIL_PLACES.includes(value as CommitDetailPlace),
     comparedCommitsStyle: (value): value is ComparedCommitsStyle =>
