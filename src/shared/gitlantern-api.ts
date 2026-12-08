@@ -119,6 +119,8 @@ export interface GitlanternApi {
     readStatus(): Promise<RepositoryStatus>
     readBranches(): Promise<Branch[]>
     readRemoteBranches(): Promise<RemoteBranch[]>
+    /** Whether git accepts `branchName` as the name of a branch; doesn't check whether the name is taken. */
+    isValidBranchName(branchName: string): Promise<boolean>
     /** Newest first. */
     readTags(): Promise<Tag[]>
     /** Whether git accepts `tagName` as the name of a tag; doesn't check whether the name is taken. */
@@ -167,6 +169,8 @@ export interface GitlanternApi {
     stashAndSwitch(target: SwitchTarget, overwrittenPaths: string[]): Promise<CommandRecord[]>
     /** Creates a branch at the current commit and switches to it. */
     createBranch(branchName: string): Promise<CommandRecord>
+    /** Creates a branch at the tip of `startBranchName` without switching to it. */
+    createBranchFrom(branchName: string, startBranchName: string): Promise<CommandRecord>
     /** Replaces the upstream branch with the current one; see forcePushAction for what `checkIncludes` adds. */
     forcePush(checkIncludes: boolean): Promise<CommandRecord>
     /** What the upstream has that the current branch doesn't, as of the last fetch. */
@@ -221,6 +225,7 @@ export const IPC_CHANNELS = {
     readStatus: 'repository:status',
     readBranches: 'repository:branches',
     readRemoteBranches: 'repository:remote-branches',
+    isValidBranchName: 'repository:is-valid-branch-name',
     readTags: 'repository:tags',
     isValidTagName: 'repository:is-valid-tag-name',
     createTag: 'repository:create-tag',
@@ -250,6 +255,7 @@ export const IPC_CHANNELS = {
     switchBranch: 'repository:switch-branch',
     stashAndSwitch: 'repository:stash-and-switch',
     createBranch: 'repository:create-branch',
+    createBranchFrom: 'repository:create-branch-from',
     forcePush: 'repository:force-push',
     readRemoteOnlyCommits: 'repository:remote-only-commits',
     readAuthors: 'repository:authors',

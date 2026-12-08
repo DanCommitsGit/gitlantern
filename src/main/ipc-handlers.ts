@@ -125,6 +125,9 @@ export function registerIpcHandlers(
     handle(IPC_CHANNELS.saveTagListCollapsed, ({ session }, isCollapsed) =>
         session.saveTagListCollapsed(requireBoolean(isCollapsed))
     )
+    handle(IPC_CHANNELS.isValidBranchName, ({ session }, branchName) =>
+        session.isValidBranchName(requireString(branchName))
+    )
     handle(IPC_CHANNELS.readTags, ({ session }) => session.readTags())
     handle(IPC_CHANNELS.isValidTagName, ({ session }, tagName) =>
         session.isValidTagName(requireString(tagName))
@@ -188,6 +191,9 @@ export function registerIpcHandlers(
     )
     handle(IPC_CHANNELS.createBranch, ({ session }, branchName) =>
         session.createBranch(requireBranchName(branchName))
+    )
+    handle(IPC_CHANNELS.createBranchFrom, ({ session }, branchName, startBranchName) =>
+        session.createBranchFrom(requireBranchName(branchName), requireBranchName(startBranchName))
     )
     handle(IPC_CHANNELS.forcePush, ({ session }, checkIncludes) =>
         session.forcePush(requireBoolean(checkIncludes))

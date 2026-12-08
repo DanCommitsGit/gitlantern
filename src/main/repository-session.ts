@@ -9,6 +9,7 @@ import {
     cloneAction,
     commitAction,
     createBranchAction,
+    createBranchFromAction,
     createTagAction,
     deleteRemoteTagAction,
     deleteTagAction,
@@ -56,7 +57,7 @@ import type {
     Tag
 } from '../shared/repository-types'
 import { readJoinStop, readMergePreview, readSquashMessage } from './git/branch-joins'
-import { readBranches, readRemoteBranches } from './git/branches'
+import { isValidBranchName, readBranches, readRemoteBranches } from './git/branches'
 import { isValidTagName, readRemoteTagNames, readTags } from './git/tags'
 import { readCommitFiles } from './git/commit-files'
 import { readCommitLog } from './git/commit-log'
@@ -428,6 +429,10 @@ export class RepositorySession {
         this.store.set('collapsedTagLists', isCollapsed ? [...otherPaths, repositoryPath] : otherPaths)
     }
 
+    async isValidBranchName(branchName: string): Promise<boolean> {
+        return isValidBranchName(this.requireRepository(), branchName)
+    }
+
     /** Newest first. */
     async readTags(): Promise<Tag[]> {
         const [tags, status] = await Promise.all([readTags(this.requireRepository()), this.readStatus()])
@@ -630,6 +635,13 @@ export class RepositorySession {
 
     async createBranch(branchName: string): Promise<CommandRecord> {
         return runAction(this.requireRepository(), createBranchAction(branchName))
+    }
+
+    async createBranchFrom(branchName: string, startBranchName: string): Promise<CommandRecord> {
+        const repository = this.requireRepository()
+        if (!(await isValidBranchName(repository, branchName)))
+            throw new Error(`${branchName} isn't a valid branch name`)
+        return runAction(repository, createBranchFromAction(branchName, startBranchName))
     }
 
     async forcePush(checkIncludes: boolean): Promise<CommandRecord> {

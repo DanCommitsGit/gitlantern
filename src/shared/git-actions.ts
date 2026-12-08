@@ -258,6 +258,15 @@ export function createBranchAction(branchName: string): GitAction {
     return { typedArguments: gitArguments, gitArguments }
 }
 
+// The full ref keeps git from using a tag named like startBranchName.
+export function createBranchFromAction(branchName: string, startBranchName: string): GitAction {
+    return {
+        typedArguments: ['branch', branchName, startBranchName],
+        gitArguments: ['branch', '--end-of-options', branchName, `refs/heads/${startBranchName}`],
+        differsFromTyped: true
+    }
+}
+
 // --include-untracked stashes every untracked file, not only the ones in the way.
 export function stashAction(message: string, includeUntracked: boolean): GitAction {
     const gitArguments = [

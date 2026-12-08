@@ -6,6 +6,7 @@ import type { RowMenuItem } from './components/RowMenu'
 export interface BranchMenu extends BranchJoinMenu {
     isSwitching: boolean
     onSwitch(target: SwitchTarget): void
+    onCreateFrom(branchName: string): void
 }
 
 // The right-click menu of a local branch.
@@ -20,6 +21,11 @@ export function branchMenuItems(branchName: string, menu: BranchMenu): RowMenuIt
             onSelect: () => menu.onSwitch(switchTarget)
         },
         ...branchJoinMenuItems(branchName, menu),
+        {
+            label: `Create branch from ${branchName}…`,
+            preview: null,
+            onSelect: () => menu.onCreateFrom(branchName)
+        },
         { label: 'Copy name', preview: null, onSelect: () => void window.api.copyText(branchName) }
     ]
 }

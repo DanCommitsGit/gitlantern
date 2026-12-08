@@ -1,6 +1,7 @@
 import { ChevronDown } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { CommandRecord } from '../../../shared/command-record'
+import { createBranchFromAction } from '../../../shared/git-actions'
 import type { Identity, OpenedRepository } from '../../../shared/gitlantern-api'
 import { tagRemoteOf } from '../../../shared/remote-choice'
 import { currentBranchLabel } from '../branch-join-text'
@@ -8,11 +9,13 @@ import type { BranchMenu } from '../branch-menu-items'
 import { SetCommandPreviewContext, type CommandPreview } from '../command-preview'
 import type { CommitFormRequest } from '../commit-form-request'
 import { useSettings } from '../settings/settings-context'
+import { useBranchActions } from '../use-branch-actions'
 import { useBranchJoining } from '../use-branch-joining'
 import { useBranchSwitching } from '../use-branch-switching'
 import { useRepositoryState } from '../use-repository-state'
 import { useTagActions } from '../use-tag-actions'
 import { BlockedJoinDialog } from './BlockedJoinDialog'
+import { BranchNameDialog } from './BranchNameDialog'
 import { BranchSwitcher, type SwitcherPlacement } from './BranchSwitcher'
 import { ChangesView } from './ChangesView'
 import { CreateTagDialog } from './CreateTagDialog'
@@ -61,6 +64,7 @@ export function RepositoryWindow({
     const { status } = state
     const branchSwitching = useBranchSwitching(state.runCommand, onRecord)
     const tagActions = useTagActions(state.runCommand, onRecord)
+    const branchActions = useBranchActions(state.runCommand)
     const [commitFormRequest, setCommitFormRequest] = useState<CommitFormRequest | null>(null)
     const branchJoining = useBranchJoining(state.runCommand, onRecord, (summary, description) => {
         setCommitFormRequest({ kind: 'message', summary, description })
@@ -114,7 +118,8 @@ export function RepositoryWindow({
         onMerge: branchJoining.openMerge,
         onSquash: (branchName) => branchJoining.join({ join: 'squash', branchName }),
         onRebase: (branchName) => branchJoining.join({ join: 'rebase', branchName }),
-        onSwitch: branchSwitching.switchTo
+        onSwitch: branchSwitching.switchTo,
+        onCreateFrom: branchActions.openCreateFrom
     }
 
     return (
@@ -242,6 +247,22 @@ export function RepositoryWindow({
                             branchJoining.closeStoppedJoin()
                             showView('changes')
                         }}
+                    />
+                )}
+                {branchActions.createFromBranchName !== null && (
+                    <BranchNameDialog
+                        title={`Create branch from ${branchActions.createFromBranchName}`}
+                        initialName=""
+                        branches={state.branches}
+                        submitLabel="Create branch"
+                        actionOf={(branchName) =>
+                            createBranchFromAction(branchName, branchActions.createFromBranchName ?? '')
+                        }
+                        onSubmit={(branchName) =>
+                            branchActions.createFromBranchName &&
+                            branchActions.createBranchFrom(branchName, branchActions.createFromBranchName)
+                        }
+                        onCancel={branchActions.closeDialog}
                     />
                 )}
                 {tagActions.createTagCommitHash !== null && (
