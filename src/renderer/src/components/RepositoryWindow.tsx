@@ -4,6 +4,7 @@ import type { CommandRecord } from '../../../shared/command-record'
 import type { Identity, OpenedRepository } from '../../../shared/gitlantern-api'
 import { tagRemoteOf } from '../../../shared/remote-choice'
 import { currentBranchLabel } from '../branch-join-text'
+import type { BranchMenu } from '../branch-menu-items'
 import { SetCommandPreviewContext, type CommandPreview } from '../command-preview'
 import type { CommitFormRequest } from '../commit-form-request'
 import { useSettings } from '../settings/settings-context'
@@ -105,6 +106,17 @@ export function RepositoryWindow({
         }
     }
 
+    const branchMenu: BranchMenu | null = status && {
+        currentBranchName: status.branchName,
+        hasCommits: status.hasCommits,
+        isRunning: branchJoining.isRunning,
+        isSwitching: branchSwitching.isRunning,
+        onMerge: branchJoining.openMerge,
+        onSquash: (branchName) => branchJoining.join({ join: 'squash', branchName }),
+        onRebase: (branchName) => branchJoining.join({ join: 'rebase', branchName }),
+        onSwitch: branchSwitching.switchTo
+    }
+
     return (
         <SetCommandPreviewContext value={setPreview}>
             <div className="window">
@@ -139,22 +151,12 @@ export function RepositoryWindow({
                     </nav>
                 </TitleBar>
                 <NotificationBanner />
-                {status && (
+                {status && branchMenu && (
                     <div className="flex min-h-0 flex-1">
                         <RepositorySidebar
                             branches={state.branches}
-                            currentBranchName={status.branchName}
                             initialCollapsedBranchGroups={repository.collapsedBranchGroups}
-                            isSwitching={branchSwitching.isRunning}
-                            joinMenu={{
-                                currentBranchName: status.branchName,
-                                hasCommits: status.hasCommits,
-                                isRunning: branchJoining.isRunning,
-                                onMerge: branchJoining.openMerge,
-                                onSquash: (branchName) => branchJoining.join({ join: 'squash', branchName }),
-                                onRebase: (branchName) => branchJoining.join({ join: 'rebase', branchName })
-                            }}
-                            onSwitch={branchSwitching.switchTo}
+                            branchMenu={branchMenu}
                             onNewBranch={(button) => setSwitcherPlacement({ anchor: button, align: 'start' })}
                             tagList={
                                 <TagList

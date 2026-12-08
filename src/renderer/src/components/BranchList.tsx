@@ -1,19 +1,21 @@
 import { ChevronDown, ChevronRight } from 'lucide-react'
 import { useState } from 'react'
-import type { SwitchTarget } from '../../../shared/git-actions'
 import type { Branch } from '../../../shared/repository-types'
-import { branchJoinMenuItems, type BranchJoinMenu } from '../branch-join-menu'
 import { groupBranches, orderBranches, withCurrentBranch, type BranchGroup } from '../branch-list'
+import { branchMenuItems, type BranchMenu } from '../branch-menu-items'
 import { useSettings } from '../settings/settings-context'
 import { BranchRow, HeadLabel, SidebarRow } from './BranchRow'
 
 interface BranchListProps {
     branches: Branch[]
-    currentBranchName: string | null
     initialCollapsedGroups: string[]
-    isSwitching: boolean
-    joinMenu: BranchJoinMenu
-    onSwitch(target: SwitchTarget): void
+    menu: BranchMenu
+}
+
+interface ShownBranch {
+    branch: Branch
+    label: string
+    isIndented: boolean
 }
 
 function GroupHeader({
@@ -39,14 +41,8 @@ function GroupHeader({
     )
 }
 
-export function BranchList({
-    branches,
-    currentBranchName,
-    initialCollapsedGroups,
-    isSwitching,
-    joinMenu,
-    onSwitch
-}: BranchListProps): React.JSX.Element {
+export function BranchList({ branches, initialCollapsedGroups, menu }: BranchListProps): React.JSX.Element {
+    const { currentBranchName } = menu
     const { branchListStyle, branchOrder } = useSettings().settings
     const [collapsedGroups, setCollapsedGroups] = useState(initialCollapsedGroups)
     const orderedBranches = orderBranches(
@@ -63,20 +59,29 @@ export function BranchList({
         void window.api.saveCollapsedBranchGroups(nextCollapsedGroups)
     }
 
-    const branchRow = (branch: Branch, label = branch.name, isIndented = false): React.JSX.Element => (
+    const { ungrouped, groups } = groupBranches(orderedBranches)
+    const shownGroups = groups.map((group) => {
+        const isCollapsed = collapsedGroups.includes(group.name)
+        const shownBranches: ShownBranch[] = group.branches
+            .filter(({ branch }) => !isCollapsed || branch.name === currentBranchName)
+            .map(({ branch, label }) => ({ branch, label, isIndented: true }))
+        return { group, isCollapsed, shownBranches }
+    })
+    const shownUngrouped: ShownBranch[] = (branchListStyle === 'one-list' ? orderedBranches : ungrouped).map(
+        (branch) => ({ branch, label: branch.name, isIndented: false })
+    )
+    const branchRow = ({ branch, label, isIndented }: ShownBranch): React.JSX.Element => (
         <BranchRow
             key={branch.name}
             branch={branch}
             label={label}
             isCurrent={branch.name === currentBranchName}
             isIndented={isIndented}
-            isSwitching={isSwitching}
-            menuItems={branchJoinMenuItems(branch.name, joinMenu)}
-            onSwitch={() => onSwitch({ name: branch.name, isRemote: false })}
+            isSwitching={menu.isSwitching}
+            menuItems={branchMenuItems(branch.name, menu)}
+            onSwitch={() => menu.onSwitch({ name: branch.name, isRemote: false })}
         />
     )
-
-    const { ungrouped, groups } = groupBranches(orderedBranches)
 
     return (
         <>
@@ -86,28 +91,18 @@ export function BranchList({
                     <span className="min-w-0 flex-1 truncate">Not on a branch</span>
                 </SidebarRow>
             )}
-            {branchListStyle === 'one-list'
-                ? orderedBranches.map((branch) => branchRow(branch))
-                : [
-                      ...ungrouped.map((branch) => branchRow(branch)),
-                      ...groups.map((group) => {
-                          const isCollapsed = collapsedGroups.includes(group.name)
-                          return (
-                              <div key={`group:${group.name}`}>
-                                  <GroupHeader
-                                      group={group}
-                                      isCollapsed={isCollapsed}
-                                      onToggle={() => toggleGroup(group.name)}
-                                  />
-                                  {group.branches
-                                      .filter(
-                                          ({ branch }) => !isCollapsed || branch.name === currentBranchName
-                                      )
-                                      .map(({ branch, label }) => branchRow(branch, label, true))}
-                              </div>
-                          )
-                      })
-                  ]}
+            {shownUngrouped.map(branchRow)}
+            {branchListStyle !== 'one-list' &&
+                shownGroups.map(({ group, isCollapsed, shownBranches }) => (
+                    <div key={`group:${group.name}`}>
+                        <GroupHeader
+                            group={group}
+                            isCollapsed={isCollapsed}
+                            onToggle={() => toggleGroup(group.name)}
+                        />
+                        {shownBranches.map(branchRow)}
+                    </div>
+                ))}
         </>
     )
 }
