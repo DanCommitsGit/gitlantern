@@ -15,7 +15,6 @@ import {
     applyStashAction,
     branchFromStashAction,
     createBranchAction,
-    abortCommitReplayAction,
     commitReplayAction,
     createBranchAtAction,
     createBranchFromAction,
@@ -89,10 +88,9 @@ import type {
     Tag
 } from '../shared/repository-types'
 import { readBranchDeletion, readWorktreeOf } from './git/branch-deletion'
-import { readJoinStop, readMergePreview, readSquashMessage } from './git/branch-joins'
+import { readMergePreview, readSquashMessage } from './git/branch-joins'
 import { readComparisonSummary } from './git/branch-comparison'
 import { isValidBranchName, readBranches, readRemoteBranches, readUpstream } from './git/branches'
-import { readReplayStop } from './git/commit-replay'
 import { readStashes, readStashHashAt } from './git/stashes'
 import { isValidTagName, readRemoteTagNames, readTags } from './git/tags'
 import { readCommitFiles } from './git/commit-files'
@@ -101,7 +99,7 @@ import { workingFilePath } from './git/file-contents'
 import { findPathsWithConflictMarkers } from './git/conflict-markers'
 import { readCommitLog, readComparedCommits } from './git/commit-log'
 import { readGitFolders } from './git/git-folders'
-import { messageFileOf } from './git/operation'
+import { messageFileOf, readStop } from './git/operation'
 import { readCommitFileDiff, readComparedFileDiff, readFileDiff } from './git/file-diff'
 import { readAuthors } from './git/authors'
 import { readLastCommit } from './git/last-commit'
@@ -817,7 +815,7 @@ export class RepositorySession {
                   }
                 : result
         }
-        const stop = await readJoinStop(repository)
+        const stop = await readStop(repository)
         if (stop.isStopped) return { ...result, ...stop }
         // Git's messages can be in any language, so any changed files are taken as the reason.
         const status = await this.readStatus()
@@ -943,11 +941,7 @@ export class RepositorySession {
         const repository = this.requireRepository()
         const record = await runAction(repository, commitReplayAction(replay, commitHash))
         if (record.exitCode === 0) return { record, isStopped: false, hasConflicts: false }
-        return { record, ...(await readReplayStop(repository, replay)) }
-    }
-
-    async abortCommitReplay(replay: CommitReplay): Promise<CommandRecord> {
-        return runAction(this.requireRepository(), abortCommitReplayAction(replay))
+        return { record, ...(await readStop(repository)) }
     }
 
     async resetBranch(request: ResetRequest): Promise<CommandRecord> {

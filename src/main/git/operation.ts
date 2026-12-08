@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { Operation, OperationKind, ShortCommit } from '../../shared/repository-types'
@@ -133,4 +134,25 @@ export async function readOperation(
             )
     }
     return null
+}
+
+const STOP_FILES = ['MERGE_HEAD', 'CHERRY_PICK_HEAD', 'REVERT_HEAD', 'rebase-merge', 'rebase-apply']
+
+/**
+ * Whether a command left git stopped partway, with files to resolve or a step to finish or abort. Unlike
+ * readOperation, this also counts a squash that stopped on a conflict, which leaves none of the STOP_FILES.
+ */
+export async function readStop(
+    repository: GitRepository
+): Promise<{ isStopped: boolean; hasConflicts: boolean }> {
+    const conflicted = await readGitOutput(repository, [
+        '--no-optional-locks',
+        'diff',
+        '--name-only',
+        '--diff-filter=U'
+    ])
+    const hasConflicts = conflicted.trim() !== ''
+    const [gitFolder] = await readGitFolders(repository)
+    const hasStopFile = STOP_FILES.some((name) => existsSync(join(gitFolder, name)))
+    return { isStopped: hasConflicts || hasStopFile, hasConflicts }
 }

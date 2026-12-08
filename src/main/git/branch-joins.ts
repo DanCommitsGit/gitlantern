@@ -1,7 +1,8 @@
-import { existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
+import { join } from 'node:path'
 import type { MergePreview } from '../../shared/gitlantern-api'
 import type { SquashMessage } from '../../shared/settings'
+import { readGitFolders } from './git-folders'
 import { splitCommitMessage } from './last-commit'
 import { readGitOutput, runGit, type GitRepository } from './run-git'
 
@@ -63,42 +64,16 @@ export async function readMergePreview(repository: GitRepository, branchName: st
     }
 }
 
-async function gitPath(repository: GitRepository, name: string): Promise<string> {
-    return (
-        await readGitOutput(repository, ['rev-parse', '--path-format=absolute', '--git-path', name])
-    ).trim()
-}
-
-// Whether a merge, squash or rebase stopped partway, leaving files to resolve or a step to finish or abort. A stopped
-// squash leaves conflicted files but no MERGE_HEAD.
-export async function readJoinStop(
-    repository: GitRepository
-): Promise<{ isStopped: boolean; hasConflicts: boolean }> {
-    const conflicted = await readGitOutput(repository, [
-        '--no-optional-locks',
-        'diff',
-        '--name-only',
-        '--diff-filter=U'
-    ])
-    const hasConflicts = conflicted.trim() !== ''
-    const mergeHead = await runGit({
-        ...repository,
-        gitArguments: ['rev-parse', '-q', '--verify', 'MERGE_HEAD']
-    })
-    const isRebasing =
-        existsSync(await gitPath(repository, 'rebase-merge')) ||
-        existsSync(await gitPath(repository, 'rebase-apply'))
-    return { isStopped: hasConflicts || mergeHead.exitCode === 0 || isRebasing, hasConflicts }
-}
-
 // Read after git merge --squash, which leaves HEAD where it was, so HEAD..branch is what was squashed.
 export async function readSquashMessage(
     repository: GitRepository,
     branchName: string,
     style: SquashMessage
 ): Promise<{ summary: string; description: string }> {
-    if (style === 'git')
-        return splitCommitMessage(await readFile(await gitPath(repository, 'SQUASH_MSG'), 'utf8'))
+    if (style === 'git') {
+        const [gitFolder] = await readGitFolders(repository)
+        return splitCommitMessage(await readFile(join(gitFolder, 'SQUASH_MSG'), 'utf8'))
+    }
     const subjects = await readGitOutput(repository, [
         'log',
         '--no-show-signature',

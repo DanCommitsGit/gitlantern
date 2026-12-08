@@ -62,7 +62,7 @@ export type OpenResult =
 
 export interface CommitReplayResult {
     record: CommandRecord
-    // True when git stopped partway, so abortCommitReplay can undo it.
+    // True when git stopped partway, so abortOperation can undo it.
     isStopped: boolean
     // True when some files are left with conflicts.
     hasConflicts: boolean
@@ -303,7 +303,6 @@ export interface GitlanternApi {
     createBranchAt(request: BranchAtRequest): Promise<CommandRecord>
     /** Copies the commit's changes onto the current branch, or adds a commit that undoes them, with no edit of the message. */
     replayCommit(replay: CommitReplay, commitHash: string): Promise<CommitReplayResult>
-    abortCommitReplay(replay: CommitReplay): Promise<CommandRecord>
     /** Moves the current branch to the commit. Soft keeps everything staged, mixed unstages everything, and hard discards all changes to tracked files. */
     resetBranch(request: ResetRequest): Promise<CommandRecord>
     /** Undoes the last commit and keeps its changes staged. Fails when the last commit is the first commit. */
@@ -433,7 +432,6 @@ export const IPC_CHANNELS = {
     deleteBranch: 'repository:delete-branch',
     createBranchAt: 'repository:create-branch-at',
     replayCommit: 'repository:replay-commit',
-    abortCommitReplay: 'repository:abort-commit-replay',
     resetBranch: 'repository:reset-branch',
     softResetLastCommit: 'repository:soft-reset-last-commit',
     forcePush: 'repository:force-push',

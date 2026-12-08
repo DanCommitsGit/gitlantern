@@ -226,12 +226,8 @@ export function branchJoinAction(request: BranchJoinRequest): GitAction {
 
 // A stopped squash leaves no MERGE_HEAD, so git merge --abort refuses it; git reset --merge undoes it instead.
 export function abortBranchJoinAction(join: BranchJoin): GitAction {
-    const gitArguments =
-        join === 'merge'
-            ? ['merge', '--abort']
-            : join === 'squash'
-              ? ['reset', '--merge']
-              : ['rebase', '--abort']
+    if (join !== 'squash') return abortOperationAction(join)
+    const gitArguments = ['reset', '--merge']
     return { typedArguments: gitArguments, gitArguments }
 }
 
@@ -409,12 +405,6 @@ export const COMMIT_REPLAYS = ['cherry-pick', 'revert'] as const
 
 export type CommitReplay = (typeof COMMIT_REPLAYS)[number]
 
-// The ref git keeps while a replay that stopped is waiting to be finished or aborted.
-export const COMMIT_REPLAY_HEAD_REFS: Record<CommitReplay, string> = {
-    'cherry-pick': 'CHERRY_PICK_HEAD',
-    revert: 'REVERT_HEAD'
-}
-
 // --no-edit keeps git from opening an editor for the message of a revert.
 export function commitReplayAction(replay: CommitReplay, commitHash: string): GitAction {
     const options = replay === 'revert' ? ['--no-edit'] : []
@@ -423,10 +413,6 @@ export function commitReplayAction(replay: CommitReplay, commitHash: string): Gi
         gitArguments: [replay, ...options, '--end-of-options', commitHash],
         differsFromTyped: true
     }
-}
-
-export function abortCommitReplayAction(replay: CommitReplay): GitAction {
-    return { typedArguments: [replay, '--abort'], gitArguments: [replay, '--abort'] }
 }
 
 // Undoes the last commit and keeps its changes staged.

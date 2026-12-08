@@ -82,7 +82,7 @@ describe('cherry-picking and reverting commits', () => {
         expect(result).toMatchObject({ isStopped: true, hasConflicts: true })
         expect(result.record.output).toContain('conflict')
 
-        const abort = await session.abortCommitReplay('cherry-pick')
+        const abort = await session.abortOperation()
 
         expect(abort).toMatchObject({ typedCommand: 'git cherry-pick --abort', exitCode: 0 })
         expect(headFile('notes.txt')).toBe('main\n')
@@ -99,7 +99,7 @@ describe('cherry-picking and reverting commits', () => {
 
         expect(result).toMatchObject({ isStopped: true, hasConflicts: true })
 
-        await session.abortCommitReplay('revert')
+        await session.abortOperation()
 
         expect(headFile('notes.txt')).toBe('later\n')
         expect(repository.git('status', '--porcelain')).toBe('')

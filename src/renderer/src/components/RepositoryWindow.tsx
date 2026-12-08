@@ -5,10 +5,13 @@ import type { SwitchTarget } from '../../../shared/git-actions'
 import type { Identity, OpenedRepository, OpenResult } from '../../../shared/gitlantern-api'
 import { tagRemoteOf } from '../../../shared/remote-choice'
 import type { Stash } from '../../../shared/repository-types'
-import { currentBranchLabel } from '../branch-join-text'
+import { abortPreview } from '../branch-join-previews'
+import { currentBranchLabel, joinTitle } from '../branch-join-text'
 import type { BranchMenu } from '../branch-menu-items'
 import { SetCommandPreviewContext, type CommandPreview } from '../command-preview'
 import type { CommitFormRequest } from '../commit-form-request'
+import { abortReplayPreview } from '../commit-previews'
+import { replayTitle } from '../operation-text'
 import { useSettings } from '../settings/settings-context'
 import { useBranchActions } from '../use-branch-actions'
 import { useBranchJoining } from '../use-branch-joining'
@@ -38,8 +41,7 @@ import { RepositorySwitcher } from './RepositorySwitcher'
 import { ResetBranchDialog } from './ResetBranchDialog'
 import { SoftResetPushedDialog } from './SoftResetPushedDialog'
 import { StashList } from './StashList'
-import { StoppedJoinDialog } from './StoppedJoinDialog'
-import { StoppedReplayDialog } from './StoppedReplayDialog'
+import { StoppedCommandDialog } from './StoppedCommandDialog'
 import { SyncButtons } from './SyncButtons'
 import { TagList } from './TagList'
 import { Toasts } from './Toasts'
@@ -357,9 +359,15 @@ export function RepositoryWindow({
                     />
                 )}
                 {status && branchJoining.stoppedJoin && (
-                    <StoppedJoinDialog
-                        stoppedJoin={branchJoining.stoppedJoin}
-                        currentBranchName={currentBranchLabel(status.branchName)}
+                    <StoppedCommandDialog
+                        commandName={joinTitle(
+                            branchJoining.stoppedJoin.request,
+                            currentBranchLabel(status.branchName)
+                        )}
+                        hasConflicts={branchJoining.stoppedJoin.hasConflicts}
+                        output={branchJoining.stoppedJoin.output}
+                        abortPreview={abortPreview(branchJoining.stoppedJoin.request.join)}
+                        abortLabel={`Abort ${branchJoining.stoppedJoin.request.join}`}
                         onAbort={branchJoining.abort}
                         onGoToChanges={() => {
                             branchJoining.closeStoppedJoin()
@@ -387,8 +395,15 @@ export function RepositoryWindow({
                     />
                 )}
                 {commitActions.stoppedReplay !== null && (
-                    <StoppedReplayDialog
-                        stoppedReplay={commitActions.stoppedReplay}
+                    <StoppedCommandDialog
+                        commandName={replayTitle(
+                            commitActions.stoppedReplay.replay,
+                            commitActions.stoppedReplay.commitHash
+                        )}
+                        hasConflicts={commitActions.stoppedReplay.hasConflicts}
+                        output={commitActions.stoppedReplay.output}
+                        abortPreview={abortReplayPreview(commitActions.stoppedReplay.replay)}
+                        abortLabel={`Abort ${commitActions.stoppedReplay.replay}`}
                         onAbort={commitActions.abortReplay}
                         onGoToChanges={() => {
                             commitActions.closeStoppedReplay()

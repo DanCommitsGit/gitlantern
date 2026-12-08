@@ -313,9 +313,6 @@ export function registerIpcHandlers(
     handle(IPC_CHANNELS.replayCommit, ({ session }, replay, commitHash) =>
         session.replayCommit(requireCommitReplay(replay), requireCommitHash(commitHash))
     )
-    handle(IPC_CHANNELS.abortCommitReplay, ({ session }, replay) =>
-        session.abortCommitReplay(requireCommitReplay(replay))
-    )
     handle(IPC_CHANNELS.resetBranch, ({ session }, request) =>
         session.resetBranch(requireResetRequest(request))
     )

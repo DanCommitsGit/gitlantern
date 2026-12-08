@@ -92,7 +92,6 @@ const api: GitlanternApi = {
         ipcRenderer.invoke(IPC_CHANNELS.deleteBranch, branchName, force, alsoDeleteRemoteBranch),
     createBranchAt: (request) => ipcRenderer.invoke(IPC_CHANNELS.createBranchAt, request),
     replayCommit: (replay, commitHash) => ipcRenderer.invoke(IPC_CHANNELS.replayCommit, replay, commitHash),
-    abortCommitReplay: (replay) => ipcRenderer.invoke(IPC_CHANNELS.abortCommitReplay, replay),
     resetBranch: (request) => ipcRenderer.invoke(IPC_CHANNELS.resetBranch, request),
     softResetLastCommit: () => ipcRenderer.invoke(IPC_CHANNELS.softResetLastCommit),
     forcePush: (checkIncludes) => ipcRenderer.invoke(IPC_CHANNELS.forcePush, checkIncludes),

@@ -1,4 +1,5 @@
 import {
+    abortOperationAction,
     commitReplayAction,
     softResetLastCommitAction,
     switchAction,
@@ -20,6 +21,15 @@ const REPLAY_EXPLANATIONS: Record<CommitReplay, string> = {
 
 export function commitReplayPreview(replay: CommitReplay, commitHash: string): CommandPreview {
     return previewAction(commitReplayAction(replay, commitHash), REPLAY_EXPLANATIONS[replay])
+}
+
+const ABORT_REPLAY_EXPLANATIONS: Record<CommitReplay, string> = {
+    'cherry-pick': 'Stops the cherry-pick and puts your branch and files back as they were before it',
+    revert: 'Stops the revert and puts your branch and files back as they were before it'
+}
+
+export function abortReplayPreview(replay: CommitReplay): CommandPreview {
+    return previewAction(abortOperationAction(replay), ABORT_REPLAY_EXPLANATIONS[replay])
 }
 
 export function softResetLastCommitPreview(): CommandPreview {

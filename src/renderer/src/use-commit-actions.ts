@@ -136,8 +136,7 @@ export function useCommitActions(
         createBranch: (request) => void runAndReport(() => window.api.createBranchAt(request)),
         replay: (replayToRun, commitHash) => void replay(replayToRun, commitHash),
         abortReplay: () => {
-            if (stoppedReplay !== null)
-                void runAndReport(() => window.api.abortCommitReplay(stoppedReplay.replay))
+            if (stoppedReplay !== null) void runAndReport(() => window.api.abortOperation())
         },
         closeStoppedReplay: () => setStoppedReplay(null)
     }

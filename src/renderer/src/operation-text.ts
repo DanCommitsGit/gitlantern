@@ -1,10 +1,17 @@
+import type { CommitReplay } from '../../shared/git-actions'
 import type { Operation, OperationKind } from '../../shared/repository-types'
+import { shortHashOf } from '../../shared/short-hash'
 
 const OPERATION_VERBS: Record<OperationKind, string> = {
     merge: 'merging',
     rebase: 'rebasing',
     'cherry-pick': 'cherry-picking',
     revert: 'reverting'
+}
+
+/** Names a cherry-pick or revert of one commit, such as "Cherry-pick of a1b2c3d". */
+export function replayTitle(replay: CommitReplay, commitHash: string): string {
+    return `${replay === 'cherry-pick' ? 'Cherry-pick' : 'Revert'} of ${shortHashOf(commitHash)}`
 }
 
 function titleOf(operation: Operation): string {
