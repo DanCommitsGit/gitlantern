@@ -36,7 +36,7 @@ describe('searchSettingsSections', () => {
     })
 
     it('matches words late in a setting description', () => {
-        expect(sectionNames('point at')).toEqual(['Hints and commands'])
+        expect(sectionNames('hover over')).toEqual(['Hints and commands'])
     })
 
     it('matches nothing for unrelated text', () => {

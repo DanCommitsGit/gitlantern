@@ -17,12 +17,12 @@
 - On Windows and Linux the menu names sit in the title bar, drawn in the app's own style, and the system's menu bar is hidden. Alt or F10 moves focus to the menu names, the arrow keys move between them and through a menu, and Escape puts focus back where it was. macOS keeps its own menu bar.
 - Close window uses Alt+F4 on Windows and Linux and Cmd+Shift+W on macOS, because Ctrl+W closes the repository.
 - A menu item acts on the focused window and does what the button for the same action does. It is greyed out while the action can't run there, such as Push in a repository with no remote, anything that needs a repository on the welcome screen, and every Repository, Branch and View command while a dialog is open.
-- Pointing at a button that a menu item also runs, such as Fetch, the Changes tab or the branch button, shows the item's name and shortcut. When the command card is on, the card shows only the shortcut, beside the git command.
+- Hovering over a button that a menu item also runs, such as Fetch, the Changes tab or the branch button, shows the item's name and shortcut. When the command card is on, the card shows only the shortcut, beside the git command.
 - Commit has no menu item. It stays on Ctrl+Enter in the commit form.
 
 ## Commands
 
-- A setting adds a one-line strip along the bottom that shows the command for whatever you point at and opens into the command history, which has no other way in.
+- A setting adds a one-line strip along the bottom that shows the command for whatever you hover over and opens into the command history, which has no other way in.
 - A setting adds a card at the button with the command and what it does.
 - When what you'd type differs from what ran, show both lines.
 - A click runs its command right away. Only actions that can lose work, or that will need a force push, ask first.
@@ -158,7 +158,7 @@
 - Split puts the old and new file side by side, with each changed line across from its new version. In a window too narrow for it, the diff shows as Unified.
 - Split lines up and marks changes with VS Code's diff matching, inside each of git's hunks. Unified keeps git's line order and marks the same text.
 - Words shows each changed line once, with removed words struck through and added words marked.
-- An Ignore whitespace checkbox after the view buttons reads diffs with `-w`, and stays on for every file and the next launch. While it is on, the hunk buttons, line picking and Space are off, and pointing at or focusing a hunk button says why. A file whose only changes are whitespace says so instead of showing an empty diff.
+- An Ignore whitespace checkbox after the view buttons reads diffs with `-w`, and stays on for every file and the next launch. While it is on, the hunk buttons, line picking and Space are off, and hovering over or focusing on a hunk button says why. A file whose only changes are whitespace says so instead of showing an empty diff.
 - A full-width row above, between and below the hunks shows the unchanged lines git left out: 20 more lines down from the lines above or up from the lines below, or all of them. The lines come from the diff's new side (the file on disk, the staged file, or the commit's or branch's file), stay shown while the same file is selected, and are never part of a staged patch. Hunk headers stay in place.
 - A Whole file checkbox after Ignore whitespace shows every unchanged line in Unified, Split and Words, and stays on for every file and the next launch.
 - In a diff pane narrower than 760 px, Ignore whitespace and Whole file move into an Options menu.

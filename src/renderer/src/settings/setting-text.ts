@@ -33,12 +33,12 @@ export const SETTING_TEXT = {
     },
     commandCard: {
         label: 'Command card at each button',
-        description: 'Shows the command and what it does when you point at a button.'
+        description: 'Shows the command and what it does when you hover over a button.'
     },
     commandBar: {
         label: 'Command bar at the bottom',
         description:
-            'Shows the last command you ran, the command for the button you point at, and your command history.'
+            'Shows the last command you ran, the command for the button you hover over, and your command history.'
     },
     fileListStyle: {
         label: 'Changed files',
