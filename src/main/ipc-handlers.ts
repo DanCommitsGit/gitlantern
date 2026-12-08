@@ -30,6 +30,9 @@ import {
     requireSeverity,
     requireString,
     requireStrings,
+    requireBranchAtRequest,
+    requireCommitReplay,
+    requireResetRequest,
     requireSwitchTarget,
     requireTagName,
     requireTagRequest
@@ -230,6 +233,19 @@ export function registerIpcHandlers(
             requireBoolean(alsoDeleteRemoteBranch)
         )
     )
+    handle(IPC_CHANNELS.createBranchAt, ({ session }, request) =>
+        session.createBranchAt(requireBranchAtRequest(request))
+    )
+    handle(IPC_CHANNELS.replayCommit, ({ session }, replay, commitHash) =>
+        session.replayCommit(requireCommitReplay(replay), requireCommitHash(commitHash))
+    )
+    handle(IPC_CHANNELS.abortCommitReplay, ({ session }, replay) =>
+        session.abortCommitReplay(requireCommitReplay(replay))
+    )
+    handle(IPC_CHANNELS.resetBranch, ({ session }, request) =>
+        session.resetBranch(requireResetRequest(request))
+    )
+    handle(IPC_CHANNELS.softResetLastCommit, ({ session }) => session.softResetLastCommit())
     handle(IPC_CHANNELS.forcePush, ({ session }, checkIncludes) =>
         session.forcePush(requireBoolean(checkIncludes))
     )

@@ -68,6 +68,33 @@ describe('switching and creating branches', () => {
         expect(currentBranch()).toBe('other')
     })
 
+    it('switches to a commit with no branch', async () => {
+        const otherHash = repository.git('rev-parse', 'other').trim()
+
+        const result = await session.switchBranch({ name: otherHash, isRemote: false, isCommit: true })
+
+        expect(result.record).toMatchObject({
+            typedCommand: `git switch --detach ${otherHash.slice(0, 7)}`,
+            exitCode: 0
+        })
+        expect(currentBranch()).toBe('')
+        expect(repository.git('rev-parse', 'HEAD').trim()).toBe(otherHash)
+    })
+
+    it('names the files a switch to a commit would overwrite', async () => {
+        repository.writeFile('notes.txt', 'changed on main\n')
+
+        const result = await session.switchBranch({
+            name: repository.git('rev-parse', 'other').trim(),
+            isRemote: false,
+            isCommit: true
+        })
+
+        expect(result.record.exitCode).not.toBe(0)
+        expect(result.overwrittenPaths).toEqual(['notes.txt'])
+        expect(currentBranch()).toBe('main')
+    })
+
     it('does not treat a branch named like --detach as an option', async () => {
         const result = await session.switchBranch({ name: '--detach', isRemote: false })
 
@@ -81,6 +108,51 @@ describe('switching and creating branches', () => {
         expect(record).toMatchObject({ typedCommand: 'git switch -c fix/new', exitCode: 0 })
         expect(currentBranch()).toBe('fix/new')
         expect(repository.git('rev-parse', 'fix/new')).toBe(repository.git('rev-parse', 'main'))
+    })
+
+    it('creates a branch at another commit and switches to it', async () => {
+        const otherHash = repository.git('rev-parse', 'other').trim()
+
+        const record = await session.createBranchAt({
+            name: 'from-other',
+            commitHash: otherHash,
+            switchToBranch: true
+        })
+
+        expect(record).toMatchObject({
+            typedCommand: `git switch -c from-other ${otherHash.slice(0, 7)}`,
+            exitCode: 0
+        })
+        expect(currentBranch()).toBe('from-other')
+        expect(repository.git('rev-parse', 'HEAD').trim()).toBe(otherHash)
+    })
+
+    it('creates a branch at another commit and stays on the current branch', async () => {
+        const otherHash = repository.git('rev-parse', 'other').trim()
+
+        const record = await session.createBranchAt({
+            name: 'from-other',
+            commitHash: otherHash,
+            switchToBranch: false
+        })
+
+        expect(record).toMatchObject({
+            typedCommand: `git branch from-other ${otherHash.slice(0, 7)}`,
+            exitCode: 0
+        })
+        expect(currentBranch()).toBe('main')
+        expect(repository.git('rev-parse', 'from-other').trim()).toBe(otherHash)
+    })
+
+    it('does not make a branch from a name git rejects', async () => {
+        const mainHash = repository.git('rev-parse', 'main').trim()
+
+        expect(await session.isValidBranchName('fix/new')).toBe(true)
+        expect(await session.isValidBranchName('bad name')).toBe(false)
+        expect(await session.isValidBranchName('--detach')).toBe(false)
+        await expect(
+            session.createBranchAt({ name: 'bad..name', commitHash: mainHash, switchToBranch: false })
+        ).rejects.toThrow("isn't a valid branch name")
     })
 
     it('switches to a remote branch through a new local branch that tracks it, when two remotes have it', async () => {

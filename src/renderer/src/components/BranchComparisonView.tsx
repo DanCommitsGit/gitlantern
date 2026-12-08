@@ -6,6 +6,7 @@ import { NOTIFICATION_SOURCES } from '../../../shared/notifications'
 import type { FileChange } from '../../../shared/repository-types'
 import { comparisonTabs, emptyComparisonTabText, type ComparisonTab } from '../branch-comparison-tabs'
 import type { BranchMenu } from '../branch-menu-items'
+import type { CommitMenuActions } from '../commit-menu-items'
 import { pathLabelOf } from '../changed-files'
 import { useSettings } from '../settings/settings-context'
 import { useComparisonSummary } from '../use-comparison-summary'
@@ -34,7 +35,7 @@ interface BranchComparisonViewProps {
     refreshCount: number
     branchMenu: BranchMenu
     onRecord(record: CommandRecord): void
-    onCreateTag(commitHash: string): void
+    commitActions: CommitMenuActions
     onPickBranch(button: HTMLElement): void
     onClose(): void
 }
@@ -46,7 +47,7 @@ export function BranchComparisonView({
     refreshCount,
     branchMenu,
     onRecord,
-    onCreateTag,
+    commitActions,
     onPickBranch,
     onClose
 }: BranchComparisonViewProps): React.JSX.Element {
@@ -128,7 +129,7 @@ export function BranchComparisonView({
                 emptyMessage={emptyMessage}
                 onSelect={setSelectedHash}
                 branchMenu={branchMenu}
-                onCreateTag={onCreateTag}
+                commitActions={commitActions}
             />
         )
 

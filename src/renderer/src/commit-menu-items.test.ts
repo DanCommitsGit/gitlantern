@@ -1,0 +1,199 @@
+import { describe, expect, it, vi } from 'vitest'
+import type { Commit } from '../../shared/history-types'
+import type { RowMenuItem } from './components/RowMenu'
+import { commitMenuItems, type CommitMenuActions } from './commit-menu-items'
+
+const commit: Commit = {
+    hash: 'a'.repeat(40),
+    parentHashes: ['b'.repeat(40)],
+    refs: [],
+    subject: 'Fix login',
+    body: 'The token was never refreshed.',
+    authorName: 'Test Author',
+    authorEmail: 'author@example.com',
+    authorDate: '2026-01-01T00:00:00Z'
+}
+
+function actionsWith(overrides: Partial<CommitMenuActions> = {}): CommitMenuActions {
+    return {
+        headHash: 'd'.repeat(40),
+        switchTo: vi.fn(),
+        createBranch: vi.fn(),
+        reset: vi.fn(),
+        amend: vi.fn(),
+        softResetLastCommit: vi.fn(),
+        replay: vi.fn(),
+        createTag: vi.fn(),
+        copyText: vi.fn(),
+        ...overrides
+    }
+}
+
+function itemLabeled(items: RowMenuItem[], label: string): RowMenuItem {
+    const item = items.find((candidate) => candidate.label === label)
+    if (item === undefined) throw new Error(`No menu item ${label}`)
+    return item
+}
+
+function labels(items: ReturnType<typeof commitMenuItems>): string[] {
+    return items.map((item) => item.label)
+}
+
+describe('commitMenuItems', () => {
+    it('lists the switch and tag items, then the copy items in their own group', () => {
+        const items = commitMenuItems(commit, actionsWith())
+
+        expect(labels(items)).toEqual([
+            'Switch to this commit',
+            'Create branch here…',
+            'Create tag…',
+            'Cherry-pick',
+            'Revert',
+            'Reset branch to here…',
+            'Copy hash',
+            'Copy message'
+        ])
+        expect(items.map((item) => item.startsGroup ?? false)).toEqual([
+            false,
+            false,
+            false,
+            true,
+            false,
+            true,
+            true,
+            false
+        ])
+    })
+
+    it('greys out Cherry-pick on the commit HEAD points to, and Cherry-pick and Revert on a merge', () => {
+        const disabledOf = (target: Commit, headHash: string): boolean[] =>
+            ['Cherry-pick', 'Revert'].map(
+                (label) =>
+                    itemLabeled(commitMenuItems(target, actionsWith({ headHash })), label).disabled ?? false
+            )
+        const merge = { ...commit, parentHashes: ['b'.repeat(40), 'c'.repeat(40)] }
+
+        expect(disabledOf(commit, commit.hash)).toEqual([true, false])
+        expect(disabledOf(commit, 'd'.repeat(40))).toEqual([false, false])
+        expect(disabledOf(merge, 'd'.repeat(40))).toEqual([true, true])
+    })
+
+    it('greys out Reset branch to here… on the commit HEAD points to', () => {
+        const resetItem = (headHash: string): RowMenuItem =>
+            itemLabeled(commitMenuItems(commit, actionsWith({ headHash })), 'Reset branch to here…')
+
+        expect(resetItem(commit.hash).disabled).toBe(true)
+        expect(resetItem('d'.repeat(40)).disabled).toBe(false)
+    })
+
+    it('opens the reset dialog for the commit', () => {
+        const actions = actionsWith()
+
+        itemLabeled(commitMenuItems(commit, actions), 'Reset branch to here…').onSelect()
+
+        expect(actions.reset).toHaveBeenCalledWith(commit.hash)
+    })
+
+    it('replays the commit', () => {
+        const actions = actionsWith({ headHash: 'd'.repeat(40) })
+        const items = commitMenuItems(commit, actions)
+
+        items[3].onSelect()
+        items[4].onSelect()
+
+        expect(actions.replay).toHaveBeenNthCalledWith(1, 'cherry-pick', commit.hash)
+        expect(actions.replay).toHaveBeenNthCalledWith(2, 'revert', commit.hash)
+    })
+
+    describe('on the commit HEAD points to', () => {
+        const onHead = (target: Commit = commit): RowMenuItem[] =>
+            commitMenuItems(target, actionsWith({ headHash: target.hash }))
+
+        it('starts with Amend… and Soft reset last commit in their own group', () => {
+            const items = onHead()
+
+            expect(items.slice(0, 3).map((item) => item.label)).toEqual([
+                'Amend…',
+                'Soft reset last commit',
+                'Switch to this commit'
+            ])
+            expect(items.map((item) => item.startsGroup ?? false).slice(0, 3)).toEqual([false, false, true])
+        })
+
+        it('runs the amend and soft reset actions', () => {
+            const actions = actionsWith({ headHash: commit.hash })
+            const items = commitMenuItems(commit, actions)
+
+            items[0].onSelect()
+            items[1].onSelect()
+
+            expect(actions.amend).toHaveBeenCalledOnce()
+            expect(actions.softResetLastCommit).toHaveBeenCalledOnce()
+        })
+
+        it('greys out Soft reset last commit on the first commit', () => {
+            const firstCommit = { ...commit, parentHashes: [] }
+
+            expect(onHead()[1].disabled).toBe(false)
+            expect(onHead(firstCommit)[1].disabled).toBe(true)
+        })
+    })
+
+    it('leaves out Amend… and Soft reset last commit on any other commit', () => {
+        expect(labels(commitMenuItems(commit, actionsWith()))).not.toContain('Amend…')
+        expect(labels(commitMenuItems(commit, actionsWith()))).not.toContain('Soft reset last commit')
+    })
+
+    it('greys out Switch to this commit on the commit HEAD points to', () => {
+        const onHead = commitMenuItems(commit, actionsWith({ headHash: commit.hash })).find(
+            (item) => item.label === 'Switch to this commit'
+        )
+        const elsewhere = commitMenuItems(commit, actionsWith({ headHash: 'c'.repeat(40) }))[0]
+
+        expect(onHead?.disabled).toBe(true)
+        expect(elsewhere.disabled).toBe(false)
+    })
+
+    it('switches to the commit with no branch', () => {
+        const actions = actionsWith({ headHash: 'c'.repeat(40) })
+
+        commitMenuItems(commit, actions)[0].onSelect()
+
+        expect(actions.switchTo).toHaveBeenCalledWith({ name: commit.hash, isRemote: false, isCommit: true })
+    })
+
+    it('copies the full hash and the whole message', () => {
+        const actions = actionsWith()
+        const [, , , , , , copyHash, copyMessage] = commitMenuItems(commit, actions)
+
+        copyHash.onSelect()
+        copyMessage.onSelect()
+
+        expect(actions.copyText).toHaveBeenNthCalledWith(1, commit.hash)
+        expect(actions.copyText).toHaveBeenNthCalledWith(2, 'Fix login\n\nThe token was never refreshed.')
+    })
+
+    it('copies only the subject of a commit with no body', () => {
+        const actions = actionsWith()
+
+        commitMenuItems({ ...commit, body: '' }, actions)[7].onSelect()
+
+        expect(actions.copyText).toHaveBeenCalledWith('Fix login')
+    })
+
+    it('opens the branch dialog for the commit', () => {
+        const actions = actionsWith()
+
+        commitMenuItems(commit, actions)[1].onSelect()
+
+        expect(actions.createBranch).toHaveBeenCalledWith(commit.hash)
+    })
+
+    it('opens the tag dialog for the commit', () => {
+        const actions = actionsWith()
+
+        commitMenuItems(commit, actions)[2].onSelect()
+
+        expect(actions.createTag).toHaveBeenCalledWith(commit.hash)
+    })
+})

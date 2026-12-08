@@ -3,6 +3,7 @@ import type { CommandRecord } from '../../../shared/command-record'
 import type { SwitchTarget } from '../../../shared/git-actions'
 import type { BranchMenu } from '../branch-menu-items'
 import { currentBranchLabel } from '../branch-join-text'
+import type { CommitMenuActions } from '../commit-menu-items'
 import { useSettings } from '../settings/settings-context'
 import { useCommitLog } from '../use-commit-log'
 import { BranchComparisonView } from './BranchComparisonView'
@@ -25,7 +26,7 @@ interface HistoryViewProps {
     comparedBranch: SwitchTarget | null
     branchMenu: BranchMenu
     onRecord(record: CommandRecord): void
-    onCreateTag(commitHash: string): void
+    commitActions: CommitMenuActions
     // Opens the list of branches to compare the current branch with, under `button`.
     onCompare(button: HTMLElement): void
     onCloseComparison(): void
@@ -33,7 +34,7 @@ interface HistoryViewProps {
 
 type CommitHistoryProps = Pick<
     HistoryViewProps,
-    'isShown' | 'refreshCount' | 'commitToShow' | 'branchMenu' | 'onRecord' | 'onCreateTag' | 'onCompare'
+    'isShown' | 'refreshCount' | 'commitToShow' | 'branchMenu' | 'onRecord' | 'commitActions' | 'onCompare'
 >
 
 function CommitHistory({
@@ -42,7 +43,7 @@ function CommitHistory({
     commitToShow,
     branchMenu,
     onRecord,
-    onCreateTag,
+    commitActions,
     onCompare
 }: CommitHistoryProps): React.JSX.Element {
     const log = useCommitLog(isShown, refreshCount, onRecord)
@@ -86,7 +87,7 @@ function CommitHistory({
             isCompact={commitDetailPlace === 'right'}
             branchMenu={branchMenu}
             onSelect={setSelectedHash}
-            onCreateTag={onCreateTag}
+            commitActions={commitActions}
             onCompare={onCompare}
         />
     )
@@ -135,7 +136,7 @@ export function HistoryView({
                     refreshCount={historyProps.refreshCount}
                     branchMenu={historyProps.branchMenu}
                     onRecord={historyProps.onRecord}
-                    onCreateTag={historyProps.onCreateTag}
+                    commitActions={historyProps.commitActions}
                     onPickBranch={historyProps.onCompare}
                     onClose={onCloseComparison}
                 />

@@ -7,10 +7,16 @@ import {
 } from '../shared/commit-options'
 import {
     BRANCH_JOINS,
+    COMMIT_REPLAYS,
     PULL_MODES,
+    RESET_MODES,
+    type BranchAtRequest,
     type BranchJoin,
     type BranchJoinRequest,
+    type CommitReplay,
     type PullMode,
+    type ResetMode,
+    type ResetRequest,
     type SwitchTarget,
     type TagRequest
 } from '../shared/git-actions'
@@ -43,6 +49,18 @@ export function requireCommitHash(value: unknown): string {
         throw new TypeError('Expected a commit hash')
     }
     return value
+}
+
+export function requireCommitReplay(value: unknown): CommitReplay {
+    if (!COMMIT_REPLAYS.includes(value as CommitReplay)) throw new TypeError('Unknown commit replay')
+    return value as CommitReplay
+}
+
+export function requireResetRequest(value: unknown): ResetRequest {
+    const request = value as Partial<ResetRequest> | null
+    if (request === null || typeof request !== 'object') throw new TypeError('Expected a reset request')
+    if (!RESET_MODES.includes(request.mode as ResetMode)) throw new TypeError('Unknown reset mode')
+    return { mode: request.mode as ResetMode, commitHash: requireCommitHash(request.commitHash) }
 }
 
 export function requireLogScope(value: unknown): LogScope {
@@ -84,10 +102,25 @@ export function requireTagRequest(value: unknown): TagRequest {
     }
 }
 
+export function requireBranchAtRequest(value: unknown): BranchAtRequest {
+    const request = value as Partial<BranchAtRequest> | null
+    if (request === null || typeof request !== 'object') throw new TypeError('Expected a branch request')
+    return {
+        name: requireBranchName(request.name),
+        commitHash: requireCommitHash(request.commitHash),
+        switchToBranch: requireBoolean(request.switchToBranch)
+    }
+}
+
 export function requireSwitchTarget(value: unknown): SwitchTarget {
     const target = value as Partial<SwitchTarget> | null
-    if (target === null || typeof target !== 'object') throw new TypeError('Expected a branch to switch to')
-    return { name: requireBranchName(target.name), isRemote: requireBoolean(target.isRemote) }
+    if (target === null || typeof target !== 'object')
+        throw new TypeError('Expected a branch or commit to switch to')
+    const isRemote = requireBoolean(target.isRemote)
+    if (target.isCommit === undefined) return { name: requireBranchName(target.name), isRemote }
+    if (!requireBoolean(target.isCommit) || isRemote)
+        throw new TypeError("A commit target can't be remote, and isCommit must be true when present")
+    return { name: requireCommitHash(target.name), isRemote, isCommit: true }
 }
 
 export function requireBranchComparison(value: unknown): BranchComparison {

@@ -237,13 +237,26 @@ export function deleteRemoteTagAction(remote: string, tagName: string): GitActio
     }
 }
 
-// A local branch, or a remote branch such as "origin/fix" to switch to through a new local branch that tracks it.
+// What to switch to: a local branch, a remote branch such as "origin/fix" (switched to through a new local branch that tracks it), or a commit.
 export interface SwitchTarget {
     name: string
     isRemote: boolean
+    // True when name is a commit hash. The switch leaves HEAD detached.
+    isCommit?: boolean
+}
+
+export function switchTargetLabel(target: SwitchTarget): string {
+    return target.isCommit ? shortHashOf(target.name) : target.name
 }
 
 export function switchAction(target: SwitchTarget): GitAction {
+    if (target.isCommit) {
+        return {
+            typedArguments: ['switch', '--detach', shortHashOf(target.name)],
+            gitArguments: ['switch', '--detach', '--end-of-options', target.name],
+            differsFromTyped: true
+        }
+    }
     const typedArguments = target.isRemote ? ['switch', '--track', target.name] : ['switch', target.name]
     return {
         typedArguments,
@@ -289,6 +302,78 @@ export function createBranchFromAction(branchName: string, startBranchName: stri
     return {
         typedArguments: ['branch', branchName, startBranchName],
         gitArguments: ['branch', '--end-of-options', branchName, `refs/heads/${startBranchName}`],
+        differsFromTyped: true
+    }
+}
+
+export interface BranchAtRequest {
+    name: string
+    commitHash: string
+    // True runs `git switch -c`, which also checks out the new branch. False runs `git branch`, which only creates it.
+    switchToBranch: boolean
+}
+
+// With switchToBranch, the name is the value of -c, so --end-of-options goes after the name and before the commit.
+export function createBranchAtAction(request: BranchAtRequest): GitAction {
+    const shortHash = shortHashOf(request.commitHash)
+    return request.switchToBranch
+        ? {
+              typedArguments: ['switch', '-c', request.name, shortHash],
+              gitArguments: ['switch', '-c', request.name, '--end-of-options', request.commitHash],
+              differsFromTyped: true
+          }
+        : {
+              typedArguments: ['branch', request.name, shortHash],
+              gitArguments: ['branch', '--end-of-options', request.name, request.commitHash],
+              differsFromTyped: true
+          }
+}
+
+// The commands that apply one commit's changes again: cherry-pick and revert.
+export const COMMIT_REPLAYS = ['cherry-pick', 'revert'] as const
+
+export type CommitReplay = (typeof COMMIT_REPLAYS)[number]
+
+// The ref git keeps while a replay that stopped is waiting to be finished or aborted.
+export const COMMIT_REPLAY_HEAD_REFS: Record<CommitReplay, string> = {
+    'cherry-pick': 'CHERRY_PICK_HEAD',
+    revert: 'REVERT_HEAD'
+}
+
+// --no-edit keeps git from opening an editor for the message of a revert.
+export function commitReplayAction(replay: CommitReplay, commitHash: string): GitAction {
+    const options = replay === 'revert' ? ['--no-edit'] : []
+    return {
+        typedArguments: [replay, ...options, shortHashOf(commitHash)],
+        gitArguments: [replay, ...options, '--end-of-options', commitHash],
+        differsFromTyped: true
+    }
+}
+
+export function abortCommitReplayAction(replay: CommitReplay): GitAction {
+    return { typedArguments: [replay, '--abort'], gitArguments: [replay, '--abort'] }
+}
+
+// Undoes the last commit and keeps its changes staged.
+export function softResetLastCommitAction(): GitAction {
+    const gitArguments = ['reset', '--soft', 'HEAD~1']
+    return { typedArguments: gitArguments, gitArguments }
+}
+
+export const RESET_MODES = ['soft', 'mixed', 'hard'] as const
+
+export type ResetMode = (typeof RESET_MODES)[number]
+
+export interface ResetRequest {
+    mode: ResetMode
+    commitHash: string
+}
+
+// Moves the current branch to the commit. The trailing -- keeps the commit from being read as a path.
+export function resetAction(request: ResetRequest): GitAction {
+    return {
+        typedArguments: ['reset', `--${request.mode}`, shortHashOf(request.commitHash)],
+        gitArguments: ['reset', `--${request.mode}`, request.commitHash, '--'],
         differsFromTyped: true
     }
 }
@@ -349,7 +434,9 @@ export function saveIdentityActions(name: string, email: string): GitAction[] {
 }
 
 function quoteForDisplay(argument: string): string {
-    return /^[\w@%+=:,./-]+$/.test(argument) ? argument : `"${argument.replace(/(["\\$`])/g, '\\$1')}"`
+    return /^[\w@%+=:,./-][\w@%+=:,./~-]*$/.test(argument)
+        ? argument
+        : `"${argument.replace(/(["\\$`])/g, '\\$1')}"`
 }
 
 // Quotes only the value of `--name=value`, as you'd type it.

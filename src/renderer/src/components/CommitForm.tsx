@@ -93,15 +93,23 @@ export function CommitForm({
         amendState.setAmend(nextAmend).catch((error: unknown) => setFailureMessage(errorMessage(error)))
     }
 
-    // The formRequest from the previous render.
+    // The last formRequest acted on.
     const [shownFormRequest, setShownFormRequest] = useState<CommitFormRequest | null>(null)
     if (formRequest !== shownFormRequest) {
         setShownFormRequest(formRequest)
-        if (formRequest !== null) {
+        if (formRequest?.kind === 'message') {
             amendState.clear()
             setMessage({ summary: formRequest.summary, description: formRequest.description })
         }
     }
+
+    // Ticking Amend reads the last commit, so it waits for an effect.
+    const handledAmendRequest = useRef<CommitFormRequest | null>(null)
+    useEffect(() => {
+        if (formRequest?.kind !== 'amend' || formRequest === handledAmendRequest.current) return
+        handledAmendRequest.current = formRequest
+        if (!amend) setAmend(true)
+    })
 
     // The Amend checkbox applies to the branch it was ticked on, so switching branches clears it.
     const amendBranchName = useRef(branchName)

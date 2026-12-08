@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
     requireBoolean,
+    requireBranchAtRequest,
+    requireCommitReplay,
+    requireResetRequest,
     requireCommitHash,
     requireCount,
     requireFileChange,
@@ -9,6 +12,7 @@ import {
     requireNonEmptyString,
     requireSeverity,
     requireString,
+    requireSwitchTarget,
     requireTagName,
     requireTagRequest
 } from './ipc-validation'
@@ -20,6 +24,7 @@ describe('IPC validation', () => {
         expect(requireNonEmptyStrings(['a', 'b'])).toEqual(['a', 'b'])
         expect(requireCount(0)).toBe(0)
         expect(requireCommitHash('a'.repeat(40))).toBe('a'.repeat(40))
+        expect(requireCommitReplay('revert')).toBe('revert')
         expect(requireLogScope('first-parent')).toBe('first-parent')
         expect(requireSeverity('warning')).toBe('warning')
         expect(requireNonEmptyString('a')).toBe('a')
@@ -44,6 +49,35 @@ describe('IPC validation', () => {
         })
     })
 
+    it('accepts a branch and a commit to switch to', () => {
+        expect(requireSwitchTarget({ name: 'main', isRemote: false })).toEqual({
+            name: 'main',
+            isRemote: false
+        })
+        expect(requireSwitchTarget({ name: 'a'.repeat(40), isRemote: false, isCommit: true })).toEqual({
+            name: 'a'.repeat(40),
+            isRemote: false,
+            isCommit: true
+        })
+    })
+
+    it('accepts a branch request', () => {
+        const commitHash = 'a'.repeat(40)
+        expect(requireBranchAtRequest({ name: 'fix', commitHash, switchToBranch: false, extra: 1 })).toEqual({
+            name: 'fix',
+            commitHash,
+            switchToBranch: false
+        })
+    })
+
+    it('accepts a reset request', () => {
+        const commitHash = 'a'.repeat(40)
+        expect(requireResetRequest({ mode: 'hard', commitHash, extra: 1 })).toEqual({
+            mode: 'hard',
+            commitHash
+        })
+    })
+
     it('drops properties a file change does not have', () => {
         expect(requireFileChange({ path: 'a', status: 'M', extra: 'x' })).toEqual({
             path: 'a',
@@ -60,6 +94,9 @@ describe('IPC validation', () => {
         ['a fraction as a count', () => requireCount(1.5)],
         ['a short hash', () => requireCommitHash('034eac8')],
         ['an option as a hash', () => requireCommitHash('--output=x')],
+        ['an unknown reset mode', () => requireResetRequest({ mode: 'keep', commitHash: 'a'.repeat(40) })],
+        ['a reset to a short hash', () => requireResetRequest({ mode: 'soft', commitHash: 'abc1234' })],
+        ['an unknown commit replay', () => requireCommitReplay('rebase')],
         ['an unknown log scope', () => requireLogScope('everything')],
         ['an unknown severity', () => requireSeverity('info')],
         ['an empty string as a non-empty string', () => requireNonEmptyString('')],
@@ -67,6 +104,23 @@ describe('IPC validation', () => {
         ['an unknown status', () => requireFileChange({ path: 'a', status: 'X' })],
         ['a change without a path', () => requireFileChange({ status: 'M' })],
         ['a non-string original path', () => requireFileChange({ path: 'a', status: 'R', originalPath: 1 })],
+        [
+            'a commit target on a short hash',
+            () => requireSwitchTarget({ name: 'abc1234', isRemote: false, isCommit: true })
+        ],
+        [
+            'a remote commit target',
+            () => requireSwitchTarget({ name: 'a'.repeat(40), isRemote: true, isCommit: true })
+        ],
+        [
+            'an option as a branch name',
+            () =>
+                requireBranchAtRequest({ name: '--force', commitHash: 'a'.repeat(40), switchToBranch: true })
+        ],
+        [
+            'a branch request without the switch choice',
+            () => requireBranchAtRequest({ name: 'fix', commitHash: 'a'.repeat(40) })
+        ],
         ['an option as a tag name', () => requireTagName('--delete')],
         ['an empty tag name', () => requireTagName('')],
         [

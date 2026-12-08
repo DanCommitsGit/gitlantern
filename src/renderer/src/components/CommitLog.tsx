@@ -2,6 +2,7 @@ import { useId } from 'react'
 import { LOG_SCOPES, type LogScope } from '../../../shared/history-types'
 import type { BranchMenu } from '../branch-menu-items'
 import type { CommitLog as CommitLogState } from '../use-commit-log'
+import type { CommitMenuActions } from '../commit-menu-items'
 import { useSearchFocus } from '../search/use-search-focus'
 import { CommitTable } from './CommitTable'
 import { DiffMessage } from './DiffMessage'
@@ -20,7 +21,7 @@ interface CommitLogProps {
     isCompact: boolean
     branchMenu: BranchMenu
     onSelect(commitHash: string): void
-    onCreateTag(commitHash: string): void
+    commitActions: CommitMenuActions
     // Opens the list of branches to compare the current branch with, under `button`.
     onCompare(button: HTMLElement): void
 }
@@ -32,7 +33,7 @@ export function CommitLog({
     isCompact,
     branchMenu,
     onSelect,
-    onCreateTag,
+    commitActions,
     onCompare
 }: CommitLogProps): React.JSX.Element {
     const searchId = useId()
@@ -86,9 +87,9 @@ export function CommitLog({
                 selectedHash={selectedHash}
                 isCompact={isCompact}
                 emptyMessage={<DiffMessage title="No commits found" message="Nothing matches this search." />}
-                onSelect={onSelect}
                 branchMenu={branchMenu}
-                onCreateTag={onCreateTag}
+                commitActions={commitActions}
+                onSelect={onSelect}
             />
         </>
     )

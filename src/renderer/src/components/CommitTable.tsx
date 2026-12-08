@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { Commit } from '../../../shared/history-types'
 import type { BranchMenu } from '../branch-menu-items'
+import { commitMenuItems, type CommitMenuActions } from '../commit-menu-items'
 import { graphColumnCount, layoutCommitGraph } from '../commit-graph'
 import { graphWidth } from '../graph-drawing'
 import { SearchHighlight } from '../search/SearchHighlight'
@@ -25,7 +26,7 @@ interface CommitTableProps {
     emptyMessage: ReactNode
     onSelect(commitHash: string): void
     branchMenu: BranchMenu
-    onCreateTag(commitHash: string): void
+    commitActions: CommitMenuActions
 }
 
 function SideMark({ name, arrow }: { name: string; arrow: string }): React.JSX.Element {
@@ -53,7 +54,7 @@ export function CommitTable({
     emptyMessage,
     onSelect,
     branchMenu,
-    onCreateTag
+    commitActions
 }: CommitTableProps): React.JSX.Element {
     const [now] = useState(() => Date.now())
     const listRef = useRef<HTMLDivElement>(null)
@@ -124,9 +125,9 @@ export function CommitTable({
                                     isSelected={commit.hash === selectedHash}
                                     isCompact={isCompact}
                                     now={now}
-                                    onSelect={() => onSelect(commit.hash)}
                                     branchMenu={branchMenu}
-                                    onCreateTag={() => onCreateTag(commit.hash)}
+                                    menuItems={commitMenuItems(commit, commitActions)}
+                                    onSelect={() => onSelect(commit.hash)}
                                 />
                             ))}
                             {hasMore && <li className="h-px" ref={listEndRef} />}

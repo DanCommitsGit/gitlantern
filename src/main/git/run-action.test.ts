@@ -206,4 +206,9 @@ describe('git actions', () => {
         expect(formatCommand(['add', 'with space.txt'])).toBe('git add "with space.txt"')
         expect(formatCommand(['commit', '-m', 'cost $5 `now`'])).toBe('git commit -m "cost \\$5 \\`now\\`"')
     })
+
+    it('leaves a tilde unquoted except at the start of an argument, where a shell would expand it', () => {
+        expect(formatCommand(['reset', '--soft', 'HEAD~1'])).toBe('git reset --soft HEAD~1')
+        expect(formatCommand(['add', '~notes'])).toBe('git add "~notes"')
+    })
 })

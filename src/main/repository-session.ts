@@ -10,7 +10,12 @@ import {
     cloneAction,
     commitAction,
     createBranchAction,
+    abortCommitReplayAction,
+    commitReplayAction,
+    createBranchAtAction,
     createBranchFromAction,
+    resetAction,
+    softResetLastCommitAction,
     createTagAction,
     deleteBranchAction,
     deleteRemoteBranchAction,
@@ -34,6 +39,9 @@ import {
     type BranchJoinRequest,
     type PullMode,
     type SwitchTarget,
+    type BranchAtRequest,
+    type CommitReplay,
+    type ResetRequest,
     type TagRequest
 } from '../shared/git-actions'
 import { tagRemoteOf } from '../shared/remote-choice'
@@ -45,6 +53,7 @@ import type {
     BranchDeletion,
     BranchJoinResult,
     CloneResult,
+    CommitReplayResult,
     GitCheck,
     Identity,
     MergePreview,
@@ -65,6 +74,7 @@ import { readBranchDeletion, readWorktreeOf } from './git/branch-deletion'
 import { readJoinStop, readMergePreview, readSquashMessage } from './git/branch-joins'
 import { readComparisonSummary } from './git/branch-comparison'
 import { isValidBranchName, readBranches, readRemoteBranches, readUpstream } from './git/branches'
+import { readReplayStop } from './git/commit-replay'
 import { isValidTagName, readRemoteTagNames, readTags } from './git/tags'
 import { readCommitFiles } from './git/commit-files'
 import { readCommitLog, readComparedCommits } from './git/commit-log'
@@ -712,6 +722,32 @@ export class RepositorySession {
         }
         records.push(await runAction(repository, deleteBranchAction(branchName, force)))
         return records
+    }
+
+    async createBranchAt(request: BranchAtRequest): Promise<CommandRecord> {
+        const repository = this.requireRepository()
+        if (!(await isValidBranchName(repository, request.name)))
+            throw new Error(`${request.name} isn't a valid branch name`)
+        return runAction(repository, createBranchAtAction(request))
+    }
+
+    async replayCommit(replay: CommitReplay, commitHash: string): Promise<CommitReplayResult> {
+        const repository = this.requireRepository()
+        const record = await runAction(repository, commitReplayAction(replay, commitHash))
+        if (record.exitCode === 0) return { record, isStopped: false, hasConflicts: false }
+        return { record, ...(await readReplayStop(repository, replay)) }
+    }
+
+    async abortCommitReplay(replay: CommitReplay): Promise<CommandRecord> {
+        return runAction(this.requireRepository(), abortCommitReplayAction(replay))
+    }
+
+    async resetBranch(request: ResetRequest): Promise<CommandRecord> {
+        return runAction(this.requireRepository(), resetAction(request))
+    }
+
+    async softResetLastCommit(): Promise<CommandRecord> {
+        return runAction(this.requireRepository(), softResetLastCommitAction())
     }
 
     async forcePush(checkIncludes: boolean): Promise<CommandRecord> {

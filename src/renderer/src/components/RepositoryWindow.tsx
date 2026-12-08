@@ -11,6 +11,7 @@ import type { CommitFormRequest } from '../commit-form-request'
 import { useSettings } from '../settings/settings-context'
 import { useBranchActions } from '../use-branch-actions'
 import { useBranchJoining } from '../use-branch-joining'
+import { useCommitActions } from '../use-commit-actions'
 import { useBranchSwitching } from '../use-branch-switching'
 import { useRepositoryState } from '../use-repository-state'
 import { useTagActions } from '../use-tag-actions'
@@ -18,6 +19,7 @@ import { BlockedJoinDialog } from './BlockedJoinDialog'
 import { BranchDialogs } from './BranchDialogs'
 import { BranchSwitcher, type SwitcherPlacement } from './BranchSwitcher'
 import { ChangesView } from './ChangesView'
+import { CreateBranchDialog } from './CreateBranchDialog'
 import { CreateTagDialog } from './CreateTagDialog'
 import { DeleteTagDialog } from './DeleteTagDialog'
 import { CommandStrip } from './CommandStrip'
@@ -26,7 +28,10 @@ import { MergeDialog } from './MergeDialog'
 import { NotificationBanner } from './NotificationBanner'
 import { OverwrittenChangesDialog } from './OverwrittenChangesDialog'
 import { RepositorySidebar } from './RepositorySidebar'
+import { ResetBranchDialog } from './ResetBranchDialog'
+import { SoftResetPushedDialog } from './SoftResetPushedDialog'
 import { StoppedJoinDialog } from './StoppedJoinDialog'
+import { StoppedReplayDialog } from './StoppedReplayDialog'
 import { SyncButtons } from './SyncButtons'
 import { TagList } from './TagList'
 import { TitleBar } from './TitleBar'
@@ -67,6 +72,10 @@ export function RepositoryWindow({
     const branchActions = useBranchActions(state.runCommand, onRecord)
     const [commitFormRequest, setCommitFormRequest] = useState<CommitFormRequest | null>(null)
     const branchJoining = useBranchJoining(state.runCommand, onRecord, (summary, description) => {
+        setCommitFormRequest({ kind: 'message', summary, description })
+        showView('changes')
+    })
+    const commitActions = useCommitActions(state.runCommand, (summary, description) => {
         setCommitFormRequest({ kind: 'message', summary, description })
         showView('changes')
     })
@@ -213,8 +222,21 @@ export function RepositoryWindow({
                                     commitToShow={commitToShow}
                                     comparedBranch={comparedBranch}
                                     branchMenu={branchMenu}
+                                    commitActions={{
+                                        headHash: status.headHash,
+                                        switchTo: branchSwitching.switchTo,
+                                        createBranch: commitActions.openCreateBranch,
+                                        replay: commitActions.replay,
+                                        reset: commitActions.openReset,
+                                        amend: () => {
+                                            setCommitFormRequest({ kind: 'amend' })
+                                            showView('changes')
+                                        },
+                                        softResetLastCommit: commitActions.softResetLastCommit,
+                                        createTag: tagActions.openCreateTag,
+                                        copyText: (text) => window.api.copyText(text).catch(state.reportError)
+                                    }}
                                     onRecord={onRecord}
-                                    onCreateTag={tagActions.openCreateTag}
                                     onCompare={(button) =>
                                         setSwitcherPlacement({
                                             anchor: button,
@@ -276,7 +298,44 @@ export function RepositoryWindow({
                         }}
                     />
                 )}
+                {status && commitActions.resetCommitHash !== null && (
+                    <ResetBranchDialog
+                        commitHash={commitActions.resetCommitHash}
+                        branchName={status.branchName}
+                        status={status}
+                        onReset={commitActions.reset}
+                        onCancel={commitActions.closeReset}
+                    />
+                )}
+                {commitActions.pushedCommitToUndo?.pushedTo != null && (
+                    <SoftResetPushedDialog
+                        lastCommit={{
+                            ...commitActions.pushedCommitToUndo,
+                            pushedTo: commitActions.pushedCommitToUndo.pushedTo
+                        }}
+                        onSoftReset={commitActions.confirmSoftReset}
+                        onCancel={commitActions.closeSoftReset}
+                    />
+                )}
+                {commitActions.stoppedReplay !== null && (
+                    <StoppedReplayDialog
+                        stoppedReplay={commitActions.stoppedReplay}
+                        onAbort={commitActions.abortReplay}
+                        onGoToChanges={() => {
+                            commitActions.closeStoppedReplay()
+                            showView('changes')
+                        }}
+                    />
+                )}
                 <BranchDialogs actions={branchActions} branches={state.branches} />
+                {commitActions.createBranchCommitHash !== null && (
+                    <CreateBranchDialog
+                        commitHash={commitActions.createBranchCommitHash}
+                        branches={state.branches}
+                        onCreate={commitActions.createBranch}
+                        onCancel={commitActions.closeCreateBranch}
+                    />
+                )}
                 {tagActions.createTagCommitHash !== null && (
                     <CreateTagDialog
                         commitHash={tagActions.createTagCommitHash}
