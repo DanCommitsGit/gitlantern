@@ -4,14 +4,17 @@ import type { CommandRecord } from '../../../shared/command-record'
 import type { Identity, OpenedRepository } from '../../../shared/gitlantern-api'
 import { tagRemoteOf } from '../../../shared/remote-choice'
 import { currentBranchLabel } from '../branch-join-text'
+import type { BranchMenu } from '../branch-menu-items'
 import { SetCommandPreviewContext, type CommandPreview } from '../command-preview'
 import type { CommitFormRequest } from '../commit-form-request'
 import { useSettings } from '../settings/settings-context'
+import { useBranchActions } from '../use-branch-actions'
 import { useBranchJoining } from '../use-branch-joining'
 import { useBranchSwitching } from '../use-branch-switching'
 import { useRepositoryState } from '../use-repository-state'
 import { useTagActions } from '../use-tag-actions'
 import { BlockedJoinDialog } from './BlockedJoinDialog'
+import { BranchDialogs } from './BranchDialogs'
 import { BranchSwitcher, type SwitcherPlacement } from './BranchSwitcher'
 import { ChangesView } from './ChangesView'
 import { CreateTagDialog } from './CreateTagDialog'
@@ -60,6 +63,7 @@ export function RepositoryWindow({
     const { status } = state
     const branchSwitching = useBranchSwitching(state.runCommand, onRecord)
     const tagActions = useTagActions(state.runCommand, onRecord)
+    const branchActions = useBranchActions(state.runCommand, onRecord)
     const [commitFormRequest, setCommitFormRequest] = useState<CommitFormRequest | null>(null)
     const branchJoining = useBranchJoining(state.runCommand, onRecord, (summary, description) => {
         setCommitFormRequest({ kind: 'message', summary, description })
@@ -105,6 +109,20 @@ export function RepositoryWindow({
         }
     }
 
+    const branchMenu: BranchMenu | null = status && {
+        currentBranchName: status.branchName,
+        hasCommits: status.hasCommits,
+        isRunning: branchJoining.isRunning,
+        isSwitching: branchSwitching.isRunning,
+        onMerge: branchJoining.openMerge,
+        onSquash: (branchName) => branchJoining.join({ join: 'squash', branchName }),
+        onRebase: (branchName) => branchJoining.join({ join: 'rebase', branchName }),
+        onSwitch: branchSwitching.switchTo,
+        onCreateFrom: (branchName) => branchActions.openDialog({ kind: 'create-from', branchName }),
+        onRename: (branchName) => branchActions.openDialog({ kind: 'rename', branchName }),
+        onDelete: (branchName) => branchActions.openDialog({ kind: 'delete', branchName })
+    }
+
     return (
         <SetCommandPreviewContext value={setPreview}>
             <div className="window">
@@ -139,22 +157,12 @@ export function RepositoryWindow({
                     </nav>
                 </TitleBar>
                 <NotificationBanner />
-                {status && (
+                {status && branchMenu && (
                     <div className="flex min-h-0 flex-1">
                         <RepositorySidebar
                             branches={state.branches}
-                            currentBranchName={status.branchName}
                             initialCollapsedBranchGroups={repository.collapsedBranchGroups}
-                            isSwitching={branchSwitching.isRunning}
-                            joinMenu={{
-                                currentBranchName: status.branchName,
-                                hasCommits: status.hasCommits,
-                                isRunning: branchJoining.isRunning,
-                                onMerge: branchJoining.openMerge,
-                                onSquash: (branchName) => branchJoining.join({ join: 'squash', branchName }),
-                                onRebase: (branchName) => branchJoining.join({ join: 'rebase', branchName })
-                            }}
-                            onSwitch={branchSwitching.switchTo}
+                            branchMenu={branchMenu}
                             onNewBranch={(button) => setSwitcherPlacement({ anchor: button, align: 'start' })}
                             tagList={
                                 <TagList
@@ -189,6 +197,7 @@ export function RepositoryWindow({
                                     hasCommits={status.hasCommits}
                                     refreshCount={state.refreshCount}
                                     commitToShow={commitToShow}
+                                    branchMenu={branchMenu}
                                     onRecord={onRecord}
                                     onCreateTag={tagActions.openCreateTag}
                                 />
@@ -196,11 +205,12 @@ export function RepositoryWindow({
                         )}
                     </div>
                 )}
-                {status && (
+                {status && branchMenu && (
                     <BranchSwitcher
                         placement={switcherPlacement}
                         branches={state.branches}
                         currentBranchName={status.branchName}
+                        branchMenu={branchMenu}
                         onClose={() => setSwitcherPlacement(null)}
                         onSwitch={branchSwitching.switchTo}
                         onCreate={branchSwitching.createBranch}
@@ -242,6 +252,7 @@ export function RepositoryWindow({
                         }}
                     />
                 )}
+                <BranchDialogs actions={branchActions} branches={state.branches} />
                 {tagActions.createTagCommitHash !== null && (
                     <CreateTagDialog
                         commitHash={tagActions.createTagCommitHash}

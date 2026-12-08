@@ -1,5 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { LOG_SCOPES, type LogScope } from '../../../shared/history-types'
+import type { BranchMenu } from '../branch-menu-items'
 import { graphColumnCount, layoutCommitGraph } from '../commit-graph'
 import type { CommitLog as CommitLogState } from '../use-commit-log'
 import { graphWidth } from '../graph-drawing'
@@ -20,6 +21,7 @@ interface CommitLogProps {
     showGraph: boolean
     // Two lines per commit and no column headings, for a narrow log.
     isCompact: boolean
+    branchMenu: BranchMenu
     onSelect(commitHash: string): void
     onCreateTag(commitHash: string): void
 }
@@ -29,6 +31,7 @@ export function CommitLog({
     selectedHash,
     showGraph,
     isCompact,
+    branchMenu,
     onSelect,
     onCreateTag
 }: CommitLogProps): React.JSX.Element {
@@ -124,6 +127,7 @@ export function CommitLog({
                                     isSelected={commit.hash === selectedHash}
                                     isCompact={isCompact}
                                     now={now}
+                                    branchMenu={branchMenu}
                                     onSelect={() => onSelect(commit.hash)}
                                     onCreateTag={() => onCreateTag(commit.hash)}
                                 />

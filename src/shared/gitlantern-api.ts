@@ -62,6 +62,23 @@ export interface MergePreview {
     conflictingPaths: string[] | null
 }
 
+export interface DeletionCheck {
+    // What git branch -d checks the branch against, such as "main" or "origin/fix".
+    mergedInto: string
+    isMerged: boolean
+    // The commits that only the deleted branches have.
+    lostCommitCount: number
+}
+
+export interface BranchDeletion {
+    // The remote branch the branch follows; null when it follows none.
+    remoteBranch: { remote: string; branchName: string } | null
+    // Deleting only the local branch.
+    localOnly: DeletionCheck
+    // Deleting the remote branch too; null when remoteBranch is null.
+    withRemoteBranch: DeletionCheck | null
+}
+
 export interface BranchJoinResult {
     record: CommandRecord
     // Git stopped partway and left the merge, squash or rebase to finish or abort.
@@ -119,6 +136,8 @@ export interface GitlanternApi {
     readStatus(): Promise<RepositoryStatus>
     readBranches(): Promise<Branch[]>
     readRemoteBranches(): Promise<RemoteBranch[]>
+    /** Whether git accepts `branchName` as the name of a branch; doesn't check whether the name is taken. */
+    isValidBranchName(branchName: string): Promise<boolean>
     /** Newest first. */
     readTags(): Promise<Tag[]>
     /** Whether git accepts `tagName` as the name of a tag; doesn't check whether the name is taken. */
@@ -167,6 +186,18 @@ export interface GitlanternApi {
     stashAndSwitch(target: SwitchTarget, overwrittenPaths: string[]): Promise<CommandRecord[]>
     /** Creates a branch at the current commit and switches to it. */
     createBranch(branchName: string): Promise<CommandRecord>
+    /** Creates a branch at the tip of `startBranchName` without switching to it. */
+    createBranchFrom(branchName: string, startBranchName: string): Promise<CommandRecord>
+    /** The remote-tracking branch `branchName` follows, such as "origin/fix"; null when there's none. */
+    readRemoteBranchOf(branchName: string): Promise<string | null>
+    renameBranch(branchName: string, newName: string): Promise<CommandRecord>
+    readBranchDeletion(branchName: string): Promise<BranchDeletion>
+    /** Deletes `branchName`, after the remote branch it follows when `alsoDeleteRemoteBranch` is set; `force` uses -D. */
+    deleteBranch(
+        branchName: string,
+        force: boolean,
+        alsoDeleteRemoteBranch: boolean
+    ): Promise<CommandRecord[]>
     /** Replaces the upstream branch with the current one; see forcePushAction for what `checkIncludes` adds. */
     forcePush(checkIncludes: boolean): Promise<CommandRecord>
     /** What the upstream has that the current branch doesn't, as of the last fetch. */
@@ -221,6 +252,7 @@ export const IPC_CHANNELS = {
     readStatus: 'repository:status',
     readBranches: 'repository:branches',
     readRemoteBranches: 'repository:remote-branches',
+    isValidBranchName: 'repository:is-valid-branch-name',
     readTags: 'repository:tags',
     isValidTagName: 'repository:is-valid-tag-name',
     createTag: 'repository:create-tag',
@@ -250,6 +282,11 @@ export const IPC_CHANNELS = {
     switchBranch: 'repository:switch-branch',
     stashAndSwitch: 'repository:stash-and-switch',
     createBranch: 'repository:create-branch',
+    createBranchFrom: 'repository:create-branch-from',
+    readRemoteBranchOf: 'repository:read-remote-branch-of',
+    renameBranch: 'repository:rename-branch',
+    readBranchDeletion: 'repository:read-branch-deletion',
+    deleteBranch: 'repository:delete-branch',
     forcePush: 'repository:force-push',
     readRemoteOnlyCommits: 'repository:remote-only-commits',
     readAuthors: 'repository:authors',

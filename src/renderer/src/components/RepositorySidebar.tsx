@@ -1,18 +1,13 @@
 import { Plus } from 'lucide-react'
 import type { ReactNode } from 'react'
-import type { SwitchTarget } from '../../../shared/git-actions'
 import type { Branch } from '../../../shared/repository-types'
-import type { BranchJoinMenu } from '../branch-join-menu'
+import type { BranchMenu } from '../branch-menu-items'
 import { BranchList } from './BranchList'
 
 interface RepositorySidebarProps {
     branches: Branch[]
-    currentBranchName: string | null
     initialCollapsedBranchGroups: string[]
-    isSwitching: boolean
-    // Items for each branch's right-click menu.
-    joinMenu: BranchJoinMenu
-    onSwitch(target: SwitchTarget): void
+    branchMenu: BranchMenu
     onNewBranch(button: HTMLElement): void
     // The Tags section, shown under the branches.
     tagList: ReactNode
@@ -20,11 +15,8 @@ interface RepositorySidebarProps {
 
 export function RepositorySidebar({
     branches,
-    currentBranchName,
     initialCollapsedBranchGroups,
-    isSwitching,
-    joinMenu,
-    onSwitch,
+    branchMenu,
     onNewBranch,
     tagList
 }: RepositorySidebarProps): React.JSX.Element {
@@ -37,7 +29,7 @@ export function RepositorySidebar({
                         className="button button-quiet min-h-6 px-1.5"
                         type="button"
                         aria-label="New branch"
-                        disabled={isSwitching}
+                        disabled={branchMenu.isSwitching}
                         onClick={(event) => onNewBranch(event.currentTarget)}
                     >
                         <Plus className="size-4" aria-hidden="true" />
@@ -46,11 +38,8 @@ export function RepositorySidebar({
                 </div>
                 <BranchList
                     branches={branches}
-                    currentBranchName={currentBranchName}
                     initialCollapsedGroups={initialCollapsedBranchGroups}
-                    isSwitching={isSwitching}
-                    joinMenu={joinMenu}
-                    onSwitch={onSwitch}
+                    menu={branchMenu}
                 />
                 {tagList}
             </div>

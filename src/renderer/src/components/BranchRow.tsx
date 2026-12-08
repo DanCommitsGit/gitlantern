@@ -16,7 +16,7 @@ function TrackCount({
     count: number
 }): React.JSX.Element {
     return (
-        <Hint entry={entry}>
+        <Hint entry={entry} isTabStop={false}>
             <span className="font-mono text-small text-ink-2">
                 <span aria-hidden="true">
                     {arrow}
@@ -30,9 +30,9 @@ function TrackCount({
     )
 }
 
-export function HeadLabel(): React.JSX.Element {
+export function HeadLabel({ isTabStop = true }: { isTabStop?: boolean }): React.JSX.Element {
     return (
-        <Hint entry={GLOSSARY.head}>
+        <Hint entry={GLOSSARY.head} isTabStop={isTabStop}>
             <span className="ref-label" data-kind="head">
                 HEAD
             </span>
@@ -62,44 +62,53 @@ export function BranchRow({
     isCurrent,
     isIndented,
     isSwitching,
+    isTabStop,
     menuItems,
-    onSwitch
+    onSwitch,
+    onFocus
 }: {
     branch: Branch
     label: string
     isCurrent: boolean
     isIndented?: boolean
     isSwitching: boolean
-    // The row's right-click menu; none when empty.
+    // Whether Tab reaches this row.
+    isTabStop: boolean
     menuItems: RowMenuItem[]
     onSwitch(): void
+    onFocus(): void
 }): React.JSX.Element {
-    const row = (
-        <SidebarRow isIndented={isIndented}>
-            {isCurrent && <HeadLabel />}
-            <span className="min-w-0 truncate">{label}</span>
-            {!isCurrent && (
-                // Hidden until the row is hovered or the button has keyboard focus, so Tab still reaches it.
-                <CommandButton
-                    className="button button-quiet min-h-6 flex-none px-1.5 opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
-                    preview={switchPreview({ name: branch.name, isRemote: false })}
-                    disabled={isSwitching}
-                    aria-label={`Switch to ${branch.name}`}
-                    onClick={onSwitch}
-                >
-                    Switch
-                </CommandButton>
-            )}
-            <span className="flex-1" />
-            {branch.ahead > 0 && <TrackCount entry={GLOSSARY.ahead} arrow="↑" count={branch.ahead} />}
-            {branch.behind > 0 && <TrackCount entry={GLOSSARY.behind} arrow="↓" count={branch.behind} />}
-        </SidebarRow>
-    )
-    return menuItems.length === 0 ? (
-        row
-    ) : (
+    return (
         <RowMenu items={menuItems}>
-            <div>{row}</div>
+            <div
+                className="focus-visible:-outline-offset-2"
+                tabIndex={isTabStop ? 0 : -1}
+                data-branch-name={branch.name}
+                onFocus={(event) => event.target === event.currentTarget && onFocus()}
+            >
+                <SidebarRow isIndented={isIndented}>
+                    {isCurrent && <HeadLabel isTabStop={false} />}
+                    <span className="min-w-0 truncate">{label}</span>
+                    {!isCurrent && (
+                        // Shown while the row is hovered. Keyboard users switch with Enter on the row instead.
+                        <CommandButton
+                            className="button button-quiet min-h-6 flex-none px-1.5 opacity-0 group-hover:opacity-100"
+                            preview={switchPreview({ name: branch.name, isRemote: false })}
+                            disabled={isSwitching}
+                            tabIndex={-1}
+                            aria-label={`Switch to ${branch.name}`}
+                            onClick={onSwitch}
+                        >
+                            Switch
+                        </CommandButton>
+                    )}
+                    <span className="flex-1" />
+                    {branch.ahead > 0 && <TrackCount entry={GLOSSARY.ahead} arrow="↑" count={branch.ahead} />}
+                    {branch.behind > 0 && (
+                        <TrackCount entry={GLOSSARY.behind} arrow="↓" count={branch.behind} />
+                    )}
+                </SidebarRow>
+            </div>
         </RowMenu>
     )
 }

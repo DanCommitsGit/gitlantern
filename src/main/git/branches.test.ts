@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { parseBranches, readBranches } from './branches'
+import { parseBranches, parseUpstream, readBranches } from './branches'
 import {
     createTestRepository,
     isolateGitEnvironment,
@@ -21,6 +21,33 @@ describe('parseBranches', () => {
             { name: 'feature/x', ahead: 2, behind: 1, committedAt: 1767225700 },
             { name: 'old', ahead: 0, behind: 0, committedAt: 1767225500 }
         ])
+    })
+})
+
+describe('parseUpstream', () => {
+    it('reads a remote upstream with the branch name it has on the remote', () => {
+        expect(
+            parseUpstream('refs/remotes/origin/other\0origin/other\0origin\0refs/heads/other\0ahead 1\n')
+        ).toEqual({
+            ref: 'refs/remotes/origin/other',
+            shortName: 'origin/other',
+            remote: { name: 'origin', branchName: 'other' }
+        })
+    })
+
+    it('gives a local upstream no remote', () => {
+        expect(parseUpstream('refs/heads/main\0main\0.\0refs/heads/main\0\n')).toEqual({
+            ref: 'refs/heads/main',
+            shortName: 'main',
+            remote: null
+        })
+    })
+
+    it('treats no upstream and a gone upstream as none', () => {
+        expect(parseUpstream('\0\0\0\0\n')).toBeNull()
+        expect(
+            parseUpstream('refs/remotes/origin/fix\0origin/fix\0origin\0refs/heads/fix\0gone\n')
+        ).toBeNull()
     })
 })
 

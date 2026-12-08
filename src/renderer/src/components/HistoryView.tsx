@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { CommandRecord } from '../../../shared/command-record'
+import type { BranchMenu } from '../branch-menu-items'
 import { useSettings } from '../settings/settings-context'
 import { useCommitLog } from '../use-commit-log'
 import { CommitDetail } from './CommitDetail'
@@ -17,6 +18,7 @@ interface HistoryViewProps {
     /** History reads the log again each time this changes. */
     refreshCount: number
     commitToShow: CommitToShow | null
+    branchMenu: BranchMenu
     onRecord(record: CommandRecord): void
     onCreateTag(commitHash: string): void
 }
@@ -25,6 +27,7 @@ function CommitHistory({
     isShown,
     refreshCount,
     commitToShow,
+    branchMenu,
     onRecord,
     onCreateTag
 }: Omit<HistoryViewProps, 'hasCommits'>): React.JSX.Element {
@@ -67,6 +70,7 @@ function CommitHistory({
             selectedHash={selectedCommit?.hash ?? null}
             showGraph={logStyle === 'graph'}
             isCompact={commitDetailPlace === 'right'}
+            branchMenu={branchMenu}
             onSelect={setSelectedHash}
             onCreateTag={onCreateTag}
         />

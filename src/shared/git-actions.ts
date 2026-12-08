@@ -258,6 +258,41 @@ export function createBranchAction(branchName: string): GitAction {
     return { typedArguments: gitArguments, gitArguments }
 }
 
+export function renameBranchAction(branchName: string, newName: string): GitAction {
+    return {
+        typedArguments: ['branch', '-m', branchName, newName],
+        gitArguments: ['branch', '-m', '--end-of-options', branchName, newName]
+    }
+}
+
+// -D deletes a branch that isn't merged.
+export function deleteBranchAction(branchName: string, force: boolean): GitAction {
+    const flag = force ? '-D' : '-d'
+    return {
+        typedArguments: ['branch', flag, branchName],
+        gitArguments: ['branch', flag, '--end-of-options', branchName]
+    }
+}
+
+// The full ref keeps git from picking a tag with the same name as the branch.
+export function deleteRemoteBranchAction(remote: string, branchName: string): GitAction {
+    return {
+        typedArguments: ['push', '--delete', remote, branchName],
+        gitArguments: ['push', '--delete', '--', remote, `refs/heads/${branchName}`],
+        differsFromTyped: true,
+        contactsRemote: true
+    }
+}
+
+// The full ref keeps git from using a tag named like startBranchName.
+export function createBranchFromAction(branchName: string, startBranchName: string): GitAction {
+    return {
+        typedArguments: ['branch', branchName, startBranchName],
+        gitArguments: ['branch', '--end-of-options', branchName, `refs/heads/${startBranchName}`],
+        differsFromTyped: true
+    }
+}
+
 // --include-untracked stashes every untracked file, not only the ones in the way.
 export function stashAction(message: string, includeUntracked: boolean): GitAction {
     const gitArguments = [

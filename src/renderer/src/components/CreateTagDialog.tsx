@@ -1,12 +1,11 @@
 import { AlertDialog } from '@base-ui/react/alert-dialog'
-import { useEffect, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { createTagAction, formatCommand, type TagRequest } from '../../../shared/git-actions'
 import type { Identity } from '../../../shared/gitlantern-api'
 import type { Tag } from '../../../shared/repository-types'
 import { shortHashOf } from '../../../shared/short-hash'
+import { useNameValidity } from '../use-name-validity'
 import { DimWindowControls } from './DimWindowControls'
-
-const NAME_CHECK_DELAY_MILLISECONDS = 150
 
 interface CreateTagDialogProps {
     commitHash: string
@@ -26,13 +25,12 @@ export function CreateTagDialog({
     const [name, setName] = useState('')
     const [isAnnotated, setIsAnnotated] = useState(true)
     const [message, setMessage] = useState('')
-    // Git's verdict on the last name checked; null until the first check finishes.
-    const [checkedName, setCheckedName] = useState<{ name: string; isValid: boolean } | null>(null)
 
     const trimmedName = name.trim()
+    const isNameValid = useNameValidity(trimmedName, window.api.isValidTagName)
     const trimmedMessage = message.trim()
     const isTaken = tags.some((tag) => tag.name === trimmedName)
-    const isInvalid = checkedName?.name === trimmedName && !checkedName.isValid
+    const isInvalid = isNameValid === false
     const hasIdentity = identity.name !== null && identity.email !== null
     const request: TagRequest = {
         name: trimmedName,
@@ -41,25 +39,9 @@ export function CreateTagDialog({
     }
     const canCreate =
         trimmedName !== '' &&
-        checkedName?.name === trimmedName &&
-        checkedName.isValid &&
+        isNameValid === true &&
         !isTaken &&
         (!isAnnotated || (trimmedMessage !== '' && hasIdentity))
-
-    useEffect(() => {
-        if (trimmedName === '') return
-        let isCurrent = true
-        const timer = setTimeout(() => {
-            window.api.isValidTagName(trimmedName).then(
-                (isValid) => isCurrent && setCheckedName({ name: trimmedName, isValid }),
-                () => isCurrent && setCheckedName({ name: trimmedName, isValid: false })
-            )
-        }, NAME_CHECK_DELAY_MILLISECONDS)
-        return () => {
-            isCurrent = false
-            clearTimeout(timer)
-        }
-    }, [trimmedName])
 
     function create(event: FormEvent): void {
         event.preventDefault()
