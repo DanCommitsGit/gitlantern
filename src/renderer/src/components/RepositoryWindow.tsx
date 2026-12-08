@@ -1,5 +1,5 @@
 import { ChevronDown } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import type { CommandRecord } from '../../../shared/command-record'
 import { branchFromStashAction, stashNameOf, type SwitchTarget } from '../../../shared/git-actions'
 import type { Identity, OpenedRepository, OpenResult } from '../../../shared/gitlantern-api'
@@ -19,6 +19,7 @@ import { useBranchJoining } from '../use-branch-joining'
 import { useCommitActions } from '../use-commit-actions'
 import { useBranchSwitching } from '../use-branch-switching'
 import { useCommitMessage } from '../use-commit-message'
+import { useMenuCommand } from '../use-menu-command'
 import { useRepositoryState } from '../use-repository-state'
 import { useStashActions } from '../use-stash-actions'
 import { useTagActions } from '../use-tag-actions'
@@ -111,24 +112,6 @@ export function RepositoryWindow({
     // The commit form and the banner's Continue both use this message.
     const [commitMessage, setCommitMessage] = useCommitMessage(status?.operation ?? null)
 
-    useEffect(() => {
-        const usesCommandKey = window.api.platform === 'darwin'
-        function openSwitcherOnShortcut(event: KeyboardEvent): void {
-            const hasModifier = usesCommandKey
-                ? event.metaKey && !event.ctrlKey
-                : event.ctrlKey && !event.metaKey
-            if (!hasModifier || event.altKey || event.shiftKey) return
-            const openSwitcher = { b: setSwitcherPlacement, o: setRepositorySwitcherPlacement }[
-                event.key.toLowerCase()
-            ]
-            if (openSwitcher === undefined) return
-            event.preventDefault()
-            openSwitcher({ anchor: titleBarRef.current, align: 'center' })
-        }
-        window.addEventListener('keydown', openSwitcherOnShortcut)
-        return () => window.removeEventListener('keydown', openSwitcherOnShortcut)
-    }, [])
-
     function showView(viewName: View): void {
         setView(viewName)
         if (viewName === 'history') setHasOpenedHistory(true)
@@ -181,6 +164,22 @@ export function RepositoryWindow({
     }
 
     const { stashToBranch } = stashActions
+    const openBranchSwitcher = (): void =>
+        setSwitcherPlacement({ anchor: titleBarRef.current, align: 'center' })
+    const headHash = status?.headHash ?? null
+
+    useMenuCommand('switchRepository', () =>
+        setRepositorySwitcherPlacement({ anchor: titleBarRef.current, align: 'center' })
+    )
+    useMenuCommand('closeRepository', onClose)
+    useMenuCommand('showChanges', status && (() => showView('changes')))
+    useMenuCommand('showHistory', status && (() => showView('history')))
+    useMenuCommand('switchBranch', branchMenu && openBranchSwitcher)
+    useMenuCommand('newBranch', branchMenu && !branchMenu.isSwitching ? openBranchSwitcher : null)
+    useMenuCommand(
+        'newTag',
+        headHash !== null && !tagActions.isRunning ? () => tagActions.openCreateTag(headHash) : null
+    )
 
     return (
         <SetCommandPreviewContext value={setPreview}>

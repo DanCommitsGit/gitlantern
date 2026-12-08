@@ -9,6 +9,14 @@
 - The window opens at 1360×840, and its minimum size is 960×600.
 - The window's title bar and the app's top bar are one bar, with the system's own window buttons inside it.
 
+## Menus and shortcuts
+
+- The menus are File, Edit, View, Repository, Branch and Window. On macOS a GitLantern menu comes first and holds Settings.
+- File has New window (Ctrl+Shift+N), Switch repository… (Ctrl+O), Close repository (Ctrl+W) and Settings… (Ctrl+,). View has Changes (Ctrl+1) and History (Ctrl+2). Repository has Fetch (Ctrl+Shift+F), Pull (Ctrl+Shift+L) and Push (Ctrl+Shift+P). Branch has Switch branch… (Ctrl+B), New branch… (Ctrl+Shift+B) and New tag… (Ctrl+Shift+T). macOS uses Cmd where Windows and Linux use Ctrl.
+- Close window uses Alt+F4 on Windows and Linux and Cmd+Shift+W on macOS, because Ctrl+W closes the repository.
+- A menu item acts on the focused window and does what the button for the same action does. It is greyed out while the action can't run there, such as Push in a repository with no remote, anything that needs a repository on the welcome screen, and every Repository, Branch and View command while a dialog is open.
+- Commit has no menu item. It stays on Ctrl+Enter in the commit form.
+
 ## Commands
 
 - A setting adds a one-line strip along the bottom that shows the command for whatever you point at and opens into the command history, which has no other way in.

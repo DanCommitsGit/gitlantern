@@ -1,3 +1,4 @@
+import type { MenuCommand } from './app-menus'
 import type { BranchComparison, ComparedCommits, ComparisonSummary } from './branch-comparison'
 import type { CommandRecord } from './command-record'
 import type { CommitRequest, LastCommit } from './commit-options'
@@ -326,6 +327,12 @@ export interface GitlanternApi {
     openFileVersion(commitHash: string, path: string, fromParent: boolean): Promise<void>
     /** Tints the window controls like the dialog scrim when `open` is true, and restores them when false. */
     setDialogOpen(open: boolean): Promise<void>
+    /** Tells the app menus which commands this window can run right now, so the others are greyed out. */
+    setRunnableMenuCommands(commands: MenuCommand[]): Promise<void>
+    /** Runs a menu item by its `menuEntryId`, the way clicking it in the menu bar does. */
+    runMenuItem(id: string): Promise<void>
+    /** Calls `listener` with each menu command this window is asked to run. Returns a function that removes it. */
+    onMenuCommand(listener: (command: MenuCommand) => void): () => void
     /** The software that ships inside GitLantern, with each license. */
     readOpenSourceNotices(): Promise<OpenSourceNotice[]>
     readSettings(): Promise<Settings>
@@ -440,6 +447,9 @@ export const IPC_CHANNELS = {
     addToGitignore: 'repository:add-to-gitignore',
     openFileVersion: 'repository:open-file-version',
     setDialogOpen: 'window:set-dialog-open',
+    setRunnableMenuCommands: 'menu:set-runnable-commands',
+    runMenuItem: 'menu:run-item',
+    menuCommand: 'menu:command',
     readOpenSourceNotices: 'app:open-source-notices',
     readSettings: 'settings:read',
     saveSetting: 'settings:save',

@@ -1,0 +1,52 @@
+import type { BaseWindow, MenuItemConstructorOptions } from 'electron'
+import {
+    menuEntryId,
+    menuEntryText,
+    type AppMenu,
+    type MenuCommand,
+    type MenuEntry
+} from '../shared/app-menus'
+
+export interface MenuActions {
+    /** Runs `command` in `window`, the focused window, which is undefined when no window has focus. */
+    runCommand(command: MenuCommand, window: BaseWindow | undefined): void
+    openNewWindow(): void
+}
+
+function itemOf(entry: MenuEntry, actions: MenuActions): MenuItemConstructorOptions {
+    const id = menuEntryId(entry) ?? undefined
+    const { label, accelerator } = menuEntryText(entry)
+    switch (entry.kind) {
+        case 'separator':
+            return { type: 'separator' }
+        case 'command':
+            // Enabled once the focused window says it can run the command.
+            return {
+                id,
+                label,
+                accelerator,
+                enabled: false,
+                click: (_item, window) => actions.runCommand(entry.command, window)
+            }
+        case 'new-window':
+            return { id, label, accelerator, click: () => actions.openNewWindow() }
+        case 'role':
+            return {
+                id,
+                role: entry.role,
+                label,
+                accelerator,
+                visible: !entry.isHidden,
+                registerAccelerator: !entry.isSystemKey
+            }
+    }
+}
+
+/** The Electron template for `menus`. Each command item starts disabled. */
+export function menuTemplate(menus: AppMenu[], actions: MenuActions): MenuItemConstructorOptions[] {
+    return menus.map((menu) =>
+        'role' in menu
+            ? { label: menu.label, role: menu.role }
+            : { label: menu.label, submenu: menu.entries.map((entry) => itemOf(entry, actions)) }
+    )
+}

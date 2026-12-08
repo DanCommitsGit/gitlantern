@@ -7,6 +7,7 @@ import { raiseNotification, resolveNotifications } from '../notifications/raise-
 import { errorMessage } from '../error-message'
 import { fetchPreview, pullPreview, pushPreview } from '../sync-previews'
 import { syncStateOf } from '../sync-state'
+import { useMenuCommand } from '../use-menu-command'
 import { CommandButton } from './CommandButton'
 import { DivergedPullDialog } from './DivergedPullDialog'
 import { DivergedPushDialog } from './DivergedPushDialog'
@@ -101,6 +102,17 @@ export function SyncButtons({ status, branches, runCommand }: SyncButtonsProps):
         if (await run(() => window.api.pull(mode))) await run(() => window.api.push())
     }
 
+    function fetch(): void {
+        void run(() => window.api.fetch())
+    }
+
+    const canFetch = !isRunning && sync.hasRemote
+    const canPull = !isRunning && sync.canPull
+    const canPush = !isRunning && sync.canPush
+    useMenuCommand('fetch', canFetch ? fetch : null)
+    useMenuCommand('pull', canPull ? pull : null)
+    useMenuCommand('push', canPush ? () => void push() : null)
+
     const noRemoteHint = sync.hasRemote ? undefined : NO_REMOTE_HINT
     const pullHint =
         sync.hasRemote && status.branchName !== null && status.upstream === null
@@ -112,16 +124,16 @@ export function SyncButtons({ status, branches, runCommand }: SyncButtonsProps):
             <div className="flex gap-1">
                 <CommandButton
                     className="button"
-                    disabled={isRunning || !sync.hasRemote}
+                    disabled={!canFetch}
                     title={noRemoteHint}
                     preview={fetchPreview()}
-                    onClick={() => void run(() => window.api.fetch())}
+                    onClick={fetch}
                 >
                     Fetch
                 </CommandButton>
                 <CommandButton
                     className="button"
-                    disabled={isRunning || !sync.canPull}
+                    disabled={!canPull}
                     title={pullHint}
                     preview={pullPreview(sync.isDiverged)}
                     onClick={pull}
@@ -131,7 +143,7 @@ export function SyncButtons({ status, branches, runCommand }: SyncButtonsProps):
                 </CommandButton>
                 <CommandButton
                     className="button"
-                    disabled={isRunning || !sync.canPush}
+                    disabled={!canPush}
                     title={noRemoteHint}
                     preview={pushPreview(sync.publishTarget)}
                     onClick={() => void push()}

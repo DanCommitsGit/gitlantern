@@ -8,6 +8,7 @@ import { useSettings } from './settings-context'
 import { SETTINGS_SECTIONS } from './settings-sections'
 import { HighlightedText, SearchHighlight } from '../search/SearchHighlight'
 import { useSearchFocus } from '../search/use-search-focus'
+import { useMenuCommand } from '../use-menu-command'
 
 const UPDATES_SECTION = SETTINGS_SECTIONS.find((section) => section.id === 'updates')!
 
@@ -41,6 +42,8 @@ export function SettingsDialog(): React.JSX.Element {
         const section = atEnd ? sections.at(-1) : (passed.at(-1) ?? sections[0])
         if (section) setCurrentId(section.id)
     }
+
+    useMenuCommand('settings', () => setOpen(true))
 
     function showUpdates(): void {
         setQuery('')

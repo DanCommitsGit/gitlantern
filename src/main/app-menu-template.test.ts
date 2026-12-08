@@ -1,0 +1,78 @@
+import type { BaseWindow, MenuItemConstructorOptions } from 'electron'
+import { describe, expect, it, vi } from 'vitest'
+import { appMenus } from '../shared/app-menus'
+import { menuTemplate } from './app-menu-template'
+
+function itemsOf(template: MenuItemConstructorOptions[]): MenuItemConstructorOptions[] {
+    return template.flatMap((menu) => (Array.isArray(menu.submenu) ? menu.submenu : []))
+}
+
+function setUp(platform = 'win32'): {
+    items: MenuItemConstructorOptions[]
+    runCommand: ReturnType<typeof vi.fn>
+    openNewWindow: ReturnType<typeof vi.fn>
+} {
+    const runCommand = vi.fn()
+    const openNewWindow = vi.fn()
+    const items = itemsOf(menuTemplate(appMenus(platform, false), { runCommand, openNewWindow }))
+    return { items, runCommand, openNewWindow }
+}
+
+function click(item: MenuItemConstructorOptions | undefined, window?: BaseWindow): void {
+    item?.click?.({} as never, window, {} as never)
+}
+
+describe('menuTemplate', () => {
+    it('starts every command item disabled', () => {
+        const commandItems = setUp().items.filter((item) => item.id?.startsWith('command:'))
+        expect(commandItems).not.toHaveLength(0)
+        expect(commandItems.every((item) => item.enabled === false)).toBe(true)
+    })
+
+    it('runs a command item in the window it was clicked in', () => {
+        const { items, runCommand } = setUp()
+        const window = { id: 3 } as BaseWindow
+        click(
+            items.find((item) => item.id === 'command:fetch'),
+            window
+        )
+        expect(runCommand).toHaveBeenCalledWith('fetch', window)
+    })
+
+    it('shows each command with its label and key', () => {
+        expect(setUp().items.find((item) => item.id === 'command:push')).toMatchObject({
+            label: 'Push',
+            accelerator: 'CommandOrControl+Shift+P'
+        })
+    })
+
+    it('opens a window from New window', () => {
+        const { items, openNewWindow } = setUp()
+        click(items.find((item) => item.id === 'new-window'))
+        expect(openNewWindow).toHaveBeenCalledOnce()
+    })
+
+    it('hides the second Zoom in key', () => {
+        const zoomItems = setUp().items.filter((item) => item.role === 'zoomIn')
+        expect(zoomItems.map((item) => [item.accelerator, item.visible])).toEqual([
+            ['CommandOrControl+Plus', true],
+            ['CommandOrControl+=', false]
+        ])
+    })
+
+    it("leaves Alt+F4 to Windows and doesn't give Close window Ctrl+W", () => {
+        const closeItems = setUp().items.filter((item) => item.role === 'close')
+        expect(closeItems.length).toBeGreaterThan(0)
+        for (const item of closeItems) {
+            expect(item).toMatchObject({ accelerator: 'Alt+F4', registerAccelerator: false })
+        }
+    })
+
+    it("uses macOS's own Window menu", () => {
+        const template = menuTemplate(appMenus('darwin', false), {
+            runCommand: vi.fn(),
+            openNewWindow: vi.fn()
+        })
+        expect(template.at(-1)).toEqual({ label: 'Window', role: 'windowMenu' })
+    })
+})

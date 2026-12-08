@@ -44,6 +44,10 @@ function titleBarOverlay(window: BrowserWindow | null): {
     return { color: background, symbolColor: symbol, height: TITLE_BAR_HEIGHT - 1 }
 }
 
+export function hasDialogOpen(window: BrowserWindow): boolean {
+    return windowsWithDialogOpen.has(window)
+}
+
 /** Tints the window controls like the dialog scrim, because the page's scrim can't cover them. No-op on macOS. */
 export function setDialogOpen(window: BrowserWindow, open: boolean): void {
     if (open) windowsWithDialogOpen.add(window)
