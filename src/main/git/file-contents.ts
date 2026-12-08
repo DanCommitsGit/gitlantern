@@ -1,5 +1,6 @@
 import { lstat, readFile, writeFile } from 'node:fs/promises'
 import { resolve, sep } from 'node:path'
+import type { FileSource } from '../../shared/repository-types'
 import { runGit, type GitRepository } from './run-git'
 
 export async function readBlob(repository: GitRepository, objectName: string): Promise<Buffer | null> {
@@ -39,4 +40,11 @@ export async function writeWorkingFile(
     if (filePath === null) throw new Error(`${path} is outside the repository`)
     if ((await lstat(filePath)).isSymbolicLink()) throw new Error(`${path} is a symbolic link`)
     await writeFile(filePath, contents)
+}
+
+/** Null when the file can't be read, such as a symbolic link or a missing file. */
+export function readFileSource(repository: GitRepository, source: FileSource): Promise<Buffer | null> {
+    return source.kind === 'working-tree'
+        ? readWorkingFile(repository, source.path)
+        : readBlob(repository, source.objectName)
 }

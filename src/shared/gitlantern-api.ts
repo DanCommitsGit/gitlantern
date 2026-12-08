@@ -20,6 +20,7 @@ import type {
     Branch,
     FileChange,
     FileDiff,
+    FileSource,
     RemoteBranch,
     RemoteOnlyCommits,
     RepositoryStatus,
@@ -247,6 +248,8 @@ export interface GitlanternApi {
         showLarge: boolean,
         ignoreWhitespace: boolean
     ): Promise<FileDiff>
+    /** The text of one version of a file, to show the lines a diff leaves out. */
+    readFileSource(source: FileSource): Promise<string>
     /** Unless `allowConflictMarkers`, stages nothing when a conflicted file among `paths` still has conflict markers. */
     stageFiles(paths: string[], allowConflictMarkers: boolean): Promise<StageResult>
     /** Unless `allowConflictMarkers`, stages nothing when a conflicted file still has conflict markers. */
@@ -406,6 +409,7 @@ export const IPC_CHANNELS = {
     readComparisonSummary: 'repository:comparison-summary',
     readComparedCommits: 'repository:compared-commits',
     readComparedFileDiff: 'repository:compared-file-diff',
+    readFileSource: 'repository:file-source',
     stageFiles: 'repository:stage-files',
     stageAll: 'repository:stage-all',
     writeConflictFile: 'repository:write-conflict-file',

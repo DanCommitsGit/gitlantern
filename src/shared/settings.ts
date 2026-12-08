@@ -65,6 +65,7 @@ export interface Settings {
     commandBar: boolean
     diffViewMode: DiffViewMode
     ignoreWhitespace: boolean
+    showWholeFile: boolean
     fileListStyle: FileListStyle
     summaryLimit: SummaryLimit
     conflictLayout: ConflictLayout
@@ -91,6 +92,7 @@ export const DEFAULT_SETTINGS: Settings = {
     commandBar: false,
     diffViewMode: 'unified',
     ignoreWhitespace: false,
+    showWholeFile: false,
     fileListStyle: 'two-lists',
     summaryLimit: 'off',
     conflictLayout: 'blocks',

@@ -60,6 +60,7 @@ const api: GitlanternApi = {
             showLarge,
             ignoreWhitespace
         ),
+    readFileSource: (source) => ipcRenderer.invoke(IPC_CHANNELS.readFileSource, source),
     stageFiles: (paths, allowConflictMarkers) =>
         ipcRenderer.invoke(IPC_CHANNELS.stageFiles, paths, allowConflictMarkers),
     stageAll: (allowConflictMarkers) => ipcRenderer.invoke(IPC_CHANNELS.stageAll, allowConflictMarkers),

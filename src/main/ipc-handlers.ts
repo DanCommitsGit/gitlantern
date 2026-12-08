@@ -29,6 +29,7 @@ import {
     requireConflictSide,
     requireCount,
     requireFileChange,
+    requireFileSource,
     requireLogScope,
     requireNonEmptyStrings,
     requirePatchRequest,
@@ -232,6 +233,9 @@ export function registerIpcHandlers(
                 requireBoolean(showLarge),
                 requireBoolean(ignoreWhitespace)
             )
+    )
+    handle(IPC_CHANNELS.readFileSource, ({ session }, source) =>
+        session.readFileSource(requireFileSource(source))
     )
     handle(IPC_CHANNELS.stageFiles, ({ session }, paths, allowConflictMarkers) =>
         session.stageFiles(requireNonEmptyStrings(paths), requireBoolean(allowConflictMarkers))

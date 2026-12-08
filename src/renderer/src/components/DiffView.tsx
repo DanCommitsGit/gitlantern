@@ -3,11 +3,14 @@ import type { FileDiff } from '../../../shared/repository-types'
 import type { DiffViewMode } from '../../../shared/settings'
 import {
     DIFF_OPTIONS_INLINE_MIN_WIDTH,
+    fileSourcePreview,
     IGNORE_WHITESPACE_LABEL,
     PATCH_BLOCKED_BY_WHITESPACE,
-    SPLIT_MIN_WIDTH
+    SPLIT_MIN_WIDTH,
+    WHOLE_FILE_LABEL
 } from '../diff-view-mode'
 import { useSettings } from '../settings/settings-context'
+import { useDiffContext, type DiffContext } from '../use-diff-context'
 import { useElementWidth } from '../use-element-width'
 import { DiffHunks, type HunkActions } from './DiffHunks'
 import { DiffMessage } from './DiffMessage'
@@ -36,11 +39,13 @@ function noContentChangeMessage(details: string): React.JSX.Element {
 
 function DiffContent({
     diff,
+    context,
     mode,
     hunkActions,
     onShowLarge
 }: {
     diff: FileDiff
+    context: DiffContext
     mode: DiffViewMode
     hunkActions: HunkActions | null
     onShowLarge(): void
@@ -54,6 +59,9 @@ function DiffContent({
                     mode={mode}
                     hunkActions={hunkActions}
                     blockedReason={diff.ignoresWhitespace ? PATCH_BLOCKED_BY_WHITESPACE : null}
+                    pieces={context.pieces}
+                    newSource={diff.newSource}
+                    onReveal={context.reveal}
                 />
             )
         case 'whitespace-only':
@@ -123,6 +131,7 @@ export function DiffView({
     const chosenMode = settings.diffViewMode
     const splitFits = paneWidth >= SPLIT_MIN_WIDTH
     const shownMode = chosenMode === 'split' && !splitFits ? 'unified' : chosenMode
+    const context = useDiffContext(diff, settings.showWholeFile)
 
     const titleText = <span className="min-w-0 flex-1 truncate font-mono text-code">{title}</span>
 
@@ -139,6 +148,15 @@ export function DiffView({
                 explanation: 'Compares lines without counting spaces and tabs.'
             },
             onChange: (checked) => saveSetting('ignoreWhitespace', checked)
+        },
+        {
+            label: WHOLE_FILE_LABEL,
+            checked: settings.showWholeFile,
+            preview: fileSourcePreview(
+                diff?.kind === 'text' ? diff.newSource : null,
+                "Reads the file's new version to show all of it with the changes marked."
+            ),
+            onChange: (checked) => saveSetting('showWholeFile', checked)
         }
     ]
 
@@ -171,6 +189,7 @@ export function DiffView({
                     {diff && (
                         <DiffContent
                             diff={diff}
+                            context={context}
                             mode={shownMode}
                             hunkActions={hunkActions}
                             onShowLarge={onShowLarge}

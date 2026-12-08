@@ -79,6 +79,7 @@ import type {
     Branch,
     FileChange,
     FileDiff,
+    FileSource,
     Operation,
     RemoteBranch,
     RemoteOnlyCommits,
@@ -115,6 +116,7 @@ import { applyPatch } from './git/apply-patch'
 import { readStatusSummary } from './git/status-summary'
 import { restoreFiles, type MoveToTrash } from './git/restore-files'
 import { appendToGitignore, existingPaths, resolveInsideFolder } from './repository-files'
+import { readFileSource } from './git/file-contents'
 import { readFileVersion } from './git/file-version'
 import { removeOldVersionCopies, writeVersionCopy } from './version-copies'
 import { runAction } from './git/run-action'
@@ -663,6 +665,12 @@ export class RepositorySession {
         ignoreWhitespace: boolean
     ): Promise<FileDiff> {
         return readComparedFileDiff(this.requireRepository(), comparison, change, showLarge, ignoreWhitespace)
+    }
+
+    async readFileSource(source: FileSource): Promise<string> {
+        const contents = await readFileSource(this.requireRepository(), source)
+        if (contents === null) throw new Error("Couldn't read the file to show more lines.")
+        return contents.toString()
     }
 
     async stageFiles(paths: string[], allowConflictMarkers: boolean): Promise<StageResult> {

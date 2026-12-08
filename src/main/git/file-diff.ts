@@ -1,9 +1,9 @@
 import parseDiff from 'parse-diff'
 import { comparedFilesRange, type BranchComparison } from '../../shared/branch-comparison'
-import type { DiffHunk, DiffLine, FileChange, FileDiff } from '../../shared/repository-types'
+import type { DiffHunk, DiffLine, FileChange, FileDiff, FileSource } from '../../shared/repository-types'
 import { COMMIT_SHOW_OPTIONS } from './commit-files'
 import { readConflictFile } from './conflict-file'
-import { readBlob, readWorkingFile } from './file-contents'
+import { readFileSource } from './file-contents'
 import { runGit, type GitRepository } from './run-git'
 
 const LARGE_DIFF_LINE_COUNT = 5000
@@ -86,8 +86,6 @@ function fileLineCount(contents: Buffer): number {
     return countLines(contents) + (endsWithoutLineBreak ? 1 : 0)
 }
 
-const DELETED_FILE = Buffer.alloc(0)
-
 function lastNewLineNumber(hunks: DiffHunk[]): number {
     const lastHunk = hunks.at(-1)
     return Math.max(0, ...(lastHunk?.lines.map((line) => line.newLineNumber ?? 0) ?? []))
@@ -97,7 +95,9 @@ async function toFileDiff(
     diffOutput: Buffer,
     showLarge: boolean,
     ignoreWhitespace: boolean,
-    readNewVersion: () => Promise<Buffer | null>
+    repository: GitRepository,
+    // null for a deleted file.
+    newSource: FileSource | null
 ): Promise<FileDiff> {
     const lineCount = countLines(diffOutput)
     if (!showLarge && lineCount > LARGE_DIFF_LINE_COUNT) return { kind: 'too-large', lineCount }
@@ -106,12 +106,15 @@ async function toFileDiff(
     const chunks = parseDiff(diffText).flatMap((file) => file.chunks)
     if (chunks.length > 0) {
         const hunks = chunks.map(toHunk)
-        const newVersion = await readNewVersion()
+        const contents = newSource === null ? Buffer.alloc(0) : await readFileSource(repository, newSource)
+        const newLineCount = contents === null ? null : fileLineCount(contents)
         return {
             kind: 'text',
             hunks,
-            reachesEndOfFile: newVersion !== null && fileLineCount(newVersion) === lastNewLineNumber(hunks),
-            ignoresWhitespace: ignoreWhitespace
+            reachesEndOfFile: newLineCount === lastNewLineNumber(hunks),
+            ignoresWhitespace: ignoreWhitespace,
+            newSource,
+            newLineCount
         }
     }
     // -w prints nothing at all for a file whose only changes are whitespace.
@@ -143,10 +146,13 @@ export async function readFileDiff(
     const failed = change.status === '?' ? result.exitCode > 1 : result.exitCode !== 0
     if (failed) throw new Error(result.stderr.toString().trim())
 
-    return toFileDiff(result.stdout, showLarge, ignoreWhitespace, async () => {
-        if (change.status === 'D') return DELETED_FILE
-        return staged ? readBlob(repository, `:0:${change.path}`) : readWorkingFile(repository, change.path)
-    })
+    let newSource: FileSource | null = null
+    if (change.status !== 'D') {
+        newSource = staged
+            ? { kind: 'object', objectName: `:0:${change.path}` }
+            : { kind: 'working-tree', path: change.path }
+    }
+    return toFileDiff(result.stdout, showLarge, ignoreWhitespace, repository, newSource)
 }
 
 export async function readCommitFileDiff(
@@ -175,8 +181,12 @@ export async function readCommitFileDiff(
     })
     if (result.exitCode !== 0) throw new Error(result.stderr.toString().trim())
 
-    return toFileDiff(result.stdout, showLarge, ignoreWhitespace, async () =>
-        change.status === 'D' ? DELETED_FILE : readBlob(repository, `${commitHash}:${change.path}`)
+    return toFileDiff(
+        result.stdout,
+        showLarge,
+        ignoreWhitespace,
+        repository,
+        change.status === 'D' ? null : { kind: 'object', objectName: `${commitHash}:${change.path}` }
     )
 }
 
@@ -205,7 +215,13 @@ export async function readComparedFileDiff(
     })
     if (result.exitCode !== 0) throw new Error(result.stderr.toString().trim())
 
-    return toFileDiff(result.stdout, showLarge, ignoreWhitespace, async () =>
-        change.status === 'D' ? DELETED_FILE : readBlob(repository, `${comparison.branchName}:${change.path}`)
+    return toFileDiff(
+        result.stdout,
+        showLarge,
+        ignoreWhitespace,
+        repository,
+        change.status === 'D'
+            ? null
+            : { kind: 'object', objectName: `${comparison.branchName}:${change.path}` }
     )
 }

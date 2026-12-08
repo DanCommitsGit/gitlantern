@@ -6,7 +6,8 @@ import { CommandControl } from './CommandControl'
 export interface DiffOption {
     label: string
     checked: boolean
-    preview: CommandPreview
+    // The command the option adds or runs, or null when it runs none.
+    preview: CommandPreview | null
     onChange(checked: boolean): void
 }
 
@@ -20,22 +21,26 @@ export function DiffOptions({ options, isInline }: DiffOptionsProps): React.JSX.
     if (isInline) {
         return (
             <>
-                {options.map((option) => (
-                    <CommandControl
-                        key={option.label}
-                        preview={option.preview}
-                        render={
-                            <label className="flex flex-none items-center gap-2 whitespace-nowrap text-ink-2">
-                                <input
-                                    type="checkbox"
-                                    checked={option.checked}
-                                    onChange={(event) => option.onChange(event.target.checked)}
-                                />
-                                {option.label}
-                            </label>
-                        }
-                    />
-                ))}
+                {options.map((option) => {
+                    const checkbox = (
+                        <label
+                            key={option.label}
+                            className="flex flex-none items-center gap-2 whitespace-nowrap text-ink-2"
+                        >
+                            <input
+                                type="checkbox"
+                                checked={option.checked}
+                                onChange={(event) => option.onChange(event.target.checked)}
+                            />
+                            {option.label}
+                        </label>
+                    )
+                    return option.preview === null ? (
+                        checkbox
+                    ) : (
+                        <CommandControl key={option.label} preview={option.preview} render={checkbox} />
+                    )
+                })}
             </>
         )
     }
@@ -49,26 +54,28 @@ export function DiffOptions({ options, isInline }: DiffOptionsProps): React.JSX.
             <Menu.Portal>
                 <Menu.Positioner side="bottom" align="end" sideOffset={4}>
                     <Menu.Popup className="popover-card w-auto min-w-40 gap-0 p-1">
-                        {options.map((option) => (
-                            <CommandControl
-                                key={option.label}
-                                preview={option.preview}
-                                render={
-                                    <Menu.CheckboxItem
-                                        className="menu-item"
-                                        checked={option.checked}
-                                        onCheckedChange={option.onChange}
-                                    >
-                                        <span className="flex size-4 flex-none items-center">
-                                            <Menu.CheckboxItemIndicator>
-                                                <Check className="size-4" />
-                                            </Menu.CheckboxItemIndicator>
-                                        </span>
-                                        {option.label}
-                                    </Menu.CheckboxItem>
-                                }
-                            />
-                        ))}
+                        {options.map((option) => {
+                            const item = (
+                                <Menu.CheckboxItem
+                                    key={option.label}
+                                    className="menu-item"
+                                    checked={option.checked}
+                                    onCheckedChange={option.onChange}
+                                >
+                                    <span className="flex size-4 flex-none items-center">
+                                        <Menu.CheckboxItemIndicator>
+                                            <Check className="size-4" />
+                                        </Menu.CheckboxItemIndicator>
+                                    </span>
+                                    {option.label}
+                                </Menu.CheckboxItem>
+                            )
+                            return option.preview === null ? (
+                                item
+                            ) : (
+                                <CommandControl key={option.label} preview={option.preview} render={item} />
+                            )
+                        })}
                     </Menu.Popup>
                 </Menu.Positioner>
             </Menu.Portal>

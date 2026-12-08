@@ -46,6 +46,7 @@ export const SETTING_CHECKS: { [Key in SettingKey]: (value: unknown) => value is
     commandBar: (value): value is boolean => typeof value === 'boolean',
     diffViewMode: (value): value is DiffViewMode => DIFF_VIEW_MODES.includes(value as DiffViewMode),
     ignoreWhitespace: (value): value is boolean => typeof value === 'boolean',
+    showWholeFile: (value): value is boolean => typeof value === 'boolean',
     fileListStyle: (value): value is FileListStyle => FILE_LIST_STYLES.includes(value as FileListStyle),
     summaryLimit: (value): value is SummaryLimit => SUMMARY_LIMITS.includes(value as SummaryLimit),
     conflictLayout: (value): value is ConflictLayout => CONFLICT_LAYOUTS.includes(value as ConflictLayout),

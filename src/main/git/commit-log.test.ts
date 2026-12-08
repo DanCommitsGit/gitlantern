@@ -208,7 +208,11 @@ describe('commit history', () => {
         )
 
         expect(addedLines(diff)).toEqual(['two'])
-        expect(diff).toMatchObject({ reachesEndOfFile: true })
+        expect(diff).toMatchObject({
+            reachesEndOfFile: true,
+            newSource: { kind: 'object', objectName: `${commit}:a.txt` },
+            newLineCount: 2
+        })
     })
 
     it('reads a commit whose only change is whitespace as such when ignoring whitespace', async () => {

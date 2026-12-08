@@ -1,8 +1,9 @@
-import { memo, useEffect, useRef } from 'react'
+import { memo, useEffect, useMemo, useRef } from 'react'
 import type { PatchOperation } from '../../../shared/git-actions'
-import type { DiffHunk, DiffLine } from '../../../shared/repository-types'
+import type { DiffHunk, DiffLine, FileSource } from '../../../shared/repository-types'
 import type { DiffViewMode } from '../../../shared/settings'
 import { alignDiff, type AlignedHunk, type WordSegment } from '../diff-alignment'
+import type { DiffPiece, LineRange } from '../diff-context'
 import {
     splitRows,
     unifiedLines,
@@ -11,8 +12,10 @@ import {
     type MarkedLine,
     type WordLine
 } from '../diff-rows'
+import { fileSourcePreview } from '../diff-view-mode'
 import { isLinePicked, pickedLineIndexes } from '../hunk-picking'
 import { useHunkPick } from '../use-hunk-pick'
+import { ContextExpander } from './ContextExpander'
 import { HunkButtons } from './HunkButtons'
 
 /** What the hunk buttons can do with this diff. The first operation is the one Space runs. */
@@ -219,6 +222,11 @@ interface DiffHunksProps {
     hunkActions: HunkActions | null
     // Why the hunk buttons and line picking are off, or null when they work.
     blockedReason: string | null
+    // The hunks in order with the unchanged lines between them, shown or hidden.
+    pieces: DiffPiece[]
+    // Where the unchanged lines are read from.
+    newSource: FileSource | null
+    onReveal(range: LineRange): void
 }
 
 // Memoized so a hover redraw skips building every line again.
@@ -227,7 +235,10 @@ export const DiffHunks = memo(function DiffHunks({
     reachesEndOfFile,
     mode,
     hunkActions,
-    blockedReason
+    blockedReason,
+    pieces,
+    newSource,
+    onReveal
 }: DiffHunksProps): React.JSX.Element {
     const picking = useHunkPick(hunks)
     const { pick } = picking
@@ -236,6 +247,21 @@ export const DiffHunks = memo(function DiffHunks({
     const isPickedByKeyboard = useRef(false)
     const shownHunks = reachesEndOfFile ? withEndOfFileLine(hunks) : hunks
     const alignedHunks = alignDiff(shownHunks)
+    const alignedContext = useMemo(
+        () =>
+            new Map(
+                pieces.flatMap((piece) =>
+                    piece.kind === 'context'
+                        ? [[piece, alignDiff([{ header: '', lines: piece.lines }])[0]]]
+                        : []
+                )
+            ),
+        [pieces]
+    )
+    const revealPreview = fileSourcePreview(
+        newSource,
+        "Reads the file's new version to show more unchanged lines."
+    )
 
     useEffect(() => {
         if (!isPickedByKeyboard.current || pick === null) return
@@ -287,7 +313,32 @@ export const DiffHunks = memo(function DiffHunks({
             onKeyDown={handleKeyDown}
         >
             <div className="w-fit min-w-full font-mono text-code leading-5">
-                {shownHunks.map((hunk, index) => {
+                {pieces.map((piece) => {
+                    if (piece.kind === 'context') {
+                        const aligned = alignedContext.get(piece)
+                        return (
+                            aligned && (
+                                <HunkLines
+                                    key={`lines ${piece.lines[0].newLineNumber}`}
+                                    hunk={aligned}
+                                    mode={mode}
+                                    picking={null}
+                                />
+                            )
+                        )
+                    }
+                    if (piece.kind === 'gap') {
+                        return (
+                            <ContextExpander
+                                key={`gap ${piece.gap.range.first}`}
+                                gap={piece.gap}
+                                preview={revealPreview}
+                                onReveal={onReveal}
+                            />
+                        )
+                    }
+                    const index = piece.hunkIndex
+                    const hunk = shownHunks[index]
                     const isPicked = pick?.hunkIndex === index
                     const lineCount = isPicked ? (pickedLineIndexes(hunks, pick)?.length ?? null) : null
                     return (

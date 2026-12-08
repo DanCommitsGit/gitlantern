@@ -219,6 +219,39 @@ describe('readFileDiff', () => {
         expect((await diff({ path: 'empty.txt', status: 'A' }, true)).kind).toBe('no-content-change')
     })
 
+    describe('the new side', () => {
+        it('comes from the working tree for an unstaged change and the index for a staged one', async () => {
+            commitFile('a.txt', 'one\ntwo\n')
+            repository.writeFile('a.txt', 'one\nTWO\nthree\n')
+            const unstaged = await diff({ path: 'a.txt', status: 'M' }, false)
+            repository.git('add', '--', 'a.txt')
+            repository.writeFile('a.txt', 'one\n')
+            const staged = await diff({ path: 'a.txt', status: 'M' }, true)
+
+            expect([unstaged, staged]).toMatchObject([
+                { newSource: { kind: 'working-tree', path: 'a.txt' }, newLineCount: 3 },
+                { newSource: { kind: 'object', objectName: ':0:a.txt' }, newLineCount: 3 }
+            ])
+        })
+
+        it('counts a last line without a line break', async () => {
+            commitFile('a.txt', 'one\n')
+            repository.writeFile('a.txt', 'one\ntwo')
+
+            expect(await diff({ path: 'a.txt', status: 'M' }, false)).toMatchObject({ newLineCount: 2 })
+        })
+
+        it('is empty for a deleted file', async () => {
+            commitFile('a.txt', 'one\n')
+            rmSync(join(repository.path, 'a.txt'))
+
+            expect(await diff({ path: 'a.txt', status: 'D' }, false)).toMatchObject({
+                newSource: null,
+                newLineCount: 0
+            })
+        })
+    })
+
     describe('ignoring whitespace', () => {
         it('leaves out lines whose only change is whitespace', async () => {
             commitFile('a.txt', 'one\ntwo\nthree\n')
