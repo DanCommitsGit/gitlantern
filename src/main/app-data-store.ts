@@ -9,6 +9,12 @@ import { isPlainObject, type StoredDataChange, type StoredDataRepairs } from './
 const APP_DATA_REPAIRS: StoredDataRepairs<AppData> = {
     recentRepositories: (value) =>
         Array.isArray(value) ? value.filter((path) => typeof path === 'string') : undefined,
+    recentOpenTimes: (value) =>
+        isPlainObject(value)
+            ? (Object.fromEntries(
+                  Object.entries(value).filter(([, openedAt]) => typeof openedAt === 'number')
+              ) as Record<string, number>)
+            : undefined,
     trustedPrograms: (value) =>
         isPlainObject(value)
             ? (Object.fromEntries(
@@ -51,6 +57,7 @@ const APP_DATA_FORMAT_CHANGES: StoredDataChange[] = [
 function createAppDataDefaults(): { [Key in keyof AppData]: AppData[Key] } {
     return {
         recentRepositories: [],
+        recentOpenTimes: {},
         trustedPrograms: {},
         gitLocation: null,
         openRepositories: [],
@@ -72,6 +79,7 @@ export function createMemoryAppDataStore(data: AppData = createAppDataDefaults()
 function moveToMemoryWhenFileFails(fileStore: AppDataStore, onNotSaved: () => void): AppDataStore {
     const lastKnown: AppData = {
         recentRepositories: fileStore.get('recentRepositories'),
+        recentOpenTimes: fileStore.get('recentOpenTimes'),
         trustedPrograms: fileStore.get('trustedPrograms'),
         gitLocation: fileStore.get('gitLocation'),
         openRepositories: fileStore.get('openRepositories'),

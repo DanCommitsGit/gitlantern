@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { basename, join, normalize } from 'node:path'
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import {
+    createBareRemote,
     createTestRepository,
     isolateGitEnvironment,
     testGitPath,
@@ -189,10 +190,10 @@ describe('RepositorySession', () => {
         await expect(session.trustPending()).rejects.toThrow()
     })
 
-    it('keeps ten recent repositories, newest first, without duplicates', async () => {
+    it('keeps twenty recent repositories, newest first, without duplicates', async () => {
         store.set(
             'recentRepositories',
-            Array.from({ length: 12 }, (_, index) => `C:\\older-${index}`)
+            Array.from({ length: 22 }, (_, index) => `C:\\older-${index}`)
         )
         await session.checkGit()
 
@@ -200,9 +201,80 @@ describe('RepositorySession', () => {
         await session.open(repository.path)
 
         const recents = store.get('recentRepositories')
-        expect(recents).toHaveLength(10)
+        expect(recents).toHaveLength(20)
         expect(recents[0]).toBe(normalize(repository.path))
         expect(recents.filter((path) => path === normalize(repository.path))).toHaveLength(1)
+    })
+
+    it('lists recent repositories with when each was last opened', async () => {
+        store.set('recentRepositories', ['C:\\older'])
+        await session.checkGit()
+        const before = Date.now()
+
+        await session.open(repository.path)
+
+        const [opened, older] = session.recentRepositories()
+        expect(opened.path).toBe(normalize(repository.path))
+        expect(opened.name).toBe(basename(repository.path))
+        expect(opened.openedAt).toBeGreaterThanOrEqual(before)
+        expect(older).toEqual({ path: 'C:\\older', name: basename('C:\\older'), openedAt: null })
+    })
+
+    it('removes a repository and its open time from the recent list', async () => {
+        await session.checkGit()
+        await session.open(repository.path)
+
+        session.removeRecent(normalize(repository.path))
+
+        expect(store.get('recentRepositories')).toEqual([])
+        expect(store.get('recentOpenTimes')).toEqual({})
+    })
+
+    it('reads the branch, uncommitted changes and unpushed commits of a recent repository', async () => {
+        const remote = createBareRemote()
+        try {
+            repository.writeFile('a.txt', 'a\n')
+            repository.git('add', 'a.txt')
+            repository.git('commit', '-q', '-m', 'First')
+            repository.git('remote', 'add', 'origin', remote.path)
+            repository.git('push', '-q', '-u', 'origin', 'main')
+            repository.git('commit', '-q', '--allow-empty', '-m', 'Second')
+            repository.git('commit', '-q', '--allow-empty', '-m', 'Third')
+            repository.writeFile('b.txt', 'b\n')
+            await session.checkGit()
+            await session.open(repository.path)
+
+            expect(await session.readRecentStatus(normalize(repository.path))).toEqual({
+                kind: 'read',
+                summary: { branchName: 'main', hasChanges: true, aheadCount: 2 }
+            })
+        } finally {
+            remote.remove()
+        }
+    })
+
+    it('reports a recent repository whose folder is gone', async () => {
+        await session.checkGit()
+        await session.open(repository.path)
+        session.close()
+        repository.remove()
+
+        expect(await session.readRecentStatus(normalize(repository.path))).toEqual({ kind: 'missing' })
+    })
+
+    it("doesn't read the status of a recent repository with programs it hasn't trusted", async () => {
+        await session.checkGit()
+        await session.open(repository.path)
+        repository.git('config', 'core.sshCommand', 'ssh -i key')
+
+        expect(await session.readRecentStatus(normalize(repository.path))).toEqual({ kind: 'unknown' })
+    })
+
+    it('refuses a folder that is not in the recent list', async () => {
+        await session.checkGit()
+
+        await expect(session.readRecentStatus(repository.path)).rejects.toThrow('Not a recent repository')
+        expect(() => session.requireRecent(repository.path)).toThrow('Not a recent repository')
     })
 
     it('creates a repository in an empty folder', async () => {

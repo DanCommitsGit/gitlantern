@@ -96,6 +96,15 @@
 - Delete… always asks first. It runs `git branch -d <branch>` when the branch is merged, checked the way git checks: against the branch it follows, or the current branch when it follows none. Otherwise the dialog warns, such as "fix isn't merged into main" and "3 commits are only on fix and will be lost.", and Delete runs `git branch -D <branch>`. Commits that another branch or a tag still has aren't counted as lost.
 - When the branch follows a remote branch, an Also delete origin/fix box, off at first, deletes origin/fix too, before the local branch, with `git push --delete origin fix`. The merged check is then made against the current branch. The remote branch isn't deleted while another worktree has the branch checked out, since git wouldn't delete the local branch.
 
+## Repositories
+
+- The repository name in the title bar opens the repository switcher, and so does Ctrl+O (Cmd+O on macOS). It lists recent repositories, most recently opened first, leaving out the one that is open. Typing keeps the repositories whose names loosely match, best match first.
+- Each row shows the repository's name, how long ago it was opened, its current branch, a gold dot when it has uncommitted changes, ↑ and a count when it has commits not yet pushed, and its folder. The branch and changes are read each time the switcher opens, and each row fills in when its own read finishes. A repository git can't read, or with programs that haven't been trusted, shows no branch or changes. A row whose folder is gone says Folder not found and doesn't open.
+- Picking a row opens the repository in this window, and Ctrl+click (Cmd+click on macOS) opens it in a new window. When another window already has it open, that window comes forward instead and this one keeps its repository.
+- Under the list are Open…, Create…, Clone… and Close repository, which goes back to the welcome screen.
+- Right-clicking a recent repository, in the switcher or on the welcome screen, offers Open in new window, Show in folder and Remove from list.
+- The recent list keeps the last 20 repositories.
+
 ## Tags
 
 - A Tags section under the branches lists tags newest first. It collapses, and stays collapsed for that repository.
@@ -158,7 +167,7 @@
 
 - The app follows the system's light or dark theme unless the theme setting in the Appearance section is set to light or dark.
 - Text is IBM Plex Sans and code is IBM Plex Mono, both bundled with the app.
-- Search boxes match loosely, so typos and missing letters still find things. Author, Co-author and the branch switcher list the best matches first. History matches a commit's message and author loosely, and its hash by the start only. While a search box has focus, the matching parts of the results have a tinted background. When focus leaves the box, the results stay filtered and the highlights go away.
+- Search boxes match loosely, so typos and missing letters still find things. Author, Co-author, the branch switcher and the repository switcher list the best matches first. History matches a commit's message and author loosely, and its hash by the start only. While a search box has focus, the matching parts of the results have a tinted background. When focus leaves the box, the results stay filtered and the highlights go away.
 
 ## Logo
 

@@ -134,7 +134,23 @@ export type StageResult =
 export interface RecentRepository {
     path: string
     name: string
+    // Milliseconds since 1970, or null for a repository opened before GitLantern kept the time.
+    openedAt: number | null
 }
+
+export interface StatusSummary {
+    // Null when no branch is checked out.
+    branchName: string | null
+    hasChanges: boolean
+    // Commits the upstream doesn't have yet; 0 when the branch has no upstream.
+    aheadCount: number
+}
+
+export type RecentRepositoryStatus =
+    | { kind: 'read'; summary: StatusSummary }
+    | { kind: 'missing' }
+    // The status couldn't be read.
+    | { kind: 'unknown' }
 
 export interface GitlanternApi {
     platform: string
@@ -146,7 +162,13 @@ export interface GitlanternApi {
     chooseGitLocation(): Promise<GitCheck | null>
     /** Calls `listener` with the new check after the git in use changes. Returns a function that removes the listener. */
     onGitCheck(listener: (check: GitCheck) => void): () => void
+    /** Most recently opened first. */
     recentRepositories(): Promise<RecentRepository[]>
+    /** Reads one recent repository's status without running any program the user hasn't trusted. */
+    readRecentRepositoryStatus(path: string): Promise<RecentRepositoryStatus>
+    removeRecentRepository(path: string): Promise<void>
+    /** Opens the system's file manager on a recent repository's folder. */
+    showRecentRepositoryFolder(path: string): Promise<void>
     chooseFolder(): Promise<string | null>
     openRepository(folder: string): Promise<OpenResult>
     /** Opens a window on the repository `folder` is in, or brings forward the window that already shows it. */
@@ -340,6 +362,9 @@ export const IPC_CHANNELS = {
     chooseGitLocation: 'git:choose-location',
     gitCheckChanged: 'git:check-changed',
     recentRepositories: 'repository:recent',
+    readRecentRepositoryStatus: 'repository:recent-status',
+    removeRecentRepository: 'repository:remove-recent',
+    showRecentRepositoryFolder: 'repository:show-recent-folder',
     chooseFolder: 'repository:choose-folder',
     openRepository: 'repository:open',
     openRepositoryInNewWindow: 'repository:open-in-new-window',

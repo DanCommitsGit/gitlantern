@@ -14,6 +14,9 @@ const api: GitlanternApi = {
         return () => ipcRenderer.removeListener(IPC_CHANNELS.gitCheckChanged, forward)
     },
     recentRepositories: () => ipcRenderer.invoke(IPC_CHANNELS.recentRepositories),
+    readRecentRepositoryStatus: (path) => ipcRenderer.invoke(IPC_CHANNELS.readRecentRepositoryStatus, path),
+    removeRecentRepository: (path) => ipcRenderer.invoke(IPC_CHANNELS.removeRecentRepository, path),
+    showRecentRepositoryFolder: (path) => ipcRenderer.invoke(IPC_CHANNELS.showRecentRepositoryFolder, path),
     chooseFolder: () => ipcRenderer.invoke(IPC_CHANNELS.chooseFolder),
     openRepository: (folder) => ipcRenderer.invoke(IPC_CHANNELS.openRepository, folder),
     openRepositoryInNewWindow: (folder) => ipcRenderer.invoke(IPC_CHANNELS.openRepositoryInNewWindow, folder),

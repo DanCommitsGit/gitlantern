@@ -40,10 +40,15 @@ function App(): React.JSX.Element {
         )
     }, [])
 
-    const applyOpenResult = useCallback((result: OpenResult): void => {
+    // `record` is the command that made the repository, such as git init or git clone.
+    const applyOpenResult = useCallback((result: OpenResult, record: CommandRecord | null = null): void => {
+        // Another window came forward, and this one keeps what it shows.
+        if (result.kind === 'shown-in-other-window') return
         setTrustRequest(result.kind === 'needs-trust' ? result : null)
         setOpenProblem(result.kind === 'not-a-repository' || result.kind === 'failed' ? result : null)
         setRepository(result.kind === 'opened' ? result.repository : null)
+        // Each repository starts with its own command history.
+        setRecords(record === null ? [] : [record])
     }, [])
 
     const showOpenFailure = useCallback(
@@ -94,8 +99,7 @@ function App(): React.JSX.Element {
     async function createInFolder(folder: string): Promise<void> {
         try {
             const { result, record } = await window.api.createRepository(folder)
-            if (record !== null) addRecord(record)
-            applyOpenResult(result)
+            applyOpenResult(result, record)
         } catch (error) {
             showOpenFailure(error)
         }
@@ -117,6 +121,9 @@ function App(): React.JSX.Element {
                     records={records}
                     onRecord={addRecord}
                     onClose={closeRepository}
+                    onOpen={(folder) => void open(window.api.openRepository(folder))}
+                    onCreate={(folder) => void createInFolder(folder)}
+                    onCloned={applyOpenResult}
                 />
             </Tooltip.Provider>
         )
@@ -133,10 +140,7 @@ function App(): React.JSX.Element {
                     problem={openProblem}
                     onOpenFolder={(folder) => void open(window.api.openRepository(folder))}
                     onCreateInFolder={(folder) => void createInFolder(folder)}
-                    onCloned={(result, record) => {
-                        addRecord(record)
-                        applyOpenResult(result)
-                    }}
+                    onCloned={applyOpenResult}
                     onFailure={showOpenFailure}
                 />
             )}
