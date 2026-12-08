@@ -47,8 +47,8 @@ const WORD_MARK_CLASSES: Record<DiffLine['kind'], string> = {
     'no-newline': ''
 }
 
-const UNIFIED_LINE_CLASS = 'grid grid-cols-[40px_40px_18px_minmax(0,1fr)] whitespace-pre'
-const SPLIT_CELL_CLASS = 'grid grid-cols-[40px_18px_minmax(0,1fr)] whitespace-pre'
+const UNIFIED_LINE_CLASS = 'grid grid-cols-[40px_40px_18px_minmax(0,1fr)]'
+const SPLIT_CELL_CLASS = 'grid grid-cols-[40px_18px_minmax(0,1fr)]'
 
 const LINE_MARKERS: Record<DiffLine['kind'], string> = {
     context: '',
@@ -103,9 +103,9 @@ function LineNumber({ kind, number, line, picking }: LineNumberProps): React.JSX
 
 // Marks the words that differ from the line's partner on the other side.
 function LineText({ marked }: { marked: MarkedLine }): React.JSX.Element {
-    if (marked.segments === undefined) return <span>{marked.line.text}</span>
+    if (marked.segments === undefined) return <span className="diff-code">{marked.line.text}</span>
     return (
-        <span>
+        <span className="diff-code">
             {marked.segments.map((segment: WordSegment, index) => (
                 <span key={index} className={segment.kind === 'common' ? '' : WORD_MARK_CLASSES[marked.kind]}>
                     {segment.text}
@@ -163,7 +163,7 @@ function WordsLine({ line }: { line: WordLine }): React.JSX.Element {
             <span className="pr-2 text-right text-ink-3 select-none">{line.oldLineNumber}</span>
             <span className="pr-2 text-right text-ink-3 select-none">{line.newLineNumber}</span>
             <span />
-            <span>
+            <span className="diff-code">
                 {line.segments.map((segment, index) => (
                     <span key={index} className={WORD_CLASSES[segment.kind]}>
                         {segment.text}
@@ -226,6 +226,8 @@ interface DiffHunksProps {
     pieces: DiffPiece[]
     // Where the unchanged lines are read from.
     newSource: FileSource | null
+    // Long lines wrap at the pane's edge instead of scrolling sideways.
+    wrapLines: boolean
     onReveal(range: LineRange): void
 }
 
@@ -238,6 +240,7 @@ export const DiffHunks = memo(function DiffHunks({
     blockedReason,
     pieces,
     newSource,
+    wrapLines,
     onReveal
 }: DiffHunksProps): React.JSX.Element {
     const picking = useHunkPick(hunks)
@@ -312,7 +315,9 @@ export const DiffHunks = memo(function DiffHunks({
             tabIndex={hunkActions === null ? undefined : 0}
             onKeyDown={handleKeyDown}
         >
-            <div className="w-fit min-w-full font-mono text-code leading-5">
+            <div
+                className={`font-mono text-code leading-5 ${wrapLines ? 'diff-wraps w-full' : 'w-fit min-w-full'}`}
+            >
                 {pieces.map((piece) => {
                     if (piece.kind === 'context') {
                         const aligned = alignedContext.get(piece)

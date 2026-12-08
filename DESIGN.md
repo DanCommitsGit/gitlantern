@@ -165,7 +165,8 @@
 - An Ignore whitespace checkbox after the view buttons reads diffs with `-w`, and stays on for every file and the next launch. While it is on, the hunk buttons, line picking and Space are off, and hovering over or focusing on a hunk button says why. A file whose only changes are whitespace says so instead of showing an empty diff.
 - A full-width row above, between and below the hunks shows the unchanged lines git left out: 20 more lines down from the lines above or up from the lines below, or all of them. The lines come from the diff's new side (the file on disk, the staged file, or the commit's or branch's file), stay shown while the same file is selected, and are never part of a staged patch. Hunk headers stay in place.
 - A Whole file checkbox after Ignore whitespace shows every unchanged line in Unified, Split and Words, and stays on for every file and the next launch.
-- In a diff pane narrower than 760 px, Ignore whitespace and Whole file move into an Options menu.
+- A Word wrap checkbox after Whole file wraps long lines at the edge of the diff in Unified, Split and Words, and stays on for every file and the next launch. The wrapped part of a line starts under the line's code, with no line number.
+- In a diff pane narrower than 760 px, Ignore whitespace, Whole file and Word wrap move into an Options menu.
 - A diff that reaches the end of a file ends with the empty line after its last line break, the way an editor shows it, and so does a diff whose last unchanged lines are shown.
 
 ## Hints

@@ -21,6 +21,8 @@ export const PATCH_BLOCKED_BY_WHITESPACE = `Turn off ${IGNORE_WHITESPACE_LABEL} 
 
 export const WHOLE_FILE_LABEL = 'Whole file'
 
+export const WORD_WRAP_LABEL = 'Word wrap'
+
 // The command that reads `source`, or null for a file read from disk, which runs none.
 export function fileSourcePreview(source: FileSource | null, explanation: string): CommandPreview | null {
     if (source === null || source.kind === 'working-tree') return null

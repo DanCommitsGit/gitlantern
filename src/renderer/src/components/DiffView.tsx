@@ -7,7 +7,8 @@ import {
     IGNORE_WHITESPACE_LABEL,
     PATCH_BLOCKED_BY_WHITESPACE,
     SPLIT_MIN_WIDTH,
-    WHOLE_FILE_LABEL
+    WHOLE_FILE_LABEL,
+    WORD_WRAP_LABEL
 } from '../diff-view-mode'
 import { useSettings } from '../settings/settings-context'
 import { useDiffContext, type DiffContext } from '../use-diff-context'
@@ -41,12 +42,14 @@ function DiffContent({
     diff,
     context,
     mode,
+    wrapLines,
     hunkActions,
     onShowLarge
 }: {
     diff: FileDiff
     context: DiffContext
     mode: DiffViewMode
+    wrapLines: boolean
     hunkActions: HunkActions | null
     onShowLarge(): void
 }): React.JSX.Element {
@@ -61,6 +64,7 @@ function DiffContent({
                     blockedReason={diff.ignoresWhitespace ? PATCH_BLOCKED_BY_WHITESPACE : null}
                     pieces={context.pieces}
                     newSource={diff.newSource}
+                    wrapLines={wrapLines}
                     onReveal={context.reveal}
                 />
             )
@@ -157,6 +161,12 @@ export function DiffView({
                 "Reads the file's new version to show all of it with the changes marked."
             ),
             onChange: (checked) => saveSetting('showWholeFile', checked)
+        },
+        {
+            label: WORD_WRAP_LABEL,
+            checked: settings.wrapDiffLines,
+            preview: null,
+            onChange: (checked) => saveSetting('wrapDiffLines', checked)
         }
     ]
 
@@ -191,6 +201,7 @@ export function DiffView({
                             diff={diff}
                             context={context}
                             mode={shownMode}
+                            wrapLines={settings.wrapDiffLines}
                             hunkActions={hunkActions}
                             onShowLarge={onShowLarge}
                         />

@@ -12,6 +12,7 @@ const SETTING_REPAIRS: StoredDataRepairs<Settings> = {
     diffViewMode: (value) => (SETTING_CHECKS.diffViewMode(value) ? value : undefined),
     ignoreWhitespace: (value) => (SETTING_CHECKS.ignoreWhitespace(value) ? value : undefined),
     showWholeFile: (value) => (SETTING_CHECKS.showWholeFile(value) ? value : undefined),
+    wrapDiffLines: (value) => (SETTING_CHECKS.wrapDiffLines(value) ? value : undefined),
     fileListStyle: (value) => (SETTING_CHECKS.fileListStyle(value) ? value : undefined),
     summaryLimit: (value) => (SETTING_CHECKS.summaryLimit(value) ? value : undefined),
     conflictLayout: (value) => (SETTING_CHECKS.conflictLayout(value) ? value : undefined),

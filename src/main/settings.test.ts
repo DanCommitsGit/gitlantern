@@ -33,6 +33,7 @@ describe('settings', () => {
         ['a diff view that does not exist', 'diffViewMode', 'columns'],
         ['an ignore whitespace option that is not a boolean', 'ignoreWhitespace', 'yes'],
         ['a whole file option that is not a boolean', 'showWholeFile', 1],
+        ['a word wrap option that is not a boolean', 'wrapDiffLines', 'yes'],
         ['a startup place that does not exist', 'startupPlace', 'recent'],
         ['a theme that does not exist', 'theme', 'sepia'],
         ['a git source that does not exist', 'gitSource', 'system'],

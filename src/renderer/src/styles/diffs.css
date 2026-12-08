@@ -1,0 +1,11 @@
+@layer components {
+    /* The text of a diff line. Inside .diff-wraps, long lines wrap at the pane's edge. */
+    .diff-code {
+        white-space: pre;
+    }
+
+    .diff-wraps .diff-code {
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+    }
+}

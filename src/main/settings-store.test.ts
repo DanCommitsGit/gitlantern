@@ -44,7 +44,8 @@ describe('createSettingsStore', () => {
         ['fileListStyle', 'grid'],
         ['diffViewMode', 'columns'],
         ['ignoreWhitespace', 'yes'],
-        ['showWholeFile', 1]
+        ['showWholeFile', 1],
+        ['wrapDiffLines', 'yes']
     ])('resets a %s of the wrong type', async (key, value) => {
         await writeFile(settingsFile, JSON.stringify({ [key]: value }))
 
