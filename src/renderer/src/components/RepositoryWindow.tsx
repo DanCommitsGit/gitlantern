@@ -1,4 +1,4 @@
-import { ChevronDown } from 'lucide-react'
+import { BookMarked, ChevronDown, GitBranch } from 'lucide-react'
 import { useRef, useState } from 'react'
 import type { CommandRecord } from '../../../shared/command-record'
 import { branchFromStashAction, stashNameOf, type SwitchTarget } from '../../../shared/git-actions'
@@ -107,7 +107,7 @@ export function RepositoryWindow({
     const [repositorySwitcherPlacement, setRepositorySwitcherPlacement] = useState<SwitcherPlacement | null>(
         null
     )
-    const titleBarRef = useRef<HTMLElement>(null)
+    const toolbarRef = useRef<HTMLDivElement>(null)
     const { commandBar } = useSettings().settings
     // The commit form and the banner's Continue both use this message.
     const [commitMessage, setCommitMessage] = useCommitMessage(status?.operation ?? null)
@@ -165,11 +165,11 @@ export function RepositoryWindow({
 
     const { stashToBranch } = stashActions
     const openBranchSwitcher = (): void =>
-        setSwitcherPlacement({ anchor: titleBarRef.current, align: 'center' })
+        setSwitcherPlacement({ anchor: toolbarRef.current, align: 'center' })
     const headHash = status?.headHash ?? null
 
     useMenuCommand('switchRepository', () =>
-        setRepositorySwitcherPlacement({ anchor: titleBarRef.current, align: 'center' })
+        setRepositorySwitcherPlacement({ anchor: toolbarRef.current, align: 'center' })
     )
     useMenuCommand('closeRepository', onClose)
     useMenuCommand('showChanges', status && (() => showView('changes')))
@@ -184,17 +184,10 @@ export function RepositoryWindow({
     return (
         <SetCommandPreviewContext value={setPreview}>
             <div className="window">
-                <TitleBar
-                    ref={titleBarRef}
-                    actions={
-                        status && (
-                            <SyncButtons
-                                status={status}
-                                branches={state.branches}
-                                runCommand={state.runCommand}
-                            />
-                        )
-                    }
+                <TitleBar />
+                <div
+                    ref={toolbarRef}
+                    className="flex min-h-11 flex-none items-center gap-2 border-b border-line bg-canvas px-3"
                 >
                     <button
                         className="button button-quiet"
@@ -203,9 +196,24 @@ export function RepositoryWindow({
                             setRepositorySwitcherPlacement({ anchor: event.currentTarget, align: 'start' })
                         }
                     >
+                        <BookMarked className="size-4 flex-none text-ink-2" aria-hidden="true" />
                         {repository.name}
                         <ChevronDown className="size-4 flex-none" />
                     </button>
+                    {status && (
+                        <button
+                            className="button button-quiet min-w-0"
+                            type="button"
+                            onClick={(event) =>
+                                setSwitcherPlacement({ anchor: event.currentTarget, align: 'start' })
+                            }
+                        >
+                            <GitBranch className="size-4 flex-none text-ink-2" aria-hidden="true" />
+                            <span className="truncate">{currentBranchLabel(status.branchName)}</span>
+                            <ChevronDown className="size-4 flex-none" />
+                        </button>
+                    )}
+                    <span className="h-5 w-px flex-none bg-line-strong" />
                     <nav className="flex gap-1" aria-label="Views">
                         {VIEWS.map((viewName) => (
                             <button
@@ -219,7 +227,15 @@ export function RepositoryWindow({
                             </button>
                         ))}
                     </nav>
-                </TitleBar>
+                    <span className="min-w-0 flex-1" />
+                    {status && (
+                        <SyncButtons
+                            status={status}
+                            branches={state.branches}
+                            runCommand={state.runCommand}
+                        />
+                    )}
+                </div>
                 {status && (
                     <OperationBanner status={status} message={commitMessage} runCommand={state.runCommand} />
                 )}

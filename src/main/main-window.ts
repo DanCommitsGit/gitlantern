@@ -2,7 +2,7 @@ import { BrowserWindow, nativeTheme } from 'electron'
 import { join } from 'node:path'
 import icon from '../../resources/icon.png?asset'
 
-const TITLE_BAR_HEIGHT = 44
+const TITLE_BAR_HEIGHT = 32
 
 // Same values as --color-sunken (background), --color-ink (symbol) and --color-scrim in theme.css.
 const THEME_COLORS = {

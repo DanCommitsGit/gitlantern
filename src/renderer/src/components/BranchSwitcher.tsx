@@ -25,7 +25,7 @@ function itemKey(item: SwitcherItem): string {
 }
 
 export interface SwitcherPlacement {
-    // The element the switcher opens under: the sidebar's New button, or the title bar for the keyboard shortcut.
+    // The element the switcher opens under: the button that opened it, or the toolbar when opened from a menu or shortcut.
     anchor: HTMLElement | null
     align: 'start' | 'center'
     // Picking a branch compares the current branch with it instead of switching to it. Switching is the default.
