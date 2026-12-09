@@ -1,6 +1,7 @@
 import type { MenuCommand } from './app-menus'
 import type { BranchComparison, ComparedCommits, ComparisonSummary } from './branch-comparison'
 import type { CommandRecord } from './command-record'
+import type { UndoDirection, UndoOutcome, UndoState } from './undo'
 import type { CommitRequest, LastCommit } from './commit-options'
 import type {
     BranchAtRequest,
@@ -335,6 +336,10 @@ export interface GitlanternApi {
     resetBranch(request: ResetRequest): Promise<CommandRecord>
     /** Undoes the last commit and keeps its changes staged. Fails when the last commit is the first commit. */
     softResetLastCommit(): Promise<CommandRecord>
+    /** The newest action Undo would take back and the newest Redo would do again. */
+    readUndoState(): Promise<UndoState>
+    /** Takes back the newest action, or with 'redo' does the newest undone action again. */
+    undo(direction: UndoDirection): Promise<UndoOutcome>
     /** Replaces the upstream branch with the current one; see forcePushAction for what `checkIncludes` adds. */
     forcePush(checkIncludes: boolean): Promise<CommandRecord>
     /** What the upstream has that the current branch doesn't, as of the last fetch. */
@@ -475,6 +480,8 @@ export const IPC_CHANNELS = {
     replayCommit: 'repository:replay-commit',
     resetBranch: 'repository:reset-branch',
     softResetLastCommit: 'repository:soft-reset-last-commit',
+    readUndoState: 'repository:read-undo-state',
+    undo: 'repository:undo',
     forcePush: 'repository:force-push',
     readRemoteOnlyCommits: 'repository:remote-only-commits',
     readAuthors: 'repository:authors',

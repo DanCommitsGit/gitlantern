@@ -18,6 +18,7 @@ import { APP_WIDE_NOTIFICATION_SOURCES } from '../shared/notifications'
 import { sendToAllWindows } from './broadcast'
 import {
     requireBoolean,
+    requireUndoDirection,
     requireBranchComparison,
     requireBranchJoin,
     requireBranchJoinRequest,
@@ -350,6 +351,8 @@ export function registerIpcHandlers(
         session.resetBranch(requireResetRequest(request))
     )
     handle(IPC_CHANNELS.softResetLastCommit, ({ session }) => session.softResetLastCommit())
+    handle(IPC_CHANNELS.readUndoState, ({ session }) => session.readUndoState())
+    handle(IPC_CHANNELS.undo, ({ session }, direction) => session.undo(requireUndoDirection(direction)))
     handle(IPC_CHANNELS.forcePush, ({ session }, checkIncludes) =>
         session.forcePush(requireBoolean(checkIncludes))
     )

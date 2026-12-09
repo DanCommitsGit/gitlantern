@@ -1,6 +1,6 @@
 import { applyPatchAction, type PatchOperation } from '../../shared/git-actions'
 import { previewAction, type CommandPreview } from './command-preview'
-import { countOf } from './count-text'
+import { countOf } from '../../shared/count-text'
 
 const VERBS: Record<PatchOperation, string> = { stage: 'Stage', unstage: 'Unstage', restore: 'Restore' }
 

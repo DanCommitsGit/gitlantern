@@ -14,17 +14,49 @@ export const MENU_COMMANDS = {
     push: { label: 'Push', accelerator: 'CommandOrControl+P' },
     switchBranch: { label: 'Switch branch…', accelerator: 'CommandOrControl+B' },
     newBranch: { label: 'New branch…', accelerator: 'CommandOrControl+Shift+B' },
-    newTag: { label: 'New tag…', accelerator: 'CommandOrControl+Shift+T' }
+    newTag: { label: 'New tag…', accelerator: 'CommandOrControl+Shift+T' },
+    undo: { label: 'Undo', accelerator: 'CommandOrControl+Z' },
+    redo: { label: 'Redo', accelerator: 'Shift+CommandOrControl+Z' }
 } as const satisfies Record<string, { label: string; accelerator: string }>
 
 export type MenuCommand = keyof typeof MENU_COMMANDS
 
 export const MENU_COMMAND_NAMES = Object.keys(MENU_COMMANDS) as MenuCommand[]
 
+/**
+ * Commands that also undo and redo typing. Their items stay enabled, and when the window can't run them, the
+ * focused text field undoes or redoes instead.
+ */
+export const TEXT_EDIT_COMMANDS: readonly MenuCommand[] = ['undo', 'redo']
+
+/** The key that runs `command` on `platform`. Redo is Ctrl+Y on Windows, as in other Windows apps. */
+export function commandAccelerator(command: MenuCommand, platform: string): string {
+    return command === 'redo' && platform === 'win32' ? 'Control+Y' : MENU_COMMANDS[command].accelerator
+}
+
+/** The keys of a key press that `undoCommandOfKey` reads. */
+export interface PressedKey {
+    key: string
+    control: boolean
+    shift: boolean
+    alt: boolean
+    meta: boolean
+}
+
+/**
+ * Undo or Redo for a key press on Windows and Linux. Chromium handles these keys itself, as an undo of typing anywhere
+ * in the page, before the menu sees them. On macOS the menu gets Cmd+Z first, so this returns null there.
+ */
+export function undoCommandOfKey(pressed: PressedKey, platform: string): MenuCommand | null {
+    if (platform === 'darwin' || !pressed.control || pressed.alt || pressed.meta) return null
+    const key = pressed.key.toLowerCase()
+    if (key === 'z') return pressed.shift ? 'redo' : 'undo'
+    if (key === 'y' && !pressed.shift) return 'redo'
+    return null
+}
+
 /** Electron menu roles the app menus use. */
 export type MenuRole =
-    | 'undo'
-    | 'redo'
     | 'cut'
     | 'copy'
     | 'paste'
@@ -45,7 +77,14 @@ export type MenuRole =
     | 'unhide'
 
 export type MenuEntry =
-    | { kind: 'command'; command: MenuCommand }
+    | {
+          kind: 'command'
+          command: MenuCommand
+          // Replaces the command's own key, for a platform where it differs.
+          accelerator?: string
+          // An extra key for an item shown elsewhere. This entry stays hidden.
+          isHidden?: boolean
+      }
     // Opens a window on the welcome screen. It runs in the main process, so it works with no window open.
     | { kind: 'new-window'; label: string; accelerator: string }
     | {
@@ -67,8 +106,10 @@ export type AppMenu =
 
 const SEPARATOR: MenuEntry = { kind: 'separator' }
 
-function command(name: MenuCommand): MenuEntry {
-    return { kind: 'command', command: name }
+function command(name: MenuCommand, platform?: string): MenuEntry {
+    return platform === undefined
+        ? { kind: 'command', command: name }
+        : { kind: 'command', command: name, accelerator: commandAccelerator(name, platform) }
 }
 
 function role(name: MenuRole, label: string, accelerator?: string): MenuEntry {
@@ -124,8 +165,19 @@ export function appMenus(platform: string, isDevelopment: boolean): AppMenu[] {
     const editMenu: AppMenu = {
         label: 'Edit',
         entries: [
-            role('undo', 'Undo', 'CommandOrControl+Z'),
-            role('redo', 'Redo', platform === 'win32' ? 'Control+Y' : 'Shift+CommandOrControl+Z'),
+            command('undo'),
+            command('redo', platform),
+            // Windows also accepts Ctrl+Shift+Z, and Linux also accepts Ctrl+Y.
+            ...(isMac
+                ? []
+                : [
+                      {
+                          kind: 'command',
+                          command: 'redo',
+                          accelerator: platform === 'win32' ? 'Shift+Control+Z' : 'Control+Y',
+                          isHidden: true
+                      } satisfies MenuEntry
+                  ]),
             SEPARATOR,
             role('cut', 'Cut', 'CommandOrControl+X'),
             role('copy', 'Copy', 'CommandOrControl+C'),
@@ -185,7 +237,7 @@ export function appMenus(platform: string, isDevelopment: boolean): AppMenu[] {
 export function menuEntryId(entry: MenuEntry): string | null {
     switch (entry.kind) {
         case 'command':
-            return `command:${entry.command}`
+            return entry.isHidden ? null : `command:${entry.command}`
         case 'new-window':
             return 'new-window'
         case 'role':
@@ -222,7 +274,11 @@ export function searchableMenuItems(platform: string): SearchableMenuItem[] {
 
 /** The label and shortcut an entry shows. */
 export function menuEntryText(entry: MenuEntry): { label: string; accelerator: string | undefined } {
-    if (entry.kind === 'command') return MENU_COMMANDS[entry.command]
+    if (entry.kind === 'command')
+        return {
+            label: MENU_COMMANDS[entry.command].label,
+            accelerator: entry.accelerator ?? MENU_COMMANDS[entry.command].accelerator
+        }
     if (entry.kind === 'separator') return { label: '', accelerator: undefined }
     return { label: entry.label, accelerator: entry.accelerator }
 }

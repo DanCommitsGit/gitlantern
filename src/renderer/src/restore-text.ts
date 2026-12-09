@@ -1,5 +1,5 @@
 import type { FileChange } from '../../shared/repository-types'
-import { countOf } from './count-text'
+import { countOf } from '../../shared/count-text'
 
 export interface RestoreText {
     title: string

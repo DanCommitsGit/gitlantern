@@ -1,5 +1,5 @@
 import type { FileChange, RepositoryStatus } from '../../shared/repository-types'
-import { countOf } from './count-text'
+import { countOf } from '../../shared/count-text'
 
 export type StagedState = 'unstaged' | 'partly-staged' | 'staged'
 

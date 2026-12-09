@@ -32,6 +32,7 @@ export const NOTIFICATION_SOURCES = {
     branchSwitch: 'branch-switch',
     branchJoin: 'branch-join',
     branches: 'branches',
+    undo: 'undo',
     tags: 'tags',
     remotes: 'remotes',
     commitActions: 'commit-actions',

@@ -23,10 +23,11 @@ function click(item: MenuItemConstructorOptions | undefined, window?: BaseWindow
 }
 
 describe('menuTemplate', () => {
-    it('starts every command item disabled', () => {
+    it('starts every command item disabled, except Undo and Redo, which also undo typing', () => {
         const commandItems = setUp().items.filter((item) => item.id?.startsWith('command:'))
         expect(commandItems).not.toHaveLength(0)
-        expect(commandItems.every((item) => item.enabled === false)).toBe(true)
+        const enabledIds = commandItems.filter((item) => item.enabled !== false).map((item) => item.id)
+        expect(enabledIds).toEqual(['command:undo', 'command:redo'])
     })
 
     it('runs a command item in the window it was clicked in', () => {

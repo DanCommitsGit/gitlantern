@@ -2,6 +2,7 @@ import type { BaseWindow, MenuItemConstructorOptions } from 'electron'
 import {
     menuEntryId,
     menuEntryText,
+    TEXT_EDIT_COMMANDS,
     type AppMenu,
     type MenuCommand,
     type MenuEntry
@@ -20,12 +21,14 @@ function itemOf(entry: MenuEntry, actions: MenuActions): MenuItemConstructorOpti
         case 'separator':
             return { type: 'separator' }
         case 'command':
-            // Enabled once the focused window says it can run the command.
+            // Enabled once the focused window says it can run the command. Undo and Redo also act on text, so they
+            // stay enabled.
             return {
                 id,
                 label,
                 accelerator,
-                enabled: false,
+                visible: !entry.isHidden,
+                enabled: TEXT_EDIT_COMMANDS.includes(entry.command),
                 click: (_item, window) => actions.runCommand(entry.command, window)
             }
         case 'new-window':
@@ -42,7 +45,7 @@ function itemOf(entry: MenuEntry, actions: MenuActions): MenuItemConstructorOpti
     }
 }
 
-/** The Electron template for `menus`. Each command item starts disabled. */
+/** The Electron template for `menus`. Each command item starts disabled, except Undo and Redo. */
 export function menuTemplate(menus: AppMenu[], actions: MenuActions): MenuItemConstructorOptions[] {
     return menus.map((menu) =>
         'role' in menu

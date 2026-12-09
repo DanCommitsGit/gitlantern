@@ -27,6 +27,7 @@ import {
 } from '../shared/git-actions'
 import { LOG_SCOPES, type LogScope } from '../shared/history-types'
 import { SEVERITIES, type Severity } from '../shared/notifications'
+import { UNDO_DIRECTIONS, type UndoDirection } from '../shared/undo'
 import type {
     DiffHunk,
     DiffLine,
@@ -79,6 +80,11 @@ export function requireResetRequest(value: unknown): ResetRequest {
 export function requireLogScope(value: unknown): LogScope {
     if (!LOG_SCOPES.includes(value as LogScope)) throw new TypeError('Unknown log scope')
     return value as LogScope
+}
+
+export function requireUndoDirection(value: unknown): UndoDirection {
+    if (!UNDO_DIRECTIONS.includes(value as UndoDirection)) throw new TypeError('Unknown undo direction')
+    return value as UndoDirection
 }
 
 export function requirePullMode(value: unknown): PullMode {

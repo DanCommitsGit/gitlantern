@@ -13,6 +13,8 @@ interface CommandControlProps {
     note?: string
     // The menu command this control also runs. Its shortcut is shown on hover.
     menuCommand?: MenuCommand
+    // Shown on hover beside the shortcut in place of the menu command's name.
+    label?: string
 }
 
 // Shows a control's command in the strip, and in a card when that setting is on.
@@ -20,7 +22,8 @@ export function CommandControl({
     preview,
     render,
     note,
-    menuCommand
+    menuCommand,
+    label
 }: CommandControlProps): React.JSX.Element {
     const setPreview = useSetCommandPreview()
     const { settings } = useSettings()
@@ -61,7 +64,7 @@ export function CommandControl({
                             </>
                         )}
                         {!settings.commandCard && menuCommand !== undefined && (
-                            <ShortcutLine command={menuCommand} />
+                            <ShortcutLine command={menuCommand} label={label} />
                         )}
                         {note !== undefined && <span>{note}</span>}
                     </Tooltip.Popup>

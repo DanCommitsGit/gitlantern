@@ -1,7 +1,13 @@
 import { Menu } from '@base-ui/react/menu'
 import { Menubar } from '@base-ui/react/menubar'
 import { useRef } from 'react'
-import { appMenus, menuEntryId, menuEntryText, type MenuEntry } from '../../../shared/app-menus'
+import {
+    appMenus,
+    menuEntryId,
+    menuEntryText,
+    TEXT_EDIT_COMMANDS,
+    type MenuEntry
+} from '../../../shared/app-menus'
 import { shortcutText } from '../shortcut-text'
 import { useMenuBarKeys } from '../use-menu-bar-keys'
 import { useRunnableMenuCommands } from '../use-menu-command'
@@ -78,6 +84,7 @@ export function AppMenubar(): React.JSX.Element {
                                                 onChoose={(id) => (chosenItemId.current = id)}
                                                 isEnabled={
                                                     entry.kind !== 'command' ||
+                                                    TEXT_EDIT_COMMANDS.includes(entry.command) ||
                                                     runnableCommands.includes(entry.command)
                                                 }
                                             />

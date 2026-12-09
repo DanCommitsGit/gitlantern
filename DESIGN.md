@@ -8,12 +8,12 @@
 - The diff gets all the width left over. In Changes that means a 230 px repository sidebar, a 320 px file pane, and the diff filling the rest.
 - The lines between panes can be dragged, and the sizes are saved app-wide. The repository sidebar goes from 180 to 400 px, and the file or commit list from 240 to 560 px, one width shared by every view. The diff keeps at least 360 px. With commit details under the log, the log and the details each keep at least 150 px. The line looks the same as a plain border, with an 8 px grab area (20 px on touch) and no hover color.
 - The window opens at 1360×840, and its minimum size is 960×600.
-- The top of the window has two rows. The title bar holds the logo, the menu names, the notifications and settings icons, and the system's own window buttons. On macOS it has the logo and the app name in place of the menu names. The toolbar under it holds the repository and branch buttons, the Changes and History tabs, and Fetch, Pull and Push.
+- The top of the window has two rows. The title bar holds the logo, the menu names, the notifications and settings icons, and the system's own window buttons. On macOS it has the logo and the app name in place of the menu names. The toolbar under it holds the repository and branch buttons, the Changes and History tabs, Undo and Redo, and Fetch, Pull and Push.
 
 ## Menus and shortcuts
 
 - The menus are File, Edit, View, Repository, Branch and Window. On macOS a GitLantern menu comes first and holds Settings.
-- File has New window (Ctrl+Shift+N), Switch repository… (Ctrl+O), Close repository (Ctrl+W) and Settings… (Ctrl+,). View has Search commands… (Ctrl+Shift+P), Changes (Ctrl+1) and History (Ctrl+2). Repository has Fetch (Ctrl+Shift+F), Pull (Ctrl+Shift+L) and Push (Ctrl+P). Branch has Switch branch… (Ctrl+B), New branch… (Ctrl+Shift+B) and New tag… (Ctrl+Shift+T). macOS uses Cmd where Windows and Linux use Ctrl.
+- File has New window (Ctrl+Shift+N), Switch repository… (Ctrl+O), Close repository (Ctrl+W) and Settings… (Ctrl+,). Edit has Undo (Ctrl+Z) and Redo (Ctrl+Y or Ctrl+Shift+Z, and Cmd+Shift+Z on macOS). View has Search commands… (Ctrl+Shift+P), Changes (Ctrl+1) and History (Ctrl+2). Repository has Fetch (Ctrl+Shift+F), Pull (Ctrl+Shift+L) and Push (Ctrl+P). Branch has Switch branch… (Ctrl+B), New branch… (Ctrl+Shift+B) and New tag… (Ctrl+Shift+T). macOS uses Cmd where Windows and Linux use Ctrl.
 - On Windows and Linux the menu names sit in the title bar, drawn in the app's own style, and the system's menu bar is hidden. Alt or F10 moves focus to the menu names, the arrow keys move between them and through a menu, and Escape puts focus back where it was. macOS keeps its own menu bar.
 - Close window uses Alt+F4 on Windows and Linux and Cmd+Shift+W on macOS, because Ctrl+W closes the repository.
 - A menu item acts on the focused window and does what the button for the same action does. It is greyed out while the action can't run there, such as Push in a repository with no remote, anything that needs a repository on the welcome screen, and every Repository, Branch and View command while a dialog is open.
@@ -29,6 +29,18 @@
 - A click runs its command right away. Only actions that can lose work, or that will need a force push, ask first.
 - Soft reset last commit in the History menu asks first only when a remote already has the commit. Reset branch to here… asks first, and shows the files a hard reset would lose. Cherry-pick and Revert in the History menu run right away. A cherry-pick or revert that stops partway asks what to do next, with Abort cherry-pick or Abort revert.
 - Push on a branch that has diverged from its remote branch asks first. When every commit only the remote has was replaced here, as after an amend, it asks to confirm a force push that names the commits being replaced. Otherwise it offers to rebase or merge and then push, with overwriting the remote as a quieter choice that asks again.
+
+## Undo
+
+- Undo and Redo are icon buttons in the toolbar, before Fetch, Pull and Push. Hovering over one names the action, such as Undo commit “Fix login”, with its shortcut.
+- In a text field, Undo and Redo and their shortcuts act on the typing. Everywhere else they act on the repository.
+- Undo takes back actions that change only this computer's copy of the repository: committing and amending, staging and unstaging, restoring files, lines or hunks, adding to .gitignore, switching, creating, renaming and deleting branches, merging, squashing, rebasing, cherry-picking, reverting, resetting, pulling, stashing and dropping stashes, and creating and deleting tags.
+- Pushing, fetching, anything else that reaches a remote, cloning, resolving conflicts and changes to remotes or the git identity can't be undone. Undoing a pull keeps the remote branches it fetched.
+- Undo goes back through the last 100 actions, and the list is kept until the repository closes. A new action empties Redo.
+- Undo and Redo refuse, change nothing and say why when what the action changed was changed afterward, when an untracked file is in the way, or when commits already on the remote branch would be lost. A refusal empties both lists.
+- Undo never takes commits off a branch if they reached its remote branch after the action, because putting them back would need a force push.
+- While a merge, rebase, cherry-pick or revert is stopped, Undo and Redo are off.
+- After Undo or Redo, a short message says what happened, such as Commit “Fix login” undone. Undoing a commit puts its message back in an empty commit form, and Redo clears the form again if the message is unchanged.
 
 ## Changes
 

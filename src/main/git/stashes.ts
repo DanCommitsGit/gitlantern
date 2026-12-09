@@ -54,3 +54,19 @@ export async function readStashes(repository: GitRepository): Promise<Stash[]> {
 
     return parseStashes(result.stdout.toString())
 }
+
+/** The untracked files a stash saved, which `git stash push --include-untracked` keeps in the stash's third parent. */
+export async function readStashUntrackedPaths(
+    repository: GitRepository,
+    stashHash: string
+): Promise<string[]> {
+    const result = await runGit({
+        ...repository,
+        gitArguments: ['ls-tree', '-r', '-z', '--name-only', '--end-of-options', `${stashHash}^3`]
+    })
+    if (result.exitCode !== 0) return []
+    return result.stdout
+        .toString()
+        .split('\0')
+        .filter((path) => path !== '')
+}

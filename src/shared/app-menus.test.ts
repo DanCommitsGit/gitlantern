@@ -5,6 +5,7 @@ import {
     menuEntryId,
     menuEntryText,
     searchableMenuItems,
+    undoCommandOfKey,
     type MenuEntry
 } from './app-menus'
 
@@ -15,9 +16,9 @@ function entriesOf(platform: string, isDevelopment = false): MenuEntry[] {
 }
 
 describe('appMenus', () => {
-    it.each(PLATFORMS)('lists each command once on %s', (platform) => {
+    it.each(PLATFORMS)('shows each command once on %s', (platform) => {
         const commands = entriesOf(platform).flatMap((entry) =>
-            entry.kind === 'command' ? [entry.command] : []
+            entry.kind === 'command' && !entry.isHidden ? [entry.command] : []
         )
         expect(commands.toSorted()).toEqual(MENU_COMMAND_NAMES.toSorted())
     })
@@ -77,5 +78,22 @@ describe('appMenus', () => {
             )?.label
         expect(menuWithSettings('darwin')).toBe('GitLantern')
         expect(menuWithSettings('win32')).toBe('File')
+    })
+})
+
+describe('undoCommandOfKey', () => {
+    const pressed = { key: 'z', control: true, shift: false, alt: false, meta: false }
+
+    it('reads Ctrl+Z as Undo, and Ctrl+Shift+Z and Ctrl+Y as Redo', () => {
+        expect(undoCommandOfKey(pressed, 'win32')).toBe('undo')
+        expect(undoCommandOfKey({ ...pressed, key: 'Z', shift: true }, 'win32')).toBe('redo')
+        expect(undoCommandOfKey({ ...pressed, key: 'y' }, 'linux')).toBe('redo')
+    })
+
+    it('leaves other keys, other modifiers and macOS alone', () => {
+        expect(undoCommandOfKey({ ...pressed, key: 'x' }, 'win32')).toBeNull()
+        expect(undoCommandOfKey({ ...pressed, alt: true }, 'win32')).toBeNull()
+        expect(undoCommandOfKey({ ...pressed, control: false }, 'win32')).toBeNull()
+        expect(undoCommandOfKey(pressed, 'darwin')).toBeNull()
     })
 })

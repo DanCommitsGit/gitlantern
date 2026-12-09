@@ -55,6 +55,7 @@ import {
     type SwitchTarget,
     type BranchAtRequest,
     type CommitReplay,
+    switchTargetLabel,
     type ResetRequest,
     type TagRequest
 } from '../shared/git-actions'
@@ -63,6 +64,9 @@ import type { CommitRequest, LastCommit } from '../shared/commit-options'
 import { publishTargetOf } from '../shared/publish-target'
 import { stashBeforeJoinAction, stashBeforeSwitchAction } from '../shared/stash-before-switch'
 import type { CommandRecord } from '../shared/command-record'
+import { pathsText } from '../shared/count-text'
+import { shortHashOf } from '../shared/short-hash'
+import type { UndoDirection, UndoOutcome, UndoState } from '../shared/undo'
 import type {
     BranchDeletion,
     BranchJoinResult,
@@ -97,7 +101,7 @@ import { readBranchDeletion, readWorktreeOf } from './git/branch-deletion'
 import { readMergePreview, readSquashMessage } from './git/branch-joins'
 import { readComparisonSummary } from './git/branch-comparison'
 import { isValidBranchName, readBranches, readRemoteBranches, readUpstream } from './git/branches'
-import { readStashes, readStashHashAt } from './git/stashes'
+import { readStashes, readStashHashAt, readStashUntrackedPaths } from './git/stashes'
 import { isValidRemoteName, readRemotes } from './git/remotes'
 import { isValidTagName, readRemoteTagNames, readTags } from './git/tags'
 import { readCommitFiles } from './git/commit-files'
@@ -129,6 +133,15 @@ import { runAction } from './git/run-action'
 import { includedGit } from './git/included-git'
 import { runGit, type Git, type GitRepository } from './git/run-git'
 import { watchFolders } from './repository-watcher'
+import { UndoHistory, type RecordOptions } from './undo/undo-history'
+import {
+    BRANCH_SCOPE,
+    everythingScope,
+    filesScope,
+    STAGING_SCOPE,
+    STASH_LIST_SCOPE,
+    TAG_SCOPE
+} from './undo/undo-scopes'
 import type { SettingsStore } from './settings'
 
 const MAX_RECENT_REPOSITORIES = 20
@@ -246,6 +259,8 @@ export class RepositorySession {
     // The tags the tag remote had at the last successful fetch, push or remote tag change; null before one, or when the remote
     // couldn't be reached.
     private remoteTags: { remote: string; names: Set<string> } | null = null
+    // The actions Undo can take back and Redo can do again, emptied when the repository closes.
+    private readonly undoHistory = new UndoHistory()
 
     /** Without `changeListener`, the open repository is never watched. */
     constructor(
@@ -486,6 +501,7 @@ export class RepositorySession {
         this.repositoryPath = null
         this.pendingTrust = null
         this.remoteTags = null
+        this.undoHistory.clear()
         void this.updateWatcher()
     }
 
@@ -590,27 +606,42 @@ export class RepositorySession {
     }
 
     async pushStash(message: string, includeUntracked: boolean): Promise<CommandRecord> {
-        return runAction(this.requireRepository(), stashAction(message, includeUntracked))
+        const untrackedPaths = includeUntracked ? await this.readUntrackedPaths() : []
+        return this.recorded(
+            { label: 'stash changes', scope: everythingScope(untrackedPaths) },
+            (repository) => runAction(repository, stashAction(message, includeUntracked))
+        )
     }
 
     async applyStash(stash: StashReference): Promise<CommandRecord> {
         const repository = await this.requireUnchangedStash(stash)
-        return runAction(repository, applyStashAction(stash.index))
+        const scope = everythingScope(await readStashUntrackedPaths(repository, stash.hash))
+        return this.recorded({ label: 'apply stash', scope }, () =>
+            runAction(repository, applyStashAction(stash.index))
+        )
     }
 
     async popStash(stash: StashReference): Promise<CommandRecord> {
         const repository = await this.requireUnchangedStash(stash)
-        return runAction(repository, popStashAction(stash.index))
+        const scope = everythingScope(await readStashUntrackedPaths(repository, stash.hash))
+        return this.recorded({ label: 'pop stash', scope }, () =>
+            runAction(repository, popStashAction(stash.index))
+        )
     }
 
     async dropStash(stash: StashReference): Promise<CommandRecord> {
         const repository = await this.requireUnchangedStash(stash)
-        return runAction(repository, dropStashAction(stash.index))
+        return this.recorded({ label: 'drop stash', scope: STASH_LIST_SCOPE }, () =>
+            runAction(repository, dropStashAction(stash.index))
+        )
     }
 
     async branchFromStash(stash: StashReference, branchName: string): Promise<CommandRecord> {
         const repository = await this.requireUnchangedStash(stash)
-        return runAction(repository, branchFromStashAction(branchName, stash.index))
+        const scope = everythingScope(await readStashUntrackedPaths(repository, stash.hash))
+        return this.recorded({ label: `create branch ${branchName} from stash`, scope }, () =>
+            runAction(repository, branchFromStashAction(branchName, stash.index))
+        )
     }
 
     async isValidBranchName(branchName: string): Promise<boolean> {
@@ -635,7 +666,9 @@ export class RepositorySession {
         const repository = this.requireRepository()
         if (!(await isValidTagName(repository, request.name)))
             throw new Error(`${request.name} isn't a valid tag name`)
-        return runAction(repository, createTagAction(request))
+        return this.recorded({ label: `create tag ${request.name}`, scope: TAG_SCOPE }, () =>
+            runAction(repository, createTagAction(request))
+        )
     }
 
     async pushTag(tagName: string): Promise<CommandRecord> {
@@ -647,9 +680,17 @@ export class RepositorySession {
         return record
     }
 
-    /** Deletes the tag on the tag remote first when `alsoFromRemote`, and keeps it here if that fails. */
+    /**
+     * Deletes the tag on the tag remote first when `alsoFromRemote`, and keeps it here if that fails. Undo can take
+     * back the deletion only when `alsoFromRemote` is false.
+     */
     async deleteTag(tagName: string, alsoFromRemote: boolean): Promise<CommandRecord[]> {
         const repository = this.requireRepository()
+        if (!alsoFromRemote) {
+            return this.recorded({ label: `delete tag ${tagName}`, scope: TAG_SCOPE }, async () => [
+                await runAction(repository, deleteTagAction(tagName))
+            ])
+        }
         const records: CommandRecord[] = []
         if (alsoFromRemote) {
             const remoteRecord = await runAction(
@@ -728,13 +769,21 @@ export class RepositorySession {
     async stageFiles(paths: string[], allowConflictMarkers: boolean): Promise<StageResult> {
         const markerPaths = allowConflictMarkers ? [] : await this.findConflictMarkers(paths)
         if (markerPaths.length > 0) return { kind: 'has-conflict-markers', paths: markerPaths }
-        return { kind: 'staged', record: await runAction(this.requireRepository(), stageFilesAction(paths)) }
+        const record = await this.recorded(
+            { label: `stage ${pathsText(paths)}`, scope: STAGING_SCOPE },
+            (repository) => runAction(repository, stageFilesAction(paths))
+        )
+        return { kind: 'staged', record }
     }
 
     async stageAll(allowConflictMarkers: boolean): Promise<StageResult> {
         const markerPaths = allowConflictMarkers ? [] : await this.findConflictMarkers(null)
         if (markerPaths.length > 0) return { kind: 'has-conflict-markers', paths: markerPaths }
-        return { kind: 'staged', record: await runAction(this.requireRepository(), stageAllAction()) }
+        const record = await this.recorded(
+            { label: 'stage all changes', scope: STAGING_SCOPE },
+            (repository) => runAction(repository, stageAllAction())
+        )
+        return { kind: 'staged', record }
     }
 
     // Only conflicted files are checked, so marker-like lines in other files, such as a Markdown underline, pass.
@@ -768,7 +817,9 @@ export class RepositorySession {
         const { kind } = await this.requireOperation()
         const [gitFolder] = await readGitFolders(repository)
         await writeFile(join(gitFolder, messageFileOf(kind)), commitMessageText(summary, description))
-        const record = await runAction(repository, continueOperationAction(kind))
+        const record = await this.undoHistory.recordContinuation(repository, this.isStopped, () =>
+            runAction(repository, continueOperationAction(kind))
+        )
         const hasNewConflicts =
             record.exitCode !== 0 &&
             (await this.readStatus()).unstaged.some((change) => change.status === 'U')
@@ -777,25 +828,38 @@ export class RepositorySession {
 
     async abortOperation(): Promise<CommandRecord> {
         const { kind } = await this.requireOperation()
+        await this.undoHistory.forgetStopped()
         return runAction(this.requireRepository(), abortOperationAction(kind))
     }
 
     async unstageFiles(paths: string[]): Promise<CommandRecord> {
         const { hasCommits } = await this.readStatus()
-        return runAction(this.requireRepository(), unstageFilesAction(paths, hasCommits))
+        return this.recorded({ label: `unstage ${pathsText(paths)}`, scope: STAGING_SCOPE }, (repository) =>
+            runAction(repository, unstageFilesAction(paths, hasCommits))
+        )
     }
 
     async unstageAll(): Promise<CommandRecord> {
         const { hasCommits } = await this.readStatus()
-        return runAction(this.requireRepository(), unstageAllAction(hasCommits))
+        return this.recorded({ label: 'unstage all changes', scope: STAGING_SCOPE }, (repository) =>
+            runAction(repository, unstageAllAction(hasCommits))
+        )
     }
 
     async restoreFiles(paths: string[]): Promise<CommandRecord | null> {
-        return restoreFiles(this.requireRepository(), await this.readStatus(), paths, this.moveToTrash)
+        const status = await this.readStatus()
+        return this.recorded(
+            { label: `restore ${pathsText(paths)}`, scope: filesScope(paths) },
+            (repository) => restoreFiles(repository, status, paths, this.moveToTrash)
+        )
     }
 
     async applyPatch(request: PatchRequest): Promise<CommandRecord> {
-        return applyPatch(this.requireRepository(), request)
+        const { operation, change, pickedLineIndexes } = request
+        const part = pickedLineIndexes === null ? 'hunk' : pickedLineIndexes.length === 1 ? 'line' : 'lines'
+        const label = `${operation} ${part} in ${change.path}`
+        const scope = operation === 'restore' ? filesScope([change.path]) : STAGING_SCOPE
+        return this.recorded({ label, scope }, (repository) => applyPatch(repository, request))
     }
 
     /** The full path of a file in the repository. Throws unless the path is inside the repository. */
@@ -827,11 +891,21 @@ export class RepositorySession {
 
     /** Adds a line to the .gitignore in the repository's top folder. */
     async addToGitignore(line: string): Promise<void> {
-        await appendToGitignore(this.requireRepository().repositoryPath, line)
+        await this.recorded(
+            { label: `add ${line} to .gitignore`, scope: filesScope(['.gitignore']) },
+            (repository) => appendToGitignore(repository.repositoryPath, line)
+        )
     }
 
     async commit(request: CommitRequest): Promise<CommandRecord> {
-        return runAction(this.requireRepository(), commitAction(request))
+        const options: RecordOptions = request.amend
+            ? { label: 'amend the last commit', scope: BRANCH_SCOPE }
+            : {
+                  label: `commit “${request.summary}”`,
+                  scope: BRANCH_SCOPE,
+                  commitMessage: { summary: request.summary, description: request.description }
+              }
+        return this.recorded(options, (repository) => runAction(repository, commitAction(request)))
     }
 
     async readLastCommit(): Promise<LastCommit> {
@@ -847,7 +921,10 @@ export class RepositorySession {
     }
 
     async pull(mode: PullMode): Promise<CommandRecord> {
-        return runAction(this.requireRepository(), pullAction(mode))
+        return this.recorded(
+            { label: 'pull', scope: everythingScope(), isStopped: this.isStopped },
+            (repository) => runAction(repository, pullAction(mode))
+        )
     }
 
     async readMergePreview(branchName: string): Promise<MergePreview> {
@@ -855,6 +932,22 @@ export class RepositorySession {
     }
 
     async joinBranch(request: BranchJoinRequest): Promise<BranchJoinResult> {
+        return this.recorded(await this.joinRecordOptions(request, []), () => this.runBranchJoin(request))
+    }
+
+    private async joinRecordOptions(
+        request: BranchJoinRequest,
+        untrackedPaths: string[]
+    ): Promise<RecordOptions> {
+        const currentBranch = (await this.readStatus()).branchName ?? 'HEAD'
+        const label =
+            request.join === 'rebase'
+                ? `rebase ${currentBranch} onto ${request.branchName}`
+                : `${request.join} ${request.branchName} into ${currentBranch}`
+        return { label, scope: everythingScope(untrackedPaths), isStopped: this.isStopped }
+    }
+
+    private async runBranchJoin(request: BranchJoinRequest): Promise<BranchJoinResult> {
         const repository = this.requireRepository()
         const record = await runAction(repository, branchJoinAction(request))
         const result = {
@@ -893,21 +986,24 @@ export class RepositorySession {
     ): Promise<{ records: CommandRecord[]; result: BranchJoinResult | null }> {
         const repository = this.requireRepository()
         const status = await this.readStatus()
-        const stashTipBefore = await readStashTip(repository)
-        const records = [
-            await runAction(repository, stashBeforeJoinAction(status, overwrittenPaths, request.join))
-        ]
-        if (records[0].exitCode !== 0) return { records, result: null }
-        // With nothing to save, git makes no stash, and popping would apply an older one.
-        const madeStash = (await readStashTip(repository)) !== stashTipBefore
-        const result = await this.joinBranch(request)
-        records.push(result.record)
-        if (result.record.exitCode !== 0 && !result.isStopped && madeStash)
-            records.push(await runAction(repository, popStashAction()))
-        return { records, result }
+        return this.recorded(await this.joinRecordOptions(request, overwrittenPaths), async () => {
+            const stashTipBefore = await readStashTip(repository)
+            const records = [
+                await runAction(repository, stashBeforeJoinAction(status, overwrittenPaths, request.join))
+            ]
+            if (records[0].exitCode !== 0) return { records, result: null }
+            // With nothing to save, git makes no stash, and popping would apply an older one.
+            const madeStash = (await readStashTip(repository)) !== stashTipBefore
+            const result = await this.runBranchJoin(request)
+            records.push(result.record)
+            if (result.record.exitCode !== 0 && !result.isStopped && madeStash)
+                records.push(await runAction(repository, popStashAction()))
+            return { records, result }
+        })
     }
 
     async abortBranchJoin(join: BranchJoin): Promise<CommandRecord> {
+        await this.undoHistory.forgetStopped()
         return runAction(this.requireRepository(), abortBranchJoinAction(join))
     }
 
@@ -918,34 +1014,47 @@ export class RepositorySession {
     }
 
     async switchBranch(target: SwitchTarget): Promise<SwitchResult> {
-        const record = await runAction(this.requireRepository(), switchAction(target))
+        const record = await this.recorded(
+            { label: `switch to ${switchTargetLabel(target)}`, scope: everythingScope() },
+            (repository) => runAction(repository, switchAction(target))
+        )
         return { record, overwrittenPaths: record.exitCode === 0 ? [] : overwrittenPaths(record.output) }
     }
 
     async stashAndSwitch(target: SwitchTarget, overwrittenPaths: string[]): Promise<CommandRecord[]> {
         const repository = this.requireRepository()
         const status = await this.readStatus()
-        const stashTipBefore = await readStashTip(repository)
-        const records = [await runAction(repository, stashBeforeSwitchAction(status, overwrittenPaths))]
-        if (records[0].exitCode !== 0) return records
-        // With nothing to save, git makes no stash, and popping would apply an older one.
-        const madeStash = (await readStashTip(repository)) !== stashTipBefore
-        const switchRecord = await runAction(repository, switchAction(target))
-        records.push(switchRecord)
-        if (switchRecord.exitCode !== 0 && madeStash)
-            records.push(await runAction(repository, popStashAction()))
-        return records
+        const options = {
+            label: `switch to ${switchTargetLabel(target)}`,
+            scope: everythingScope(overwrittenPaths)
+        }
+        return this.recorded(options, async () => {
+            const stashTipBefore = await readStashTip(repository)
+            const records = [await runAction(repository, stashBeforeSwitchAction(status, overwrittenPaths))]
+            if (records[0].exitCode !== 0) return records
+            // With nothing to save, git makes no stash, and popping would apply an older one.
+            const madeStash = (await readStashTip(repository)) !== stashTipBefore
+            const switchRecord = await runAction(repository, switchAction(target))
+            records.push(switchRecord)
+            if (switchRecord.exitCode !== 0 && madeStash)
+                records.push(await runAction(repository, popStashAction()))
+            return records
+        })
     }
 
     async createBranch(branchName: string): Promise<CommandRecord> {
-        return runAction(this.requireRepository(), createBranchAction(branchName))
+        return this.recorded({ label: `create branch ${branchName}`, scope: BRANCH_SCOPE }, (repository) =>
+            runAction(repository, createBranchAction(branchName))
+        )
     }
 
     async createBranchFrom(branchName: string, startBranchName: string): Promise<CommandRecord> {
         const repository = this.requireRepository()
         if (!(await isValidBranchName(repository, branchName)))
             throw new Error(`${branchName} isn't a valid branch name`)
-        return runAction(repository, createBranchFromAction(branchName, startBranchName))
+        return this.recorded({ label: `create branch ${branchName}`, scope: BRANCH_SCOPE }, () =>
+            runAction(repository, createBranchFromAction(branchName, startBranchName))
+        )
     }
 
     async readRemoteBranchOf(branchName: string): Promise<string | null> {
@@ -957,7 +1066,9 @@ export class RepositorySession {
         const repository = this.requireRepository()
         if (!(await isValidBranchName(repository, newName)))
             throw new Error(`${newName} isn't a valid branch name`)
-        return runAction(repository, renameBranchAction(branchName, newName))
+        return this.recorded({ label: `rename ${branchName} to ${newName}`, scope: BRANCH_SCOPE }, () =>
+            runAction(repository, renameBranchAction(branchName, newName))
+        )
     }
 
     async readBranchDeletion(branchName: string): Promise<BranchDeletion> {
@@ -966,13 +1077,18 @@ export class RepositorySession {
     }
 
     // The remote branch goes first, so that git branch -d checks against HEAD instead of an upstream that's going away
-    // too.
+    // too. Undo can take back the deletion only when `alsoDeleteRemoteBranch` is false.
     async deleteBranch(
         branchName: string,
         force: boolean,
         alsoDeleteRemoteBranch: boolean
     ): Promise<CommandRecord[]> {
         const repository = this.requireRepository()
+        if (!alsoDeleteRemoteBranch) {
+            return this.recorded({ label: `delete branch ${branchName}`, scope: BRANCH_SCOPE }, async () => [
+                await runAction(repository, deleteBranchAction(branchName, force))
+            ])
+        }
         const records: CommandRecord[] = []
         if (alsoDeleteRemoteBranch) {
             const remoteBranch = (await readUpstream(repository, branchName))?.remote
@@ -995,22 +1111,58 @@ export class RepositorySession {
         const repository = this.requireRepository()
         if (!(await isValidBranchName(repository, request.name)))
             throw new Error(`${request.name} isn't a valid branch name`)
-        return runAction(repository, createBranchAtAction(request))
+        // Switching to the new branch can change files, while only creating it changes no file.
+        const scope = request.switchToBranch ? everythingScope() : BRANCH_SCOPE
+        return this.recorded({ label: `create branch ${request.name}`, scope }, () =>
+            runAction(repository, createBranchAtAction(request))
+        )
     }
 
     async replayCommit(replay: CommitReplay, commitHash: string): Promise<CommitReplayResult> {
         const repository = this.requireRepository()
-        const record = await runAction(repository, commitReplayAction(replay, commitHash))
+        const options = {
+            label: `${replay} ${shortHashOf(commitHash)}`,
+            scope: everythingScope(),
+            isStopped: this.isStopped
+        }
+        const record = await this.recorded(options, () =>
+            runAction(repository, commitReplayAction(replay, commitHash))
+        )
         if (record.exitCode === 0) return { record, isStopped: false, hasConflicts: false }
         return { record, ...(await readStop(repository)) }
     }
 
     async resetBranch(request: ResetRequest): Promise<CommandRecord> {
-        return runAction(this.requireRepository(), resetAction(request))
+        const branchName = (await this.readStatus()).branchName ?? 'HEAD'
+        const label = `reset ${branchName} to ${shortHashOf(request.commitHash)}`
+        const scope = request.mode === 'soft' ? BRANCH_SCOPE : everythingScope()
+        return this.recorded({ label, scope }, (repository) => runAction(repository, resetAction(request)))
     }
 
     async softResetLastCommit(): Promise<CommandRecord> {
-        return runAction(this.requireRepository(), softResetLastCommitAction())
+        return this.recorded({ label: 'soft reset last commit', scope: BRANCH_SCOPE }, (repository) =>
+            runAction(repository, softResetLastCommitAction())
+        )
+    }
+
+    readUndoState(): Promise<UndoState> {
+        return this.undoHistory.readState()
+    }
+
+    /** Undoes the newest action, or redoes the newest one undone. Refuses while git is stopped partway. */
+    async undo(direction: UndoDirection): Promise<UndoOutcome> {
+        const repository = this.requireRepository()
+        const step = (await this.undoHistory.readState())[direction]
+        const { operation } = await this.readStatus()
+        if (step !== null && operation !== null) {
+            return {
+                kind: 'refused',
+                label: step.label,
+                reason: `finish or abort the ${operation.kind} first`,
+                historyCleared: false
+            }
+        }
+        return this.undoHistory.run(repository, direction)
     }
 
     async forcePush(checkIncludes: boolean): Promise<CommandRecord> {
@@ -1039,6 +1191,23 @@ export class RepositorySession {
             records.push(await runAction(repository, action))
         }
         return { identity: await this.readIdentity(repository), records }
+    }
+
+    /** Runs `action` and records what it changed, so Undo can take it back. */
+    private recorded<Result>(
+        options: RecordOptions,
+        action: (repository: GitRepository) => Promise<Result>
+    ): Promise<Result> {
+        const repository = this.requireRepository()
+        return this.undoHistory.record(repository, options, () => action(repository))
+    }
+
+    private readonly isStopped = async (): Promise<boolean> => (await this.readStatus()).operation !== null
+
+    private async readUntrackedPaths(): Promise<string[]> {
+        return (await this.readStatus()).unstaged
+            .filter((change) => change.status === '?')
+            .map((change) => change.path)
     }
 
     // A failed command most likely couldn't reach the remote either, so the tags known before are kept.

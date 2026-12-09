@@ -1,5 +1,12 @@
 import { app, BrowserWindow, Menu, type BaseWindow } from 'electron'
-import { appMenus, MENU_COMMAND_NAMES, menuEntryId, type MenuCommand } from '../shared/app-menus'
+import {
+    appMenus,
+    MENU_COMMAND_NAMES,
+    menuEntryId,
+    TEXT_EDIT_COMMANDS,
+    undoCommandOfKey,
+    type MenuCommand
+} from '../shared/app-menus'
 import { IPC_CHANNELS } from '../shared/gitlantern-api'
 import { menuTemplate } from './app-menu-template'
 import { hasDialogOpen } from './main-window'
@@ -27,9 +34,12 @@ export function setApplicationMenu(openNewWindow: () => void): AppMenuControl {
         return !hasDialogOpen(window) && (runnableCommands.get(window.webContents.id)?.has(command) ?? false)
     }
 
+    // When the window can't undo or redo a git action, Undo and Redo act on the focused text field, if any.
     function runCommand(command: MenuCommand, window: BaseWindow | undefined): void {
-        if (!(window instanceof BrowserWindow) || !canRun(window, command)) return
-        window.webContents.send(IPC_CHANNELS.menuCommand, command)
+        if (!(window instanceof BrowserWindow)) return
+        if (canRun(window, command)) window.webContents.send(IPC_CHANNELS.menuCommand, command)
+        else if (command === 'undo') window.webContents.undo()
+        else if (command === 'redo') window.webContents.redo()
     }
 
     const menu = Menu.buildFromTemplate(
@@ -40,6 +50,7 @@ export function setApplicationMenu(openNewWindow: () => void): AppMenuControl {
     function refresh(): void {
         const focusedWindow = BrowserWindow.getFocusedWindow()
         for (const command of MENU_COMMAND_NAMES) {
+            if (TEXT_EDIT_COMMANDS.includes(command)) continue
             const item = menu.getMenuItemById(commandItemId(command))
             if (item !== null) item.enabled = focusedWindow !== null && canRun(focusedWindow, command)
         }
@@ -48,6 +59,12 @@ export function setApplicationMenu(openNewWindow: () => void): AppMenuControl {
     app.on('browser-window-focus', refresh)
     app.on('browser-window-created', (_event, window) => {
         const windowId = window.webContents.id
+        window.webContents.on('before-input-event', (event, input) => {
+            const command = input.type === 'keyDown' ? undoCommandOfKey(input, process.platform) : null
+            if (command === null) return
+            event.preventDefault()
+            runCommand(command, window)
+        })
         window.on('closed', () => {
             runnableCommands.delete(windowId)
             refresh()

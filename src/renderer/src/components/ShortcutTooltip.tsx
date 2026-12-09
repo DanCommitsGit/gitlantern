@@ -1,11 +1,11 @@
 import { Tooltip } from '@base-ui/react/tooltip'
 import type { ReactElement } from 'react'
-import { MENU_COMMANDS, type MenuCommand } from '../../../shared/app-menus'
+import { commandAccelerator, MENU_COMMANDS, type MenuCommand } from '../../../shared/app-menus'
 import { shortcutText } from '../shortcut-text'
 
 /** The key that runs `command`, written the way this platform shows shortcuts. */
 function commandShortcut(command: MenuCommand): string {
-    return shortcutText(MENU_COMMANDS[command].accelerator, window.api.platform)
+    return shortcutText(commandAccelerator(command, window.api.platform), window.api.platform)
 }
 
 /** The shortcut, in the style menus show it, for use beside a label. */
@@ -13,11 +13,17 @@ export function ShortcutText({ command }: { command: MenuCommand }): React.JSX.E
     return <span className="font-mono text-small text-ink-3">{commandShortcut(command)}</span>
 }
 
-/** The command's name followed by its shortcut, as one line of hover text. */
-export function ShortcutLine({ command }: { command: MenuCommand }): React.JSX.Element {
+/** The command's name, or `label` in its place, followed by its shortcut, as one line of hover text. */
+export function ShortcutLine({
+    command,
+    label
+}: {
+    command: MenuCommand
+    label?: string
+}): React.JSX.Element {
     return (
         <span className="flex items-center gap-3">
-            {MENU_COMMANDS[command].label.replace(/…$/, '')}
+            {label ?? MENU_COMMANDS[command].label.replace(/…$/, '')}
             <ShortcutText command={command} />
         </span>
     )

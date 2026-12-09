@@ -21,6 +21,7 @@ import { useCommitActions } from '../use-commit-actions'
 import { useBranchSwitching } from '../use-branch-switching'
 import { useCommitMessage } from '../use-commit-message'
 import { useMenuCommand } from '../use-menu-command'
+import { useUndo } from '../use-undo'
 import { useRemoteActions } from '../use-remote-actions'
 import { useRepositoryState } from '../use-repository-state'
 import { useStashActions } from '../use-stash-actions'
@@ -53,6 +54,7 @@ import { StoppedCommandDialog } from './StoppedCommandDialog'
 import { SyncButtons } from './SyncButtons'
 import { TagList } from './TagList'
 import { Toasts } from './Toasts'
+import { UndoButtons } from './UndoButtons'
 import { ShortcutTooltip } from './ShortcutTooltip'
 import { TitleBar } from './TitleBar'
 
@@ -120,6 +122,24 @@ export function RepositoryWindow({
     const { commandBar } = useSettings().settings
     // The commit form and the banner's Continue both use this message.
     const [commitMessage, setCommitMessage] = useCommitMessage(status?.operation ?? null)
+    const undo = useUndo({
+        refreshCount: state.refreshCount,
+        isBlocked: status?.operation != null,
+        runCommand: state.runCommand,
+        onRecord,
+        onCommitUndone(message) {
+            if (commitMessage.summary.trim() !== '' || commitMessage.description.trim() !== '') return
+            setCommitFormRequest({ kind: 'message', ...message })
+            showView('changes')
+        },
+        onCommitRedone(message) {
+            if (
+                commitMessage.summary === message.summary &&
+                commitMessage.description === message.description
+            )
+                setCommitFormRequest({ kind: 'message', summary: '', description: '' })
+        }
+    })
 
     function showView(viewName: View): void {
         setView(viewName)
@@ -245,6 +265,12 @@ export function RepositoryWindow({
                         ))}
                     </nav>
                     <span className="min-w-0 flex-1" />
+                    {status && (
+                        <>
+                            <UndoButtons undo={undo} />
+                            <span className="h-5 w-px flex-none bg-line-strong" />
+                        </>
+                    )}
                     {status && (
                         <SyncButtons
                             repositoryPath={repository.path}

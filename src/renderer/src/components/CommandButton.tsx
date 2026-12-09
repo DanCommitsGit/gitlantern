@@ -6,11 +6,14 @@ import { CommandControl } from './CommandControl'
 interface CommandButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
     preview: CommandPreview
     menuCommand?: MenuCommand
+    // Shown on hover beside the shortcut in place of the menu command's name.
+    label?: string
 }
 
 export function CommandButton({
     preview,
     menuCommand,
+    label,
     children,
     ...buttonProps
 }: CommandButtonProps): React.JSX.Element {
@@ -18,6 +21,7 @@ export function CommandButton({
         <CommandControl
             preview={preview}
             menuCommand={menuCommand}
+            label={label}
             render={
                 <button type="button" {...buttonProps}>
                     {children}
