@@ -49,7 +49,7 @@ export function SidebarRow({
 }): React.JSX.Element {
     return (
         <div
-            className={`group flex min-h-7 items-center gap-2 py-0.5 pr-3 whitespace-nowrap ${isIndented ? 'pl-8.5' : 'pl-3'}`}
+            className={`group flex min-h-7 items-center gap-2 py-0.5 pr-3 whitespace-nowrap ${isIndented ? 'pl-14' : 'pl-8.5'}`}
         >
             {children}
         </div>

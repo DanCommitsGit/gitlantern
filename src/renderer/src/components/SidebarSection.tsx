@@ -13,7 +13,7 @@ interface SidebarSectionProps {
     children: ReactNode
 }
 
-/** A collapsible section of the repository sidebar, such as Remotes, Tags or Stashes. */
+/** A collapsible section of the repository sidebar, such as Branches, Remotes, Tags or Stashes. */
 export function SidebarSection({
     title,
     icon: Icon,
@@ -32,7 +32,7 @@ export function SidebarSection({
 
     return (
         <>
-            <div className="flex items-center gap-2 pt-3 pr-1.5 pb-1 pl-3">
+            <div className="flex items-center gap-2 pt-3 pr-1.5 pb-1 pl-3 first:pt-2">
                 <button
                     className="flex flex-1 cursor-pointer items-center gap-1.5 text-left text-label text-ink-2"
                     type="button"

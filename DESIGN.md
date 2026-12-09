@@ -113,7 +113,7 @@
 
 ## Branches
 
-- The repository sidebar lists local branches in one list by default, with HEAD on the current one.
+- The repository sidebar lists local branches in one list by default, with HEAD on the current one. The Branches section collapses, and stays collapsed for that repository.
 - A setting groups them by the part before the first slash. Branches without one come first, and collapsed groups stay collapsed for that repository.
 - A setting orders them current branch first and then by name, which is the default, by name, or newest commit first.
 - Each branch shows how many commits it is ahead of and behind its upstream.

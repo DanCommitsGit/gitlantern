@@ -160,6 +160,8 @@ export interface AppData {
     openRepositories: string[]
     // Repository path to the branch groups collapsed in the repository sidebar.
     collapsedBranchGroups: Record<string, string[]>
+    // The repositories whose Branches section is collapsed in the repository sidebar.
+    collapsedBranchLists: string[]
     // The repositories whose Tags section is collapsed in the repository sidebar.
     collapsedTagLists: string[]
     // The repositories whose Stashes section is collapsed in the repository sidebar.
@@ -546,6 +548,12 @@ export class RepositorySession {
 
     async readRemoteBranches(): Promise<RemoteBranch[]> {
         return readRemoteBranches(this.requireRepository())
+    }
+
+    saveBranchListCollapsed(isCollapsed: boolean): void {
+        const { repositoryPath } = this.requireRepository()
+        const otherPaths = this.store.get('collapsedBranchLists').filter((path) => path !== repositoryPath)
+        this.store.set('collapsedBranchLists', isCollapsed ? [...otherPaths, repositoryPath] : otherPaths)
     }
 
     saveTagListCollapsed(isCollapsed: boolean): void {
@@ -1267,6 +1275,7 @@ export class RepositorySession {
                 name: basename(repositoryPath),
                 identity: await this.readIdentity(this.requireRepository()),
                 collapsedBranchGroups: this.store.get('collapsedBranchGroups')[repositoryPath] ?? [],
+                isBranchListCollapsed: this.store.get('collapsedBranchLists').includes(repositoryPath),
                 isTagListCollapsed: this.store.get('collapsedTagLists').includes(repositoryPath),
                 isStashListCollapsed: this.store.get('collapsedStashLists').includes(repositoryPath),
                 isRemoteListCollapsed: this.store.get('collapsedRemoteLists').includes(repositoryPath)

@@ -167,6 +167,9 @@ export function registerIpcHandlers(
     handle(IPC_CHANNELS.readStatus, ({ session }) => session.readStatus())
     handle(IPC_CHANNELS.readBranches, ({ session }) => session.readBranches())
     handle(IPC_CHANNELS.readRemoteBranches, ({ session }) => session.readRemoteBranches())
+    handle(IPC_CHANNELS.saveBranchListCollapsed, ({ session }, isCollapsed) =>
+        session.saveBranchListCollapsed(requireBoolean(isCollapsed))
+    )
     handle(IPC_CHANNELS.saveTagListCollapsed, ({ session }, isCollapsed) =>
         session.saveTagListCollapsed(requireBoolean(isCollapsed))
     )

@@ -49,6 +49,7 @@ export interface OpenedRepository {
     name: string
     identity: Identity
     collapsedBranchGroups: string[]
+    isBranchListCollapsed: boolean
     isTagListCollapsed: boolean
     isStashListCollapsed: boolean
     isRemoteListCollapsed: boolean
@@ -239,6 +240,7 @@ export interface GitlanternApi {
     /** With `alsoFromRemote`, deletes the tag on the remote tagRemoteOf picks first, and keeps it here if that fails. */
     deleteTag(tagName: string, alsoFromRemote: boolean): Promise<CommandRecord[]>
     saveCollapsedBranchGroups(groups: string[]): Promise<void>
+    saveBranchListCollapsed(isCollapsed: boolean): Promise<void>
     saveTagListCollapsed(isCollapsed: boolean): Promise<void>
     readDiff(
         change: FileChange,
@@ -442,6 +444,7 @@ export const IPC_CHANNELS = {
     pushTag: 'repository:push-tag',
     deleteTag: 'repository:delete-tag',
     saveCollapsedBranchGroups: 'repository:save-collapsed-branch-groups',
+    saveBranchListCollapsed: 'repository:save-branch-list-collapsed',
     saveTagListCollapsed: 'repository:save-tag-list-collapsed',
     readDiff: 'repository:diff',
     readCommitLog: 'repository:commit-log',

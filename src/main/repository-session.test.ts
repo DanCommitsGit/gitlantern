@@ -97,6 +97,22 @@ describe('RepositorySession', () => {
         expect(store.get('collapsedBranchGroups')).toEqual({})
     })
 
+    it('remembers a collapsed Branches section for each repository', async () => {
+        await session.checkGit()
+        await session.open(repository.path)
+
+        session.saveBranchListCollapsed(true)
+        session.close()
+
+        expect(await session.open(repository.path)).toMatchObject({
+            repository: { isBranchListCollapsed: true }
+        })
+
+        session.saveBranchListCollapsed(false)
+
+        expect(store.get('collapsedBranchLists')).toEqual([])
+    })
+
     it('remembers a collapsed Tags section for each repository', async () => {
         await session.checkGit()
         await session.open(repository.path)

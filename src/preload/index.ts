@@ -43,6 +43,8 @@ const api: GitlanternApi = {
     readBranches: () => ipcRenderer.invoke(IPC_CHANNELS.readBranches),
     readRemoteBranches: () => ipcRenderer.invoke(IPC_CHANNELS.readRemoteBranches),
     saveCollapsedBranchGroups: (groups) => ipcRenderer.invoke(IPC_CHANNELS.saveCollapsedBranchGroups, groups),
+    saveBranchListCollapsed: (isCollapsed) =>
+        ipcRenderer.invoke(IPC_CHANNELS.saveBranchListCollapsed, isCollapsed),
     saveTagListCollapsed: (isCollapsed) => ipcRenderer.invoke(IPC_CHANNELS.saveTagListCollapsed, isCollapsed),
     readDiff: (change, staged, showLarge, ignoreWhitespace) =>
         ipcRenderer.invoke(IPC_CHANNELS.readDiff, change, staged, showLarge, ignoreWhitespace),

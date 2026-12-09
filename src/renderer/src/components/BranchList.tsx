@@ -30,7 +30,7 @@ function GroupHeader({
     const Chevron = isCollapsed ? ChevronRight : ChevronDown
     return (
         <button
-            className="flex min-h-7 w-full cursor-pointer items-center gap-1.5 px-3 text-left"
+            className="flex min-h-7 w-full cursor-pointer items-center gap-1.5 pr-3 pl-8.5 text-left"
             type="button"
             aria-expanded={!isCollapsed}
             onClick={onToggle}

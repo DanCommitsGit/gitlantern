@@ -307,6 +307,7 @@ export function RepositoryWindow({
                         first={
                             <RepositorySidebar
                                 branches={state.branches}
+                                initialIsCollapsed={repository.isBranchListCollapsed}
                                 initialCollapsedBranchGroups={repository.collapsedBranchGroups}
                                 branchMenu={branchMenu}
                                 onNewBranch={(button) =>
