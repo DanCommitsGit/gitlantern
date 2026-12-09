@@ -44,7 +44,7 @@ export function TagList({
                         onClick={onNewTag}
                     >
                         <Plus className="size-4" aria-hidden="true" />
-                        New
+                        <span className="centered-label">New</span>
                     </button>
                 </ShortcutTooltip>
             }

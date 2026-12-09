@@ -38,7 +38,11 @@ function MenuItems({ items }: { items: RowMenuItem[] }): React.JSX.Element {
                 const label = (
                     <>
                         {Icon && <Icon className="size-4 flex-none" aria-hidden="true" />}
-                        {item.isCode ? <span className="font-mono text-code">{item.label}</span> : item.label}
+                        {item.isCode ? (
+                            <span className="centered-label font-mono text-code">{item.label}</span>
+                        ) : (
+                            <span className="centered-label">{item.label}</span>
+                        )}
                     </>
                 )
                 let menuItem = item.submenu ? (

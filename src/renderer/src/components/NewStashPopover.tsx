@@ -39,7 +39,7 @@ export function NewStashPopover({ canStash, isRunning, onStash }: NewStashPopove
                 disabled={!canStash || isRunning}
             >
                 <Plus className="size-4" aria-hidden="true" />
-                New
+                <span className="centered-label">New</span>
             </Popover.Trigger>
             <Popover.Portal>
                 <Popover.Positioner sideOffset={6} align="start">

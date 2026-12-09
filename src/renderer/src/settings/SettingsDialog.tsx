@@ -94,7 +94,7 @@ export function SettingsDialog(): React.JSX.Element {
                                                     onClick={() => chooseSection(id)}
                                                 >
                                                     <Icon className="size-4 flex-none" aria-hidden="true" />
-                                                    <span className="min-w-0 flex-1 truncate">
+                                                    <span className="centered-label flex-1">
                                                         <HighlightedText text={name} />
                                                     </span>
                                                     {isSearching && matchCount > 0 && (

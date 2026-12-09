@@ -153,7 +153,7 @@ export function SyncButtons({
                     onClick={fetch}
                 >
                     <RefreshCw className="size-4" aria-hidden="true" />
-                    Fetch
+                    <span className="centered-label">Fetch</span>
                 </CommandButton>
                 <CommandButton
                     className="button rounded-none border-l-0 focus-visible:z-10"
@@ -164,7 +164,7 @@ export function SyncButtons({
                     onClick={pull}
                 >
                     <ArrowDown className="size-4" aria-hidden="true" />
-                    Pull
+                    <span className="centered-label">Pull</span>
                     <TrackCount count={sync.behind} description="to pull" />
                 </CommandButton>
                 <CommandButton
@@ -176,7 +176,7 @@ export function SyncButtons({
                     onClick={() => void push()}
                 >
                     <ArrowUp className="size-4" aria-hidden="true" />
-                    Push
+                    <span className="centered-label">Push</span>
                     <TrackCount count={sync.ahead} description="to push" />
                 </CommandButton>
             </div>

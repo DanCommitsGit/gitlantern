@@ -57,7 +57,7 @@ export function RemoteUrlRuleEditor({
                 </div>
                 <button className="button" type="button" onClick={onRemove}>
                     <Trash2 className="size-4" aria-hidden="true" />
-                    Remove
+                    <span className="centered-label">Remove</span>
                 </button>
             </div>
             <div className="segmented self-start" role="group" aria-label="Rule written as">

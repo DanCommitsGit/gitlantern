@@ -16,6 +16,14 @@
         cursor: pointer;
     }
 
+    /* A button holding only text (and <mark> search highlights) centers the capital letters between the button's top and bottom edges, not the line box. */
+    .button:not(:has(> :not(mark))) {
+        display: inline-block;
+        align-content: center;
+        text-align: center;
+        text-box: trim-both cap alphabetic;
+    }
+
     @media (hover: hover) {
         .button:hover {
             background-color: var(--color-hover);
@@ -59,6 +67,15 @@
         padding: 0;
     }
 
+    /* A one-line label beside an icon or checkbox. The label's box spans the top of the capital letters to the baseline, so flexbox centers the capitals on the icon or checkbox. A label too long for its space ends in "…". */
+    .centered-label {
+        min-width: 0;
+        overflow-x: clip;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        text-box: trim-both cap alphabetic;
+    }
+
     .button[disabled],
     .button[aria-disabled='true'] {
         opacity: 0.5;
@@ -95,6 +112,7 @@
         color: var(--color-ink-2);
         font-weight: 500;
         white-space: nowrap;
+        text-box: trim-both cap alphabetic;
         cursor: pointer;
     }
 

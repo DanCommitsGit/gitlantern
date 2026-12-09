@@ -44,6 +44,15 @@ export default defineConfig(
                         }
                     ]
                 }
+            ],
+            'no-restricted-syntax': [
+                'error',
+                {
+                    selector:
+                        "JSXElement:has(> JSXOpeningElement:has(> JSXAttribute[name.name='className']:has(:matches(Literal[value=/(^|\\s)button(\\s|$)/], TemplateElement[value.raw=/(^|\\s)button(\\s|$)/])))):has(> JSXElement):has(> JSXText[value=/\\S/])",
+                    message:
+                        'Wrap the text in <span className="centered-label"> so it is centered on the icon beside it.'
+                }
             ]
         }
     },

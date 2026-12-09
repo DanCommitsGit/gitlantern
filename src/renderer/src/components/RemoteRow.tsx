@@ -62,13 +62,13 @@ export function RemoteRow({
             <RowMenu items={menuItems}>
                 <div className="py-0.5 pr-3 pl-8.5 whitespace-nowrap">
                     <button
-                        className="flex w-full min-w-0 cursor-pointer items-center gap-1.5 text-left"
+                        className="flex min-h-[1lh] w-full min-w-0 cursor-pointer items-center gap-1.5 text-left"
                         type="button"
                         aria-expanded={isExpanded}
                         onClick={onToggle}
                     >
                         <Chevron className="size-4 flex-none" aria-hidden="true" />
-                        <span className="truncate">{remote.name}</span>
+                        <span className="centered-label">{remote.name}</span>
                     </button>
                     {isFetching ? (
                         <span className="block truncate pl-5.5 text-small text-ink-2">Fetching…</span>

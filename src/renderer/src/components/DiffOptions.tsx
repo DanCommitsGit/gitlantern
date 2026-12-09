@@ -25,14 +25,14 @@ export function DiffOptions({ options, isInline }: DiffOptionsProps): React.JSX.
                     const checkbox = (
                         <label
                             key={option.label}
-                            className="flex flex-none items-center gap-2 whitespace-nowrap text-ink-2"
+                            className="flex min-h-[1lh] flex-none items-center gap-2 whitespace-nowrap text-ink-2"
                         >
                             <input
                                 type="checkbox"
                                 checked={option.checked}
                                 onChange={(event) => option.onChange(event.target.checked)}
                             />
-                            {option.label}
+                            <span className="centered-label">{option.label}</span>
                         </label>
                     )
                     return option.preview === null ? (
@@ -48,7 +48,7 @@ export function DiffOptions({ options, isInline }: DiffOptionsProps): React.JSX.
     return (
         <Menu.Root>
             <Menu.Trigger className="button min-h-6.5 flex-none gap-1 px-2">
-                Options
+                <span className="centered-label">Options</span>
                 <ChevronDown className="size-4 text-ink-3" />
             </Menu.Trigger>
             <Menu.Portal>

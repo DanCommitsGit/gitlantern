@@ -58,7 +58,7 @@ export function CommitOptionMenu({ addedNames, onAdd }: CommitOptionMenuProps): 
         >
             <Combobox.Trigger className="button button-quiet px-1.5">
                 <Plus className="size-4" />
-                Option
+                <span className="centered-label">Option</span>
             </Combobox.Trigger>
             <Combobox.Portal>
                 <Combobox.Positioner sideOffset={6} align="end">

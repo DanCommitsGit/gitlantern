@@ -36,7 +36,7 @@ function GroupHeader({
             onClick={onToggle}
         >
             <Chevron className="size-4 flex-none" aria-hidden="true" />
-            <span className="min-w-0 truncate">{group.name}</span>
+            <span className="centered-label">{group.name}</span>
         </button>
     )
 }

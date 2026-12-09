@@ -178,14 +178,14 @@ export function CommitForm({
             )}
             <CommitOptionList state={optionsState} />
             <div className="flex items-center justify-between gap-2">
-                <label className="flex items-center gap-2 text-ink-2">
+                <label className="flex min-h-[1lh] items-center gap-2 text-ink-2">
                     <input
                         type="checkbox"
                         checked={amend}
                         disabled={!hasCommits || operation !== null}
                         onChange={(event) => setAmend(event.target.checked)}
                     />
-                    Amend last commit
+                    <span className="centered-label">Amend last commit</span>
                 </label>
                 <CommitOptionMenu
                     addedNames={optionsState.added.map((option) => option.definition.name)}

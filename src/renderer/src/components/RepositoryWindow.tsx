@@ -244,7 +244,7 @@ export function RepositoryWindow({
                             }
                         >
                             <BookMarked className="size-4 flex-none text-ink-2" aria-hidden="true" />
-                            {repository.name}
+                            <span className="centered-label">{repository.name}</span>
                             <ChevronDown className="size-4 flex-none" />
                         </button>
                     </ShortcutTooltip>
@@ -258,7 +258,9 @@ export function RepositoryWindow({
                                 }
                             >
                                 <GitBranch className="size-4 flex-none text-ink-2" aria-hidden="true" />
-                                <span className="truncate">{currentBranchLabel(status.branchName)}</span>
+                                <span className="centered-label">
+                                    {currentBranchLabel(status.branchName)}
+                                </span>
                                 <ChevronDown className="size-4 flex-none" />
                             </button>
                         </ShortcutTooltip>
@@ -274,7 +276,7 @@ export function RepositoryWindow({
                                     onClick={() => showView(viewName)}
                                 >
                                     {VIEW_ICONS[viewName]}
-                                    {VIEW_LABELS[viewName]}
+                                    <span className="centered-label">{VIEW_LABELS[viewName]}</span>
                                 </button>
                             </ShortcutTooltip>
                         ))}

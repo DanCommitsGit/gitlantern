@@ -34,14 +34,14 @@ export function SidebarSection({
         <>
             <div className="flex items-center gap-2 pt-3 pr-1.5 pb-1 pl-3 first:pt-2">
                 <button
-                    className="flex flex-1 cursor-pointer items-center gap-1.5 text-left text-label text-ink-2"
+                    className="flex min-h-[1lh] flex-1 cursor-pointer items-center gap-1.5 text-left text-label text-ink-2"
                     type="button"
                     aria-expanded={!isCollapsed}
                     onClick={toggle}
                 >
                     <Chevron className="size-4 flex-none" aria-hidden="true" />
                     <Icon className="size-4 flex-none" aria-hidden="true" />
-                    {title}
+                    <span className="centered-label">{title}</span>
                 </button>
                 {actions}
             </div>

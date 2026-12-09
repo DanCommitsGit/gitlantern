@@ -8,7 +8,7 @@ function StatusMark({ exitCode }: { exitCode: number }): React.JSX.Element {
     ) : (
         <>
             <TriangleAlert className="size-4 flex-none text-attn" />
-            <span className="text-small text-attn">Failed</span>
+            <span className="centered-label text-small text-attn">Failed</span>
         </>
     )
 }

@@ -79,7 +79,7 @@ export function CommitLog({
                     onClick={(event) => onCompare(event.currentTarget)}
                 >
                     <GitCompare className="size-4" aria-hidden="true" />
-                    Compare…
+                    <span className="centered-label">Compare…</span>
                 </button>
             </div>
             <CommitTable

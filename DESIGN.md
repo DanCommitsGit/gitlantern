@@ -11,6 +11,7 @@
 - The top of the window has two rows. The title bar holds the logo, the menu names, the notifications and settings icons, and the system's own window buttons. On macOS it has the logo and the app name in place of the menu names. The toolbar under it holds the repository and branch buttons, the Changes and History tabs, Undo and Redo, and Fetch, Pull and Push.
 - Fetch, Pull and Push sit side by side as one joined group. Pull and Push show how many commits there are to pull or push in a small gray pill after the name, and no pill when there are none.
 - Icons are Lucide icons, 16 px and the same color as the text next to them. Fetch, Pull, Push, the Changes and History tabs, Compare…, the sidebar headings and the right-click menu items show an icon before their name. The lines listed under Add to .gitignore have no icon. Nothing to commit shows a 32 px check above its title.
+- Labels beside an icon or checkbox are centered on that icon or checkbox by the height of their capital letters, and a label alone on a button is centered on the button the same way.
 
 ## Menus and shortcuts
 

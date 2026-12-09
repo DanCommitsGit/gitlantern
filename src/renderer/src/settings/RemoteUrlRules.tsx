@@ -71,7 +71,7 @@ export function RemoteUrlRules({ labelId }: { labelId: string }): React.JSX.Elem
                     }
                 >
                     <Plus className="size-4" aria-hidden="true" />
-                    Add rule
+                    <span className="centered-label">Add rule</span>
                 </button>
             </div>
         </div>

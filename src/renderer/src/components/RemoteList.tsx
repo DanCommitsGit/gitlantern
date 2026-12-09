@@ -56,7 +56,7 @@ export function RemoteList({
                     onClick={onAdd}
                 >
                     <Plus className="size-4" aria-hidden="true" />
-                    New
+                    <span className="centered-label">New</span>
                 </button>
             }
         >

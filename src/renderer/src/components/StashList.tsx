@@ -85,7 +85,7 @@ export function StashList({
                                       onClick={() => toggleGroup(group.branchName)}
                                   >
                                       <GroupChevron className="size-4 flex-none" aria-hidden="true" />
-                                      <span className="min-w-0 truncate">{group.branchName}</span>
+                                      <span className="centered-label">{group.branchName}</span>
                                   </button>
                                   {!isGroupCollapsed && group.stashes.map((stash) => stashRow(stash, true))}
                               </div>
