@@ -1,5 +1,31 @@
 # Changelog
 
+## [1.1.0](https://github.com/DanCommitsGit/gitlantern/compare/v1.0.0...v1.1.0) (2026-12-09)
+
+
+### Features
+
+* add a Pull setting for always merging or rebasing, and fetch automatically every 15 minutes ([86ef4fb](https://github.com/DanCommitsGit/gitlantern/commit/86ef4fb454b0cfa2cf6cc11ef84ce18ab2bc82ac))
+* add a Word wrap checkbox that wraps long lines in diffs ([3cbdbb1](https://github.com/DanCommitsGit/gitlantern/commit/3cbdbb1fe7df69f5390e94ae1bbd70fffea5d0cc))
+* add Search commands (Ctrl+Shift+P) to run menu items, and change Push's shortcut to Ctrl+P ([29e0b1d](https://github.com/DanCommitsGit/gitlantern/commit/29e0b1da31d493e0c15e9dbf0432616831b26eb8))
+* add Show history and Blame to a file's right-click menu, to see a file's commits and who last changed each line ([c957f11](https://github.com/DanCommitsGit/gitlantern/commit/c957f115abf37647fa312d54fc2530b6c5fe95fd)), closes [#26](https://github.com/DanCommitsGit/gitlantern/issues/26)
+* add Undo and Redo buttons and shortcuts ([ee29cde](https://github.com/DanCommitsGit/gitlantern/commit/ee29cde796a508694ed8e6805044f6e0abce1335))
+* color C and C++ headers and other common file types in diffs ([0925949](https://github.com/DanCommitsGit/gitlantern/commit/09259497c5888aacefac381ce99e49d2f860670d))
+* color each line in the History graph and add Graph lines and Graph spacing settings ([590ef37](https://github.com/DanCommitsGit/gitlantern/commit/590ef37c947016d45675d5d2da048e07f4132819))
+* color long lines in diffs, and comments and strings that start above the shown lines ([5255232](https://github.com/DanCommitsGit/gitlantern/commit/5255232adcabe301d2e2efe1a8891a0ae153d600))
+* color the code in diffs by its language ([c1f88c3](https://github.com/DanCommitsGit/gitlantern/commit/c1f88c37a52e5c00d7492716930f1e357cb9cf98))
+* list search results that match near the start of a name first ([1f8a738](https://github.com/DanCommitsGit/gitlantern/commit/1f8a738a145c06bfd1ee736735f77c1abd101495))
+* show uncommitted changes at the top of History ([bb61e94](https://github.com/DanCommitsGit/gitlantern/commit/bb61e949f7edebf76d15c8f9b2d4205dd69a943c))
+* start each commit message in History right after the graph lines in its row ([366a938](https://github.com/DanCommitsGit/gitlantern/commit/366a938e6d267fbb5b87de58bca747aa9aaa7d02))
+
+
+### Bug Fixes
+
+* say "hover over" instead of "point at" in the command card and command bar settings ([cab4a63](https://github.com/DanCommitsGit/gitlantern/commit/cab4a634a1cacb12db171d4b089625fedac8ba53))
+* show matches after typing a single letter in search boxes ([9fee16f](https://github.com/DanCommitsGit/gitlantern/commit/9fee16fc80419876deefb93dfda8408fc481d983))
+* stop long lines in Split from drawing over the other side ([6ee26d3](https://github.com/DanCommitsGit/gitlantern/commit/6ee26d30089d39a8261ec24e8694ea50aff2f41e))
+* stop showing stashes as commits in History when showing all branches ([49ec084](https://github.com/DanCommitsGit/gitlantern/commit/49ec084f841e9d0fc90aa283a9101576dca9ad5d))
+
 ## [1.0.0](https://github.com/DanCommitsGit/gitlantern/compare/v0.6.1...v1.0.0) (2026-12-08)
 
 
