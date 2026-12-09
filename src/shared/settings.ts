@@ -1,3 +1,5 @@
+import type { EditorId } from './editor-recents'
+
 export const FILE_LIST_STYLES = ['two-lists', 'checkboxes'] as const
 
 export type FileListStyle = (typeof FILE_LIST_STYLES)[number]
@@ -105,6 +107,9 @@ export type Theme = (typeof THEMES)[number]
 export interface Settings {
     theme: Theme
     startupPlace: StartupPlace
+    editorRecents: boolean
+    /** Editors whose recent repositories aren't listed even while editorRecents is on. */
+    hiddenEditors: EditorId[]
     commandCard: boolean
     commandBar: boolean
     diffViewMode: DiffViewMode
@@ -144,6 +149,8 @@ export type SettingKey = keyof Settings
 export const DEFAULT_SETTINGS: Settings = {
     theme: 'system',
     startupPlace: 'last-repository',
+    editorRecents: true,
+    hiddenEditors: [],
     commandCard: false,
     commandBar: false,
     diffViewMode: 'unified',

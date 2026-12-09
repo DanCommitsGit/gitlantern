@@ -1,3 +1,4 @@
+import { EDITOR_IDS, type EditorId } from '../shared/editor-recents'
 import { DEFAULT_SETTINGS, type Settings } from '../shared/settings'
 import { logError } from './log'
 import { createRepairedStore } from './repaired-store'
@@ -7,6 +8,12 @@ import { renameStoredKey, type StoredDataChange, type StoredDataRepairs } from '
 const SETTING_REPAIRS: StoredDataRepairs<Settings> = {
     theme: (value) => (SETTING_CHECKS.theme(value) ? value : undefined),
     startupPlace: (value) => (SETTING_CHECKS.startupPlace(value) ? value : undefined),
+    editorRecents: (value) => (SETTING_CHECKS.editorRecents(value) ? value : undefined),
+    // Drops an editor a later version of GitLantern added, instead of the whole list.
+    hiddenEditors: (value) =>
+        Array.isArray(value)
+            ? value.filter((id): id is EditorId => EDITOR_IDS.includes(id as EditorId))
+            : undefined,
     commandCard: (value) => (SETTING_CHECKS.commandCard(value) ? value : undefined),
     commandBar: (value) => (SETTING_CHECKS.commandBar(value) ? value : undefined),
     diffViewMode: (value) => (SETTING_CHECKS.diffViewMode(value) ? value : undefined),

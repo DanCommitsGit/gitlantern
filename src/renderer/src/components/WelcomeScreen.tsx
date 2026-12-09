@@ -3,6 +3,7 @@ import type { CommandRecord } from '../../../shared/command-record'
 import type { OpenResult, RecentRepository } from '../../../shared/gitlantern-api'
 import { recentRepositoryMenuItems } from '../recent-repository-menu'
 import { CloneDialog } from './CloneDialog'
+import { EditorRecentsMenu } from './EditorRecentsMenu'
 import { RowMenu } from './RowMenu'
 import { WelcomeAction } from './WelcomeAction'
 import { Wordmark } from './Wordmark'
@@ -131,6 +132,7 @@ export function WelcomeScreen({
                         </ul>
                     </section>
                 )}
+                <EditorRecentsMenu onOpen={onOpenFolder} />
 
                 <p className="text-small text-ink-3">
                     Using git {gitVersion} from {gitPath}

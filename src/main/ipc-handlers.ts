@@ -10,12 +10,14 @@ import {
     type OpenDialogOptions
 } from 'electron'
 import { existsSync } from 'node:fs'
+import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { isIgnoreLine } from '../shared/gitignore-lines'
 import { IPC_CHANNELS } from '../shared/gitlantern-api'
 import { isOpenableFile } from '../shared/openable-files'
 import { APP_WIDE_NOTIFICATION_SOURCES } from '../shared/notifications'
 import { sendToAllWindows } from './broadcast'
+import { editorRecentsOf, findInstalledEditors } from './editor-recents/editor-recents'
 import {
     requireBoolean,
     requireUndoDirection,
@@ -66,6 +68,8 @@ interface SendingWindow {
     window: BrowserWindow
     session: RepositorySession
 }
+
+const EDITOR_REPOSITORY_LIMIT = 10
 
 /** The folder Open this version writes its copies to. */
 export function versionCopiesFolder(): string {
@@ -143,6 +147,16 @@ export function registerIpcHandlers(
     )
     handle(IPC_CHANNELS.showRecentRepositoryFolder, ({ session }, path) =>
         shell.showItemInFolder(session.requireRecent(requireString(path)))
+    )
+    handle(IPC_CHANNELS.editorRecents, ({ session }) =>
+        settingsStore.get('editorRecents')
+            ? editorRecentsOf(findInstalledEditors(app.getPath('appData'), homedir()), {
+                  hiddenEditors: settingsStore.get('hiddenEditors'),
+                  excludedPaths: session.recentRepositories().map((repository) => repository.path),
+                  limit: EDITOR_REPOSITORY_LIMIT,
+                  onReadFailure: (id, error) => logError(`Could not read the recent projects of ${id}`, error)
+              })
+            : []
     )
     handle(IPC_CHANNELS.chooseFolder, ({ window }) =>
         choosePath(window, { properties: ['openDirectory', 'createDirectory'] })

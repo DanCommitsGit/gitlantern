@@ -1,6 +1,7 @@
 import type { MenuCommand } from './app-menus'
 import type { BranchComparison, ComparedCommits, ComparisonSummary } from './branch-comparison'
 import type { CommandRecord } from './command-record'
+import type { EditorRecents } from './editor-recents'
 import type { UndoDirection, UndoOutcome, UndoState } from './undo'
 import type { CommitRequest, LastCommit } from './commit-options'
 import type {
@@ -175,6 +176,12 @@ export interface GitlanternApi {
     removeRecentRepository(path: string): Promise<void>
     /** Opens the system's file manager on a recent repository's folder. */
     showRecentRepositoryFolder(path: string): Promise<void>
+    /**
+     * Each editor installed on this computer, with the repositories recently opened in it that aren't in GitLantern's
+     * recent list. An editor hidden in settings is listed with no repositories. Empty while the editorRecents
+     * setting is off.
+     */
+    editorRecents(): Promise<EditorRecents[]>
     chooseFolder(): Promise<string | null>
     /** The path of a dropped file or folder, or an empty string when `file` isn't on disk. */
     pathOfFile(file: File): string
@@ -409,6 +416,7 @@ export const IPC_CHANNELS = {
     readRecentRepositoryStatus: 'repository:recent-status',
     removeRecentRepository: 'repository:remove-recent',
     showRecentRepositoryFolder: 'repository:show-recent-folder',
+    editorRecents: 'repository:editor-recents',
     chooseFolder: 'repository:choose-folder',
     openRepository: 'repository:open',
     openRepositoryInNewWindow: 'repository:open-in-new-window',

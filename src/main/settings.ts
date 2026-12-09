@@ -45,6 +45,7 @@ import {
     type SummaryLimit,
     type Theme
 } from '../shared/settings'
+import { EDITOR_IDS, type EditorId } from '../shared/editor-recents'
 
 export interface SettingsStore {
     get<Key extends SettingKey>(key: Key): Settings[Key]
@@ -72,6 +73,14 @@ function isRemoteUrlRules(value: unknown): value is RemoteUrlRule[] {
     )
 }
 
+function isEditorIds(value: unknown): value is EditorId[] {
+    return (
+        Array.isArray(value) &&
+        value.length <= EDITOR_IDS.length &&
+        value.every((id) => EDITOR_IDS.includes(id as EditorId))
+    )
+}
+
 function isNumberFrom(min: number, max: number): (value: unknown) => value is number {
     return (value): value is number => typeof value === 'number' && value >= min && value <= max
 }
@@ -79,6 +88,8 @@ function isNumberFrom(min: number, max: number): (value: unknown) => value is nu
 export const SETTING_CHECKS: { [Key in SettingKey]: (value: unknown) => value is Settings[Key] } = {
     theme: (value): value is Theme => THEMES.includes(value as Theme),
     startupPlace: (value): value is StartupPlace => STARTUP_PLACES.includes(value as StartupPlace),
+    editorRecents: (value): value is boolean => typeof value === 'boolean',
+    hiddenEditors: isEditorIds,
     commandCard: (value): value is boolean => typeof value === 'boolean',
     commandBar: (value): value is boolean => typeof value === 'boolean',
     diffViewMode: (value): value is DiffViewMode => DIFF_VIEW_MODES.includes(value as DiffViewMode),

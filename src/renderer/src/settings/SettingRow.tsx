@@ -1,7 +1,8 @@
 import { useId, type ReactNode } from 'react'
-import { DEFAULT_SETTINGS } from '../../../shared/settings'
+import { DEFAULT_SETTINGS, type SettingKey } from '../../../shared/settings'
 import { RowMenu } from '../components/RowMenu'
 import { HighlightedText } from '../search/SearchHighlight'
+import { EditorChoices } from './EditorChoices'
 import { GitSourceControl } from './GitSourceControl'
 import { GraphLinesControl } from './GraphLinesControl'
 import { PictureChoice } from './PictureChoice'
@@ -20,8 +21,12 @@ const SWITCH_SETTINGS: readonly SettingsRowKey[] = [
     'commandCard',
     'commandBar',
     'fastForwardMerges',
-    'autoUpdate'
+    'autoUpdate',
+    'editorRecents'
 ]
+
+// Settings changed in another setting's row, so resetting that row resets them too.
+const RESET_TOGETHER: Partial<Record<SettingsRowKey, SettingKey>> = { editorRecents: 'hiddenEditors' }
 
 // Resetting the URL rules would delete them.
 const SETTINGS_WITHOUT_RESET: readonly SettingsRowKey[] = ['remoteUrlRules']
@@ -56,6 +61,7 @@ function controlsOf(
     }
     if (SWITCH_SETTINGS.includes(settingKey)) {
         return {
+            under: settingKey === 'editorRecents' ? <EditorChoices labelId={labelId} /> : undefined,
             beside: (
                 <SettingSwitch
                     settingKey={settingKey as SwitchSettingKey}
@@ -106,7 +112,9 @@ export function SettingRow({ settingKey, sectionName }: SettingRowProps): React.
     const text: SettingText = SETTING_TEXT[settingKey]
     const { beside, under } = controlsOf(settingKey, { labelId, descriptionId })
     const nestedKey = (NESTED_SETTINGS as Partial<Record<SettingsRowKey, SwitchSettingKey>>)[settingKey]
-    const keys = nestedKey === undefined ? [settingKey] : [settingKey, nestedKey]
+    const keys: SettingKey[] = [settingKey, nestedKey, RESET_TOGETHER[settingKey]].filter(
+        (key) => key !== undefined
+    )
 
     const row = (
         <div className="setting-row">

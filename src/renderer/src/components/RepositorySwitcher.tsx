@@ -14,6 +14,7 @@ import { useSearchFocus } from '../search/use-search-focus'
 import type { SwitcherPlacement } from './BranchSwitcher'
 import { CloneDialog } from './CloneDialog'
 import { CommandControl } from './CommandControl'
+import { EditorRecentsMenu } from './EditorRecentsMenu'
 import { RecentRepositoryRow } from './RecentRepositoryRow'
 import { RowMenu } from './RowMenu'
 
@@ -166,6 +167,12 @@ export function RepositorySwitcher({
                                     </p>
                                 )}
                             </Autocomplete.Root>
+                            <EditorRecentsMenu
+                                onOpen={(path) => {
+                                    close()
+                                    onOpen(path)
+                                }}
+                            />
                             <div className="flex items-center gap-1 border-t border-line px-1 pt-1">
                                 <button
                                     className="button button-quiet"
