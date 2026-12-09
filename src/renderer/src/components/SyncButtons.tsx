@@ -21,22 +21,17 @@ const NO_REMOTE_HINT = 'This repository has no remote'
 const NO_UPSTREAM_HINT = "This branch isn't tracking a remote branch yet"
 
 function TrackCount({
-    arrow,
     count,
     description
 }: {
-    arrow: string
     count: number
     description: string
 }): React.JSX.Element | null {
     if (count === 0) return null
 
     return (
-        <span className="font-mono text-small text-ink-2">
-            <span aria-hidden="true">
-                {arrow}
-                {count}
-            </span>
+        <span className="pill min-h-4.5 bg-hover px-1.5 text-ink-2">
+            <span aria-hidden="true">{count}</span>
             <span className="sr-only">
                 {count} {description}
             </span>
@@ -148,9 +143,9 @@ export function SyncButtons({
 
     return (
         <>
-            <div className="flex gap-1">
+            <div className="flex">
                 <CommandButton
-                    className="button"
+                    className="button rounded-r-none focus-visible:z-10"
                     disabled={!canFetch}
                     title={noRemoteHint}
                     preview={fetchPreview()}
@@ -161,7 +156,7 @@ export function SyncButtons({
                     Fetch
                 </CommandButton>
                 <CommandButton
-                    className="button"
+                    className="button rounded-none border-l-0 focus-visible:z-10"
                     disabled={!canPull}
                     title={pullHint}
                     preview={pullPreview(sync.isDiverged, pullBehavior)}
@@ -170,10 +165,10 @@ export function SyncButtons({
                 >
                     <ArrowDown className="size-4" aria-hidden="true" />
                     Pull
-                    <TrackCount arrow="↓" count={sync.behind} description="to pull" />
+                    <TrackCount count={sync.behind} description="to pull" />
                 </CommandButton>
                 <CommandButton
-                    className="button"
+                    className="button rounded-l-none border-l-0 focus-visible:z-10"
                     disabled={!canPush}
                     title={noRemoteHint}
                     preview={pushPreview(sync.publishTarget)}
@@ -182,7 +177,7 @@ export function SyncButtons({
                 >
                     <ArrowUp className="size-4" aria-hidden="true" />
                     Push
-                    <TrackCount arrow="↑" count={sync.ahead} description="to push" />
+                    <TrackCount count={sync.ahead} description="to push" />
                 </CommandButton>
             </div>
             {openDialog === 'publish' && sync.publishTarget !== null && (
