@@ -52,6 +52,13 @@ const WORD_MARK_CLASSES: Record<DiffLine['kind'], string> = {
 const UNIFIED_LINE_CLASS = 'grid grid-cols-[40px_40px_18px_minmax(0,1fr)]'
 const SPLIT_CELL_CLASS = 'grid grid-cols-[40px_18px_minmax(0,1fr)]'
 
+// Every Split row shares the diff's two columns, so each side is as wide as its longest line unless lines wrap.
+const SPLIT_COLUMNS = {
+    wrapping: 'grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] *:col-span-2',
+    scrolling: 'grid grid-cols-[minmax(max-content,1fr)_minmax(max-content,1fr)] *:col-span-2'
+}
+const SPLIT_SUBGRID = 'grid grid-cols-subgrid *:col-span-2'
+
 const TOKEN_CLASS = 'text-(color:--shiki-light) dark:text-(color:--shiki-dark)'
 
 const LINE_MARKERS: Record<DiffLine['kind'], string> = {
@@ -214,9 +221,9 @@ function HunkLines({ hunk, mode, picking }: HunkLinesProps): React.JSX.Element {
             )
         case 'split':
             return (
-                <div>
+                <div className={SPLIT_SUBGRID}>
                     {splitRows(hunk).map((row, index) => (
-                        <div key={index} className="grid grid-cols-2">
+                        <div key={index} className="grid grid-cols-subgrid">
                             <SplitCell marked={row.left} side="old" picking={picking} />
                             <SplitCell marked={row.right} side="new" picking={picking} />
                         </div>
@@ -338,7 +345,7 @@ export const DiffHunks = memo(function DiffHunks({
             onKeyDown={handleKeyDown}
         >
             <div
-                className={`font-mono text-code leading-5 ${wrapLines ? 'diff-wraps w-full' : 'w-fit min-w-full'}`}
+                className={`font-mono text-code leading-5 ${wrapLines ? 'diff-wraps w-full' : 'w-fit min-w-full'} ${mode === 'split' ? SPLIT_COLUMNS[wrapLines ? 'wrapping' : 'scrolling'] : ''}`}
             >
                 {pieces.map((piece) => {
                     if (piece.kind === 'context') {
@@ -369,7 +376,11 @@ export const DiffHunks = memo(function DiffHunks({
                     const isPicked = pick?.hunkIndex === index
                     const lineCount = isPicked ? (pickedLineIndexes(hunks, pick)?.length ?? null) : null
                     return (
-                        <div key={hunk.header} className="group" data-hunk={index}>
+                        <div
+                            key={hunk.header}
+                            className={`group ${mode === 'split' ? SPLIT_SUBGRID : ''}`}
+                            data-hunk={index}
+                        >
                             <div className="flex min-h-7.5 items-center gap-3 border-y border-line bg-sunken px-3 py-0.5 font-mono text-small leading-[1.4] text-ink-3">
                                 <span className="min-w-0 flex-1 whitespace-pre">{hunk.header}</span>
                                 {hunkActions !== null && (

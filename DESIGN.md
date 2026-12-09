@@ -165,6 +165,7 @@
 
 - Diffs are unified by default. Buttons above the diff switch between Unified, Split and Words, and the last one picked stays for every file and the next launch.
 - Split puts the old and new file side by side, with each changed line across from its new version. In a window too narrow for it, the diff shows as Unified.
+- With Word wrap off, each side of Split is as wide as its longest line, and both sides scroll sideways together.
 - Split lines up and marks changes with VS Code's diff matching, inside each of git's hunks. Unified keeps git's line order and marks the same text.
 - Words shows each changed line once, with removed words struck through and added words marked.
 - Code is colored by its language, found from the file's extension or name, in GitHub's light or dark colors to match the theme. Added and removed lines keep their green and red backgrounds and word marks. The colors come from both whole versions of the file, so a comment or string that starts above the shown lines is still colored as one. A file whose language isn't known stays uncolored.
