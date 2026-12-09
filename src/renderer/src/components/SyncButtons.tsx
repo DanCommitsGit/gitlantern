@@ -1,3 +1,4 @@
+import { ArrowDown, ArrowUp, RefreshCw } from 'lucide-react'
 import { useState } from 'react'
 import type { CommandRecord } from '../../../shared/command-record'
 import type { PullMode } from '../../../shared/git-actions'
@@ -156,6 +157,7 @@ export function SyncButtons({
                     menuCommand="fetch"
                     onClick={fetch}
                 >
+                    <RefreshCw className="size-4" aria-hidden="true" />
                     Fetch
                 </CommandButton>
                 <CommandButton
@@ -166,6 +168,7 @@ export function SyncButtons({
                     menuCommand="pull"
                     onClick={pull}
                 >
+                    <ArrowDown className="size-4" aria-hidden="true" />
                     Pull
                     <TrackCount arrow="↓" count={sync.behind} description="to pull" />
                 </CommandButton>
@@ -177,6 +180,7 @@ export function SyncButtons({
                     menuCommand="push"
                     onClick={() => void push()}
                 >
+                    <ArrowUp className="size-4" aria-hidden="true" />
                     Push
                     <TrackCount arrow="↑" count={sync.ahead} description="to push" />
                 </CommandButton>

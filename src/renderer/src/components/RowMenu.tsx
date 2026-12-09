@@ -1,5 +1,5 @@
 import { ContextMenu } from '@base-ui/react/context-menu'
-import { ChevronRight } from 'lucide-react'
+import { ChevronRight, type LucideIcon } from 'lucide-react'
 import { Fragment, type ReactElement } from 'react'
 import type { CommandPreview } from '../command-preview'
 import { CommandControl } from './CommandControl'
@@ -7,6 +7,7 @@ import { TextTooltip } from './TextTooltip'
 
 export interface RowMenuItem {
     label: string
+    icon?: LucideIcon
     // The command the item runs, shown in the command strip; null when there is none to show.
     preview: CommandPreview | null
     disabled?: boolean
@@ -33,15 +34,17 @@ function MenuItems({ items }: { items: RowMenuItem[] }): React.JSX.Element {
     return (
         <>
             {items.map((item, index) => {
-                const label = item.isCode ? (
-                    <span className="font-mono text-code">{item.label}</span>
-                ) : (
-                    item.label
+                const Icon = item.icon
+                const label = (
+                    <>
+                        {Icon && <Icon className="size-4 flex-none" aria-hidden="true" />}
+                        {item.isCode ? <span className="font-mono text-code">{item.label}</span> : item.label}
+                    </>
                 )
                 let menuItem = item.submenu ? (
                     <ContextMenu.SubmenuRoot>
                         <ContextMenu.SubmenuTrigger className={ITEM_CLASS} disabled={item.disabled}>
-                            <span className="flex-1">{label}</span>
+                            <span className="flex flex-1 items-center gap-2">{label}</span>
                             <ChevronRight className="size-4 flex-none text-ink-3" />
                         </ContextMenu.SubmenuTrigger>
                         <ContextMenu.Portal>

@@ -1,3 +1,4 @@
+import { ArchiveRestore, ClipboardPaste, GitBranchPlus, Trash2 } from 'lucide-react'
 import type { Stash } from '../../../shared/repository-types'
 import {
     applyStashPreview,
@@ -35,15 +36,34 @@ export function StashRow({
     const now = useNow()
     const age = <RelativeTime timestamp={Date.parse(stash.authorDate)} now={now} />
     const menuItems: RowMenuItem[] = [
-        { label: 'Apply', preview: applyStashPreview(stash.index), disabled: isRunning, onSelect: onApply },
-        { label: 'Pop', preview: popStashPreview(stash.index), disabled: isRunning, onSelect: onPop },
+        {
+            label: 'Apply',
+            icon: ClipboardPaste,
+            preview: applyStashPreview(stash.index),
+            disabled: isRunning,
+            onSelect: onApply
+        },
+        {
+            label: 'Pop',
+            icon: ArchiveRestore,
+            preview: popStashPreview(stash.index),
+            disabled: isRunning,
+            onSelect: onPop
+        },
         {
             label: 'Create branch from stash…',
+            icon: GitBranchPlus,
             preview: branchFromStashPreview('<name>', stash.index),
             disabled: isRunning,
             onSelect: onCreateBranch
         },
-        { label: 'Drop…', preview: dropStashPreview(stash.index), disabled: isRunning, onSelect: onDrop }
+        {
+            label: 'Drop…',
+            icon: Trash2,
+            preview: dropStashPreview(stash.index),
+            disabled: isRunning,
+            onSelect: onDrop
+        }
     ]
 
     return (

@@ -1,9 +1,13 @@
+import type { LucideIcon } from 'lucide-react'
+
 export function DiffMessage({
+    icon: Icon,
     title,
     message,
     details,
     children
 }: {
+    icon?: LucideIcon
     title: string
     message: string
     details?: string
@@ -12,6 +16,7 @@ export function DiffMessage({
     return (
         <div className="message-pane">
             <section className="panel message-card">
+                {Icon && <Icon className="size-8" aria-hidden="true" />}
                 <h2 className="text-head">{title}</h2>
                 <p className="text-small text-ink-2">{message}</p>
                 {details && <div className="output">{details}</div>}

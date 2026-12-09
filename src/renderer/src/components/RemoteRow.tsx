@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronRight } from 'lucide-react'
+import { ChevronDown, ChevronRight, Copy, Pencil, RefreshCw, Trash2 } from 'lucide-react'
 import type { Remote } from '../../../shared/repository-types'
 import { withoutUrlCredentials } from '../../../shared/url-credentials'
 import { copyText } from '../clipboard'
@@ -33,11 +33,24 @@ export function RemoteRow({
     const shownUrl = withoutUrlCredentials(remote.url)
     const Chevron = isExpanded ? ChevronDown : ChevronRight
     const menuItems: RowMenuItem[] = [
-        { label: 'Fetch', preview: fetchRemotePreview(remote.name), disabled: isRunning, onSelect: onFetch },
-        { label: 'Copy URL', preview: null, onSelect: () => copyText(remote.url, shownUrl) },
-        { label: 'Edit…', preview: editRemotePreview(remote), disabled: isRunning, onSelect: onEdit },
+        {
+            label: 'Fetch',
+            icon: RefreshCw,
+            preview: fetchRemotePreview(remote.name),
+            disabled: isRunning,
+            onSelect: onFetch
+        },
+        { label: 'Copy URL', icon: Copy, preview: null, onSelect: () => copyText(remote.url, shownUrl) },
+        {
+            label: 'Edit…',
+            icon: Pencil,
+            preview: editRemotePreview(remote),
+            disabled: isRunning,
+            onSelect: onEdit
+        },
         {
             label: 'Remove…',
+            icon: Trash2,
             preview: removeRemotePreview(remote.name),
             disabled: isRunning,
             onSelect: onRemove

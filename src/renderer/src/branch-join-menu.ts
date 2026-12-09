@@ -1,3 +1,4 @@
+import { ArrowUpToLine, Combine, GitCompare, GitMerge } from 'lucide-react'
 import { rebasePreview, squashPreview } from './branch-join-previews'
 import { currentBranchLabel } from './branch-join-text'
 import type { RowMenuItem } from './components/RowMenu'
@@ -26,24 +27,28 @@ export function branchJoinMenuItems(branchName: string, menu: BranchJoinMenu): R
     return [
         {
             label: `Merge into ${currentName}…`,
+            icon: GitMerge,
             preview: null,
             disabled,
             onSelect: () => menu.onMerge(branchName)
         },
         {
             label: `Rebase ${currentName} onto ${branchName}`,
+            icon: ArrowUpToLine,
             preview: rebasePreview(branchName, currentName),
             disabled,
             onSelect: () => menu.onRebase(branchName)
         },
         {
             label: `Squash into ${currentName}`,
+            icon: Combine,
             preview: squashPreview(branchName, currentName),
             disabled,
             onSelect: () => menu.onSquash(branchName)
         },
         {
             label: `Compare with ${currentName}`,
+            icon: GitCompare,
             preview: null,
             disabled: !menu.hasCommits,
             onSelect: () => menu.onCompare(branchName)

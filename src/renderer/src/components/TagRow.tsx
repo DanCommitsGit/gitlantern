@@ -1,3 +1,4 @@
+import { ArrowUp, Trash2 } from 'lucide-react'
 import type { Tag } from '../../../shared/repository-types'
 import { pushTagPreview } from '../tag-previews'
 import { CommandButton } from './CommandButton'
@@ -29,12 +30,13 @@ export function TagRow({
             : [
                   {
                       label: 'Push tag',
+                      icon: ArrowUp,
                       preview: pushTagPreview(remote, tag.name),
                       disabled: isRunning,
                       onSelect: onPush
                   }
               ]),
-        { label: 'Delete tag…', preview: null, disabled: isRunning, onSelect: onDelete }
+        { label: 'Delete tag…', icon: Trash2, preview: null, disabled: isRunning, onSelect: onDelete }
     ]
     const nameButton = (
         <button className="min-w-0 cursor-pointer truncate text-left" type="button" onClick={onShowCommit}>

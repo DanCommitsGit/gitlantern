@@ -9,6 +9,7 @@
 - The lines between panes can be dragged, and the sizes are saved app-wide. The repository sidebar goes from 180 to 400 px, and the file or commit list from 240 to 560 px, one width shared by every view. The diff keeps at least 360 px. With commit details under the log, the log and the details each keep at least 150 px. The line looks the same as a plain border, with an 8 px grab area (20 px on touch) and no hover color.
 - The window opens at 1360×840, and its minimum size is 960×600.
 - The top of the window has two rows. The title bar holds the logo, the menu names, the notifications and settings icons, and the system's own window buttons. On macOS it has the logo and the app name in place of the menu names. The toolbar under it holds the repository and branch buttons, the Changes and History tabs, Undo and Redo, and Fetch, Pull and Push.
+- Icons are Lucide icons, 16 px and the same color as the text next to them. Fetch, Pull, Push, the Changes and History tabs, Compare…, the sidebar headings and the right-click menu items show an icon before their name. The lines listed under Add to .gitignore have no icon. Nothing to commit shows a 32 px check above its title.
 
 ## Menus and shortcuts
 

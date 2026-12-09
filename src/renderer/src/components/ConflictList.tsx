@@ -1,3 +1,4 @@
+import { Check, FileCheck } from 'lucide-react'
 import type { CommandRecord } from '../../../shared/command-record'
 import { stageFilesAction } from '../../../shared/git-actions'
 import type { FileChange } from '../../../shared/repository-types'
@@ -34,12 +35,14 @@ export function ConflictList({
         return [
             ...(['ours', 'theirs'] as const).map((side) => ({
                 label: `Use ${sideLabelOf(sides, side)} for the whole file`,
+                icon: FileCheck,
                 preview: keepSidePreview(sides, side, path),
                 onSelect: () => void keepSide(path, side)
             })),
             openFileItem(path),
             {
                 label: 'Mark as resolved',
+                icon: Check,
                 preview: previewAction(
                     stageFilesAction([path]),
                     'Marks the conflict as resolved with the file on disk'

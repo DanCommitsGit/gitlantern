@@ -1,3 +1,4 @@
+import { GitCompare } from 'lucide-react'
 import { useId } from 'react'
 import { LOG_SCOPES, type LogScope } from '../../../shared/history-types'
 import type { BranchMenu } from '../branch-menu-items'
@@ -77,6 +78,7 @@ export function CommitLog({
                     type="button"
                     onClick={(event) => onCompare(event.currentTarget)}
                 >
+                    <GitCompare className="size-4" aria-hidden="true" />
                     Compare…
                 </button>
             </div>

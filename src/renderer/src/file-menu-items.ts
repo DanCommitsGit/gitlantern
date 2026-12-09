@@ -1,3 +1,4 @@
+import { Copy, ExternalLink, EyeOff, FileClock, FileUser, FolderOpen, History, Undo2 } from 'lucide-react'
 import { blameAction, fileLogAction } from '../../shared/git-actions'
 import { ignoreLinesOf } from '../../shared/gitignore-lines'
 import { isOpenableFile } from '../../shared/openable-files'
@@ -21,6 +22,7 @@ function reportFailure(action: Promise<unknown>): void {
 export function openFileItem(path: string, isInWorkingTree = true): RowMenuItem {
     return {
         label: 'Open',
+        icon: ExternalLink,
         preview: null,
         disabled: !isInWorkingTree,
         ...(isOpenableFile(path) ? {} : { tooltip: RUN_RISK_NOTE }),
@@ -42,6 +44,7 @@ function historyItems(
     return [
         {
             label: 'Show history',
+            icon: History,
             preview: previewAction(fileLogAction(path, null), 'Lists the commits that changed this file'),
             disabled: isUntracked,
             startsGroup: true,
@@ -50,6 +53,7 @@ function historyItems(
         },
         {
             label: 'Blame',
+            icon: FileUser,
             preview: previewAction(
                 blameAction(path, null, false),
                 'Shows which commit last changed each line'
@@ -67,18 +71,21 @@ function workingTreeItems(path: string, isInWorkingTree: boolean): RowMenuItem[]
         { ...openFileItem(path, isInWorkingTree), startsGroup: true },
         {
             label: 'Show in folder',
+            icon: FolderOpen,
             preview: null,
             disabled: !isInWorkingTree,
             onSelect: () => reportFailure(window.api.showFileInFolder(path))
         },
         {
             label: 'Copy relative path',
+            icon: Copy,
             preview: null,
             startsGroup: true,
             onSelect: () => copyText(path)
         },
         {
             label: 'Copy full path',
+            icon: Copy,
             preview: null,
             onSelect: () =>
                 reportFailure(
@@ -95,10 +102,12 @@ export function changesFileMenuItems(
     openFileHistory: OpenFileHistory
 ): RowMenuItem[] {
     const gitItems: RowMenuItem[] = []
-    if (onRestore !== null) gitItems.push({ label: 'Restore…', preview: null, onSelect: onRestore })
+    if (onRestore !== null)
+        gitItems.push({ label: 'Restore…', icon: Undo2, preview: null, onSelect: onRestore })
     if (change.status === '?') {
         gitItems.push({
             label: 'Add to .gitignore',
+            icon: EyeOff,
             preview: null,
             submenu: ignoreLinesOf(change.path).map(({ line, description }) => ({
                 label: line,
@@ -128,6 +137,7 @@ export function historyFileMenuItems(
     return [
         {
             label: 'Open this version',
+            icon: FileClock,
             preview: openFileVersionPreview(commitHash, change.path, fromParent),
             ...(isOpenableFile(change.path)
                 ? {}

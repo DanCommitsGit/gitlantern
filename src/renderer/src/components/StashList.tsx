@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronRight } from 'lucide-react'
+import { Archive, ChevronDown, ChevronRight } from 'lucide-react'
 import { useState } from 'react'
 import type { Stash } from '../../../shared/repository-types'
 import { useSettings } from '../settings/settings-context'
@@ -63,6 +63,7 @@ export function StashList({
     return (
         <SidebarSection
             title="Stashes"
+            icon={Archive}
             initialIsCollapsed={initialIsCollapsed}
             saveCollapsed={window.api.saveStashListCollapsed}
             actions={<NewStashPopover canStash={canStash} isRunning={isRunning} onStash={onStash} />}

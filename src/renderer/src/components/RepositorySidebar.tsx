@@ -1,4 +1,4 @@
-import { Plus } from 'lucide-react'
+import { GitBranch, Plus } from 'lucide-react'
 import type { ReactNode } from 'react'
 import type { Branch } from '../../../shared/repository-types'
 import type { BranchMenu } from '../branch-menu-items'
@@ -31,7 +31,10 @@ export function RepositorySidebar({
         <aside className="pane flex-1 bg-sunken">
             <div className="list-scroll">
                 <div className="flex items-center gap-2 pt-2 pr-1.5 pb-1 pl-3">
-                    <span className="flex-1 text-label text-ink-2">Branches</span>
+                    <span className="flex flex-1 items-center gap-1.5 text-label text-ink-2">
+                        <GitBranch className="size-4 flex-none" aria-hidden="true" />
+                        Branches
+                    </span>
                     <ShortcutTooltip command="newBranch">
                         <button
                             className="button button-quiet min-h-6 px-1.5"

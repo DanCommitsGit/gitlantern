@@ -1,4 +1,4 @@
-import { Plus } from 'lucide-react'
+import { Cloud, Plus } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import type { Remote } from '../../../shared/repository-types'
 import { shortRemoteUrls } from '../remote-urls/short-remote-urls'
@@ -44,6 +44,7 @@ export function RemoteList({
     return (
         <SidebarSection
             title="Remotes"
+            icon={Cloud}
             initialIsCollapsed={initialIsCollapsed}
             saveCollapsed={window.api.saveRemoteListCollapsed}
             actions={

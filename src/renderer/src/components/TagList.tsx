@@ -1,4 +1,4 @@
-import { Plus } from 'lucide-react'
+import { Plus, Tag as TagIcon } from 'lucide-react'
 import type { Tag } from '../../../shared/repository-types'
 import { ShortcutTooltip } from './ShortcutTooltip'
 import { SidebarSection } from './SidebarSection'
@@ -31,6 +31,7 @@ export function TagList({
     return (
         <SidebarSection
             title="Tags"
+            icon={TagIcon}
             initialIsCollapsed={initialIsCollapsed}
             saveCollapsed={window.api.saveTagListCollapsed}
             actions={

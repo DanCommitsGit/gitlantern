@@ -1,8 +1,9 @@
-import { ChevronDown, ChevronRight } from 'lucide-react'
+import { ChevronDown, ChevronRight, type LucideIcon } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 
 interface SidebarSectionProps {
     title: string
+    icon: LucideIcon
     initialIsCollapsed: boolean
     // Saves whether the section is collapsed, for the next time the repository opens.
     saveCollapsed(isCollapsed: boolean): Promise<void>
@@ -15,6 +16,7 @@ interface SidebarSectionProps {
 /** A collapsible section of the repository sidebar, such as Remotes, Tags or Stashes. */
 export function SidebarSection({
     title,
+    icon: Icon,
     initialIsCollapsed,
     saveCollapsed,
     actions,
@@ -38,6 +40,7 @@ export function SidebarSection({
                     onClick={toggle}
                 >
                     <Chevron className="size-4 flex-none" aria-hidden="true" />
+                    <Icon className="size-4 flex-none" aria-hidden="true" />
                     {title}
                 </button>
                 {actions}

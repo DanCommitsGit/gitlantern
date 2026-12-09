@@ -1,5 +1,5 @@
 import type { MenuCommand } from '../../../shared/app-menus'
-import { BookMarked, ChevronDown, GitBranch } from 'lucide-react'
+import { BookMarked, ChevronDown, FilePen, GitBranch, History } from 'lucide-react'
 import { useRef, useState } from 'react'
 import type { CommandRecord } from '../../../shared/command-record'
 import { branchFromStashAction, stashNameOf, type SwitchTarget } from '../../../shared/git-actions'
@@ -64,6 +64,10 @@ const VIEWS = ['changes', 'history'] as const
 type View = (typeof VIEWS)[number]
 
 const VIEW_LABELS: Record<View, string> = { changes: 'Changes', history: 'History' }
+const VIEW_ICONS: Record<View, React.JSX.Element> = {
+    changes: <FilePen className="size-4" aria-hidden="true" />,
+    history: <History className="size-4" aria-hidden="true" />
+}
 
 const VIEW_COMMANDS: Record<View, MenuCommand> = { changes: 'showChanges', history: 'showHistory' }
 
@@ -264,11 +268,12 @@ export function RepositoryWindow({
                         {VIEWS.map((viewName) => (
                             <ShortcutTooltip key={viewName} command={VIEW_COMMANDS[viewName]}>
                                 <button
-                                    className="min-h-7.5 cursor-pointer rounded-md px-3 font-medium text-ink-2 aria-[current=page]:bg-selected aria-[current=page]:font-semibold aria-[current=page]:text-ink"
+                                    className="flex min-h-7.5 cursor-pointer items-center gap-1.5 rounded-md px-3 font-medium text-ink-2 aria-[current=page]:bg-selected aria-[current=page]:font-semibold aria-[current=page]:text-ink"
                                     type="button"
                                     aria-current={viewName === view ? 'page' : undefined}
                                     onClick={() => showView(viewName)}
                                 >
+                                    {VIEW_ICONS[viewName]}
                                     {VIEW_LABELS[viewName]}
                                 </button>
                             </ShortcutTooltip>

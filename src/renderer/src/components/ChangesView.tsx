@@ -1,3 +1,4 @@
+import { CircleCheck } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import type { PatchRequest } from '../../../shared/git-actions'
 import type { Identity } from '../../../shared/gitlantern-api'
@@ -147,6 +148,7 @@ export function ChangesView({
                         >
                             {status.hasCommits ? (
                                 <DiffMessage
+                                    icon={CircleCheck}
                                     title="Nothing to commit"
                                     message="Your files match the last commit. Edit something and it will show up here."
                                 />

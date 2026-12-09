@@ -1,3 +1,14 @@
+import {
+    ArrowRightLeft,
+    Cherry,
+    Copy,
+    GitBranchPlus,
+    RotateCcw,
+    SquarePen,
+    Tag,
+    TimerReset,
+    Undo2
+} from 'lucide-react'
 import type { CommitReplay, SwitchTarget } from '../../shared/git-actions'
 import type { Commit } from '../../shared/history-types'
 import { shortHashOf } from '../../shared/short-hash'
@@ -39,9 +50,10 @@ export function commitMenuItems(commit: Commit, actions: CommitMenuActions): Row
     return withGroupBreaks([
         isHead
             ? [
-                  { label: 'Amend…', preview: null, onSelect: actions.amend },
+                  { label: 'Amend…', icon: SquarePen, preview: null, onSelect: actions.amend },
                   {
                       label: 'Soft reset last commit',
+                      icon: Undo2,
                       preview: softResetLastCommitPreview(),
                       // The first commit has no commit before it to go back to.
                       disabled: commit.parentHashes.length === 0,
@@ -52,26 +64,30 @@ export function commitMenuItems(commit: Commit, actions: CommitMenuActions): Row
         [
             {
                 label: 'Switch to this commit',
+                icon: ArrowRightLeft,
                 preview: switchToCommitPreview(commit.hash),
                 disabled: isHead,
                 onSelect: () => actions.switchTo({ name: commit.hash, isRemote: false, isCommit: true })
             },
             {
                 label: 'Create branch here…',
+                icon: GitBranchPlus,
                 preview: null,
                 onSelect: () => actions.createBranch(commit.hash)
             },
-            { label: 'Create tag…', preview: null, onSelect: () => actions.createTag(commit.hash) }
+            { label: 'Create tag…', icon: Tag, preview: null, onSelect: () => actions.createTag(commit.hash) }
         ],
         [
             {
                 label: 'Cherry-pick',
+                icon: Cherry,
                 preview: commitReplayPreview('cherry-pick', commit.hash),
                 disabled: isHead || isMerge,
                 onSelect: () => actions.replay('cherry-pick', commit.hash)
             },
             {
                 label: 'Revert',
+                icon: RotateCcw,
                 preview: commitReplayPreview('revert', commit.hash),
                 disabled: isMerge,
                 onSelect: () => actions.replay('revert', commit.hash)
@@ -80,15 +96,17 @@ export function commitMenuItems(commit: Commit, actions: CommitMenuActions): Row
         [
             {
                 label: 'Reset branch to here…',
+                icon: TimerReset,
                 preview: null,
                 disabled: isHead,
                 onSelect: () => actions.reset(commit.hash)
             }
         ],
         [
-            { label: 'Copy hash', preview: null, onSelect: () => actions.copyText(commit.hash) },
+            { label: 'Copy hash', icon: Copy, preview: null, onSelect: () => actions.copyText(commit.hash) },
             {
                 label: 'Copy message',
+                icon: Copy,
                 preview: null,
                 onSelect: () =>
                     actions.copyText(commitMessageOf(commit), `the message of ${shortHashOf(commit.hash)}`)
