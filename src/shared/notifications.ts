@@ -26,6 +26,8 @@ export const NOTIFICATION_SOURCES = {
     commitLog: 'commit-log',
     commitFiles: 'commit-files',
     commitDiff: 'commit-diff',
+    fileHistory: 'file-history',
+    fileBlame: 'file-blame',
     branchComparison: 'branch-comparison',
     sync: 'sync',
     autoFetch: 'auto-fetch',

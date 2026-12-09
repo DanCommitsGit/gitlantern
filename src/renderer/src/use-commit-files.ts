@@ -15,7 +15,8 @@ interface LoadedFiles {
     files: FileChange[]
 }
 
-export function useCommitFiles(commitHash: string | null): CommitFiles {
+// The file at `preferredPath` starts selected when the commit changes it.
+export function useCommitFiles(commitHash: string | null, preferredPath: string | null = null): CommitFiles {
     const [loadedFiles, setLoadedFiles] = useState<LoadedFiles | null>(null)
 
     const files = loadedFiles?.commitHash === commitHash ? loadedFiles.files : null
@@ -24,7 +25,13 @@ export function useCommitFiles(commitHash: string | null): CommitFiles {
             window.api.readCommitDiff(commitHash ?? '', file, showLarge, ignoreWhitespace),
         [commitHash]
     )
-    const selectedFileDiff = useSelectedFileDiff(commitHash, files, readDiff, NOTIFICATION_SOURCES.commitDiff)
+    const selectedFileDiff = useSelectedFileDiff(
+        commitHash,
+        files,
+        readDiff,
+        NOTIFICATION_SOURCES.commitDiff,
+        preferredPath
+    )
 
     useEffect(() => {
         if (commitHash === null) return

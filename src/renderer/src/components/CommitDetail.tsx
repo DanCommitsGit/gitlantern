@@ -3,6 +3,7 @@ import type { FileChange } from '../../../shared/repository-types'
 import type { Commit } from '../../../shared/history-types'
 import type { CommitDetailPlace } from '../../../shared/settings'
 import { pathLabelOf } from '../changed-files'
+import { useOpenFileHistory } from '../file-history'
 import { historyFileMenuItems } from '../file-menu-items'
 import { useExistingPaths } from '../use-existing-paths'
 import { useCommitFiles } from '../use-commit-files'
@@ -16,15 +17,18 @@ import { CommitSummary } from './CommitSummary'
 interface CommitDetailProps {
     commit: Commit
     place: CommitDetailPlace
+    // The file that starts selected when the commit changes it, instead of the first.
+    preferredPath?: string
 }
 
-export function CommitDetail({ commit, place }: CommitDetailProps): React.JSX.Element {
-    const commitFiles = useCommitFiles(commit.hash)
+export function CommitDetail({ commit, place, preferredPath }: CommitDetailProps): React.JSX.Element {
+    const commitFiles = useCommitFiles(commit.hash, preferredPath)
     const { files, selectedFile } = commitFiles
     const filePaths = useMemo(() => files?.map((file) => file.path) ?? null, [files])
     const existingPaths = useExistingPaths(filePaths)
+    const openFileHistory = useOpenFileHistory()
     const menuItemsOf = (file: FileChange): RowMenuItem[] =>
-        historyFileMenuItems(commit.hash, file, existingPaths?.has(file.path) ?? false)
+        historyFileMenuItems(commit.hash, file, existingPaths?.has(file.path) ?? false, openFileHistory)
 
     const diffView = (
         <DiffView

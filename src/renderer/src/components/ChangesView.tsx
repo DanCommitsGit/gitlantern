@@ -4,6 +4,7 @@ import type { Identity } from '../../../shared/gitlantern-api'
 import type { FileChange, RepositoryStatus } from '../../../shared/repository-types'
 import type { CommitFormRequest } from '../commit-form-request'
 import { conflictSidesOf } from '../conflict-sides'
+import { useOpenFileHistory } from '../file-history'
 import { changesFileMenuItems } from '../file-menu-items'
 import { patchOperationsOf, selectedChangeTitleOf } from '../selected-change'
 import { useSettings } from '../settings/settings-context'
@@ -58,6 +59,7 @@ export function ChangesView({
     // The hunk or lines RestorePatchDialog is open for, or null when it's closed.
     const [patchToRestore, setPatchToRestore] = useState<PatchRequest | null>(null)
     const { runCommand } = state
+    const openFileHistory = useOpenFileHistory()
 
     // Memoized so the diff isn't drawn again when nothing it shows changed.
     const hunkActions = useMemo<HunkActions | null>(() => {
@@ -137,7 +139,8 @@ export function ChangesView({
                                           selected.change,
                                           selected.staged || selected.change.status === 'U'
                                               ? null
-                                              : () => setChangesToRestore([selected.change])
+                                              : () => setChangesToRestore([selected.change]),
+                                          openFileHistory
                                       )
                             }
                             hunkActions={hunkActions}

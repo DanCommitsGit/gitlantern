@@ -10,7 +10,7 @@ import { fuzzyFilter } from '../../shared/text-search'
 
 export const COMMIT_PAGE_SIZE = 200
 
-const LOG_FIELDS = ['%H', '%P', '%D', '%an', '%ae', '%aI', '%cI', '%m', '%s', '%b']
+export const LOG_FIELDS = ['%H', '%P', '%D', '%an', '%ae', '%aI', '%cI', '%m', '%s', '%b']
 
 const SCOPE_ARGUMENTS: Record<LogScope, string[]> = {
     // Stashes are listed in the sidebar, not as commits. `--exclude` applies only to an `--all` after it.
@@ -38,35 +38,40 @@ export function parseRefs(decoration: string): CommitRef[] {
     return refs
 }
 
-// In a `--left-right` log, `%m` is < for a commit only on the range's left and > for one only on its right.
+// One commit's LOG_FIELDS. In a `--left-right` log, `%m` is < for a commit only on the range's left and > for one only
+// on its right.
+export function commitOfFields(fields: string[], hasSides = false): Commit {
+    const [
+        hash,
+        parents,
+        decoration,
+        authorName,
+        authorEmail,
+        authorDate,
+        committerDate,
+        mark,
+        subject,
+        body
+    ] = fields
+    return {
+        hash,
+        parentHashes: parents === '' ? [] : parents.split(' '),
+        refs: parseRefs(decoration),
+        subject,
+        body: body.trim(),
+        authorName,
+        authorEmail,
+        authorDate,
+        committerDate,
+        ...(hasSides ? { side: mark === '<' ? 'base' : 'branch' } : {})
+    }
+}
+
 export function parseLog(logOutput: string, hasSides = false): Commit[] {
     const fields = logOutput.split('\0')
     const commits: Commit[] = []
     for (let start = 0; start + LOG_FIELDS.length <= fields.length; start += LOG_FIELDS.length) {
-        const [
-            hash,
-            parents,
-            decoration,
-            authorName,
-            authorEmail,
-            authorDate,
-            committerDate,
-            mark,
-            subject,
-            body
-        ] = fields.slice(start, start + LOG_FIELDS.length)
-        commits.push({
-            hash,
-            parentHashes: parents === '' ? [] : parents.split(' '),
-            refs: parseRefs(decoration),
-            subject,
-            body: body.trim(),
-            authorName,
-            authorEmail,
-            authorDate,
-            committerDate,
-            ...(hasSides ? { side: mark === '<' ? 'base' : 'branch' } : {})
-        })
+        commits.push(commitOfFields(fields.slice(start, start + LOG_FIELDS.length), hasSides))
     }
     return commits
 }

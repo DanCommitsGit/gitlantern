@@ -82,7 +82,7 @@ import type {
     StageResult,
     SwitchResult
 } from '../shared/gitlantern-api'
-import type { CommitLogPage, LogScope } from '../shared/history-types'
+import type { CommitLogPage, FileBlame, FileLog, LogScope } from '../shared/history-types'
 import type {
     Branch,
     FileChange,
@@ -108,6 +108,8 @@ import { readCommitFiles } from './git/commit-files'
 import { writeConflictFile } from './git/conflict-file'
 import { findPathsWithConflictMarkers } from './git/conflict-markers'
 import { readCommitLog, readComparedCommits } from './git/commit-log'
+import { readFileBlame } from './git/file-blame'
+import { readFileLog } from './git/file-log'
 import { readGitFolders } from './git/git-folders'
 import { messageFileOf, readStop } from './git/operation'
 import { readCommitFileDiff, readComparedFileDiff, readFileDiff } from './git/file-diff'
@@ -728,6 +730,14 @@ export class RepositorySession {
 
     async readCommitFiles(commitHash: string): Promise<FileChange[]> {
         return readCommitFiles(this.requireRepository(), commitHash)
+    }
+
+    async readFileLog(path: string, fromCommit: string | null): Promise<FileLog> {
+        return readFileLog(this.requireRepository(), path, fromCommit)
+    }
+
+    async readFileBlame(path: string, commitHash: string | null, fromParent: boolean): Promise<FileBlame> {
+        return readFileBlame(this.requireRepository(), path, commitHash, fromParent)
     }
 
     async readCommitDiff(

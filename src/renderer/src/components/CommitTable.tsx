@@ -141,7 +141,7 @@ export function CommitTable({
                     <span className="w-16 flex-none">SHA</span>
                 </div>
             )}
-            {commits?.length === 0 ? (
+            {commits?.length === 0 && uncommitted === null ? (
                 emptyMessage
             ) : (
                 <div className="list-scroll" ref={listRef}>

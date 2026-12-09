@@ -11,6 +11,7 @@ import { currentBranchLabel, joinTitle } from '../branch-join-text'
 import type { BranchMenu } from '../branch-menu-items'
 import { copyText } from '../clipboard'
 import { SetCommandPreviewContext, type CommandPreview } from '../command-preview'
+import { OpenFileHistoryContext, type FileHistoryRequest } from '../file-history'
 import type { CommitFormRequest } from '../commit-form-request'
 import { abortReplayPreview } from '../commit-previews'
 import { replayTitle } from '../operation-text'
@@ -111,6 +112,7 @@ export function RepositoryWindow({
     })
     const [commitToShow, setCommitToShow] = useState<CommitToShow | null>(null)
     const [comparedBranch, setComparedBranch] = useState<SwitchTarget | null>(null)
+    const [fileHistory, setFileHistory] = useState<FileHistoryRequest | null>(null)
     const stashActions = useStashActions(state.runCommand)
     const [stashToShow, setStashToShow] = useState<StashToShow | null>(null)
     const tagRemote = status && tagRemoteOf(status)
@@ -149,11 +151,19 @@ export function RepositoryWindow({
     function showCommit(commitHash: string): void {
         showView('history')
         setComparedBranch(null)
+        setFileHistory(null)
         setCommitToShow({ hash: commitHash })
     }
 
     function compareWith(target: SwitchTarget): void {
         setComparedBranch(target)
+        setFileHistory(null)
+        showView('history')
+    }
+
+    function openFileHistory(request: FileHistoryRequest): void {
+        setFileHistory(request)
+        setComparedBranch(null)
         showView('history')
     }
 
@@ -344,7 +354,7 @@ export function RepositoryWindow({
                             />
                         }
                         second={
-                            <>
+                            <OpenFileHistoryContext value={openFileHistory}>
                                 {/* Both views stay mounted, so a half-written commit message survives a look at History. */}
                                 <div className={viewClassName(view === 'changes')}>
                                     <ChangesView
@@ -367,6 +377,7 @@ export function RepositoryWindow({
                                             stashToShow={stashToShow}
                                             stashes={state.stashes}
                                             comparedBranch={comparedBranch}
+                                            fileHistory={fileHistory}
                                             branchMenu={branchMenu}
                                             commitActions={{
                                                 headHash: status.headHash,
@@ -396,10 +407,12 @@ export function RepositoryWindow({
                                                 })
                                             }
                                             onCloseComparison={() => setComparedBranch(null)}
+                                            onCloseFileHistory={() => setFileHistory(null)}
+                                            onShowCommit={showCommit}
                                         />
                                     </div>
                                 )}
-                            </>
+                            </OpenFileHistoryContext>
                         }
                     />
                 )}

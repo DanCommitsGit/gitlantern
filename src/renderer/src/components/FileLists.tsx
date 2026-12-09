@@ -9,6 +9,7 @@ import {
     unstageAllPreview,
     unstageFilePreview
 } from '../file-action-previews'
+import { useOpenFileHistory } from '../file-history'
 import { changesFileMenuItems } from '../file-menu-items'
 import { GLOSSARY } from '../glossary'
 import { useStaging } from '../use-staging'
@@ -33,6 +34,7 @@ export function FileLists({
     onRestore
 }: FileListsProps): React.JSX.Element {
     const staging = useStaging()
+    const openFileHistory = useOpenFileHistory()
     const restorableChanges = restorableChangesOf(status)
     const isSelected = (change: FileChange, staged: boolean): boolean =>
         selected !== null && selected.staged === staged && selected.change.path === change.path
@@ -77,7 +79,7 @@ export function FileLists({
                             onSelect={() => onSelect({ path: change.path, staged: false })}
                             onAction={() => staging.stageFiles([change.path])}
                             onRestore={restore}
-                            menuItems={changesFileMenuItems(change, restore ?? null)}
+                            menuItems={changesFileMenuItems(change, restore ?? null, openFileHistory)}
                         />
                     )
                 })}
@@ -109,7 +111,7 @@ export function FileLists({
                         actionPreview={unstageFilePreview(change, status.hasCommits)}
                         onSelect={() => onSelect({ path: change.path, staged: true })}
                         onAction={() => runCommand(() => window.api.unstageFiles(pathsOf(change)))}
-                        menuItems={changesFileMenuItems(change, null)}
+                        menuItems={changesFileMenuItems(change, null, openFileHistory)}
                     />
                 ))}
             </ul>

@@ -1,10 +1,13 @@
+import { blameAction, fileLogAction } from '../../shared/git-actions'
 import { ignoreLinesOf } from '../../shared/gitignore-lines'
 import { isOpenableFile } from '../../shared/openable-files'
 import type { FileChange } from '../../shared/repository-types'
 import { copyText } from './clipboard'
+import { previewAction } from './command-preview'
 import type { RowMenuItem } from './components/RowMenu'
 import { errorMessage } from './error-message'
 import { openFileVersionPreview } from './file-action-previews'
+import type { FileHistoryRequest } from './file-history'
 import { raiseNotification } from './notifications/raise-notification'
 import { showToast } from './toast'
 
@@ -23,6 +26,39 @@ export function openFileItem(path: string, isInWorkingTree = true): RowMenuItem 
         ...(isOpenableFile(path) ? {} : { tooltip: RUN_RISK_NOTE }),
         onSelect: () => reportFailure(window.api.openFile(path))
     }
+}
+
+export type OpenFileHistory = (request: FileHistoryRequest) => void
+
+// Show history and Blame, which open the file's history in History. `commitHash` is the commit the menu is on, which
+// starts selected. An untracked file greys them out.
+function historyItems(
+    path: string,
+    commitHash: string | null,
+    isUntracked: boolean,
+    openFileHistory: OpenFileHistory
+): RowMenuItem[] {
+    const untrackedNote = isUntracked ? { tooltip: "Git doesn't track this file yet." } : {}
+    return [
+        {
+            label: 'Show history',
+            preview: previewAction(fileLogAction(path, null), 'Lists the commits that changed this file'),
+            disabled: isUntracked,
+            startsGroup: true,
+            ...untrackedNote,
+            onSelect: () => openFileHistory({ path, commitHash, view: 'diff' })
+        },
+        {
+            label: 'Blame',
+            preview: previewAction(
+                blameAction(path, null, false),
+                'Shows which commit last changed each line'
+            ),
+            disabled: isUntracked,
+            ...untrackedNote,
+            onSelect: () => openFileHistory({ path, commitHash, view: 'blame' })
+        }
+    ]
 }
 
 // Open, Show in folder and the Copy items. `isInWorkingTree` greys out the first two.
@@ -53,7 +89,11 @@ function workingTreeItems(path: string, isInWorkingTree: boolean): RowMenuItem[]
 }
 
 /** The right-click menu of a changed file in Changes. `onRestore` opens the Restore dialog; null leaves Restore… out. */
-export function changesFileMenuItems(change: FileChange, onRestore: (() => void) | null): RowMenuItem[] {
+export function changesFileMenuItems(
+    change: FileChange,
+    onRestore: (() => void) | null,
+    openFileHistory: OpenFileHistory
+): RowMenuItem[] {
     const gitItems: RowMenuItem[] = []
     if (onRestore !== null) gitItems.push({ label: 'Restore…', preview: null, onSelect: onRestore })
     if (change.status === '?') {
@@ -69,14 +109,19 @@ export function changesFileMenuItems(change: FileChange, onRestore: (() => void)
             }))
         })
     }
-    return [...gitItems, ...workingTreeItems(change.path, change.status !== 'D')]
+    return [
+        ...gitItems,
+        ...historyItems(change.path, null, change.status === '?', openFileHistory),
+        ...workingTreeItems(change.path, change.status !== 'D')
+    ]
 }
 
 /** The right-click menu of a file in a commit in History. */
 export function historyFileMenuItems(
     commitHash: string,
     change: FileChange,
-    isInWorkingTree: boolean
+    isInWorkingTree: boolean,
+    openFileHistory: OpenFileHistory
 ): RowMenuItem[] {
     // A commit that deletes the file no longer has it, so its parent's version opens.
     const fromParent = change.status === 'D'
@@ -89,6 +134,7 @@ export function historyFileMenuItems(
                 : { tooltip: 'Shows the copy in its folder, because opening it could run it.' }),
             onSelect: () => reportFailure(window.api.openFileVersion(commitHash, change.path, fromParent))
         },
+        ...historyItems(change.path, commitHash, false, openFileHistory),
         ...workingTreeItems(change.path, isInWorkingTree)
     ]
 }

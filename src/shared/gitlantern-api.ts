@@ -15,7 +15,7 @@ import type {
     SwitchTarget,
     TagRequest
 } from './git-actions'
-import type { CommitLogPage, LogScope } from './history-types'
+import type { CommitLogPage, FileBlame, FileLog, LogScope } from './history-types'
 import type { Notification, Severity } from './notifications'
 import type { OpenSourceNotice } from './open-source-notices'
 import type {
@@ -248,6 +248,10 @@ export interface GitlanternApi {
     ): Promise<FileDiff>
     readCommitLog(scope: LogScope, search: string, skip: number): Promise<CommitLogPage>
     readCommitFiles(commitHash: string): Promise<FileChange[]>
+    /** The commits that changed the file, from `fromCommit` when it isn't on the current branch. */
+    readFileLog(path: string, fromCommit: string | null): Promise<FileLog>
+    /** The file on disk when `commitHash` is null; with `fromParent`, the version in the commit's first parent. */
+    readFileBlame(path: string, commitHash: string | null, fromParent: boolean): Promise<FileBlame>
     readCommitDiff(
         commitHash: string,
         change: FileChange,
@@ -442,6 +446,8 @@ export const IPC_CHANNELS = {
     readDiff: 'repository:diff',
     readCommitLog: 'repository:commit-log',
     readCommitFiles: 'repository:commit-files',
+    readFileLog: 'repository:file-log',
+    readFileBlame: 'repository:file-blame',
     readCommitDiff: 'repository:commit-diff',
     readComparisonSummary: 'repository:comparison-summary',
     readComparedCommits: 'repository:compared-commits',

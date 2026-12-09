@@ -23,21 +23,26 @@ interface LoadedDiff {
     diff: FileDiff
 }
 
-// The diff of the selected file in `files`, or of the first file. `sourceKey` names what the files belong to, such as
-// a commit hash, and is null when there is nothing to read. `readDiff` must keep its identity while `sourceKey` stays
-// the same.
+// The diff of the selected file in `files`, or else of the file at `preferredPath`, or else of the first file.
+// `sourceKey` names what the files belong to, such as a commit hash, and is null when there is nothing to read.
+// `readDiff` must keep its identity while `sourceKey` stays the same.
 export function useSelectedFileDiff(
     sourceKey: string | null,
     files: FileChange[] | null,
     readDiff: ReadFileDiff,
-    notificationSource: string
+    notificationSource: string,
+    preferredPath: string | null = null
 ): SelectedFileDiff {
     const [selectedPath, setSelectedPath] = useState<string | null>(null)
     const [loadedDiff, setLoadedDiff] = useState<LoadedDiff | null>(null)
     const [largeDiffKey, setLargeDiffKey] = useState<string | null>(null)
     const { ignoreWhitespace } = useSettings().settings
 
-    const selectedFile = files?.find((file) => file.path === selectedPath) ?? files?.[0] ?? null
+    const selectedFile =
+        files?.find((file) => file.path === selectedPath) ??
+        files?.find((file) => file.path === preferredPath) ??
+        files?.[0] ??
+        null
 
     useEffect(() => {
         if (sourceKey === null || selectedFile === null) return

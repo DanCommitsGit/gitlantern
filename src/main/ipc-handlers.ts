@@ -235,6 +235,19 @@ export function registerIpcHandlers(
     handle(IPC_CHANNELS.readCommitFiles, ({ session }, commitHash) =>
         session.readCommitFiles(requireCommitHash(commitHash))
     )
+    handle(IPC_CHANNELS.readFileLog, ({ session }, path, fromCommit) =>
+        session.readFileLog(
+            requireNonEmptyString(path),
+            fromCommit === null ? null : requireCommitHash(fromCommit)
+        )
+    )
+    handle(IPC_CHANNELS.readFileBlame, ({ session }, path, commitHash, fromParent) =>
+        session.readFileBlame(
+            requireNonEmptyString(path),
+            commitHash === null ? null : requireCommitHash(commitHash),
+            requireBoolean(fromParent)
+        )
+    )
     handle(IPC_CHANNELS.readCommitDiff, ({ session }, commitHash, change, showLarge, ignoreWhitespace) =>
         session.readCommitDiff(
             requireCommitHash(commitHash),

@@ -125,6 +125,27 @@ export function applyPatchAction(operation: PatchOperation, patch: string): GitA
     }
 }
 
+// The commits that changed one file, newest first, following it back through renames. Without `startHash` they are the
+// commits on the current branch.
+export function fileLogAction(path: string, startHash: string | null): GitAction {
+    const start = startHash === null ? [] : [startHash]
+    return {
+        typedArguments: ['log', '--follow', ...start.map(shortHashOf), '--', path],
+        gitArguments: [LITERAL_PATHS, 'log', '--follow', ...start, '--', path]
+    }
+}
+
+// The commit that last changed each line of the file: the file on disk without `commitHash`, otherwise its version in
+// that commit, or with `fromParent` in the commit's first parent.
+export function blameAction(path: string, commitHash: string | null, fromParent: boolean): GitAction {
+    const revision = (hash: string): string => `${hash}${fromParent ? '^' : ''}`
+    const start = commitHash === null ? [] : [commitHash]
+    return {
+        typedArguments: ['blame', ...start.map((hash) => revision(shortHashOf(hash))), '--', path],
+        gitArguments: ['blame', '--porcelain', ...start.map(revision), '--', path]
+    }
+}
+
 // With `fromParent`, reads the file from the commit's first parent, as for a file the commit deletes.
 export function showFileVersionAction(commitHash: string, path: string, fromParent: boolean): GitAction {
     const parent = fromParent ? '^' : ''

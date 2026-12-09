@@ -1,4 +1,5 @@
 import type { CommandRecord } from './command-record'
+import type { FileChange } from './repository-types'
 
 export const LOG_SCOPES = ['all-branches', 'this-branch', 'first-parent'] as const
 
@@ -24,7 +25,43 @@ export interface Commit {
     committerDate: string
     // Only in a list of both sides of a comparison: which branch alone has the commit.
     side?: 'base' | 'branch'
+    // Only in a file's history: how the commit changed the file, with the file's path in that commit. Missing for a
+    // merge commit, which changes the file only by joining its parents.
+    file?: FileChange
 }
+
+/** The commits that changed one file. */
+export interface FileLog {
+    commits: Commit[]
+    // The commit the history was read back from, when it isn't on the current branch; null for the current branch.
+    startHash: string | null
+    record: CommandRecord
+}
+
+/** A commit named in a blame, with what its tooltip shows. */
+export interface BlameCommit {
+    hash: string
+    summary: string
+    authorName: string
+    authorEmail: string
+    // ISO 8601.
+    authorDate: string
+}
+
+export interface BlameLine {
+    // null for a line that isn't committed yet.
+    commitHash: string | null
+    text: string
+}
+
+export type FileBlame =
+    | {
+          kind: 'text'
+          lines: BlameLine[]
+          commits: Record<string, BlameCommit>
+          record: CommandRecord
+      }
+    | { kind: 'binary'; record: CommandRecord }
 
 export interface CommitLogPage {
     commits: Commit[]

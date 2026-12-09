@@ -3,6 +3,7 @@ import type { CommandRecord } from '../../../shared/command-record'
 import { NOTIFICATION_SOURCES } from '../../../shared/notifications'
 import type { FileChange, RepositoryStatus } from '../../../shared/repository-types'
 import type { CommitDetailPlace } from '../../../shared/settings'
+import { useOpenFileHistory } from '../file-history'
 import { changesFileMenuItems } from '../file-menu-items'
 import { GLOSSARY, type GlossaryEntry } from '../glossary'
 import { resolveSelectedChange, selectedChangeTitleOf, type FileSelection } from '../selected-change'
@@ -45,6 +46,7 @@ export function UncommittedDetail({
     const [changesToRestore, setChangesToRestore] = useState<FileChange[] | null>(null)
     const headerRef = useRef<HTMLDivElement>(null)
     const headerWidth = useElementWidth(headerRef)
+    const openFileHistory = useOpenFileHistory()
 
     const selected = useMemo(() => resolveSelectedChange(status, selection), [status, selection])
     const selectedFiles = useMemo(() => (selected === null ? null : [selected.change]), [selected])
@@ -64,7 +66,8 @@ export function UncommittedDetail({
     const menuItemsOf = (change: FileChange, staged: boolean): RowMenuItem[] =>
         changesFileMenuItems(
             change,
-            staged || change.status === 'U' ? null : () => setChangesToRestore([change])
+            staged || change.status === 'U' ? null : () => setChangesToRestore([change]),
+            openFileHistory
         )
 
     const conflicts = status.unstaged.filter((change) => change.status === 'U')

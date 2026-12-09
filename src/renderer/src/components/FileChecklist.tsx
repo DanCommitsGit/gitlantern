@@ -10,6 +10,7 @@ import {
     unstageAllPreview,
     unstageFilePreview
 } from '../file-action-previews'
+import { useOpenFileHistory } from '../file-history'
 import { changesFileMenuItems } from '../file-menu-items'
 import type { FileSelection, SelectedChange } from '../selected-change'
 import { useStaging } from '../use-staging'
@@ -33,6 +34,7 @@ export function FileChecklist({
     onRestore
 }: FileChecklistProps): React.JSX.Element {
     const staging = useStaging()
+    const openFileHistory = useOpenFileHistory()
     const files = listChangedFiles(status)
     const stagedCount = files.filter((file) => stagedStateOf(file) === 'staged').length
     const allStaged = files.length > 0 && stagedCount === files.length
@@ -132,7 +134,10 @@ export function FileChecklist({
                     const restore =
                         unstaged === undefined || unstaged.status === 'U' ? null : () => onRestore([unstaged])
                     return (
-                        <RowMenu key={file.path} items={changesFileMenuItems(change, restore)}>
+                        <RowMenu
+                            key={file.path}
+                            items={changesFileMenuItems(change, restore, openFileHistory)}
+                        >
                             {row}
                         </RowMenu>
                     )

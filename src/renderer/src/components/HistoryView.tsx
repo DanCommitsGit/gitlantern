@@ -7,6 +7,7 @@ import type { BranchMenu } from '../branch-menu-items'
 import { currentBranchLabel } from '../branch-join-text'
 import { uncommittedCountsOf } from '../changed-files'
 import type { CommitMenuActions } from '../commit-menu-items'
+import type { FileHistoryRequest } from '../file-history'
 import type { FileSelection } from '../selected-change'
 import { useSettings } from '../settings/settings-context'
 import { useCommitLog } from '../use-commit-log'
@@ -14,6 +15,7 @@ import { BranchComparisonView } from './BranchComparisonView'
 import { CommitDetail } from './CommitDetail'
 import { CommitLog } from './CommitLog'
 import { DiffMessage } from './DiffMessage'
+import { FileHistoryView } from './FileHistoryView'
 import { ResizableSplit } from './ResizableSplit'
 import { UncommittedDetail } from './UncommittedDetail'
 
@@ -53,6 +55,8 @@ interface HistoryViewProps {
     stashes: Stash[]
     // The branch the current branch is compared with; null shows the log.
     comparedBranch: SwitchTarget | null
+    // The file whose history shows in place of the log; null shows the log.
+    fileHistory: FileHistoryRequest | null
     branchMenu: BranchMenu
     commitActions: CommitMenuActions
     onRecord(record: CommandRecord): void
@@ -62,6 +66,9 @@ interface HistoryViewProps {
     // Opens the list of branches to compare the current branch with, under `button`.
     onCompare(button: HTMLElement): void
     onCloseComparison(): void
+    onCloseFileHistory(): void
+    // Selects a commit in the whole log.
+    onShowCommit(commitHash: string): void
 }
 
 type CommitHistoryProps = Pick<
@@ -211,7 +218,10 @@ function CommitHistory({
 
 export function HistoryView({
     comparedBranch,
+    fileHistory,
     onCloseComparison,
+    onCloseFileHistory,
+    onShowCommit,
     ...historyProps
 }: HistoryViewProps): React.JSX.Element {
     if (!historyProps.status.hasCommits) {
@@ -224,12 +234,28 @@ export function HistoryView({
             </section>
         )
     }
-    // The log stays mounted, so closing the comparison returns to the same commit.
+    const isLogShown = comparedBranch === null && fileHistory === null
+    // The log stays mounted, so closing the comparison or file history returns to the same commit.
     return (
         <>
-            <div className={comparedBranch === null ? 'contents' : 'hidden'}>
-                <CommitHistory {...historyProps} isShown={historyProps.isShown && comparedBranch === null} />
+            <div className={isLogShown ? 'contents' : 'hidden'}>
+                <CommitHistory {...historyProps} isShown={historyProps.isShown && isLogShown} />
             </div>
+            {fileHistory !== null && (
+                <FileHistoryView
+                    request={fileHistory}
+                    isShown={historyProps.isShown}
+                    status={historyProps.status}
+                    refreshCount={historyProps.refreshCount}
+                    branchMenu={historyProps.branchMenu}
+                    commitActions={historyProps.commitActions}
+                    onRecord={historyProps.onRecord}
+                    runCommand={historyProps.runCommand}
+                    onOpenChanges={historyProps.onOpenChanges}
+                    onShowCommit={onShowCommit}
+                    onClose={onCloseFileHistory}
+                />
+            )}
             {comparedBranch !== null && (
                 <BranchComparisonView
                     baseName={currentBranchLabel(historyProps.branchMenu.currentBranchName)}
