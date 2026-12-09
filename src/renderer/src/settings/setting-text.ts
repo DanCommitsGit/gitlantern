@@ -1,4 +1,4 @@
-import type { SettingKey } from '../../../shared/settings'
+import type { SettingKey, Settings } from '../../../shared/settings'
 
 /**
  * The settings with an entry on the settings page. The diff view, Ignore whitespace, Whole file and Word wrap are
@@ -14,6 +14,16 @@ export type SettingsPageKey = Exclude<
     | 'listWidth'
     | 'logHeightPercent'
 >
+
+/** The settings chosen from a list of choices. */
+export type ChoiceSettingKey = {
+    [Key in SettingsPageKey]: Settings[Key] extends string ? Key : never
+}[SettingsPageKey]
+
+/** The settings that are on or off. */
+export type SwitchSettingKey = {
+    [Key in SettingsPageKey]: Settings[Key] extends boolean ? Key : never
+}[SettingsPageKey]
 
 export interface SettingText {
     label: string

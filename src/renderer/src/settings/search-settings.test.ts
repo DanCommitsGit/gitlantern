@@ -1,46 +1,42 @@
 import { describe, expect, it } from 'vitest'
-import { searchSettingsSections } from './search-settings'
+import { searchSettings } from './search-settings'
+import type { SettingsRowKey } from './settings-sections'
 
-function sectionNames(query: string): string[] {
-    return searchSettingsSections(query).map((section) => section.name)
+function settingKeys(query: string, hiddenKeys: SettingsRowKey[] = []): string[] {
+    return searchSettings(query, hiddenKeys).map((match) => match.settingKey)
 }
 
-describe('searchSettingsSections', () => {
-    it('lists every section for an empty query', () => {
-        expect(sectionNames('  ')).toEqual([
-            'Startup',
-            'Appearance',
-            'Hints and commands',
-            'Changes',
-            'History',
-            'Branches',
-            'Remotes',
-            'Pull and fetch',
-            'Stashes',
-            'Refresh',
-            'Git',
-            'Updates',
-            'About'
-        ])
+describe('searchSettings', () => {
+    it('lists nothing for an empty query', () => {
+        expect(settingKeys('  ')).toEqual([])
     })
 
     it('matches a choice of a setting', () => {
-        expect(sectionNames('checkboxes')).toEqual(['Changes'])
+        expect(settingKeys('checkboxes')).toEqual(['fileListStyle'])
     })
 
-    it('matches a section name', () => {
-        expect(sectionNames('hints')).toEqual(['Hints and commands'])
+    it('lists every setting of a matching section', () => {
+        expect(settingKeys('hints')).toEqual(['commandCard', 'commandBar'])
     })
 
     it('matches a setting label despite a typo', () => {
-        expect(sectionNames('comand card')).toEqual(['Hints and commands'])
+        expect(settingKeys('comand card')).toContain('commandCard')
     })
 
     it('matches words late in a setting description', () => {
-        expect(sectionNames('hover over')).toEqual(['Hints and commands'])
+        expect(settingKeys('hover over')).toEqual(['commandCard', 'commandBar'])
+    })
+
+    it('lists the row a nested setting is shown in', () => {
+        expect(settingKeys('only while')).toEqual(['autoFetchInterval', 'refreshTrigger'])
+    })
+
+    it('leaves out hidden settings', () => {
+        expect(settingKeys('update automatically')).toContain('autoUpdate')
+        expect(settingKeys('update automatically', ['autoUpdate'])).not.toContain('autoUpdate')
     })
 
     it('matches nothing for unrelated text', () => {
-        expect(sectionNames('zqxv')).toEqual([])
+        expect(settingKeys('zqxv')).toEqual([])
     })
 })

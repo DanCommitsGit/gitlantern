@@ -47,6 +47,13 @@
     --color-scrim: rgb(28 28 25 / 0.32);
     --color-logo-frame: #5fcb8f;
     --color-logo-glass: #f2b53a;
+    /* The light and dark windows in the Theme setting's pictures, the same in both themes. */
+    --color-light-canvas: #ffffff;
+    --color-light-sunken: #f5f5f2;
+    --color-light-line: #c9c8c1;
+    --color-dark-canvas: #1a1a18;
+    --color-dark-sunken: #141412;
+    --color-dark-line: #4a4942;
 
     --shadow-popover: 0 8px 28px var(--color-shadow);
 

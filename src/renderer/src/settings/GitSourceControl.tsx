@@ -3,12 +3,12 @@ import type { GitCheck } from '../../../shared/gitlantern-api'
 import { NOTIFICATION_SOURCES } from '../../../shared/notifications'
 import { errorMessage } from '../error-message'
 import { raiseNotification } from '../notifications/raise-notification'
-import { ChoiceSetting } from './ChoiceSetting'
+import { SelectChoice } from './SelectChoice'
 import { useSettings } from './settings-context'
 
 type InstalledGitProblem = Exclude<GitCheck, { state: 'ok' }>
 
-export function GitSettings(): React.JSX.Element {
+export function GitSourceControl({ labelId }: { labelId: string }): React.JSX.Element {
     const { saveSetting } = useSettings()
     const [problem, setProblem] = useState<InstalledGitProblem | null>(null)
 
@@ -38,9 +38,10 @@ export function GitSettings(): React.JSX.Element {
     }
 
     return (
-        <ChoiceSetting settingKey="gitSource" onChoose={choose}>
+        <div className="flex max-w-80 flex-col items-end gap-2">
+            <SelectChoice settingKey="gitSource" labelId={labelId} onChoose={choose} />
             {problem !== null && (
-                <div className="mt-2.5 flex items-center gap-2 text-small text-ink-2" role="status">
+                <div className="flex items-center gap-2 text-small text-ink-2" role="status">
                     <span className="min-w-0 flex-1">
                         {problem.state === 'missing'
                             ? 'No installed git found.'
@@ -55,6 +56,6 @@ export function GitSettings(): React.JSX.Element {
                     </button>
                 </div>
             )}
-        </ChoiceSetting>
+        </div>
     )
 }

@@ -1,13 +1,63 @@
 @layer components {
-    .setting-check {
+    /* One setting on a settings page, with a line between it and the next. */
+    .setting-row {
         display: flex;
-        align-items: flex-start;
-        gap: 10px;
+        flex-direction: column;
+        padding: 14px 0;
+        border-bottom: 1px solid var(--color-line);
+    }
+
+    .setting-row:last-child {
+        border-bottom: none;
+    }
+
+    .setting-picture {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        padding: 8px;
+        border: 1px solid var(--color-line-strong);
+        border-radius: var(--radius-lg);
+        color: var(--color-ink-2);
+        font-weight: 500;
         cursor: pointer;
     }
 
-    .setting-check input {
-        margin-top: 2px;
-        accent-color: var(--color-ink);
+    .setting-picture:has(:checked) {
+        border-color: var(--color-ink);
+        box-shadow: 0 0 0 1px var(--color-ink);
+        color: var(--color-ink);
+    }
+
+    .setting-picture:has(:focus-visible) {
+        outline: 2px solid var(--color-ink);
+        outline-offset: 2px;
+    }
+
+    .setting-switch {
+        display: flex;
+        flex: none;
+        width: 34px;
+        height: 20px;
+        padding: 3px;
+        border-radius: 10px;
+        background-color: var(--color-line-strong);
+        cursor: pointer;
+    }
+
+    .setting-switch[data-checked] {
+        background-color: var(--color-ink);
+    }
+
+    .setting-switch-thumb {
+        width: 14px;
+        height: 14px;
+        border-radius: 50%;
+        background-color: var(--color-raised);
+    }
+
+    .setting-switch[data-checked] .setting-switch-thumb {
+        translate: 14px 0;
+        background-color: var(--color-canvas);
     }
 }

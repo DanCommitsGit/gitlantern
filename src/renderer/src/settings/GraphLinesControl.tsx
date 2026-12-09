@@ -1,4 +1,3 @@
-import { useId } from 'react'
 import { GRAPH_LINE_SHAPES } from '../../../shared/settings'
 import { layoutCommitGraph } from '../commit-graph'
 import { CommitGraph } from '../components/CommitGraph'
@@ -15,21 +14,17 @@ const previewDots = GRAPH_PREVIEW_COMMITS.map((commit) => ({
     isHead: commit.isHead
 }))
 
-export function GraphLinesSetting(): React.JSX.Element {
+export function GraphLinesControl({ labelId }: { labelId: string }): React.JSX.Element {
     const { settings, saveSetting } = useSettings()
-    const labelId = useId()
-    const { label, choices } = SETTING_TEXT.graphLineShape
+    const { choices } = SETTING_TEXT.graphLineShape
     const position = GRAPH_LINE_SHAPES.indexOf(settings.graphLineShape)
     const shapeName = choices[position].label
 
     return (
-        <div className="panel flex gap-4 px-3.5 py-3">
+        <div className="flex gap-4">
             <div className="min-w-0 flex-1">
-                <p className="font-medium" id={labelId}>
-                    <HighlightedText text={label} />
-                </p>
                 <input
-                    className="mt-2.5 w-full"
+                    className="w-full"
                     type="range"
                     min={0}
                     max={GRAPH_LINE_SHAPES.length - 1}

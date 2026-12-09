@@ -122,7 +122,7 @@
 - The branch switcher opens under the branch button in the toolbar or the sidebar's New button, or centered under the toolbar with Ctrl+B (Cmd+B on macOS). It lists local branches, then remote branches that have no local branch, each newest first with the age of its last commit. The current branch is left out. Typing keeps the local and remote branches whose names loosely match, mixed in one list, and a name that isn't a local branch adds "Create branch from" the current branch, or the commit when no branch is checked out. Creating runs `git switch -c`, so the new branch is checked out right away. Picking a remote branch makes a local branch that tracks it. The command for the highlighted row shows at the bottom of the switcher. Right-clicking a local branch in the switcher opens the sidebar's branch menu, and picking an item closes the switcher.
 - When a switch would overwrite changed files, a dialog shows git's message and the commands that would get past the refusal, with Stay here and Stash and switch. The stash includes untracked files only when one of them is in the way, and it stays in the stash list after the switch. If the switch still fails, the stash this made is applied again and dropped.
 - Right-clicking a branch opens a menu with Switch to fix, Merge into main…, Rebase main onto fix, Squash into main, Compare with main, Create branch from fix…, Rename…, Copy name and, below a line, Delete…, where main is the current branch and fix the one right-clicked. On the current branch, Switch to and Delete… are greyed out and the merge, rebase, squash and compare items are left out. When no branch is checked out, those items name HEAD, and all of them but Compare with HEAD are greyed out. All four are greyed out while the current branch has no commits.
-- Merge into… opens a dialog with git's merge message to edit, a Fast-forward if possible checkbox and the command. The checkbox starts ticked unless the Branches setting for it is off. While it's ticked and the merge can fast-forward, no merge commit is made, so the message field is greyed out. Unticked runs `git merge --no-ff`. The dialog lists the files git expects to conflict, from `git merge-tree`, which changes no files. When the current branch already has every commit from the branch, the dialog says so and Merge is greyed out.
+- Merge into… opens a dialog with git's merge message to edit, a Fast-forward if possible checkbox and the command. The checkbox starts ticked unless the Fast-forward merges when possible setting, under Git in Settings, is off. While it's ticked and the merge can fast-forward, no merge commit is made, so the message field is greyed out. Unticked runs `git merge --no-ff`. The dialog lists the files git expects to conflict, from `git merge-tree`, which changes no files. When the current branch already has every commit from the branch, the dialog says so and Merge is greyed out.
 - Rebase runs `git rebase <branch>` right away.
 - Squash runs `git merge --squash <branch>` right away, which stages the branch's changes without committing them. Changes then opens with the commit form filled in: the branch name as the summary, and the branch's commit subjects, oldest first, as a list in the description. The Message after a squash setting can fill the form with git's own squash message instead.
 - When git refuses to merge, squash or rebase while files have changes, a dialog shows git's message and the commands that would get past the refusal, with Close and Stash and merge, Stash and squash or Stash and rebase. The stash includes untracked files only when git named one of them as in the way, and it stays in the stash list. If git still refuses, the stash is applied again and dropped.
@@ -152,7 +152,7 @@
 - Right-clicking a remote offers Fetch, Copy URL, Edit… and Remove…. Fetch runs `git fetch <remote>`, and "Fetching…" replaces the URL while git runs. Copy URL copies the URL as git has it, credentials included.
 - Edit… opens the same dialog filled in. It runs `git remote rename` and then `git remote set-url`, each only when that field changed, and leaves the URL alone when the rename fails.
 - Remove… asks first. It says how many remote-tracking branches will be deleted and which local branches will stop tracking the remote, then runs `git remote remove`.
-- The Pull setting, under Pull and fetch in Settings, chooses what Pull does. By default it fast-forwards, and asks whether to merge or rebase when both sides have changes. It can also always merge or always rebase.
+- The Pull setting, under Sync in Settings, chooses what Pull does. By default it fast-forwards, and asks whether to merge or rebase when both sides have changes. It can also always merge or always rebase.
 - Fetch automatically runs `git fetch --all` every 2, 5, 15, 30 or 60 minutes, every 15 by default, and by default only while GitLantern is focused. Fetch, Pull and Push can't be clicked while it runs, and it skips its turn while one of them runs. It adds nothing to the command history. A failure raises one error, which the next fetch that works clears. When git can't sign in to the remote, automatic fetching stops for that repository until a Fetch, Pull or Push you run works.
 
 ## Tags
@@ -202,7 +202,7 @@
 
 - A welcome screen offers Open, Create, Clone and recent repos, with no setup wizard.
 - Clone opens a dialog with a URL field and a parent folder to clone into. It shows the full path of the new folder and the `git clone` command. While git runs, the dialog shows git's progress line and a Cancel button that stops git. Quitting the app cancels the clone too. A cancelled or failed clone removes the folder it created. A failure stays in the dialog with git's message and the fields as they were. Cancelling closes the dialog. If the folder can't be removed after a failure or Cancel, the dialog stays open and shows the folder's path. On success the repository opens and the command goes into the command history.
-- The app opens the repository that was open when it last quit. It shows the welcome screen when none was open, the repository can't be opened, or it needs trust. The Startup settings section can switch this to always showing the welcome screen.
+- The app opens the repository that was open when it last quit. It shows the welcome screen when none was open, the repository can't be opened, or it needs trust. The On startup setting, under General in Settings, can switch this to always showing the welcome screen.
 
 ## Crashes
 
@@ -211,18 +211,21 @@
 
 ## Settings
 
-- Settings open in a dialog from the icon at the right end of the title bar.
-- A sidebar lists the sections, and the panel shows the selected one.
+- Settings open in a dialog from the icon at the right end of the title bar. The dialog is 880 by 600 pixels and shrinks with a smaller window.
+- A sidebar lists the sections with icons, in three groups: General and Hints and commands under App, Changes, History and Sidebar under Views, and Sync, Remotes and Git under Git. The page shows one section at a time. The bottom of the sidebar shows the version and opens the open source notices.
+- Each setting is a row with its label on the left. Settings with two or three layouts show a picture of each, a choice of a few short words shows buttons side by side, other choices show a dropdown, and settings that are on or off show a switch.
+- Right-clicking a setting offers Reset to default, greyed out when the setting is already at its default. URL rules have no reset.
+- Typing in the search box lists the matching settings, each under its section's name, and they can be changed right there. The sidebar shows how many settings match in each section and greys out the rest. Clicking a section clears the search.
 
 ## Updates
 
-- Updates have their own settings section, with the version, a button to check, and a switch for updating automatically, which is on by default.
-- A button appears in the title bar, left of the settings icon, only when an update is waiting. It restarts the app when the update is downloaded, and otherwise opens the Updates section.
+- The General section of Settings has a switch for updating automatically, which is on by default, and the version with a button to check for updates.
+- A button appears in the title bar, left of the settings icon, only when an update is waiting. It restarts the app when the update is downloaded, and otherwise opens Settings at the update check.
 - On macOS the app only checks and links to the download page.
 
 ## Look
 
-- The app follows the system's light or dark theme unless the theme setting in the Appearance section is set to light or dark.
+- The app follows the system's light or dark theme unless the Theme setting, under General in Settings, is set to light or dark.
 - Text is IBM Plex Sans and code is IBM Plex Mono, both bundled with the app.
 - A time shown as how long ago, such as "3 days ago", shows the date and time when pointed at. In History and Stashes those times keep counting while the window is open. A commit in History committed later than it was authored, as after a rebase or amend, shows both times in that tooltip, labelled Authored and Committed.
 - Search boxes match loosely, so typos and missing letters still find things. Search commands, Author, Co-author, Settings, the Option menu and the branch and repository switchers list the results whose match starts nearest the beginning first, and the closest match first among those. The Option menu keeps its Common and More groups. History matches a commit's message and author loosely, and its hash by the start only. While a search box has focus, the matching parts of the results have a tinted background. When focus leaves the box, the results stay filtered and the highlights go away.
