@@ -1,6 +1,7 @@
-/** The other editors whose recent projects GitLantern lists, in the order they're shown. */
+/** The other apps, mostly editors, whose recent projects GitLantern lists, in the order they're shown. */
 export const EDITORS = {
     vscode: 'VS Code',
+    'visual-studio': 'Visual Studio',
     'android-studio': 'Android Studio',
     'intellij-idea': 'IntelliJ IDEA',
     pycharm: 'PyCharm',
@@ -10,7 +11,8 @@ export const EDITORS = {
     goland: 'GoLand',
     rubymine: 'RubyMine',
     rustrover: 'RustRover',
-    datagrip: 'DataGrip'
+    datagrip: 'DataGrip',
+    'github-desktop': 'GitHub Desktop'
 } as const
 
 export type EditorId = keyof typeof EDITORS
@@ -22,7 +24,7 @@ export interface EditorRepository {
     name: string
 }
 
-/** An editor installed on this computer, with the git repositories recently opened in it, most recent first. */
+/** An app installed on this computer, with the git repositories recently opened in it, most recent first. */
 export interface EditorRecents {
     id: EditorId
     name: string

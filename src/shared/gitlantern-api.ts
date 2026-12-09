@@ -177,8 +177,8 @@ export interface GitlanternApi {
     /** Opens the system's file manager on a recent repository's folder. */
     showRecentRepositoryFolder(path: string): Promise<void>
     /**
-     * Each editor installed on this computer, with the repositories recently opened in it that aren't in GitLantern's
-     * recent list. An editor hidden in settings is listed with no repositories. Empty while the editorRecents
+     * Each other app installed on this computer, such as an editor, with the repositories recently opened in it that
+     * aren't in GitLantern's recent list. An app hidden in settings is listed with no repositories. Empty while the editorRecents
      * setting is off.
      */
     editorRecents(): Promise<EditorRecents[]>

@@ -4,7 +4,8 @@ import { useEffect, useState } from 'react'
 import type { EditorRecents, EditorRepository } from '../../../shared/editor-recents'
 import { useSettings } from '../settings/settings-context'
 
-const POPUP_CLASS = 'popover-card w-auto max-w-120 min-w-40 gap-0 p-1'
+const POPUP_CLASS =
+    'popover-card max-h-(--available-height) w-auto max-w-120 min-w-40 gap-0 overflow-y-auto p-1'
 
 function RepositoryItems({
     repositories,
@@ -33,7 +34,7 @@ interface EditorRecentsMenuProps {
     onOpen(path: string): void
 }
 
-/** "Open from another editor", with the repositories recently opened in each other editor. Hidden when there are none. */
+/** "Open from another app", with the repositories recently opened in each other app. Hidden when there are none. */
 export function EditorRecentsMenu({ onOpen }: EditorRecentsMenuProps): React.JSX.Element | null {
     const { settings } = useSettings()
     const [editors, setEditors] = useState<EditorRecents[]>([])
@@ -42,7 +43,7 @@ export function EditorRecentsMenu({ onOpen }: EditorRecentsMenuProps): React.JSX
         let isCurrent = true
         window.api.editorRecents().then(
             (found) => isCurrent && setEditors(found.filter((editor) => editor.repositories.length > 0)),
-            (error: unknown) => console.error('Could not read the other editors’ recent repositories', error)
+            (error: unknown) => console.error('Could not read the other apps’ recent repositories', error)
         )
         return () => {
             isCurrent = false
@@ -53,7 +54,7 @@ export function EditorRecentsMenu({ onOpen }: EditorRecentsMenuProps): React.JSX
     return (
         <Menu.Root>
             <Menu.Trigger className="button button-quiet self-start">
-                <span className="centered-label">Open from another editor</span>
+                <span className="centered-label">Open from another app</span>
                 <ChevronRight className="size-4 text-ink-3" />
             </Menu.Trigger>
             <Menu.Portal>

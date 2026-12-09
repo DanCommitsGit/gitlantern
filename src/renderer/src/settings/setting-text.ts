@@ -2,8 +2,8 @@ import type { SettingKey, Settings } from '../../../shared/settings'
 
 /**
  * The settings with an entry on the settings page. The diff view, Ignore whitespace, Whole file and Word wrap are
- * changed on the diff itself, panel sizes by dragging the edges between panels, and the editors to leave out under
- * Repositories from other editors.
+ * changed on the diff itself, panel sizes by dragging the edges between panels, and the apps to leave out under
+ * Repositories from other apps.
  */
 export type SettingsPageKey = Exclude<
     SettingKey,
@@ -50,9 +50,9 @@ export const SETTING_TEXT = {
         ]
     },
     editorRecents: {
-        label: 'Repositories from other editors',
+        label: 'Repositories from other apps',
         description:
-            'Shows an "Open from another editor" menu with the repositories you recently opened in VS Code, Android Studio and other editors.'
+            'Shows an "Open from another app" menu with the repositories you recently opened in VS Code, Visual Studio, Android Studio, GitHub Desktop and other apps.'
     },
     commandCard: {
         label: 'Command card at each button',

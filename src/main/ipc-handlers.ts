@@ -69,7 +69,7 @@ interface SendingWindow {
     session: RepositorySession
 }
 
-const EDITOR_REPOSITORY_LIMIT = 10
+const EDITOR_REPOSITORY_LIMIT = 20
 
 /** The folder Open this version writes its copies to. */
 export function versionCopiesFolder(): string {
@@ -150,12 +150,20 @@ export function registerIpcHandlers(
     )
     handle(IPC_CHANNELS.editorRecents, ({ session }) =>
         settingsStore.get('editorRecents')
-            ? editorRecentsOf(findInstalledEditors(app.getPath('appData'), homedir()), {
-                  hiddenEditors: settingsStore.get('hiddenEditors'),
-                  excludedPaths: session.recentRepositories().map((repository) => repository.path),
-                  limit: EDITOR_REPOSITORY_LIMIT,
-                  onReadFailure: (id, error) => logError(`Could not read the recent projects of ${id}`, error)
-              })
+            ? editorRecentsOf(
+                  findInstalledEditors({
+                      appDataPath: app.getPath('appData'),
+                      localAppDataPath: process.env.LOCALAPPDATA ?? join(homedir(), 'AppData', 'Local'),
+                      homePath: homedir()
+                  }),
+                  {
+                      hiddenEditors: settingsStore.get('hiddenEditors'),
+                      excludedPaths: session.recentRepositories().map((repository) => repository.path),
+                      limit: EDITOR_REPOSITORY_LIMIT,
+                      onReadFailure: (id, error) =>
+                          logError(`Could not read the recent projects of ${id}`, error)
+                  }
+              )
             : []
     )
     handle(IPC_CHANNELS.chooseFolder, ({ window }) =>

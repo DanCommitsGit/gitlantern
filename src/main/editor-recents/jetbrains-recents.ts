@@ -1,11 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { normalize } from 'node:path'
-
-const XML_ENTITIES: Record<string, string> = { amp: '&', quot: '"', apos: "'", lt: '<', gt: '>' }
-
-function unescapeXml(text: string): string {
-    return text.replace(/&(amp|quot|apos|lt|gt);/g, (_entity, name: string) => XML_ENTITIES[name])
-}
+import { mostRecentFirst } from './most-recent-first'
+import { unescapeXml } from './xml-text'
 
 export interface JetBrainsProject {
     path: string
@@ -28,11 +24,11 @@ export function jetBrainsProjectsOf(xml: string, homePath: string): JetBrainsPro
 
 /** The project folders in all of `files`, which are one IDE's versions, most recently active first. */
 export function readJetBrainsFolders(files: string[], homePath: string): string[] {
-    const activeTimes = new Map<string, number>()
-    for (const file of files) {
-        for (const { path, activeAt } of jetBrainsProjectsOf(readFileSync(file, 'utf8'), homePath)) {
-            activeTimes.set(path, Math.max(activeAt, activeTimes.get(path) ?? 0))
-        }
-    }
-    return [...activeTimes].sort(([, first], [, second]) => second - first).map(([path]) => path)
+    return mostRecentFirst(
+        files.flatMap((file) =>
+            jetBrainsProjectsOf(readFileSync(file, 'utf8'), homePath).map(
+                ({ path, activeAt }) => [path, activeAt] as const
+            )
+        )
+    )
 }
