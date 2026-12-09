@@ -7,7 +7,7 @@ const STATUS_CLASSES: Record<FileStatus, string> = {
     C: 'bg-info-tint text-info',
     A: 'bg-ok-tint text-ok',
     D: 'bg-danger-tint text-danger',
-    '?': 'bg-hover text-ink-2',
+    '?': 'bg-ok-tint text-ok',
     U: 'bg-attn-tint text-attn'
 }
 
