@@ -1,0 +1,11 @@
+/*
+ * Chromium matches :focus-visible after almost any key press, Shift included, so keyboard focus
+ * also needs `data-keyboard-focus` on the root element. Text boxes keep the native behavior.
+ */
+@custom-variant focus-visible (&:where([data-keyboard-focus] *):focus-visible);
+
+/* Unlayered, so that it also wins over the outlines set in component styles. */
+html:not([data-keyboard-focus]) :focus-visible:not(:read-write),
+html:not([data-keyboard-focus]) .setting-picture:has(:focus-visible) {
+    outline-style: none;
+}

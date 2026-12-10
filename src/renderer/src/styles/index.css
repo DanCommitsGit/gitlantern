@@ -1,6 +1,7 @@
 @import 'tailwindcss' source('..');
 @import './theme.css';
 @import './base.css';
+@import './keyboard-focus.css';
 @import './layout.css';
 @import './controls.css';
 @import './commands.css';

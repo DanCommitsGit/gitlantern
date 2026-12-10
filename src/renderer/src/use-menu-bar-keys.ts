@@ -1,4 +1,5 @@
 import { useEffect, useRef, type RefObject } from 'react'
+import { showKeyboardFocus } from './keyboard-focus'
 
 function hasModifier(event: KeyboardEvent): boolean {
     return event.ctrlKey || event.shiftKey || event.metaKey || event.altKey
@@ -29,6 +30,7 @@ export function useMenuBarKeys(menubarRef: RefObject<HTMLElement | null>): RefOb
         }
 
         function toggleFocus(): void {
+            showKeyboardFocus()
             if (hasFocus()) {
                 focusBeforeMenus.current?.focus()
                 return
