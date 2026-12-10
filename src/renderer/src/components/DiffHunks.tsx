@@ -49,7 +49,7 @@ const WORD_MARK_CLASSES: Record<DiffLine['kind'], string> = {
     'no-newline': ''
 }
 
-const UNIFIED_LINE_CLASS = 'grid grid-cols-[40px_40px_18px_minmax(0,1fr)]'
+const UNIFIED_LINE_CLASS = 'grid grid-cols-[40px_40px_18px_auto]'
 const SPLIT_CELL_CLASS = 'grid grid-cols-[40px_18px_minmax(0,1fr)]'
 
 // Every Split row shares the diff's two columns, so each side is as wide as its longest line unless lines wrap.
