@@ -167,6 +167,22 @@ export function commitAction(request: CommitRequest): GitAction {
     const leadingArguments = ['commit', ...(request.amend ? ['--amend'] : []), ...optionArguments]
     const shared = Object.keys(environment).length === 0 ? {} : { environment }
 
+    if (request.fixup !== undefined) {
+        const { kind, commitHash } = request.fixup
+        const trimmedDescription = kind === 'squash' ? request.description.trim() : ''
+        const messageArguments = trimmedDescription === '' ? ['--no-edit'] : ['-m', trimmedDescription]
+        return {
+            typedArguments: [
+                ...leadingArguments,
+                `--${kind}=${shortHashOf(commitHash)}`,
+                ...messageArguments
+            ],
+            gitArguments: [...leadingArguments, `--${kind}=${commitHash}`, ...messageArguments],
+            differsFromTyped: true,
+            ...shared
+        }
+    }
+
     if (request.amend && request.keepMessage) {
         const gitArguments = [...leadingArguments, '--no-edit']
         return { typedArguments: gitArguments, gitArguments, ...shared }

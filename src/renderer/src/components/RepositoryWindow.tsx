@@ -414,6 +414,10 @@ export function RepositoryWindow({
                                                         askFirstAs: name
                                                     })
                                                     showView('changes')
+                                                },
+                                                startFixup: (target) => {
+                                                    setCommitFormRequest({ kind: 'fixup', target })
+                                                    showView('changes')
                                                 }
                                             }}
                                             onRecord={onRecord}

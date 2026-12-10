@@ -2,9 +2,12 @@ import { MENU_COMMAND_NAMES, type MenuCommand } from '../shared/app-menus'
 import { COMPARED_COMMITS, type BranchComparison, type ComparedCommits } from '../shared/branch-comparison'
 import {
     COMMITTER_DATE,
+    FIXUP_KINDS,
     commitOptionDefinition,
+    type CommitFixup,
     type CommitOption,
-    type CommitRequest
+    type CommitRequest,
+    type FixupKind
 } from '../shared/commit-options'
 import {
     BRANCH_JOINS,
@@ -339,6 +342,14 @@ export function requireCommitRequest(value: unknown): CommitRequest {
         description: requireString(request.description),
         amend: requireBoolean(request.amend),
         keepMessage: requireBoolean(request.keepMessage),
-        options
+        options,
+        ...(request.fixup === undefined ? {} : { fixup: requireCommitFixup(request.fixup) })
     }
+}
+
+function requireCommitFixup(value: unknown): CommitFixup {
+    const fixup = value as Partial<CommitFixup> | null
+    if (fixup === null || typeof fixup !== 'object') throw new TypeError('Expected a fixup')
+    if (!FIXUP_KINDS.includes(fixup.kind as FixupKind)) throw new TypeError('Unknown fixup kind')
+    return { kind: fixup.kind as FixupKind, commitHash: requireCommitHash(fixup.commitHash) }
 }

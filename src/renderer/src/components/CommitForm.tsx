@@ -6,12 +6,13 @@ import { hasCommitOption, isDryRun, type CommitRequest } from '../../../shared/c
 import { commitAction, continueOperationAction } from '../../../shared/git-actions'
 import type { Identity } from '../../../shared/gitlantern-api'
 import type { Operation } from '../../../shared/repository-types'
-import type { CommitFormRequest } from '../commit-form-request'
+import type { CommitFormRequest, FixupTarget } from '../commit-form-request'
 import { previewAction } from '../command-preview'
 import { errorMessage } from '../error-message'
 import { useSettings } from '../settings/settings-context'
 import { GLOSSARY } from '../glossary'
 import { splitPerson } from '../../../shared/person'
+import { shortHashOf } from '../../../shared/short-hash'
 import { continueOperation } from '../operation-actions'
 import { summaryCount } from '../summary-count'
 import { useAmend, type CommitMessage } from '../use-amend'
@@ -22,6 +23,7 @@ import { useCommitOptions } from '../use-commit-options'
 import { CommandButton } from './CommandButton'
 import { CommitOptionList } from './CommitOptionList'
 import { CommitOptionMenu } from './CommitOptionMenu'
+import { FixupStrip } from './FixupStrip'
 import { Hint } from './Hint'
 import { ReplaceMessageDialog } from './ReplaceMessageDialog'
 import { TextTooltip } from './TextTooltip'
@@ -73,8 +75,24 @@ export function CommitForm({
     const template = useCommitTemplate()
     const replacement = useMessageReplacement(message, setMessage)
 
+    // A fixup request starts a fixup or squash commit. An Amend request or switching branches cancels it.
+    const [fixup, setFixup] = useState<FixupTarget | null>(null)
+    const [fixupSeenFor, setFixupSeenFor] = useState<{
+        formRequest: CommitFormRequest | null
+        branchName: string | null
+    }>({ formRequest: null, branchName })
+    if (formRequest !== fixupSeenFor.formRequest || branchName !== fixupSeenFor.branchName) {
+        setFixupSeenFor({ formRequest, branchName })
+        if (branchName !== fixupSeenFor.branchName || formRequest?.kind === 'amend') setFixup(null)
+        else if (formRequest?.kind === 'fixup') setFixup(formRequest.target)
+    }
+    const activeFixup = operation === null ? fixup : null
+
     const trimmedSummary = message.summary.trim()
-    const count = summaryCount(message.summary, summaryLimit)
+    // Git writes the summary of a fixup or squash commit, so the form shows git's summary, not the typed one.
+    const shownSummary =
+        activeFixup === null ? message.summary : `${activeFixup.kind}! ${activeFixup.subject}`
+    const count = summaryCount(shownSummary, summaryLimit)
     const { amend, lastCommit } = amendState
     // No saving while amending or while git is stopped in an operation, because the form then shows another message.
     // The saved draft stays as it was.
@@ -84,12 +102,17 @@ export function CommitForm({
         description: message.description,
         amend,
         keepMessage: amendState.keepsMessage,
-        options: optionsState.options
+        options: optionsState.options,
+        ...(activeFixup === null
+            ? {}
+            : { fixup: { kind: activeFixup.kind, commitHash: activeFixup.commitHash } })
     }
     const hasSomethingToCommit = stagedCount > 0 || amend || hasCommitOption(request.options, '--allow-empty')
     const canCommit =
         hasSomethingToCommit &&
-        (trimmedSummary !== '' || hasCommitOption(request.options, '--allow-empty-message')) &&
+        (trimmedSummary !== '' ||
+            activeFixup !== null ||
+            hasCommitOption(request.options, '--allow-empty-message')) &&
         (!amend || lastCommit !== null) &&
         optionsState.complete
     const canContinue = conflictCount === 0 && trimmedSummary !== ''
@@ -111,7 +134,9 @@ export function CommitForm({
         }
         setFailureMessage(null)
         if (isDryRun(request)) return
-        setMessage({ summary: '', description: '' })
+        // A fixup commit leaves the typed summary and description unused, so they stay for the next commit.
+        if (activeFixup?.kind !== 'fixup') setMessage({ summary: '', description: '' })
+        setFixup(null)
         amendState.clear()
         optionsState.clear()
     }
@@ -127,6 +152,8 @@ export function CommitForm({
         handledFormRequest.current = formRequest
         if (formRequest.kind === 'amend') {
             if (!amend) setAmend(true)
+        } else if (formRequest.kind === 'fixup') {
+            if (amend) setAmend(false)
         } else if (formRequest.askFirstAs !== undefined) {
             replacement.replace(
                 { summary: formRequest.summary, description: formRequest.description },
@@ -157,6 +184,7 @@ export function CommitForm({
     }
 
     function splitPastedMessage(event: ClipboardEvent<HTMLTextAreaElement>): void {
+        if (activeFixup !== null) return
         const field = event.currentTarget
         const pasted = pasteIntoSummary(
             message,
@@ -180,6 +208,7 @@ export function CommitForm({
 
     return (
         <div className="commit-form" onKeyDown={commitOnShortcut}>
+            {activeFixup !== null && <FixupStrip target={activeFixup} onCancel={() => setFixup(null)} />}
             <div className="flex items-center justify-between gap-2">
                 <label className="text-label text-ink-2" htmlFor="commit-summary">
                     <Hint entry={GLOSSARY.summary}>Summary</Hint>
@@ -201,7 +230,8 @@ export function CommitForm({
                 className="input block field-sizing-content max-h-[calc(3lh+10px)] resize-none"
                 id="commit-summary"
                 rows={1}
-                value={message.summary}
+                readOnly={activeFixup !== null}
+                value={shownSummary}
                 onChange={(event) => setMessage({ ...message, summary: event.target.value })}
                 onKeyDown={moveToDescriptionOnEnter}
                 onPaste={splitPastedMessage}
@@ -210,7 +240,7 @@ export function CommitForm({
                 <label className="text-label text-ink-2" htmlFor="commit-description">
                     <Hint entry={GLOSSARY.description}>Description</Hint>
                 </label>
-                {template !== null && operation === null && (
+                {template !== null && operation === null && activeFixup === null && (
                     <button
                         className="button button-quiet min-h-6 gap-1 px-1.5 text-small"
                         type="button"
@@ -225,7 +255,9 @@ export function CommitForm({
                 ref={descriptionField}
                 className="input block field-sizing-content max-h-[calc(10lh+10px)] min-h-[calc(3lh+10px)] resize-none"
                 id="commit-description"
-                value={message.description}
+                // A fixup commit has no description.
+                disabled={activeFixup?.kind === 'fixup'}
+                value={activeFixup?.kind === 'fixup' ? '' : message.description}
                 onChange={(event) => setMessage({ ...message, description: event.target.value })}
             />
             {lastCommit !== null && (
@@ -237,7 +269,7 @@ export function CommitForm({
                     <input
                         type="checkbox"
                         checked={amend}
-                        disabled={!hasCommits || operation !== null}
+                        disabled={!hasCommits || operation !== null || activeFixup !== null}
                         onChange={(event) => setAmend(event.target.checked)}
                     />
                     <span className="centered-label">Amend last commit</span>
@@ -266,15 +298,19 @@ export function CommitForm({
                     disabled={!canCommit}
                     preview={previewAction(
                         commitAction(request),
-                        amend
-                            ? 'Replaces the last commit with one that has this message and the staged changes'
-                            : 'Saves the staged changes as a new point in history'
+                        activeFixup !== null
+                            ? `Saves the staged changes as a commit for ${shortHashOf(activeFixup.commitHash)}, to fold in later with git rebase --autosquash`
+                            : amend
+                              ? 'Replaces the last commit with one that has this message and the staged changes'
+                              : 'Saves the staged changes as a new point in history'
                     )}
                     onClick={() => void commit()}
                 >
-                    {amend && lastCommit !== null
-                        ? `Amend ${lastCommit.shortHash}`
-                        : commitButtonLabel(branchName, fileListStyle === 'checkboxes' ? stagedCount : 0)}
+                    {activeFixup !== null
+                        ? `Commit ${activeFixup.kind}${branchName === null ? '' : ` to ${branchName}`}`
+                        : amend && lastCommit !== null
+                          ? `Amend ${lastCommit.shortHash}`
+                          : commitButtonLabel(branchName, fileListStyle === 'checkboxes' ? stagedCount : 0)}
                 </CommandButton>
             ) : (
                 <CommandButton

@@ -51,6 +51,45 @@ describe('commit options', () => {
         repository.remove()
     })
 
+    it('makes a fixup commit, ignoring the summary and description', async () => {
+        const commitHash = lastCommitField('%H')
+        stageFile('b.txt')
+
+        const record = await run({
+            ...commitRequest('Typed', 'Typed body'),
+            fixup: { kind: 'fixup', commitHash }
+        })
+
+        expect(record).toMatchObject({
+            exitCode: 0,
+            typedCommand: `git commit --fixup=${commitHash.slice(0, 7)} --no-edit`
+        })
+        expect(lastCommitField('%B')).toBe('fixup! First')
+    })
+
+    it('makes a squash commit with the description under the summary git writes', async () => {
+        const commitHash = lastCommitField('%H')
+        stageFile('b.txt')
+
+        const record = await run({
+            ...commitRequest('Typed', 'Why\n'),
+            fixup: { kind: 'squash', commitHash }
+        })
+
+        expect(record.exitCode).toBe(0)
+        expect(lastCommitField('%B')).toBe('squash! First\n\nWhy')
+    })
+
+    it('makes a squash commit without a description', async () => {
+        const commitHash = lastCommitField('%H')
+        stageFile('b.txt')
+
+        const record = await run({ ...commitRequest('', ''), fixup: { kind: 'squash', commitHash } })
+
+        expect(record.exitCode).toBe(0)
+        expect(lastCommitField('%B')).toBe('squash! First')
+    })
+
     it('amends with nothing staged and keeps the message', async () => {
         const record = await run({ ...commitRequest('', ''), amend: true, keepMessage: true })
 
@@ -309,6 +348,18 @@ describe('commit request validation', () => {
         ['a committer date git would not read', [{ name: 'GIT_COMMITTER_DATE', value: 'yesterday' }]]
     ])('refuses %s', (_case, options) => {
         expect(() => requireCommitRequest({ ...plain, options })).toThrow(TypeError)
+    })
+
+    it('accepts a fixup and refuses an unknown kind or a short hash', () => {
+        const fixup = { kind: 'squash', commitHash: 'a'.repeat(40) }
+
+        expect(requireCommitRequest({ ...plain, fixup })).toEqual({ ...plain, fixup })
+        expect(() => requireCommitRequest({ ...plain, fixup: { ...fixup, kind: 'amend' } })).toThrow(
+            TypeError
+        )
+        expect(() => requireCommitRequest({ ...plain, fixup: { ...fixup, commitHash: 'abc1234' } })).toThrow(
+            TypeError
+        )
     })
 })
 

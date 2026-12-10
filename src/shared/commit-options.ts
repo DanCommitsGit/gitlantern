@@ -26,6 +26,15 @@ export interface CommitOption {
     value?: string
 }
 
+export const FIXUP_KINDS = ['fixup', 'squash'] as const
+export type FixupKind = (typeof FIXUP_KINDS)[number]
+
+// A `git commit --fixup` or `--squash` commit, which `git rebase --autosquash` folds into the commit it names.
+export interface CommitFixup {
+    kind: FixupKind
+    commitHash: string
+}
+
 export interface CommitRequest {
     summary: string
     description: string
@@ -33,6 +42,9 @@ export interface CommitRequest {
     // With amend, keeps the last commit's message as it is instead of replacing it with the summary and description.
     keepMessage: boolean
     options: CommitOption[]
+    // Git writes the summary of a fixup or squash commit. A fixup commit has no description, and a squash commit
+    // takes the description.
+    fixup?: CommitFixup
 }
 
 export const COMMITTER_DATE = 'GIT_COMMITTER_DATE'
@@ -100,8 +112,8 @@ export const REFUSED_COMMIT_FLAGS: Record<string, string> = {
     '--reuse-message': WRITE_MESSAGE_IN_FORM,
     '-t': WRITE_MESSAGE_IN_FORM,
     '--template': WRITE_MESSAGE_IN_FORM,
-    '--fixup': WRITE_MESSAGE_IN_FORM,
-    '--squash': WRITE_MESSAGE_IN_FORM,
+    '--fixup': "Can't be used here. Right-click a commit in History and choose Fixup commit for … instead.",
+    '--squash': "Can't be used here. Right-click a commit in History and choose Squash commit for … instead.",
     '-e': WRITE_MESSAGE_IN_FORM,
     '--edit': WRITE_MESSAGE_IN_FORM,
     '--no-edit': WRITE_MESSAGE_IN_FORM,
