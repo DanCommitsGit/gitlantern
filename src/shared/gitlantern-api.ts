@@ -79,6 +79,8 @@ export interface SwitchResult {
     record: CommandRecord
     // The files git named when it refused to switch because the switch would overwrite them; empty otherwise.
     overwrittenPaths: string[]
+    // The folder of another worktree that has the branch checked out, set when the switch failed; null otherwise.
+    otherWorktree: string | null
 }
 
 export interface MergePreview {

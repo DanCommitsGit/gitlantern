@@ -11,9 +11,16 @@ export interface BlockedSwitch {
     overwrittenPaths: string[]
 }
 
+// A switch git refused because another worktree has the branch checked out.
+export interface BranchInOtherWorktree {
+    branchName: string
+    folder: string
+}
+
 export interface BranchSwitching {
     isRunning: boolean
     blockedSwitch: BlockedSwitch | null
+    branchInOtherWorktree: BranchInOtherWorktree | null
     switchTo(target: SwitchTarget): void
     createBranch(branchName: string): void
     stashAndSwitch(): void
@@ -36,6 +43,7 @@ export function useBranchSwitching(
 ): BranchSwitching {
     const [isRunning, setIsRunning] = useState(false)
     const [blockedSwitch, setBlockedSwitch] = useState<BlockedSwitch | null>(null)
+    const [branchInOtherWorktree, setBranchInOtherWorktree] = useState<BranchInOtherWorktree | null>(null)
 
     async function run(command: () => Promise<CommandRecord>): Promise<CommandRecord | null> {
         setIsRunning(true)
@@ -48,13 +56,18 @@ export function useBranchSwitching(
 
     async function switchTo(target: SwitchTarget): Promise<void> {
         let overwrittenPaths: string[] = []
+        let otherWorktree = null as string | null
         const record = await run(async () => {
             const result = await window.api.switchBranch(target)
             overwrittenPaths = result.overwrittenPaths
+            otherWorktree = result.otherWorktree
             return result.record
         })
         if (record === null) return
-        if (record.exitCode !== 0 && overwrittenPaths.length > 0) {
+        if (record.exitCode !== 0 && otherWorktree !== null) {
+            resolveNotifications(NOTIFICATION_SOURCES.branchSwitch)
+            setBranchInOtherWorktree({ branchName: target.name, folder: otherWorktree })
+        } else if (record.exitCode !== 0 && overwrittenPaths.length > 0) {
             resolveNotifications(NOTIFICATION_SOURCES.branchSwitch)
             setBlockedSwitch({ target, output: record.output, overwrittenPaths })
         } else {
@@ -87,9 +100,13 @@ export function useBranchSwitching(
     return {
         isRunning,
         blockedSwitch,
+        branchInOtherWorktree,
         switchTo: (target) => void switchTo(target),
         createBranch: (branchName) => void createBranch(branchName),
         stashAndSwitch: () => void stashAndSwitch(),
-        stayOnBranch: () => setBlockedSwitch(null)
+        stayOnBranch: () => {
+            setBlockedSwitch(null)
+            setBranchInOtherWorktree(null)
+        }
     }
 }

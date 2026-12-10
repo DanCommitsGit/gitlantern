@@ -65,7 +65,24 @@ describe('switching and creating branches', () => {
 
         expect(result.record).toMatchObject({ typedCommand: 'git switch other', exitCode: 0 })
         expect(result.overwrittenPaths).toEqual([])
+        expect(result.otherWorktree).toBeNull()
         expect(currentBranch()).toBe('other')
+    })
+
+    it('names the other worktree that has the branch checked out', async () => {
+        const worktreePath = mkdtempSync(join(tmpdir(), 'gitlantern-worktree-'))
+        try {
+            repository.git('worktree', 'add', '-q', worktreePath, 'other')
+
+            const result = await session.switchBranch({ name: 'other', isRemote: false })
+
+            expect(result.record.exitCode).not.toBe(0)
+            expect(realpathSync(result.otherWorktree ?? '')).toBe(realpathSync(worktreePath))
+            expect(currentBranch()).toBe('main')
+        } finally {
+            repository.git('worktree', 'remove', '--force', worktreePath)
+            rmSync(worktreePath, { recursive: true, force: true })
+        }
     })
 
     it('switches to a commit with no branch', async () => {

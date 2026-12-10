@@ -27,8 +27,11 @@ import { useRemoteActions } from '../use-remote-actions'
 import { useRepositoryState } from '../use-repository-state'
 import { useStashActions } from '../use-stash-actions'
 import { useTagActions } from '../use-tag-actions'
+import { errorMessage } from '../error-message'
+import { raiseNotification } from '../notifications/raise-notification'
 import { BlockedJoinDialog } from './BlockedJoinDialog'
 import { BranchDialogs } from './BranchDialogs'
+import { BranchInOtherWorktreeDialog } from './BranchInOtherWorktreeDialog'
 import { BranchNameDialog } from './BranchNameDialog'
 import { BranchSwitcher, type SwitcherPlacement } from './BranchSwitcher'
 import { ChangesView } from './ChangesView'
@@ -451,6 +454,18 @@ export function RepositoryWindow({
                         status={status}
                         onStashAndSwitch={branchSwitching.stashAndSwitch}
                         onStay={branchSwitching.stayOnBranch}
+                    />
+                )}
+                {branchSwitching.branchInOtherWorktree && (
+                    <BranchInOtherWorktreeDialog
+                        branchInOtherWorktree={branchSwitching.branchInOtherWorktree}
+                        onOpenFolder={(folder) => {
+                            branchSwitching.stayOnBranch()
+                            window.api
+                                .openRepositoryInNewWindow(folder)
+                                .catch((error: unknown) => raiseNotification('error', errorMessage(error)))
+                        }}
+                        onClose={branchSwitching.stayOnBranch}
                     />
                 )}
                 {status && branchJoining.mergeBranchName !== null && (

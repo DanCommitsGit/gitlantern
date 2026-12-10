@@ -1050,7 +1050,12 @@ export class RepositorySession {
             { label: `switch to ${switchTargetLabel(target)}`, scope: everythingScope() },
             (repository) => runAction(repository, switchAction(target))
         )
-        return { record, overwrittenPaths: record.exitCode === 0 ? [] : overwrittenPaths(record.output) }
+        if (record.exitCode === 0) return { record, overwrittenPaths: [], otherWorktree: null }
+        const otherWorktree =
+            target.isRemote || target.isCommit
+                ? null
+                : await readWorktreeOf(this.requireRepository(), target.name)
+        return { record, overwrittenPaths: overwrittenPaths(record.output), otherWorktree }
     }
 
     async stashAndSwitch(target: SwitchTarget, overwrittenPaths: string[]): Promise<CommandRecord[]> {
