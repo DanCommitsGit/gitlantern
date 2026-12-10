@@ -7,7 +7,7 @@ import type { CommitFormRequest } from '../commit-form-request'
 import { conflictSidesOf } from '../conflict-sides'
 import { useOpenFileHistory } from '../file-history'
 import { changesFileMenuItems } from '../file-menu-items'
-import { patchOperationsOf, selectedChangeTitleOf } from '../selected-change'
+import { patchOperationsOf } from '../selected-change'
 import { useSettings } from '../settings/settings-context'
 import type { CommitMessage } from '../use-amend'
 import type { RepositoryState } from '../use-repository-state'
@@ -132,8 +132,8 @@ export function ChangesView({
                         />
                     ) : (
                         <DiffView
-                            path={selected?.change.path ?? null}
-                            title={selected && selectedChangeTitleOf(selected)}
+                            file={selected?.change ?? null}
+                            staged={selected?.staged}
                             diff={state.diff}
                             onShowLarge={state.showLargeDiff}
                             titleMenuItems={

@@ -17,6 +17,7 @@ import { CommandButton } from './CommandButton'
 import { ConflictBlocks } from './ConflictBlocks'
 import { ConflictFileMessage } from './ConflictFileMessage'
 import { ConflictPanes } from './ConflictPanes'
+import { FilePath } from './FilePath'
 import { Hint } from './Hint'
 
 interface ConflictResolverProps {
@@ -63,7 +64,7 @@ function TextConflictResolver({
     return (
         <>
             <div className="pane-head">
-                <span className="min-w-0 flex-1 truncate font-mono text-code">{path}</span>
+                <FilePath path={path} className="font-mono text-code" />
                 {sides.isRebase && (
                     <span className="text-small font-normal text-ink-3">
                         <Hint entry={GLOSSARY.sidesInRebase}>Ours and theirs in a rebase</Hint>
@@ -108,7 +109,7 @@ export function ConflictResolver(props: ConflictResolverProps): React.JSX.Elemen
             ) : (
                 <>
                     <div className="pane-head">
-                        <span className="min-w-0 flex-1 truncate font-mono text-code">{path}</span>
+                        <FilePath path={path} className="font-mono text-code" />
                     </div>
                     <ConflictFileMessage
                         path={path}

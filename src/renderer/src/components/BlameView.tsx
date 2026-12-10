@@ -8,6 +8,7 @@ import { formatDateAgo } from '../time-ago'
 import { useCodeTokens } from '../use-code-tokens'
 import { useNow } from '../use-now'
 import { DiffMessage } from './DiffMessage'
+import { FilePath } from './FilePath'
 import { RowMenu, type RowMenuItem } from './RowMenu'
 import { TextTooltip } from './TextTooltip'
 
@@ -238,7 +239,7 @@ export function BlameView({ target, blame, ...contentProps }: BlameViewProps): R
     return (
         <section className="pane min-w-0 flex-1">
             <div className="pane-head">
-                <span className="min-w-0 flex-1 truncate font-mono text-code">{target.path}</span>
+                <FilePath path={target.path} className="font-mono text-code" />
                 {note !== null && <span className="flex-none text-small text-ink-2">{note}</span>}
             </div>
             {blame !== null && (

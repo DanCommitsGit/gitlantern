@@ -1,11 +1,20 @@
 import { fileNameAndFolderOf } from '../changed-files'
 
-/** A file's name, then its folder in gray. A long path is cut at the end, so the folder is cut first. */
-export function FilePath({ path }: { path: string }): React.JSX.Element {
+type FilePathProps = React.ComponentProps<'span'> & { path: string }
+
+/** A file's name, then its folder in gray, then the children. A long line is cut at the end, so the name is cut last. */
+export function FilePath({ path, className = '', children, ...spanProps }: FilePathProps): React.JSX.Element {
     const { name, folder } = fileNameAndFolderOf(path)
     return (
-        <span className="min-w-0 flex-1 truncate">
-            {name} {folder !== '' && <span className="ml-1 text-ink-3">{folder}</span>}
+        <span {...spanProps} className={`min-w-0 flex-1 truncate ${className}`}>
+            {name}
+            {folder !== '' && (
+                <>
+                    {' '}
+                    <span className="ml-1 text-ink-3">{folder}</span>
+                </>
+            )}
+            {children}
         </span>
     )
 }

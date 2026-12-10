@@ -112,6 +112,7 @@
 ## Files
 
 - Each row in a list of changed or conflicted files shows the file's name, then its folder in gray, so a long folder is cut and the name stays in view. Hovering over the row shows the full path.
+- The file name above a diff, a blame or the conflict resolver reads the same way. Above a diff it can end with staged or unstaged, as in "App.tsx src/components, unstaged", and a renamed file's diff shows both paths as old → new.
 - Right-clicking a file in Changes (either layout), under Uncommitted changes in History or in a commit in History, or the file name above a diff, opens the same menu for that file. On a file's unstaged changes, unless they are a conflict, it starts with Restore…, and an untracked file also has Add to .gitignore. In a commit in History it starts with Open this version. Then come Show history and Blame, which are greyed out for an untracked file, then Open and Show in folder, and then Copy relative path and Copy full path, with a line between the groups. Hover text in this menu shows to the right of the item.
 - Open and Show in folder act on the working-tree file, and are greyed out when the file isn't there.
 - Open uses the system's app for the file's type. Only files of known document, media, data and source types are opened. Any other file, including one with no extension, is shown in its folder instead, since its app could run it. Hovering Open says why.

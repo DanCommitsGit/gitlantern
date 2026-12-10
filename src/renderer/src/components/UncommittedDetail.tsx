@@ -6,7 +6,7 @@ import type { CommitDetailPlace } from '../../../shared/settings'
 import { useOpenFileHistory } from '../file-history'
 import { changesFileMenuItems } from '../file-menu-items'
 import { GLOSSARY, type GlossaryEntry } from '../glossary'
-import { resolveSelectedChange, selectedChangeTitleOf, type FileSelection } from '../selected-change'
+import { resolveSelectedChange, type FileSelection } from '../selected-change'
 import { useElementWidth } from '../use-element-width'
 import { useSelectedFileDiff, type ReadFileDiff } from '../use-selected-file-diff'
 import { ChangedFileList } from './ChangedFileList'
@@ -132,8 +132,8 @@ export function UncommittedDetail({
                 )}
                 diff={
                     <DiffView
-                        path={selected?.change.path ?? null}
-                        title={selected && selectedChangeTitleOf(selected)}
+                        file={selected?.change ?? null}
+                        staged={selected?.staged}
                         titleMenuItems={
                             selected === null ? [] : menuItemsOf(selected.change, selected.staged)
                         }

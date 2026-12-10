@@ -2,7 +2,6 @@ import { useMemo } from 'react'
 import type { FileChange } from '../../../shared/repository-types'
 import type { Commit } from '../../../shared/history-types'
 import type { CommitDetailPlace } from '../../../shared/settings'
-import { pathLabelOf } from '../changed-files'
 import { useOpenFileHistory } from '../file-history'
 import { historyFileMenuItems } from '../file-menu-items'
 import { useExistingPaths } from '../use-existing-paths'
@@ -32,8 +31,7 @@ export function CommitDetail({ commit, place, preferredPath }: CommitDetailProps
 
     const diffView = (
         <DiffView
-            path={selectedFile?.path ?? null}
-            title={selectedFile && pathLabelOf(selectedFile)}
+            file={selectedFile}
             titleMenuItems={selectedFile === null ? [] : menuItemsOf(selectedFile)}
             diff={commitFiles.diff}
             onShowLarge={commitFiles.showLargeDiff}

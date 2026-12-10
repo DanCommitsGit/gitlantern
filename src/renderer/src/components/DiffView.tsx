@@ -1,5 +1,6 @@
 import { useRef } from 'react'
-import type { FileDiff } from '../../../shared/repository-types'
+import type { FileChange, FileDiff } from '../../../shared/repository-types'
+import { pathLabelOf } from '../changed-files'
 import type { DiffViewMode } from '../../../shared/settings'
 import {
     DIFF_OPTIONS_INLINE_MIN_WIDTH,
@@ -18,6 +19,7 @@ import { DiffHunks, type HunkActions } from './DiffHunks'
 import { DiffMessage } from './DiffMessage'
 import { DiffOptions, type DiffOption } from './DiffOptions'
 import { DiffViewButtons } from './DiffViewButtons'
+import { FilePath } from './FilePath'
 import { RowMenu, type RowMenuItem } from './RowMenu'
 
 function noContentChangeMessage(details: string): React.JSX.Element {
@@ -108,12 +110,13 @@ function DiffContent({
 }
 
 interface DiffViewProps {
-    // null when nothing is selected, which shows the children instead.
-    title: string | null
+    // The file named above the diff, whose path picks the language its code is colored as. null when nothing is
+    // selected, which shows the children instead.
+    file: FileChange | null
+    // Adds ", staged" or ", unstaged" to the file name; left out for a diff that is neither.
+    staged?: boolean
     // The right-click menu of the file name above the diff; none when empty.
     titleMenuItems?: RowMenuItem[]
-    // The file's path, which picks the language its code is colored as.
-    path: string | null
     diff: FileDiff | null
     onShowLarge(): void
     // What the hunk buttons do, or null when the diff can't be changed here.
@@ -124,9 +127,9 @@ interface DiffViewProps {
 }
 
 export function DiffView({
-    title,
+    file,
+    staged,
     titleMenuItems = [],
-    path,
     diff,
     onShowLarge,
     hunkActions = null,
@@ -140,9 +143,21 @@ export function DiffView({
     const splitFits = paneWidth >= SPLIT_MIN_WIDTH
     const shownMode = chosenMode === 'split' && !splitFits ? 'unified' : chosenMode
     const context = useDiffContext(diff, settings.showWholeFile)
-    const tokensOf = useDiffHighlight(path, diff)
+    const tokensOf = useDiffHighlight(file?.path ?? null, diff)
 
-    const titleText = <span className="min-w-0 flex-1 truncate font-mono text-code">{title}</span>
+    const stagedText = staged === undefined ? '' : staged ? ', staged' : ', unstaged'
+    // A renamed file shows both of its paths, as "old → new".
+    const titleText =
+        file === null ? null : file.originalPath ? (
+            <span className="min-w-0 flex-1 truncate font-mono text-code">
+                {pathLabelOf(file)}
+                {stagedText}
+            </span>
+        ) : (
+            <FilePath path={file.path} className="font-mono text-code">
+                {stagedText}
+            </FilePath>
+        )
 
     function chooseMode(mode: DiffViewMode): void {
         saveSetting('diffViewMode', mode)
@@ -177,7 +192,7 @@ export function DiffView({
 
     return (
         <section className="pane min-w-0 flex-1" ref={paneRef}>
-            {title === null ? (
+            {titleText === null ? (
                 children
             ) : (
                 <>

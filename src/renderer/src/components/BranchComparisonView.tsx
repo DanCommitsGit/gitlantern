@@ -7,7 +7,6 @@ import type { FileChange } from '../../../shared/repository-types'
 import { comparisonTabs, emptyComparisonTabText, type ComparisonTab } from '../branch-comparison-tabs'
 import type { BranchMenu } from '../branch-menu-items'
 import type { CommitMenuActions } from '../commit-menu-items'
-import { pathLabelOf } from '../changed-files'
 import { useSettings } from '../settings/settings-context'
 import { useComparisonSummary } from '../use-comparison-summary'
 import { usePagedCommits, type ReadCommitPage } from '../use-paged-commits'
@@ -137,8 +136,7 @@ export function BranchComparisonView({
     const detail =
         commitsTab === null ? (
             <DiffView
-                path={selectedFile?.path ?? null}
-                title={selectedFile && pathLabelOf(selectedFile)}
+                file={selectedFile}
                 diff={selectedFileDiff.diff}
                 onShowLarge={selectedFileDiff.showLargeDiff}
             >
