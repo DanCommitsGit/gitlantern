@@ -38,7 +38,7 @@ export function PersonInput({
                                     const { name, email } = splitPerson(person)
                                     return (
                                         <Autocomplete.Item key={person} value={person} className="menu-item">
-                                            <span className="flex flex-col">
+                                            <span className="flex min-w-0 flex-col">
                                                 <span>
                                                     <HighlightedText text={name} />
                                                 </span>
