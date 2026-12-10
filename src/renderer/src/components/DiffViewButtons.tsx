@@ -1,5 +1,6 @@
 import { DIFF_VIEW_MODES, type DiffViewMode } from '../../../shared/settings'
 import { DIFF_VIEW_LABELS } from '../diff-view-mode'
+import { TextTooltip } from './TextTooltip'
 
 interface DiffViewButtonsProps {
     shownMode: DiffViewMode
@@ -12,16 +13,24 @@ export function DiffViewButtons({ shownMode, splitFits, onChoose }: DiffViewButt
         <div className="segmented" role="group" aria-label="Diff view">
             {DIFF_VIEW_MODES.map((mode) => {
                 const isBlocked = mode === 'split' && !splitFits
-                return (
+                const button = (
                     <button
                         key={mode}
                         type="button"
                         aria-pressed={mode === shownMode}
-                        disabled={isBlocked}
-                        onClick={() => onChoose(mode)}
+                        // aria-disabled rather than disabled, so hover and focus still show the reason.
+                        aria-disabled={isBlocked}
+                        onClick={() => !isBlocked && onChoose(mode)}
                     >
-                        {isBlocked ? 'Needs a wider window' : DIFF_VIEW_LABELS[mode]}
+                        {DIFF_VIEW_LABELS[mode]}
                     </button>
+                )
+                return isBlocked ? (
+                    <TextTooltip key={mode} text="Needs a wider window">
+                        {button}
+                    </TextTooltip>
+                ) : (
+                    button
                 )
             })}
         </div>

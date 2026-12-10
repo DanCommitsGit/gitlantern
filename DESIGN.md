@@ -188,7 +188,7 @@
 ## Diffs
 
 - Diffs are unified by default. Buttons above the diff switch between Unified, Split and Words, and the last one picked stays for every file and the next launch.
-- Split puts the old and new file side by side, with each changed line across from its new version. In a window too narrow for it, the diff shows as Unified.
+- Split puts the old and new file side by side, with each changed line across from its new version. In a window too narrow for it, the diff shows as Unified, and the Split button is greyed out, with "Needs a wider window" on hover or keyboard focus.
 - With Word wrap off, each side of Split takes half the diff and has its own scrollbars, and the two sides scroll together, up and down and sideways, like VS Code. Line numbers stay in place while the lines scroll sideways. In Unified, Split and Words, hunk headers and the bars that show hidden lines also stay at the left edge.
 - Split lines up and marks changes with VS Code's diff matching, inside each of git's hunks. Unified keeps git's line order and marks the same text.
 - Words shows each changed line once, with removed words struck through and added words marked.
