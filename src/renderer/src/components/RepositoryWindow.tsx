@@ -276,7 +276,7 @@ export function RepositoryWindow({
                         {VIEWS.map((viewName) => (
                             <ShortcutTooltip key={viewName} command={VIEW_COMMANDS[viewName]}>
                                 <button
-                                    className="flex min-h-7.5 cursor-pointer items-center gap-1.5 rounded-md px-3 font-medium text-ink-2 aria-[current=page]:bg-selected aria-[current=page]:font-semibold aria-[current=page]:text-ink"
+                                    className="flex min-h-7.5 cursor-pointer items-center gap-1.5 rounded-md px-3 font-medium text-ink-2 active:bg-selected aria-[current=page]:bg-selected aria-[current=page]:font-semibold aria-[current=page]:text-ink"
                                     type="button"
                                     aria-current={viewName === view ? 'page' : undefined}
                                     onClick={() => showView(viewName)}

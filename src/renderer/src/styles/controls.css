@@ -67,6 +67,11 @@
         padding: 0;
     }
 
+    .button:active:not(.button-primary, .button-danger, [disabled], [aria-disabled='true']),
+    .segmented button:active:not([aria-disabled='true']) {
+        background-color: var(--color-selected);
+    }
+
     /* A one-line label beside an icon or checkbox. The label's box spans the top of the capital letters to the baseline, so flexbox centers the capitals on the icon or checkbox. A label too long for its space ends in "…". */
     .centered-label {
         min-width: 0;
