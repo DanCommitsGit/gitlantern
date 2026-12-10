@@ -16,7 +16,7 @@ import type {
     SwitchTarget,
     TagRequest
 } from './git-actions'
-import type { CommitLogPage, FileBlame, FileLog, LogScope } from './history-types'
+import type { CommitLogPage, CommitRef, FileBlame, FileLog, LogScope } from './history-types'
 import type { Notification, Severity } from './notifications'
 import type { OpenSourceNotice } from './open-source-notices'
 import type {
@@ -211,6 +211,8 @@ export interface GitlanternApi {
     readStatus(): Promise<RepositoryStatus>
     readBranches(): Promise<Branch[]>
     readRemoteBranches(): Promise<RemoteBranch[]>
+    /** The branch `branchName` was made from, or the upstream of that base branch if one is set; null when no base is found. */
+    readBranchBase(branchName: string): Promise<CommitRef | null>
     /** Whether git accepts `branchName` as the name of a branch; doesn't check whether the name is taken. */
     isValidBranchName(branchName: string): Promise<boolean>
     /** In the order they're configured. */
@@ -431,6 +433,7 @@ export const IPC_CHANNELS = {
     readStatus: 'repository:status',
     readBranches: 'repository:branches',
     readRemoteBranches: 'repository:remote-branches',
+    readBranchBase: 'repository:branch-base',
     readRemotes: 'repository:remotes',
     isValidRemoteName: 'repository:is-valid-remote-name',
     fetchRemote: 'repository:fetch-remote',

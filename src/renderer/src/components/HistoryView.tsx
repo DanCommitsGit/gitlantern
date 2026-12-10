@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { CommandRecord } from '../../../shared/command-record'
 import type { SwitchTarget } from '../../../shared/git-actions'
 import type { Commit } from '../../../shared/history-types'
@@ -8,8 +8,10 @@ import { currentBranchLabel } from '../branch-join-text'
 import { uncommittedCountsOf } from '../changed-files'
 import type { CommitMenuActions } from '../commit-menu-items'
 import type { FileHistoryRequest } from '../file-history'
+import { graphColorRefsOf } from '../graph-color-refs'
 import type { FileSelection } from '../selected-change'
 import { useSettings } from '../settings/settings-context'
+import { useBranchBase } from '../use-branch-base'
 import { useCommitLog } from '../use-commit-log'
 import { BranchComparisonView } from './BranchComparisonView'
 import { CommitDetail } from './CommitDetail'
@@ -115,6 +117,11 @@ function CommitHistory({
     const selectedCommit =
         log.commits?.find((commit) => commit.hash === selectedHash) ?? log.commits?.[0] ?? null
     const { commits, listedQuery, hasMore, loadMore } = log
+    const branchBase = useBranchBase(status.branchName)
+    const graphColorRefs = useMemo(
+        () => graphColorRefsOf({ branchName: status.branchName, upstream: status.upstream }, branchBase),
+        [status.branchName, status.upstream, branchBase]
+    )
 
     // All branches and no search, so the log lists every commit a tag can point to.
     if (commitToShow !== shownRequest) {
@@ -173,6 +180,7 @@ function CommitHistory({
                     : null
             }
             showGraph={logStyle === 'graph'}
+            graphColorRefs={graphColorRefs}
             isCompact={commitDetailPlace === 'right'}
             branchMenu={branchMenu}
             commitActions={commitActions}

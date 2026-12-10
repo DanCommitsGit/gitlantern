@@ -82,7 +82,7 @@ import type {
     StageResult,
     SwitchResult
 } from '../shared/gitlantern-api'
-import type { CommitLogPage, FileBlame, FileLog, LogScope } from '../shared/history-types'
+import type { CommitLogPage, CommitRef, FileBlame, FileLog, LogScope } from '../shared/history-types'
 import type {
     Branch,
     FileChange,
@@ -123,6 +123,7 @@ import { isSupportedGitVersion } from './git/git-version'
 import { reportGitInfo } from './git/git-reports'
 import { overwrittenPaths } from './git/overwritten-paths'
 import { findRepositoryPrograms, type RepositoryProgram } from './git/repository-trust'
+import { readBranchBase } from './git/branch-base'
 import { readRepositoryStatus } from './git/repository-status'
 import { applyPatch } from './git/apply-patch'
 import { readStatusSummary } from './git/status-summary'
@@ -265,6 +266,8 @@ export class RepositorySession {
     private remoteTags: { remote: string; names: Set<string> } | null = null
     // The actions Undo can take back and Redo can do again, emptied when the repository closes.
     private readonly undoHistory = new UndoHistory()
+    // readBranchBase's answer for each branch, emptied when the repository closes.
+    private readonly branchBases = new Map<string, Promise<CommitRef | null>>()
 
     /** Without `changeListener`, the open repository is never watched. */
     constructor(
@@ -506,6 +509,7 @@ export class RepositorySession {
         this.pendingTrust = null
         this.remoteTags = null
         this.undoHistory.clear()
+        this.branchBases.clear()
         void this.updateWatcher()
     }
 
@@ -548,6 +552,16 @@ export class RepositorySession {
 
     async readRemoteBranches(): Promise<RemoteBranch[]> {
         return readRemoteBranches(this.requireRepository())
+    }
+
+    async readBranchBase(branchName: string): Promise<CommitRef | null> {
+        let base = this.branchBases.get(branchName)
+        if (base === undefined) {
+            base = readBranchBase(this.requireRepository(), branchName)
+            this.branchBases.set(branchName, base)
+            base.catch(() => this.branchBases.delete(branchName))
+        }
+        return base
     }
 
     saveBranchListCollapsed(isCollapsed: boolean): void {
@@ -1263,6 +1277,7 @@ export class RepositorySession {
 
     private async finishOpening(repositoryPath: string): Promise<OpenResult> {
         this.repositoryPath = repositoryPath
+        this.branchBases.clear()
         this.windowLink?.onRepositoryChanged()
         await this.updateWatcher()
         const recentPaths = this.store.get('recentRepositories').filter((path) => path !== repositoryPath)

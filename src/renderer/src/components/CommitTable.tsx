@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, type ReactNode } from 'react'
-import type { Commit } from '../../../shared/history-types'
+import type { Commit, CommitRef } from '../../../shared/history-types'
 import type { BranchMenu } from '../branch-menu-items'
 import type { UncommittedCount } from '../changed-files'
 import { commitMenuItems, type CommitMenuActions } from '../commit-menu-items'
 import { layoutCommitGraph } from '../commit-graph'
+import { hasGraphColorRef } from '../graph-color-refs'
 import { graphWidth, laneWidthOf } from '../graph-drawing'
 import { SearchHighlight } from '../search/SearchHighlight'
 import { useSettings } from '../settings/settings-context'
@@ -13,6 +14,8 @@ import { COMPACT_ROW_HEIGHT, CommitRow, ROW_HEIGHT } from './CommitRow'
 import { UncommittedRow } from './UncommittedRow'
 
 const SIDE_MARK_WIDTH = 20
+
+const NO_COLOR_REFS: readonly CommitRef[] = []
 
 /** The row above the commits for changes not yet committed. */
 export interface UncommittedChanges {
@@ -30,6 +33,8 @@ interface CommitTableProps {
     loadMore(): void
     // null hides the graph. A first-parent log draws a line only to each commit's first parent.
     graph: { isFirstParent: boolean } | null
+    // The refs where a graph line takes a new color; see graphColorRefsOf.
+    colorRefs?: readonly CommitRef[]
     search: { query: string; isFocused: boolean }
     // The branches each commit's `side` stands for; null when commits have no side.
     sideNames: { base: string; branch: string } | null
@@ -63,6 +68,7 @@ export function CommitTable({
     hasMore,
     loadMore,
     graph,
+    colorRefs = NO_COLOR_REFS,
     search,
     sideNames,
     selectedHash,
@@ -94,14 +100,13 @@ export function CommitTable({
                 : [{ hash: '', parentHashes: [uncommittedHeadHash], takesParentColor: true }]
         return layoutCommitGraph([
             ...uncommittedNodes,
-            ...(isFirstParent
-                ? commits.map(({ hash, parentHashes }) => ({
-                      hash,
-                      parentHashes: parentHashes.slice(0, 1)
-                  }))
-                : commits)
+            ...commits.map((commit) => ({
+                hash: commit.hash,
+                parentHashes: isFirstParent ? commit.parentHashes.slice(0, 1) : commit.parentHashes,
+                startsColor: hasGraphColorRef(commit, colorRefs)
+            }))
         ])
-    }, [isGraphShown, isFirstParent, commits, uncommittedHeadHash])
+    }, [isGraphShown, isFirstParent, commits, uncommittedHeadHash, colorRefs])
     // Taken from the commits themselves, so a first-parent log still shows merges.
     const graphDots = useMemo(
         (): GraphDot[] => [

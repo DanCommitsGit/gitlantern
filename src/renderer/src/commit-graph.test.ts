@@ -175,4 +175,33 @@ describe('layoutCommitGraph', () => {
             expect(graph.rows[0].color).not.toBe(graph.rows[1].color)
         })
     })
+
+    describe('a commit that starts a color', () => {
+        it('gives itself and the line below it a new color while the line above keeps its own', () => {
+            const graph = layoutCommitGraph([
+                { hash: 'c', parentHashes: ['b'], startsColor: true },
+                { hash: 'b', parentHashes: ['a'] },
+                { hash: 'a', parentHashes: [], startsColor: true }
+            ])
+
+            expect(graph.rows.map((row) => row.color)).toEqual([0, 0, 1])
+            expect(graph.edges.map((edge) => edge.color)).toEqual([0, 0])
+        })
+
+        it('gives the uncommitted changes row the new color of the commit right below it', () => {
+            const graph = layoutCommitGraph([
+                { hash: '', parentHashes: ['b'], takesParentColor: true },
+                { hash: 'b', parentHashes: ['a'] },
+                { hash: 'a', parentHashes: [], startsColor: true }
+            ])
+            const head = layoutCommitGraph([
+                { hash: '', parentHashes: ['b'], takesParentColor: true },
+                { hash: 'b', parentHashes: ['a'], startsColor: true },
+                { hash: 'a', parentHashes: [] }
+            ])
+
+            expect(graph.rows.map((row) => row.color)).toEqual([0, 0, 1])
+            expect(head.rows.map((row) => row.color)).toEqual([0, 0, 0])
+        })
+    })
 })

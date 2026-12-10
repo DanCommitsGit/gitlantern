@@ -1,6 +1,6 @@
 import { GitCompare } from 'lucide-react'
 import { useId } from 'react'
-import { LOG_SCOPES, type LogScope } from '../../../shared/history-types'
+import { LOG_SCOPES, type CommitRef, type LogScope } from '../../../shared/history-types'
 import type { BranchMenu } from '../branch-menu-items'
 import type { CommitLog as CommitLogState } from '../use-commit-log'
 import type { CommitMenuActions } from '../commit-menu-items'
@@ -20,6 +20,8 @@ interface CommitLogProps {
     // null leaves the row out.
     uncommitted: UncommittedChanges | null
     showGraph: boolean
+    // The refs where a graph line takes a new color; see graphColorRefsOf.
+    graphColorRefs: readonly CommitRef[]
     // Two lines per commit and no column headings, for a narrow log.
     isCompact: boolean
     branchMenu: BranchMenu
@@ -34,6 +36,7 @@ export function CommitLog({
     selectedHash,
     uncommitted,
     showGraph,
+    graphColorRefs,
     isCompact,
     branchMenu,
     onSelect,
@@ -87,6 +90,7 @@ export function CommitLog({
                 hasMore={log.hasMore}
                 loadMore={log.loadMore}
                 graph={isGraphShown ? { isFirstParent: log.scope === 'first-parent' } : null}
+                colorRefs={graphColorRefs}
                 search={{ query: log.appliedSearch, isFocused: isSearchFocused }}
                 sideNames={null}
                 selectedHash={selectedHash}

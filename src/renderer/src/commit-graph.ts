@@ -34,6 +34,8 @@ export interface GraphNode {
     parentHashes: readonly string[]
     // Takes its first parent's color instead of a new one, so adding the row doesn't change any other line's color.
     takesParentColor?: boolean
+    // Takes a new color for itself and the line below it, instead of the color of the line that reaches it.
+    startsColor?: boolean
 }
 
 function firstFreeLane(lanes: readonly (GraphEdge | null)[]): number {
@@ -60,9 +62,10 @@ export function layoutCommitGraph(commits: readonly GraphNode[]): CommitGraph {
         const waitingColor = waitingLanes
             .map((lane) => (lanes[lane] as GraphEdge).color)
             .find((laneColor) => laneColor !== UNDECIDED_COLOR)
-        const color =
-            waitingColor ??
-            (commit.takesParentColor && commit.parentHashes.length > 0 ? UNDECIDED_COLOR : takeColor())
+        const color = commit.startsColor
+            ? takeColor()
+            : (waitingColor ??
+              (commit.takesParentColor && commit.parentHashes.length > 0 ? UNDECIDED_COLOR : takeColor()))
 
         for (const lane of waitingLanes) {
             const edge = lanes[lane] as GraphEdge
