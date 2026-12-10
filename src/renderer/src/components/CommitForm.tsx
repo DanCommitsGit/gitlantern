@@ -108,13 +108,12 @@ export function CommitForm({
             : { fixup: { kind: activeFixup.kind, commitHash: activeFixup.commitHash } })
     }
     const hasSomethingToCommit = stagedCount > 0 || amend || hasCommitOption(request.options, '--allow-empty')
+    const needsSummary =
+        trimmedSummary === '' &&
+        activeFixup === null &&
+        !hasCommitOption(request.options, '--allow-empty-message')
     const canCommit =
-        hasSomethingToCommit &&
-        (trimmedSummary !== '' ||
-            activeFixup !== null ||
-            hasCommitOption(request.options, '--allow-empty-message')) &&
-        (!amend || lastCommit !== null) &&
-        optionsState.complete
+        hasSomethingToCommit && !needsSummary && (!amend || lastCommit !== null) && optionsState.complete
     const canContinue = conflictCount === 0 && trimmedSummary !== ''
     const authorOption = optionsState.added.find((option) => option.definition.name === '--author')
     const shortcutLabel = window.api.platform === 'darwin' ? 'Cmd+Enter' : 'Ctrl+Enter'
@@ -331,9 +330,11 @@ export function CommitForm({
                         ? 'Resolve every conflict to continue.'
                         : operation === null && !hasSomethingToCommit
                           ? 'Stage a file to commit it.'
-                          : authorOption !== undefined && authorOption.value.trim() !== ''
-                            ? `As ${authorName(authorOption.value)}`
-                            : `As ${identity.name}, ${identity.email}`}
+                          : operation === null && needsSummary
+                            ? 'Write a summary to commit.'
+                            : authorOption !== undefined && authorOption.value.trim() !== ''
+                              ? `As ${authorName(authorOption.value)}`
+                              : `As ${identity.name}, ${identity.email}`}
                 </span>
                 <span className="flex-none text-small text-ink-3">{shortcutLabel}</span>
             </div>
