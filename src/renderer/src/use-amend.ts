@@ -1,10 +1,8 @@
 import { useState } from 'react'
+import type { CommitMessage } from '../../shared/commit-message'
 import type { LastCommit } from '../../shared/commit-options'
 
-export interface CommitMessage {
-    summary: string
-    description: string
-}
+export type { CommitMessage }
 
 export interface AmendState {
     amend: boolean

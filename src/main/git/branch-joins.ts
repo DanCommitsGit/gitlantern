@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import type { MergePreview } from '../../shared/gitlantern-api'
 import type { SquashMessage } from '../../shared/settings'
 import { readGitFolders } from './git-folders'
-import { splitCommitMessage } from './last-commit'
+import { splitCommitMessage } from '../../shared/commit-message'
 import { readGitOutput, runGit, type GitRepository } from './run-git'
 
 function branchRef(branchName: string): string {

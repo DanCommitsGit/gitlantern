@@ -1,6 +1,7 @@
 import { TriangleAlert } from 'lucide-react'
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent } from 'react'
 import type { CommandRecord } from '../../../shared/command-record'
+import { pasteIntoSummary } from '../../../shared/commit-message'
 import { hasCommitOption, isDryRun, type CommitRequest } from '../../../shared/commit-options'
 import { commitAction, continueOperationAction } from '../../../shared/git-actions'
 import type { Identity } from '../../../shared/gitlantern-api'
@@ -129,6 +130,29 @@ export function CommitForm({
         if (amend) setAmend(false)
     })
 
+    const descriptionField = useRef<HTMLTextAreaElement>(null)
+
+    // Enter moves to the description. Shift+Enter adds a summary line.
+    function moveToDescriptionOnEnter(event: KeyboardEvent<HTMLTextAreaElement>): void {
+        if (event.key !== 'Enter' || event.nativeEvent.isComposing) return
+        if (event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) return
+        event.preventDefault()
+        descriptionField.current?.focus()
+    }
+
+    function splitPastedMessage(event: ClipboardEvent<HTMLTextAreaElement>): void {
+        const field = event.currentTarget
+        const pasted = pasteIntoSummary(
+            message,
+            field.selectionStart,
+            field.selectionEnd,
+            event.clipboardData.getData('text/plain')
+        )
+        if (pasted === null) return
+        event.preventDefault()
+        setMessage(pasted)
+    }
+
     function commitOnShortcut(event: KeyboardEvent): void {
         // Key presses in the Option menu popup bubble here through the React tree, though the popup is rendered outside the form.
         if (!event.currentTarget.contains(event.target as Node)) return
@@ -157,19 +181,22 @@ export function CommitForm({
                     </TextTooltip>
                 )}
             </div>
-            <input
-                className="input"
+            <textarea
+                className="input block field-sizing-content max-h-[calc(3lh+10px)] resize-none"
                 id="commit-summary"
+                rows={1}
                 value={message.summary}
                 onChange={(event) => setMessage({ ...message, summary: event.target.value })}
+                onKeyDown={moveToDescriptionOnEnter}
+                onPaste={splitPastedMessage}
             />
             <label className="text-label text-ink-2" htmlFor="commit-description">
                 <Hint entry={GLOSSARY.description}>Description</Hint>
             </label>
             <textarea
-                className="input block resize-none"
+                ref={descriptionField}
+                className="input block field-sizing-content max-h-[calc(10lh+10px)] min-h-[calc(3lh+10px)] resize-none"
                 id="commit-description"
-                rows={3}
                 value={message.description}
                 onChange={(event) => setMessage({ ...message, description: event.target.value })}
             />

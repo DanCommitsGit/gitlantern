@@ -3,7 +3,7 @@ import type { CommitOption, CommitRequest } from '../../shared/commit-options'
 import { commitAction, formatCommand } from '../../shared/git-actions'
 import { requireCommitRequest } from '../ipc-validation'
 import { rankPeople, readAuthors, type PeopleCommit } from './authors'
-import { readLastCommit, splitCommitMessage } from './last-commit'
+import { readLastCommit } from './last-commit'
 import { readGitDate } from './read-date'
 import { runAction } from './run-action'
 import {
@@ -351,10 +351,6 @@ describe('last commit', () => {
         } finally {
             remote.remove()
         }
-    })
-
-    it('splits a message without a description', () => {
-        expect(splitCommitMessage('Summary\n')).toEqual({ summary: 'Summary', description: '' })
     })
 })
 
