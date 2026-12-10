@@ -62,6 +62,7 @@
 - Co-author can be added more than once.
 - Date sets the author date. Committer date is a separate option. Under each, the form shows the date git understood.
 - After each commit, except a dry run, the form clears everything, including Amend and the options.
+- The summary and description are saved for each repository as you type, and come back when the repository opens again, even after the app closes. Options and Amend aren't saved. While Amend is ticked, the saved text stays what was typed before ticking it. While a merge, rebase, cherry-pick or revert is stopped, the form shows git's message, and the typed text comes back once git is done.
 
 ## Conflicts
 

@@ -27,6 +27,7 @@ import {
     requireBranchName,
     requireStashReference,
     requireCommitHash,
+    requireCommitMessage,
     requireCommitRequest,
     requireComparedCommits,
     requireConflictSide,
@@ -248,6 +249,9 @@ export function registerIpcHandlers(
     )
     handle(IPC_CHANNELS.saveCollapsedBranchGroups, ({ session }, groups) =>
         session.saveCollapsedBranchGroups(requireStrings(groups))
+    )
+    handle(IPC_CHANNELS.saveCommitDraft, ({ session }, repositoryPath, message) =>
+        session.saveCommitDraft(requireString(repositoryPath), requireCommitMessage(message))
     )
     handle(IPC_CHANNELS.readDiff, ({ session }, change, staged, showLarge, ignoreWhitespace) =>
         session.readDiff(

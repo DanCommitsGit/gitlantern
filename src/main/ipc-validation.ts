@@ -25,6 +25,7 @@ import {
     type SwitchTarget,
     type TagRequest
 } from '../shared/git-actions'
+import type { CommitMessage } from '../shared/commit-message'
 import { LOG_SCOPES, type LogScope } from '../shared/history-types'
 import { SEVERITIES, type Severity } from '../shared/notifications'
 import { UNDO_DIRECTIONS, type UndoDirection } from '../shared/undo'
@@ -313,6 +314,12 @@ function requireCommitOption(value: unknown): CommitOption {
         throw new TypeError('Expected an ISO date with an offset')
     }
     return { name: definition.name, value: optionValue }
+}
+
+export function requireCommitMessage(value: unknown): CommitMessage {
+    const message = value as Partial<CommitMessage> | null
+    if (message === null || typeof message !== 'object') throw new TypeError('Expected a commit message')
+    return { summary: requireString(message.summary), description: requireString(message.description) }
 }
 
 export function requireCommitRequest(value: unknown): CommitRequest {

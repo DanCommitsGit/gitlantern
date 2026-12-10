@@ -15,6 +15,7 @@ import { splitPerson } from '../../../shared/person'
 import { continueOperation } from '../operation-actions'
 import { summaryCount } from '../summary-count'
 import { useAmend, type CommitMessage } from '../use-amend'
+import { useCommitDraft } from '../use-commit-draft'
 import { useCommitOptions } from '../use-commit-options'
 import { CommandButton } from './CommandButton'
 import { CommitOptionList } from './CommitOptionList'
@@ -35,6 +36,7 @@ function authorName(author: string): string {
 }
 
 interface CommitFormProps {
+    repositoryPath: string
     branchName: string | null
     stagedCount: number
     hasCommits: boolean
@@ -49,6 +51,7 @@ interface CommitFormProps {
 }
 
 export function CommitForm({
+    repositoryPath,
     branchName,
     stagedCount,
     hasCommits,
@@ -68,6 +71,9 @@ export function CommitForm({
     const trimmedSummary = message.summary.trim()
     const count = summaryCount(message.summary, summaryLimit)
     const { amend, lastCommit } = amendState
+    // No saving while amending or while git is stopped in an operation, because the form then shows another message.
+    // The saved draft stays as it was.
+    useCommitDraft(repositoryPath, message, operation === null && !amend)
     const request: CommitRequest = {
         summary: trimmedSummary,
         description: message.description,

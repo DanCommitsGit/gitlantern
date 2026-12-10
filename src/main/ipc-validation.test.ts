@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
     requireBoolean,
     requireBranchAtRequest,
+    requireCommitMessage,
     requireCommitReplay,
     requireResetRequest,
     requireCommitHash,
@@ -77,6 +78,13 @@ describe('IPC validation', () => {
         })
     })
 
+    it('accepts a commit message and drops other fields', () => {
+        expect(requireCommitMessage({ summary: 'Fix', description: '', extra: 1 })).toEqual({
+            summary: 'Fix',
+            description: ''
+        })
+    })
+
     it('accepts a reset request', () => {
         const commitHash = 'a'.repeat(40)
         expect(requireResetRequest({ mode: 'hard', commitHash, extra: 1 })).toEqual({
@@ -129,6 +137,7 @@ describe('IPC validation', () => {
         ['an option as a hash', () => requireCommitHash('--output=x')],
         ['an unknown reset mode', () => requireResetRequest({ mode: 'keep', commitHash: 'a'.repeat(40) })],
         ['a reset to a short hash', () => requireResetRequest({ mode: 'soft', commitHash: 'abc1234' })],
+        ['a commit message without a description', () => requireCommitMessage({ summary: 'Fix' })],
         ['an unknown commit replay', () => requireCommitReplay('rebase')],
         ['an unknown log scope', () => requireLogScope('everything')],
         ['an unknown severity', () => requireSeverity('info')],
