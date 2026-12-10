@@ -33,6 +33,9 @@ Each command is one argument, a name and what follows the first space. While a d
 | `fill <label or placeholder>=<text>` | Types into a text box, such as `fill Summary=Fix the parser`.        |
 | `check <label>`                      | Checks a checkbox or radio button, such as `check Right of the log`. |
 | `press <key>`                        | Presses a key, such as `press Escape`.                               |
+| `hold <key>` / `release <key>`       | Holds a key down until released, such as `hold Shift`.               |
+| `mouse <x>,<y>`                      | Moves the mouse to that point in the window, such as `mouse 700,200`. |
+| `wheel <deltaX>,<deltaY>`            | Turns the mouse wheel where the mouse is, such as `wheel 0,300`.     |
 | `scheme <light or dark>`             | Shows the window in the light or dark system theme.                  |
 | `wait <milliseconds>`                | Waits.                                                               |
 | `screenshot <name>`                  | Saves `<name>.png` in the output folder.                             |

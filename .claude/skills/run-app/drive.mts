@@ -77,6 +77,22 @@ const COMMANDS: Record<string, Command> = {
     async press(page, key) {
         await page.keyboard.press(key)
     },
+    async hold(page, key) {
+        await page.keyboard.down(key)
+    },
+    async release(page, key) {
+        await page.keyboard.up(key)
+    },
+    // Moves the mouse to window coordinates written as x,y.
+    async mouse(page, point) {
+        const [x, y] = point.split(',').map(Number)
+        await page.mouse.move(x, y)
+    },
+    // Turns the mouse wheel by deltaX,deltaY pixels where the mouse is.
+    async wheel(page, delta) {
+        const [deltaX, deltaY] = delta.split(',').map(Number)
+        await page.mouse.wheel(deltaX, deltaY)
+    },
     async scheme(page, colorScheme) {
         await page.emulateMedia({ colorScheme: colorScheme as 'light' | 'dark' })
     },
