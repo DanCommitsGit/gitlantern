@@ -1,6 +1,7 @@
 import type { MenuCommand } from './app-menus'
 import type { BranchComparison, ComparedCommits, ComparisonSummary } from './branch-comparison'
 import type { CommandRecord } from './command-record'
+import type { CommitMessage } from './commit-message'
 import type { EditorRecents } from './editor-recents'
 import type { UndoDirection, UndoOutcome, UndoState } from './undo'
 import type { CommitRequest, LastCommit } from './commit-options'
@@ -54,6 +55,7 @@ export interface OpenedRepository {
     isTagListCollapsed: boolean
     isStashListCollapsed: boolean
     isRemoteListCollapsed: boolean
+    commitDraft: CommitMessage
 }
 
 export type RepositoryProgramSummary =
@@ -251,6 +253,8 @@ export interface GitlanternApi {
     /** With `alsoFromRemote`, deletes the tag on the remote tagRemoteOf picks first, and keeps it here if that fails. */
     deleteTag(tagName: string, alsoFromRemote: boolean): Promise<CommandRecord[]>
     saveCollapsedBranchGroups(groups: string[]): Promise<void>
+    // Takes the path because the save for a closing form can run after another repository has opened.
+    saveCommitDraft(repositoryPath: string, message: CommitMessage): Promise<void>
     saveBranchListCollapsed(isCollapsed: boolean): Promise<void>
     saveTagListCollapsed(isCollapsed: boolean): Promise<void>
     readDiff(
@@ -309,6 +313,8 @@ export interface GitlanternApi {
     commit(request: CommitRequest): Promise<CommandRecord>
     /** The commit HEAD points to. Fails in a repository with no commits. */
     readLastCommit(): Promise<LastCommit>
+    // The message in the file commit.template names, or null when the setting is missing or the file can't be read.
+    readCommitTemplate(): Promise<CommitMessage | null>
     /** Unix seconds for a date as `git commit --date` reads it, or null when git can't read it. */
     readDate(text: string): Promise<number | null>
     fetch(): Promise<CommandRecord>
@@ -457,6 +463,7 @@ export const IPC_CHANNELS = {
     pushTag: 'repository:push-tag',
     deleteTag: 'repository:delete-tag',
     saveCollapsedBranchGroups: 'repository:save-collapsed-branch-groups',
+    saveCommitDraft: 'repository:save-commit-draft',
     saveBranchListCollapsed: 'repository:save-branch-list-collapsed',
     saveTagListCollapsed: 'repository:save-tag-list-collapsed',
     readDiff: 'repository:diff',
@@ -482,6 +489,7 @@ export const IPC_CHANNELS = {
     applyPatch: 'repository:apply-patch',
     commit: 'repository:commit',
     readLastCommit: 'repository:last-commit',
+    readCommitTemplate: 'repository:commit-template',
     readDate: 'git:read-date',
     fetch: 'repository:fetch',
     pull: 'repository:pull',

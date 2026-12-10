@@ -42,7 +42,18 @@ const APP_DATA_REPAIRS: StoredDataRepairs<AppData> = {
     collapsedStashLists: (value) =>
         Array.isArray(value) ? value.filter((path) => typeof path === 'string') : undefined,
     collapsedRemoteLists: (value) =>
-        Array.isArray(value) ? value.filter((path) => typeof path === 'string') : undefined
+        Array.isArray(value) ? value.filter((path) => typeof path === 'string') : undefined,
+    commitDrafts: (value) =>
+        isPlainObject(value)
+            ? (Object.fromEntries(
+                  Object.entries(value).filter(
+                      ([, message]) =>
+                          isPlainObject(message) &&
+                          typeof message['summary'] === 'string' &&
+                          typeof message['description'] === 'string'
+                  )
+              ) as AppData['commitDrafts'])
+            : undefined
 }
 
 const APP_DATA_FORMAT_CHANGES: StoredDataChange[] = [
@@ -69,7 +80,8 @@ function createAppDataDefaults(): { [Key in keyof AppData]: AppData[Key] } {
         collapsedBranchLists: [],
         collapsedTagLists: [],
         collapsedStashLists: [],
-        collapsedRemoteLists: []
+        collapsedRemoteLists: [],
+        commitDrafts: {}
     }
 }
 
@@ -93,7 +105,8 @@ function moveToMemoryWhenFileFails(fileStore: AppDataStore, onNotSaved: () => vo
         collapsedBranchLists: fileStore.get('collapsedBranchLists'),
         collapsedTagLists: fileStore.get('collapsedTagLists'),
         collapsedStashLists: fileStore.get('collapsedStashLists'),
-        collapsedRemoteLists: fileStore.get('collapsedRemoteLists')
+        collapsedRemoteLists: fileStore.get('collapsedRemoteLists'),
+        commitDrafts: fileStore.get('commitDrafts')
     }
     let memoryStore: AppDataStore | null = null
 

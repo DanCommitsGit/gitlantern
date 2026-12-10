@@ -14,6 +14,10 @@ describe('summaryCount', () => {
         expect(summaryCount('', '50').text).toBe('0 / 50')
     })
 
+    it('counts a summary of several lines as git log shows it, joined by spaces', () => {
+        expect(summaryCount('First line\nsecond line', 'off').text).toBe('22')
+    })
+
     it.each([
         ['50', 50, false],
         ['50', 51, true],

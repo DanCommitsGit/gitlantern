@@ -1,10 +1,6 @@
+import { splitCommitMessage } from '../../shared/commit-message'
 import type { LastCommit } from '../../shared/commit-options'
 import { readGitOutput, type GitRepository } from './run-git'
-
-export function splitCommitMessage(message: string): { summary: string; description: string } {
-    const [summary, ...rest] = message.replace(/\n+$/, '').split('\n')
-    return { summary, description: rest.join('\n').replace(/^\n+/, '') }
-}
 
 // The remote whose branches hold HEAD. Remote names can contain slashes, so the longest matching name wins.
 function remoteHolding(remoteRefs: string[], remotes: string[]): string | null {

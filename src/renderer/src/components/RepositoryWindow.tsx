@@ -130,7 +130,10 @@ export function RepositoryWindow({
     const toolbarRef = useRef<HTMLDivElement>(null)
     const { commandBar } = useSettings().settings
     // The commit form and the banner's Continue both use this message.
-    const [commitMessage, setCommitMessage] = useCommitMessage(status?.operation ?? null)
+    const [commitMessage, setCommitMessage] = useCommitMessage(
+        status?.operation ?? null,
+        repository.commitDraft
+    )
     const undo = useUndo({
         refreshCount: state.refreshCount,
         isBlocked: status?.operation != null,
@@ -369,6 +372,7 @@ export function RepositoryWindow({
                                 {/* Both views stay mounted, so a half-written commit message survives a look at History. */}
                                 <div className={viewClassName(view === 'changes')}>
                                     <ChangesView
+                                        repositoryPath={repository.path}
                                         status={status}
                                         state={state}
                                         identity={identity}
@@ -402,7 +406,19 @@ export function RepositoryWindow({
                                                 },
                                                 softResetLastCommit: commitActions.softResetLastCommit,
                                                 createTag: tagActions.openCreateTag,
-                                                copyText
+                                                copyText,
+                                                useMessage: (message, name) => {
+                                                    setCommitFormRequest({
+                                                        kind: 'message',
+                                                        ...message,
+                                                        askFirstAs: name
+                                                    })
+                                                    showView('changes')
+                                                },
+                                                startFixup: (target) => {
+                                                    setCommitFormRequest({ kind: 'fixup', target })
+                                                    showView('changes')
+                                                }
                                             }}
                                             onRecord={onRecord}
                                             runCommand={state.runCommand}

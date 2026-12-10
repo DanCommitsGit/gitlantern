@@ -4,6 +4,7 @@ import { rm, stat, writeFile } from 'node:fs/promises'
 import { basename, dirname, isAbsolute, join, normalize, sep } from 'node:path'
 import type { BranchComparison, ComparedCommits, ComparisonSummary } from '../shared/branch-comparison'
 import { cloneDestination } from '../shared/clone-destination'
+import type { CommitMessage } from '../shared/commit-message'
 import {
     abortBranchJoinAction,
     abortOperationAction,
@@ -114,6 +115,7 @@ import { readGitFolders } from './git/git-folders'
 import { messageFileOf, readStop } from './git/operation'
 import { readCommitFileDiff, readComparedFileDiff, readFileDiff } from './git/file-diff'
 import { readAuthors } from './git/authors'
+import { readCommitTemplate } from './git/commit-template'
 import { readLastCommit } from './git/last-commit'
 import { readRemoteOnlyCommits } from './git/remote-only-commits'
 import { readUpstreamTarget } from './git/upstream-target'
@@ -169,6 +171,8 @@ export interface AppData {
     collapsedStashLists: string[]
     // The repositories whose Remotes section is collapsed in the repository sidebar.
     collapsedRemoteLists: string[]
+    // Commit form text not yet committed, by repository path. An empty draft is removed.
+    commitDrafts: Record<string, CommitMessage>
 }
 
 export interface AppDataStore {
@@ -737,6 +741,17 @@ export class RepositorySession {
         this.store.set('collapsedBranchGroups', collapsedBranchGroups)
     }
 
+    saveCommitDraft(repositoryPath: string, message: CommitMessage): void {
+        if (!this.store.get('recentRepositories').includes(repositoryPath)) {
+            throw new Error(`${repositoryPath} isn't a repository opened in GitLantern`)
+        }
+        const commitDrafts = { ...this.store.get('commitDrafts') }
+        if (message.summary.trim() === '' && message.description.trim() === '')
+            delete commitDrafts[repositoryPath]
+        else commitDrafts[repositoryPath] = message
+        this.store.set('commitDrafts', commitDrafts)
+    }
+
     async readDiff(
         change: FileChange,
         staged: boolean,
@@ -942,6 +957,10 @@ export class RepositorySession {
 
     async readLastCommit(): Promise<LastCommit> {
         return readLastCommit(this.requireRepository())
+    }
+
+    async readCommitTemplate(): Promise<CommitMessage | null> {
+        return readCommitTemplate(this.requireRepository())
     }
 
     async readDate(text: string): Promise<number | null> {
@@ -1298,7 +1317,11 @@ export class RepositorySession {
                 isBranchListCollapsed: this.store.get('collapsedBranchLists').includes(repositoryPath),
                 isTagListCollapsed: this.store.get('collapsedTagLists').includes(repositoryPath),
                 isStashListCollapsed: this.store.get('collapsedStashLists').includes(repositoryPath),
-                isRemoteListCollapsed: this.store.get('collapsedRemoteLists').includes(repositoryPath)
+                isRemoteListCollapsed: this.store.get('collapsedRemoteLists').includes(repositoryPath),
+                commitDraft: this.store.get('commitDrafts')[repositoryPath] ?? {
+                    summary: '',
+                    description: ''
+                }
             }
         }
     }

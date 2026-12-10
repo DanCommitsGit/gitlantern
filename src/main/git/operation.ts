@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import type { Operation, OperationKind, ShortCommit } from '../../shared/repository-types'
 import { shortHashOf } from '../../shared/short-hash'
 import { readGitFolders } from './git-folders'
-import { splitCommitMessage } from './last-commit'
+import { splitCommitMessage } from '../../shared/commit-message'
 import { readGitOutput, type GitRepository } from './run-git'
 
 async function readGitFile(gitFolder: string, name: string): Promise<string | null> {

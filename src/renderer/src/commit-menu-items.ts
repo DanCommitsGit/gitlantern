@@ -1,17 +1,22 @@
 import {
     ArrowRightLeft,
     Cherry,
+    Combine,
     Copy,
     GitBranchPlus,
+    MessageSquareText,
     RotateCcw,
     SquarePen,
     Tag,
     TimerReset,
-    Undo2
+    Undo2,
+    Wrench
 } from 'lucide-react'
+import type { CommitMessage } from '../../shared/commit-message'
 import type { CommitReplay, SwitchTarget } from '../../shared/git-actions'
 import type { Commit } from '../../shared/history-types'
 import { shortHashOf } from '../../shared/short-hash'
+import type { FixupTarget } from './commit-form-request'
 import type { RowMenuItem } from './components/RowMenu'
 import { commitReplayPreview, softResetLastCommitPreview, switchToCommitPreview } from './commit-previews'
 
@@ -26,6 +31,10 @@ export interface CommitMenuActions {
     replay(replay: CommitReplay, commitHash: string): void
     createTag(commitHash: string): void
     copyText(text: string, copiedWhat?: string): void
+    // Fills the commit form with a commit's message; name says whose, such as "the message of a1b2c3d".
+    useMessage(message: CommitMessage, name: string): void
+    // Opens the commit form to make a fixup or squash commit for target.
+    startFixup(target: FixupTarget): void
 }
 
 function commitMessageOf(commit: Commit): string {
@@ -91,6 +100,20 @@ export function commitMenuItems(commit: Commit, actions: CommitMenuActions): Row
                 preview: commitReplayPreview('revert', commit.hash),
                 disabled: isMerge,
                 onSelect: () => actions.replay('revert', commit.hash)
+            },
+            {
+                label: `Fixup commit for ${shortHashOf(commit.hash)}…`,
+                icon: Wrench,
+                preview: null,
+                onSelect: () =>
+                    actions.startFixup({ kind: 'fixup', commitHash: commit.hash, subject: commit.subject })
+            },
+            {
+                label: `Squash commit for ${shortHashOf(commit.hash)}…`,
+                icon: Combine,
+                preview: null,
+                onSelect: () =>
+                    actions.startFixup({ kind: 'squash', commitHash: commit.hash, subject: commit.subject })
             }
         ],
         [
@@ -110,6 +133,16 @@ export function commitMenuItems(commit: Commit, actions: CommitMenuActions): Row
                 preview: null,
                 onSelect: () =>
                     actions.copyText(commitMessageOf(commit), `the message of ${shortHashOf(commit.hash)}`)
+            },
+            {
+                label: 'Use this message',
+                icon: MessageSquareText,
+                preview: null,
+                onSelect: () =>
+                    actions.useMessage(
+                        { summary: commit.subject, description: commit.body },
+                        `the message of ${shortHashOf(commit.hash)}`
+                    )
             }
         ]
     ])

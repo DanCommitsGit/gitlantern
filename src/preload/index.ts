@@ -45,6 +45,8 @@ const api: GitlanternApi = {
     readRemoteBranches: () => ipcRenderer.invoke(IPC_CHANNELS.readRemoteBranches),
     readBranchBase: (branchName) => ipcRenderer.invoke(IPC_CHANNELS.readBranchBase, branchName),
     saveCollapsedBranchGroups: (groups) => ipcRenderer.invoke(IPC_CHANNELS.saveCollapsedBranchGroups, groups),
+    saveCommitDraft: (repositoryPath, message) =>
+        ipcRenderer.invoke(IPC_CHANNELS.saveCommitDraft, repositoryPath, message),
     saveBranchListCollapsed: (isCollapsed) =>
         ipcRenderer.invoke(IPC_CHANNELS.saveBranchListCollapsed, isCollapsed),
     saveTagListCollapsed: (isCollapsed) => ipcRenderer.invoke(IPC_CHANNELS.saveTagListCollapsed, isCollapsed),
@@ -85,6 +87,7 @@ const api: GitlanternApi = {
     applyPatch: (request) => ipcRenderer.invoke(IPC_CHANNELS.applyPatch, request),
     commit: (request) => ipcRenderer.invoke(IPC_CHANNELS.commit, request),
     readLastCommit: () => ipcRenderer.invoke(IPC_CHANNELS.readLastCommit),
+    readCommitTemplate: () => ipcRenderer.invoke(IPC_CHANNELS.readCommitTemplate),
     readDate: (text) => ipcRenderer.invoke(IPC_CHANNELS.readDate, text),
     fetch: () => ipcRenderer.invoke(IPC_CHANNELS.fetch),
     pull: (mode) => ipcRenderer.invoke(IPC_CHANNELS.pull, mode),

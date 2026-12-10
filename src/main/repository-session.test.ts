@@ -97,6 +97,24 @@ describe('RepositorySession', () => {
         expect(store.get('collapsedBranchGroups')).toEqual({})
     })
 
+    it('remembers the commit message draft for each repository', async () => {
+        await session.checkGit()
+        const opened = await session.open(repository.path)
+        const repositoryPath = opened.kind === 'opened' ? opened.repository.path : ''
+
+        session.saveCommitDraft(repositoryPath, { summary: 'Fix login', description: 'Body' })
+        session.close()
+
+        expect(await session.open(repository.path)).toMatchObject({
+            repository: { commitDraft: { summary: 'Fix login', description: 'Body' } }
+        })
+
+        session.saveCommitDraft(repositoryPath, { summary: ' ', description: '\n' })
+
+        expect(store.get('commitDrafts')).toEqual({})
+        expect(() => session.saveCommitDraft('C:\\elsewhere', { summary: 'x', description: '' })).toThrow()
+    })
+
     it('remembers a collapsed Branches section for each repository', async () => {
         await session.checkGit()
         await session.open(repository.path)

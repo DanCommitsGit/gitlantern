@@ -26,6 +26,8 @@ function actionsWith(overrides: Partial<CommitMenuActions> = {}): CommitMenuActi
         replay: vi.fn(),
         createTag: vi.fn(),
         copyText: vi.fn(),
+        useMessage: vi.fn(),
+        startFixup: vi.fn(),
         ...overrides
     }
 }
@@ -50,9 +52,12 @@ describe('commitMenuItems', () => {
             'Create tag…',
             'Cherry-pick',
             'Revert',
+            'Fixup commit for aaaaaaa…',
+            'Squash commit for aaaaaaa…',
             'Reset branch to here…',
             'Copy hash',
-            'Copy message'
+            'Copy message',
+            'Use this message'
         ])
         expect(items.map((item) => item.startsGroup ?? false)).toEqual([
             false,
@@ -60,10 +65,43 @@ describe('commitMenuItems', () => {
             false,
             true,
             false,
+            false,
+            false,
             true,
             true,
+            false,
             false
         ])
+    })
+
+    it('starts a fixup or squash commit for the commit', () => {
+        const actions = actionsWith()
+        const items = commitMenuItems(commit, actions)
+
+        itemLabeled(items, 'Fixup commit for aaaaaaa…').onSelect?.()
+        itemLabeled(items, 'Squash commit for aaaaaaa…').onSelect?.()
+
+        expect(actions.startFixup).toHaveBeenNthCalledWith(1, {
+            kind: 'fixup',
+            commitHash: commit.hash,
+            subject: 'Fix login'
+        })
+        expect(actions.startFixup).toHaveBeenNthCalledWith(2, {
+            kind: 'squash',
+            commitHash: commit.hash,
+            subject: 'Fix login'
+        })
+    })
+
+    it('fills the commit form with the commit message', () => {
+        const actions = actionsWith()
+
+        itemLabeled(commitMenuItems(commit, actions), 'Use this message').onSelect?.()
+
+        expect(actions.useMessage).toHaveBeenCalledWith(
+            { summary: 'Fix login', description: 'The token was never refreshed.' },
+            'the message of aaaaaaa'
+        )
     })
 
     it('greys out Cherry-pick on the commit HEAD points to, and Cherry-pick and Revert on a merge', () => {
@@ -165,7 +203,8 @@ describe('commitMenuItems', () => {
 
     it('copies the full hash and the whole message', () => {
         const actions = actionsWith()
-        const [, , , , , , copyHash, copyMessage] = commitMenuItems(commit, actions)
+        const items = commitMenuItems(commit, actions)
+        const [copyHash, copyMessage] = [itemLabeled(items, 'Copy hash'), itemLabeled(items, 'Copy message')]
 
         copyHash.onSelect?.()
         copyMessage.onSelect?.()
@@ -181,7 +220,7 @@ describe('commitMenuItems', () => {
     it('copies only the subject of a commit with no body', () => {
         const actions = actionsWith()
 
-        commitMenuItems({ ...commit, body: '' }, actions)[7].onSelect?.()
+        itemLabeled(commitMenuItems({ ...commit, body: '' }, actions), 'Copy message').onSelect?.()
 
         expect(actions.copyText).toHaveBeenCalledWith('Fix login', 'the message of aaaaaaa')
     })

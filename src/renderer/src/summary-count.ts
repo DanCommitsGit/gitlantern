@@ -1,3 +1,4 @@
+import { oneLineSummary } from '../../shared/commit-message'
 import type { SummaryLimit } from '../../shared/settings'
 
 export interface SummaryCount {
@@ -8,7 +9,7 @@ export interface SummaryCount {
 }
 
 export function summaryCount(summary: string, limit: SummaryLimit): SummaryCount {
-    const length = summary.length
+    const length = oneLineSummary(summary).length
     if (limit === 'off') return { text: length > 0 ? String(length) : '', hint: null, overLimit: false }
     return {
         text: `${length} / ${limit}`,

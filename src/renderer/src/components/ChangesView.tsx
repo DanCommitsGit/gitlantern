@@ -27,6 +27,7 @@ import { ResizableSplit } from './ResizableSplit'
 import { RestorePatchDialog } from './RestorePatchDialog'
 
 interface ChangesViewProps {
+    repositoryPath: string
     status: RepositoryStatus
     state: RepositoryState
     identity: Identity
@@ -37,6 +38,7 @@ interface ChangesViewProps {
 }
 
 export function ChangesView({
+    repositoryPath,
     status,
     state,
     identity,
@@ -104,6 +106,7 @@ export function ChangesView({
                             <IdentityForm identity={identity} onSave={onSaveIdentity} />
                         ) : (
                             <CommitForm
+                                repositoryPath={repositoryPath}
                                 branchName={status.branchName}
                                 stagedCount={status.staged.length}
                                 hasCommits={status.hasCommits}
