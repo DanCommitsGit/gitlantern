@@ -21,9 +21,8 @@
         color: var(--color-ink);
     }
 
-    /* Chromium's default, which preflight replaces. */
     ::placeholder {
-        color: #757575;
+        color: var(--color-ink-3);
     }
 
     :focus-visible {
