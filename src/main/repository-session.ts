@@ -115,6 +115,7 @@ import { readGitFolders } from './git/git-folders'
 import { messageFileOf, readStop } from './git/operation'
 import { readCommitFileDiff, readComparedFileDiff, readFileDiff } from './git/file-diff'
 import { readAuthors } from './git/authors'
+import { readCommitTemplate } from './git/commit-template'
 import { readLastCommit } from './git/last-commit'
 import { readRemoteOnlyCommits } from './git/remote-only-commits'
 import { readUpstreamTarget } from './git/upstream-target'
@@ -956,6 +957,10 @@ export class RepositorySession {
 
     async readLastCommit(): Promise<LastCommit> {
         return readLastCommit(this.requireRepository())
+    }
+
+    async readCommitTemplate(): Promise<CommitMessage | null> {
+        return readCommitTemplate(this.requireRepository())
     }
 
     async readDate(text: string): Promise<number | null> {

@@ -1,4 +1,4 @@
-import { TriangleAlert } from 'lucide-react'
+import { FileText, TriangleAlert } from 'lucide-react'
 import { useEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent } from 'react'
 import type { CommandRecord } from '../../../shared/command-record'
 import { pasteIntoSummary } from '../../../shared/commit-message'
@@ -16,11 +16,14 @@ import { continueOperation } from '../operation-actions'
 import { summaryCount } from '../summary-count'
 import { useAmend, type CommitMessage } from '../use-amend'
 import { useCommitDraft } from '../use-commit-draft'
+import { useCommitTemplate } from '../use-commit-template'
+import { useMessageReplacement } from '../use-message-replacement'
 import { useCommitOptions } from '../use-commit-options'
 import { CommandButton } from './CommandButton'
 import { CommitOptionList } from './CommitOptionList'
 import { CommitOptionMenu } from './CommitOptionMenu'
 import { Hint } from './Hint'
+import { ReplaceMessageDialog } from './ReplaceMessageDialog'
 import { TextTooltip } from './TextTooltip'
 
 // The checkbox list has no Staged list, so the button says how many files go in.
@@ -67,6 +70,8 @@ export function CommitForm({
     const { fileListStyle, summaryLimit } = useSettings().settings
     const amendState = useAmend(message, setMessage)
     const optionsState = useCommitOptions()
+    const template = useCommitTemplate()
+    const replacement = useMessageReplacement(message, setMessage)
 
     const trimmedSummary = message.summary.trim()
     const count = summaryCount(message.summary, summaryLimit)
@@ -196,9 +201,21 @@ export function CommitForm({
                 onKeyDown={moveToDescriptionOnEnter}
                 onPaste={splitPastedMessage}
             />
-            <label className="text-label text-ink-2" htmlFor="commit-description">
-                <Hint entry={GLOSSARY.description}>Description</Hint>
-            </label>
+            <div className="flex items-center justify-between gap-2">
+                <label className="text-label text-ink-2" htmlFor="commit-description">
+                    <Hint entry={GLOSSARY.description}>Description</Hint>
+                </label>
+                {template !== null && operation === null && (
+                    <button
+                        className="button button-quiet min-h-6 gap-1 px-1.5 text-small"
+                        type="button"
+                        onClick={() => replacement.replace(template, 'the template')}
+                    >
+                        <FileText className="size-3.5" />
+                        <span className="centered-label">Insert template</span>
+                    </button>
+                )}
+            </div>
             <textarea
                 ref={descriptionField}
                 className="input block field-sizing-content max-h-[calc(10lh+10px)] min-h-[calc(3lh+10px)] resize-none"
@@ -279,6 +296,13 @@ export function CommitForm({
                 </span>
                 <span className="flex-none text-small text-ink-3">{shortcutLabel}</span>
             </div>
+            {replacement.pending !== null && (
+                <ReplaceMessageDialog
+                    replacementName={replacement.pending.name}
+                    onReplace={replacement.confirm}
+                    onCancel={replacement.cancel}
+                />
+            )}
         </div>
     )
 }

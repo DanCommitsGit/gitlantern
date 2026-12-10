@@ -313,6 +313,8 @@ export interface GitlanternApi {
     commit(request: CommitRequest): Promise<CommandRecord>
     /** The commit HEAD points to. Fails in a repository with no commits. */
     readLastCommit(): Promise<LastCommit>
+    // The message in the file commit.template names, or null when the setting is missing or the file can't be read.
+    readCommitTemplate(): Promise<CommitMessage | null>
     /** Unix seconds for a date as `git commit --date` reads it, or null when git can't read it. */
     readDate(text: string): Promise<number | null>
     fetch(): Promise<CommandRecord>
@@ -487,6 +489,7 @@ export const IPC_CHANNELS = {
     applyPatch: 'repository:apply-patch',
     commit: 'repository:commit',
     readLastCommit: 'repository:last-commit',
+    readCommitTemplate: 'repository:commit-template',
     readDate: 'git:read-date',
     fetch: 'repository:fetch',
     pull: 'repository:pull',

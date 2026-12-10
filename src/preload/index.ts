@@ -87,6 +87,7 @@ const api: GitlanternApi = {
     applyPatch: (request) => ipcRenderer.invoke(IPC_CHANNELS.applyPatch, request),
     commit: (request) => ipcRenderer.invoke(IPC_CHANNELS.commit, request),
     readLastCommit: () => ipcRenderer.invoke(IPC_CHANNELS.readLastCommit),
+    readCommitTemplate: () => ipcRenderer.invoke(IPC_CHANNELS.readCommitTemplate),
     readDate: (text) => ipcRenderer.invoke(IPC_CHANNELS.readDate, text),
     fetch: () => ipcRenderer.invoke(IPC_CHANNELS.fetch),
     pull: (mode) => ipcRenderer.invoke(IPC_CHANNELS.pull, mode),
