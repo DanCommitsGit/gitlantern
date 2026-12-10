@@ -15,7 +15,7 @@ export function TextTooltip({ text, children, side = 'top' }: TextTooltipProps):
             <Tooltip.Trigger render={children} />
             <Tooltip.Portal>
                 <Tooltip.Positioner side={side} sideOffset={6} align="start">
-                    <Tooltip.Popup className="popover-card w-auto max-w-80 whitespace-pre-wrap">
+                    <Tooltip.Popup className="popover-card w-auto max-w-120 whitespace-pre-wrap">
                         {text}
                     </Tooltip.Popup>
                 </Tooltip.Positioner>
