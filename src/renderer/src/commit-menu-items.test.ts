@@ -26,6 +26,7 @@ function actionsWith(overrides: Partial<CommitMenuActions> = {}): CommitMenuActi
         replay: vi.fn(),
         createTag: vi.fn(),
         copyText: vi.fn(),
+        useMessage: vi.fn(),
         ...overrides
     }
 }
@@ -52,7 +53,8 @@ describe('commitMenuItems', () => {
             'Revert',
             'Reset branch to here…',
             'Copy hash',
-            'Copy message'
+            'Copy message',
+            'Use this message'
         ])
         expect(items.map((item) => item.startsGroup ?? false)).toEqual([
             false,
@@ -62,8 +64,20 @@ describe('commitMenuItems', () => {
             false,
             true,
             true,
+            false,
             false
         ])
+    })
+
+    it('fills the commit form with the commit message', () => {
+        const actions = actionsWith()
+
+        itemLabeled(commitMenuItems(commit, actions), 'Use this message').onSelect?.()
+
+        expect(actions.useMessage).toHaveBeenCalledWith(
+            { summary: 'Fix login', description: 'The token was never refreshed.' },
+            'the message of aaaaaaa'
+        )
     })
 
     it('greys out Cherry-pick on the commit HEAD points to, and Cherry-pick and Revert on a merge', () => {

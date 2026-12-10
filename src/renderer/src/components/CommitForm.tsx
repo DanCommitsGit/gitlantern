@@ -127,6 +127,11 @@ export function CommitForm({
         handledFormRequest.current = formRequest
         if (formRequest.kind === 'amend') {
             if (!amend) setAmend(true)
+        } else if (formRequest.askFirstAs !== undefined) {
+            replacement.replace(
+                { summary: formRequest.summary, description: formRequest.description },
+                formRequest.askFirstAs
+            )
         } else {
             amendState.clear()
             setMessage({ summary: formRequest.summary, description: formRequest.description })

@@ -406,7 +406,15 @@ export function RepositoryWindow({
                                                 },
                                                 softResetLastCommit: commitActions.softResetLastCommit,
                                                 createTag: tagActions.openCreateTag,
-                                                copyText
+                                                copyText,
+                                                useMessage: (message, name) => {
+                                                    setCommitFormRequest({
+                                                        kind: 'message',
+                                                        ...message,
+                                                        askFirstAs: name
+                                                    })
+                                                    showView('changes')
+                                                }
                                             }}
                                             onRecord={onRecord}
                                             runCommand={state.runCommand}

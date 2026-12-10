@@ -3,12 +3,14 @@ import {
     Cherry,
     Copy,
     GitBranchPlus,
+    MessageSquareText,
     RotateCcw,
     SquarePen,
     Tag,
     TimerReset,
     Undo2
 } from 'lucide-react'
+import type { CommitMessage } from '../../shared/commit-message'
 import type { CommitReplay, SwitchTarget } from '../../shared/git-actions'
 import type { Commit } from '../../shared/history-types'
 import { shortHashOf } from '../../shared/short-hash'
@@ -26,6 +28,8 @@ export interface CommitMenuActions {
     replay(replay: CommitReplay, commitHash: string): void
     createTag(commitHash: string): void
     copyText(text: string, copiedWhat?: string): void
+    // Fills the commit form with a commit's message; name says whose, such as "the message of a1b2c3d".
+    useMessage(message: CommitMessage, name: string): void
 }
 
 function commitMessageOf(commit: Commit): string {
@@ -110,6 +114,16 @@ export function commitMenuItems(commit: Commit, actions: CommitMenuActions): Row
                 preview: null,
                 onSelect: () =>
                     actions.copyText(commitMessageOf(commit), `the message of ${shortHashOf(commit.hash)}`)
+            },
+            {
+                label: 'Use this message',
+                icon: MessageSquareText,
+                preview: null,
+                onSelect: () =>
+                    actions.useMessage(
+                        { summary: commit.subject, description: commit.body },
+                        `the message of ${shortHashOf(commit.hash)}`
+                    )
             }
         ]
     ])
