@@ -18,6 +18,7 @@ import { SettingSwitch } from './SettingSwitch'
 const SEGMENTED_SETTINGS: readonly SettingsRowKey[] = ['graphSpacing', 'summaryLimit']
 
 const SWITCH_SETTINGS: readonly SettingsRowKey[] = [
+    'wordExplanations',
     'commandCard',
     'commandBar',
     'fastForwardMerges',

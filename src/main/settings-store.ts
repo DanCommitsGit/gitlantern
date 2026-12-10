@@ -14,6 +14,7 @@ const SETTING_REPAIRS: StoredDataRepairs<Settings> = {
         Array.isArray(value)
             ? value.filter((id): id is EditorId => EDITOR_IDS.includes(id as EditorId))
             : undefined,
+    wordExplanations: (value) => (SETTING_CHECKS.wordExplanations(value) ? value : undefined),
     commandCard: (value) => (SETTING_CHECKS.commandCard(value) ? value : undefined),
     commandBar: (value) => (SETTING_CHECKS.commandBar(value) ? value : undefined),
     diffViewMode: (value) => (SETTING_CHECKS.diffViewMode(value) ? value : undefined),

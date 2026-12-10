@@ -90,6 +90,7 @@ export const SETTING_CHECKS: { [Key in SettingKey]: (value: unknown) => value is
     startupPlace: (value): value is StartupPlace => STARTUP_PLACES.includes(value as StartupPlace),
     editorRecents: (value): value is boolean => typeof value === 'boolean',
     hiddenEditors: isEditorIds,
+    wordExplanations: (value): value is boolean => typeof value === 'boolean',
     commandCard: (value): value is boolean => typeof value === 'boolean',
     commandBar: (value): value is boolean => typeof value === 'boolean',
     diffViewMode: (value): value is DiffViewMode => DIFF_VIEW_MODES.includes(value as DiffViewMode),

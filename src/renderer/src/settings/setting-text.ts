@@ -54,6 +54,10 @@ export const SETTING_TEXT = {
         description:
             'Shows an "Open from another app" menu with the repositories you recently opened in VS Code, Visual Studio, Android Studio, GitHub Desktop and other apps.'
     },
+    wordExplanations: {
+        label: 'Explain git words on hover',
+        description: 'Explains words like Staged and HEAD when you hover over them.'
+    },
     commandCard: {
         label: 'Command card at each button',
         description: 'Shows the command and what it does when you hover over a button.'

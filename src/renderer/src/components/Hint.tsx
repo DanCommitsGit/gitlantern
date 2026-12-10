@@ -1,6 +1,7 @@
 import { Tooltip } from '@base-ui/react/tooltip'
 import { useId, type ReactNode } from 'react'
 import type { GlossaryEntry } from '../glossary'
+import { useSettings } from '../settings/settings-context'
 
 export function Hint({
     entry,
@@ -13,6 +14,9 @@ export function Hint({
     children: ReactNode
 }): React.JSX.Element {
     const descriptionId = useId()
+    const { settings } = useSettings()
+
+    if (!settings.wordExplanations) return <>{children}</>
 
     return (
         <Tooltip.Root>

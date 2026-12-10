@@ -110,6 +110,7 @@ export interface Settings {
     editorRecents: boolean
     /** Editors whose recent repositories aren't listed even while editorRecents is on. */
     hiddenEditors: EditorId[]
+    wordExplanations: boolean
     commandCard: boolean
     commandBar: boolean
     diffViewMode: DiffViewMode
@@ -151,6 +152,7 @@ export const DEFAULT_SETTINGS: Settings = {
     startupPlace: 'last-repository',
     editorRecents: true,
     hiddenEditors: [],
+    wordExplanations: true,
     commandCard: false,
     commandBar: false,
     diffViewMode: 'unified',

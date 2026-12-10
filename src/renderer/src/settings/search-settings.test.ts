@@ -16,7 +16,7 @@ describe('searchSettings', () => {
     })
 
     it('lists every setting of a matching section', () => {
-        expect(settingKeys('hints')).toEqual(['commandCard', 'commandBar'])
+        expect(settingKeys('hints')).toEqual(['wordExplanations', 'commandCard', 'commandBar'])
     })
 
     it('matches a setting label despite a typo', () => {
@@ -24,7 +24,7 @@ describe('searchSettings', () => {
     })
 
     it('matches words late in a setting description', () => {
-        expect(settingKeys('hover over')).toEqual(['commandCard', 'commandBar'])
+        expect(settingKeys('hover over')).toEqual(['wordExplanations', 'commandCard', 'commandBar'])
     })
 
     it('lists the row a nested setting is shown in', () => {

@@ -19,7 +19,7 @@ GitLantern is a free, open source git client for Windows, macOS and Linux. It ai
 - Clone from a URL, and fetch, pull and push from the toolbar.
 - Open a repository you recently opened in VS Code, Visual Studio, Android Studio, IntelliJ IDEA or GitHub Desktop without finding its folder again.
 - See the git command behind each button, and every command that ran, by turning on the command card or command bar in Settings.
-- Hover over a git term, such as "staged" or "ahead", to see what it means.
+- Hover over a git term, such as "staged" or "ahead", to see what it means. You can turn this off in Settings.
 - GitLantern includes git, so you don't have to install it first.
 
 ## Download

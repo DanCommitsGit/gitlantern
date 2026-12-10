@@ -43,7 +43,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
         name: 'Hints and commands',
         group: 'App',
         icon: SquareTerminal,
-        settings: ['commandCard', 'commandBar']
+        settings: ['wordExplanations', 'commandCard', 'commandBar']
     },
     {
         id: 'changes',
