@@ -23,6 +23,12 @@ export function pathLabelOf(change: FileChange): string {
     return change.originalPath ? `${change.originalPath} → ${change.path}` : change.path
 }
 
+export function fileNameAndFolderOf(path: string): { name: string; folder: string } {
+    // git ends a folder's path with a slash, which stays part of the name.
+    const nameStart = path.lastIndexOf('/', path.length - 2) + 1
+    return { name: path.slice(nameStart), folder: path.slice(0, Math.max(nameStart - 1, 0)) }
+}
+
 export function stagedStateOf(file: ChangedFile): StagedState {
     if (file.unstaged === undefined) return 'staged'
     return file.staged === undefined ? 'unstaged' : 'partly-staged'

@@ -1,5 +1,6 @@
 import type { FileChange } from '../../../shared/repository-types'
 import { pathLabelOf } from '../changed-files'
+import { FilePath } from './FilePath'
 import { RowMenu, type RowMenuItem } from './RowMenu'
 import { StatusBadge } from './StatusBadge'
 
@@ -32,7 +33,7 @@ export function ChangedFileList({
                             onClick={() => onSelect(file.path)}
                         >
                             <StatusBadge status={file.status} />
-                            <span className="min-w-0 flex-1 truncate">{file.path}</span>
+                            <FilePath path={file.path} />
                         </button>
                     </li>
                 )

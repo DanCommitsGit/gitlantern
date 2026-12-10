@@ -9,6 +9,7 @@ import { GLOSSARY } from '../glossary'
 import type { FileSelection, SelectedChange } from '../selected-change'
 import { keepSidePreview, useKeepSide } from '../use-keep-side'
 import { useStaging } from '../use-staging'
+import { FilePath } from './FilePath'
 import { Hint } from './Hint'
 import { RowMenu, type RowMenuItem } from './RowMenu'
 import { StatusBadge } from './StatusBadge'
@@ -74,7 +75,7 @@ export function ConflictList({
                                     onClick={() => onSelect({ path: change.path, staged: false })}
                                 >
                                     <StatusBadge status={change.status} />
-                                    <span className="min-w-0 flex-1 truncate">{change.path}</span>
+                                    <FilePath path={change.path} />
                                 </button>
                             </li>
                         </RowMenu>

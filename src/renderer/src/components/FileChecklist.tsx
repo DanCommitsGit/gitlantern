@@ -15,6 +15,7 @@ import { changesFileMenuItems } from '../file-menu-items'
 import type { FileSelection, SelectedChange } from '../selected-change'
 import { useStaging } from '../use-staging'
 import { CommandControl } from './CommandControl'
+import { FilePath } from './FilePath'
 import { RowMenu } from './RowMenu'
 import { StatusBadge } from './StatusBadge'
 
@@ -124,7 +125,7 @@ export function FileChecklist({
                                 onClick={() => onSelect({ path: file.path, staged: state === 'staged' })}
                             >
                                 <StatusBadge status={change.status} />
-                                <span className="min-w-0 flex-1 truncate">{file.path}</span>
+                                <FilePath path={file.path} />
                                 {state === 'partly-staged' && (
                                     <span className="pill bg-hover text-ink-2">Part</span>
                                 )}

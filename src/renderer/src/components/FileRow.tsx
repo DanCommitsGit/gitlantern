@@ -2,6 +2,7 @@ import { Undo2, type LucideIcon } from 'lucide-react'
 import type { FileChange } from '../../../shared/repository-types'
 import type { CommandPreview } from '../command-preview'
 import { CommandButton } from './CommandButton'
+import { FilePath } from './FilePath'
 import { RowMenu, type RowMenuItem } from './RowMenu'
 import { StatusBadge } from './StatusBadge'
 
@@ -40,7 +41,7 @@ export function FileRow({
                     onClick={onSelect}
                 >
                     <StatusBadge status={change.status} />
-                    <span className="min-w-0 flex-1 truncate">{change.path}</span>
+                    <FilePath path={change.path} />
                 </button>
                 {onRestore && (
                     <button

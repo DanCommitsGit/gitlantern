@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import type { FileChange, RepositoryStatus } from '../../shared/repository-types'
-import { displayedChangeOf, listChangedFiles, stagedStateOf, uncommittedCountsOf } from './changed-files'
+import {
+    displayedChangeOf,
+    fileNameAndFolderOf,
+    listChangedFiles,
+    stagedStateOf,
+    uncommittedCountsOf
+} from './changed-files'
 
 function status(unstaged: FileChange[], staged: FileChange[]): RepositoryStatus {
     return {
@@ -24,6 +30,17 @@ describe('listChangedFiles', () => {
             { path: 'a.txt', staged: added },
             { path: 'b.txt', staged: modified, unstaged: modified }
         ])
+    })
+})
+
+describe('fileNameAndFolderOf', () => {
+    it.each([
+        ['src/components/App.tsx', 'App.tsx', 'src/components'],
+        ['README.md', 'README.md', ''],
+        ['vendor/library/', 'library/', 'vendor'],
+        ['library/', 'library/', '']
+    ])('splits %s', (path, name, folder) => {
+        expect(fileNameAndFolderOf(path)).toEqual({ name, folder })
     })
 })
 
