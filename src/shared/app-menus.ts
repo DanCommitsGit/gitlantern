@@ -15,6 +15,7 @@ export const MENU_COMMANDS = {
     switchBranch: { label: 'Switch branch…', accelerator: 'CommandOrControl+B' },
     newBranch: { label: 'New branch…', accelerator: 'CommandOrControl+Shift+B' },
     newTag: { label: 'New tag…', accelerator: 'CommandOrControl+Shift+T' },
+    openFolder: { label: 'Open folder', accelerator: 'CommandOrControl+Shift+O' },
     undo: { label: 'Undo', accelerator: 'CommandOrControl+Z' },
     redo: { label: 'Redo', accelerator: 'Shift+CommandOrControl+Z' }
 } as const satisfies Record<string, { label: string; accelerator: string }>
@@ -217,7 +218,7 @@ export function appMenus(platform: string, isDevelopment: boolean): AppMenu[] {
     }
     const repositoryMenu: AppMenu = {
         label: 'Repository',
-        entries: [command('fetch'), command('pull'), command('push')]
+        entries: [command('fetch'), command('pull'), command('push'), SEPARATOR, command('openFolder')]
     }
     const branchMenu: AppMenu = {
         label: 'Branch',

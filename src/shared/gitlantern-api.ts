@@ -179,7 +179,9 @@ export interface GitlanternApi {
     readRecentRepositoryStatus(path: string): Promise<RecentRepositoryStatus>
     removeRecentRepository(path: string): Promise<void>
     /** Opens the system's file manager on a recent repository's folder. */
-    showRecentRepositoryFolder(path: string): Promise<void>
+    openRecentRepositoryFolder(path: string): Promise<void>
+    /** Opens the system's file manager on the folder of the repository open in this window. */
+    openRepositoryFolder(): Promise<void>
     /**
      * Each other app installed on this computer, such as an editor, with the repositories recently opened in it that
      * aren't in GitLantern's recent list. An app hidden in settings is listed with no repositories. Empty while the editorRecents
@@ -425,7 +427,8 @@ export const IPC_CHANNELS = {
     recentRepositories: 'repository:recent',
     readRecentRepositoryStatus: 'repository:recent-status',
     removeRecentRepository: 'repository:remove-recent',
-    showRecentRepositoryFolder: 'repository:show-recent-folder',
+    openRecentRepositoryFolder: 'repository:open-recent-folder',
+    openRepositoryFolder: 'repository:open-folder',
     editorRecents: 'repository:editor-recents',
     chooseFolder: 'repository:choose-folder',
     openRepository: 'repository:open',

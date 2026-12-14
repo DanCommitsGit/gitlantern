@@ -91,6 +91,11 @@ async function openPath(fullPath: string, path: string): Promise<void> {
     if (failure !== '') throw new Error(`Couldn't open ${path}: ${failure}`)
 }
 
+async function openFolder(folder: string): Promise<void> {
+    const failure = await shell.openPath(folder)
+    if (failure !== '') throw new Error(`Couldn't open ${folder}: ${failure}`)
+}
+
 async function choosePath(window: BrowserWindow, options: OpenDialogOptions): Promise<string | null> {
     const { canceled, filePaths } = await dialog.showOpenDialog(window, options)
     return canceled ? null : filePaths[0]
@@ -146,9 +151,14 @@ export function registerIpcHandlers(
     handle(IPC_CHANNELS.removeRecentRepository, ({ session }, path) =>
         session.removeRecent(requireString(path))
     )
-    handle(IPC_CHANNELS.showRecentRepositoryFolder, ({ session }, path) =>
-        shell.showItemInFolder(session.requireRecent(requireString(path)))
+    handle(IPC_CHANNELS.openRecentRepositoryFolder, ({ session }, path) =>
+        openFolder(session.requireRecent(requireString(path)))
     )
+    handle(IPC_CHANNELS.openRepositoryFolder, ({ session }) => {
+        const repositoryPath = session.openRepositoryPath()
+        if (repositoryPath === null) throw new Error('No repository is open')
+        return openFolder(repositoryPath)
+    })
     handle(IPC_CHANNELS.editorRecents, ({ session }) =>
         settingsStore.get('editorRecents')
             ? editorRecentsOf(

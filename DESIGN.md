@@ -16,7 +16,7 @@
 ## Menus and shortcuts
 
 - The menus are File, Edit, View, Repository, Branch and Window. On macOS a GitLantern menu comes first and holds Settings.
-- File has New window (Ctrl+Shift+N), Switch repository… (Ctrl+O), Close repository (Ctrl+W) and Settings… (Ctrl+,). Edit has Undo (Ctrl+Z) and Redo (Ctrl+Y or Ctrl+Shift+Z, and Cmd+Shift+Z on macOS). View has Search commands… (Ctrl+Shift+P), Changes (Ctrl+1) and History (Ctrl+2). Repository has Fetch (Ctrl+Shift+F), Pull (Ctrl+Shift+L) and Push (Ctrl+P). Branch has Switch branch… (Ctrl+B), New branch… (Ctrl+Shift+B) and New tag… (Ctrl+Shift+T). macOS uses Cmd where Windows and Linux use Ctrl.
+- File has New window (Ctrl+Shift+N), Switch repository… (Ctrl+O), Close repository (Ctrl+W) and Settings… (Ctrl+,). Edit has Undo (Ctrl+Z) and Redo (Ctrl+Y or Ctrl+Shift+Z, and Cmd+Shift+Z on macOS). View has Search commands… (Ctrl+Shift+P), Changes (Ctrl+1) and History (Ctrl+2). Repository has Fetch (Ctrl+Shift+F), Pull (Ctrl+Shift+L), Push (Ctrl+P) and Open folder (Ctrl+Shift+O). Branch has Switch branch… (Ctrl+B), New branch… (Ctrl+Shift+B) and New tag… (Ctrl+Shift+T). macOS uses Cmd where Windows and Linux use Ctrl.
 - On Windows and Linux the menu names sit in the title bar, drawn in the app's own style, and the system's menu bar is hidden. Alt or F10 moves focus to the menu names, the arrow keys move between them and through a menu, and Escape puts focus back where it was. macOS keeps its own menu bar.
 - Close window uses Alt+F4 on Windows and Linux and Cmd+Shift+W on macOS, because Ctrl+W closes the repository.
 - A menu item acts on the focused window and does what the button for the same action does. It is greyed out while the action can't run there, such as Push in a repository with no remote, anything that needs a repository on the welcome screen, and every Repository, Branch and View command while a dialog is open.
@@ -147,7 +147,7 @@
 - Each row shows the repository's name, how long ago it was opened, its current branch, a gold dot when it has uncommitted changes, ↑ and a count when it has commits not yet pushed, and its folder. The branch and changes are read each time the switcher opens, and each row fills in when its own read finishes. A repository git can't read, or with programs that haven't been trusted, shows no branch or changes. A row whose folder is gone says Folder not found and doesn't open.
 - Picking a row opens the repository in this window, and Ctrl+click (Cmd+click on macOS) opens it in a new window. When another window already has it open, that window comes forward instead and this one keeps its repository.
 - Under the list are Open…, Create…, Clone… and Close repository, which goes back to the welcome screen.
-- Right-clicking a recent repository, in the switcher or on the welcome screen, offers Open in new window, Show in folder and Remove from list.
+- Right-clicking a recent repository, in the switcher or on the welcome screen, offers Open in new window, Open folder and Remove from list.
 - The recent list keeps the last 20 repositories.
 
 ## Remotes

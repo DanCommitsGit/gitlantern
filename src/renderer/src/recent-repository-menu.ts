@@ -15,10 +15,10 @@ export function recentRepositoryMenuItems(
             onSelect: () => void window.api.openRepositoryInNewWindow(path).catch(onFailure)
         },
         {
-            label: 'Show in folder',
+            label: 'Open folder',
             icon: FolderOpen,
             preview: null,
-            onSelect: () => void window.api.showRecentRepositoryFolder(path).catch(onFailure)
+            onSelect: () => void window.api.openRecentRepositoryFolder(path).catch(onFailure)
         },
         {
             label: 'Remove from list',

@@ -221,6 +221,13 @@ export function RepositoryWindow({
         setRepositorySwitcherPlacement({ anchor: toolbarRef.current, align: 'center' })
     )
     useMenuCommand('closeRepository', onClose)
+    useMenuCommand(
+        'openFolder',
+        () =>
+            void window.api
+                .openRepositoryFolder()
+                .catch((error: unknown) => raiseNotification('error', errorMessage(error)))
+    )
     useMenuCommand('showChanges', status && (() => showView('changes')))
     useMenuCommand('showHistory', status && (() => showView('history')))
     useMenuCommand('switchBranch', branchMenu && openBranchSwitcher)
