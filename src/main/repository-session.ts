@@ -96,7 +96,7 @@ import type {
     RepositoryStatus,
     Stash,
     StashReference,
-    Tag
+    TagList
 } from '../shared/repository-types'
 import { readBranchDeletion, readWorktreeOf } from './git/branch-deletion'
 import { readMergePreview, readSquashMessage } from './git/branch-joins'
@@ -676,14 +676,15 @@ export class RepositorySession {
         return isValidBranchName(this.requireRepository(), branchName)
     }
 
-    /** Newest first. */
-    async readTags(): Promise<Tag[]> {
-        const [tags, status] = await Promise.all([readTags(this.requireRepository()), this.readStatus()])
-        const remoteTags = this.remoteTags?.remote === tagRemoteOf(status) ? this.remoteTags : null
-        return tags.map((tag) => ({
-            ...tag,
-            isOnRemote: remoteTags === null ? null : remoteTags.names.has(tag.name)
-        }))
+    async readTags(): Promise<TagList> {
+        const tags = await readTags(this.requireRepository())
+        return {
+            tags,
+            remoteTags: this.remoteTags && {
+                remote: this.remoteTags.remote,
+                names: [...this.remoteTags.names]
+            }
+        }
     }
 
     async isValidTagName(tagName: string): Promise<boolean> {
@@ -761,8 +762,13 @@ export class RepositorySession {
         return readFileDiff(this.requireRepository(), change, staged, showLarge, ignoreWhitespace)
     }
 
-    async readCommitLog(scope: LogScope, search: string, skip: number): Promise<CommitLogPage> {
-        return readCommitLog(this.requireRepository(), scope, search, skip)
+    async readCommitLog(
+        scope: LogScope,
+        search: string,
+        skip: number,
+        minimumCount: number
+    ): Promise<CommitLogPage> {
+        return readCommitLog(this.requireRepository(), scope, search, skip, minimumCount)
     }
 
     async readCommitFiles(commitHash: string): Promise<FileChange[]> {
@@ -793,9 +799,10 @@ export class RepositorySession {
     async readComparedCommits(
         comparison: BranchComparison,
         commits: ComparedCommits,
-        skip: number
+        skip: number,
+        minimumCount: number
     ): Promise<CommitLogPage> {
-        return readComparedCommits(this.requireRepository(), comparison, commits, skip)
+        return readComparedCommits(this.requireRepository(), comparison, commits, skip, minimumCount)
     }
 
     async readComparedFileDiff(

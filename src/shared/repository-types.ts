@@ -96,6 +96,13 @@ export interface Tag {
     isOnRemote: boolean | null
 }
 
+export interface TagList {
+    // Newest first.
+    tags: Omit<Tag, 'isOnRemote'>[]
+    // The tag names `remote` had at the last fetch or push; null before the first of those, with no remote, or when the remote couldn't be reached.
+    remoteTags: { remote: string; names: string[] } | null
+}
+
 export interface Stash {
     // The stash's commit.
     hash: string

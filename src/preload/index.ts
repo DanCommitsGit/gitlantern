@@ -53,8 +53,8 @@ const api: GitlanternApi = {
     saveTagListCollapsed: (isCollapsed) => ipcRenderer.invoke(IPC_CHANNELS.saveTagListCollapsed, isCollapsed),
     readDiff: (change, staged, showLarge, ignoreWhitespace) =>
         ipcRenderer.invoke(IPC_CHANNELS.readDiff, change, staged, showLarge, ignoreWhitespace),
-    readCommitLog: (scope, search, skip) =>
-        ipcRenderer.invoke(IPC_CHANNELS.readCommitLog, scope, search, skip),
+    readCommitLog: (scope, search, skip, minimumCount) =>
+        ipcRenderer.invoke(IPC_CHANNELS.readCommitLog, scope, search, skip, minimumCount),
     readCommitFiles: (commitHash) => ipcRenderer.invoke(IPC_CHANNELS.readCommitFiles, commitHash),
     readFileLog: (path, fromCommit) => ipcRenderer.invoke(IPC_CHANNELS.readFileLog, path, fromCommit),
     readFileBlame: (path, commitHash, fromParent) =>
@@ -62,8 +62,8 @@ const api: GitlanternApi = {
     readCommitDiff: (commitHash, change, showLarge, ignoreWhitespace) =>
         ipcRenderer.invoke(IPC_CHANNELS.readCommitDiff, commitHash, change, showLarge, ignoreWhitespace),
     readComparisonSummary: (comparison) => ipcRenderer.invoke(IPC_CHANNELS.readComparisonSummary, comparison),
-    readComparedCommits: (comparison, commits, skip) =>
-        ipcRenderer.invoke(IPC_CHANNELS.readComparedCommits, comparison, commits, skip),
+    readComparedCommits: (comparison, commits, skip, minimumCount) =>
+        ipcRenderer.invoke(IPC_CHANNELS.readComparedCommits, comparison, commits, skip, minimumCount),
     readComparedFileDiff: (comparison, change, showLarge, ignoreWhitespace) =>
         ipcRenderer.invoke(
             IPC_CHANNELS.readComparedFileDiff,

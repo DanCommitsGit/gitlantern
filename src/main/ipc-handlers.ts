@@ -271,8 +271,13 @@ export function registerIpcHandlers(
             requireBoolean(ignoreWhitespace)
         )
     )
-    handle(IPC_CHANNELS.readCommitLog, ({ session }, scope, search, skip) =>
-        session.readCommitLog(requireLogScope(scope), requireString(search), requireCount(skip))
+    handle(IPC_CHANNELS.readCommitLog, ({ session }, scope, search, skip, minimumCount) =>
+        session.readCommitLog(
+            requireLogScope(scope),
+            requireString(search),
+            requireCount(skip),
+            requireCount(minimumCount)
+        )
     )
     handle(IPC_CHANNELS.readCommitFiles, ({ session }, commitHash) =>
         session.readCommitFiles(requireCommitHash(commitHash))
@@ -301,11 +306,12 @@ export function registerIpcHandlers(
     handle(IPC_CHANNELS.readComparisonSummary, ({ session }, comparison) =>
         session.readComparisonSummary(requireBranchComparison(comparison))
     )
-    handle(IPC_CHANNELS.readComparedCommits, ({ session }, comparison, commits, skip) =>
+    handle(IPC_CHANNELS.readComparedCommits, ({ session }, comparison, commits, skip, minimumCount) =>
         session.readComparedCommits(
             requireBranchComparison(comparison),
             requireComparedCommits(commits),
-            requireCount(skip)
+            requireCount(skip),
+            requireCount(minimumCount)
         )
     )
     handle(

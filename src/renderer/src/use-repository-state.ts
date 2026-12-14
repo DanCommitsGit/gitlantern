@@ -9,6 +9,7 @@ import {
 } from './selected-change'
 import { errorMessage } from './error-message'
 import { NOTIFICATION_SOURCES } from '../../shared/notifications'
+import { tagsWithRemoteState } from '../../shared/remote-choice'
 import { raiseNotification, resolveNotifications } from './notifications/raise-notification'
 import { useSettings } from './settings/settings-context'
 
@@ -60,10 +61,10 @@ export function useRepositoryState(onRecord: (record: CommandRecord) => void): R
             window.api.readStashes(),
             window.api.readRemotes()
         ]).then(
-            ([nextStatus, nextBranches, nextTags, nextStashes, nextRemotes]) => {
+            ([nextStatus, nextBranches, nextTagList, nextStashes, nextRemotes]) => {
                 setStatus(nextStatus)
                 setBranches(nextBranches)
-                setTags(nextTags)
+                setTags(tagsWithRemoteState(nextTagList, nextStatus))
                 setStashes(nextStashes)
                 setRemotes(nextRemotes)
                 setRefreshCount((count) => count + 1)

@@ -5,7 +5,12 @@ import { NOTIFICATION_SOURCES } from '../../shared/notifications'
 import { errorMessage } from './error-message'
 import { raiseNotification, resolveNotifications } from './notifications/raise-notification'
 
-export type ReadCommitPage<Query> = (query: Query, skip: number) => Promise<CommitLogPage>
+// The page holds at least `minimumCount` commits, or all the rest when there are fewer; 0 reads a normal page.
+export type ReadCommitPage<Query> = (
+    query: Query,
+    skip: number,
+    minimumCount: number
+) => Promise<CommitLogPage>
 
 export interface PagedCommits<Query> {
     // null until the first page arrives.
@@ -18,23 +23,6 @@ export interface PagedCommits<Query> {
 
 function reportReadError(error: unknown): void {
     raiseNotification('error', errorMessage(error), NOTIFICATION_SOURCES.commitLog)
-}
-
-// Reads at least `count` commits, or all of them when there are fewer. The first page's record is kept.
-async function readCommitsUpTo<Query>(
-    readPage: ReadCommitPage<Query>,
-    query: Query,
-    count: number
-): Promise<CommitLogPage> {
-    const firstPage = await readPage(query, 0)
-    const commits = [...firstPage.commits]
-    let hasMore = firstPage.hasMore
-    while (hasMore && commits.length < count) {
-        const page = await readPage(query, commits.length)
-        commits.push(...page.commits)
-        hasMore = page.hasMore
-    }
-    return { commits, hasMore, record: firstPage.record }
 }
 
 // Reads the commits again each time they are shown, `query` changes or `refreshCount` changes, so new commits appear.
@@ -63,7 +51,7 @@ export function usePagedCommits<Query>(
         const read = ++latestRead.current
         const count = recordedQuery.current === query ? listedCount.current : 0
         isLoadingMore.current = false
-        readCommitsUpTo(readPage, query, count).then(
+        readPage(query, 0, count).then(
             (page) => {
                 if (read !== latestRead.current) return
                 setCommits(page.commits)
@@ -84,7 +72,7 @@ export function usePagedCommits<Query>(
         if (commits === null || !hasMore || isLoadingMore.current) return
         const read = ++latestRead.current
         isLoadingMore.current = true
-        readPage(query, commits.length)
+        readPage(query, commits.length, 0)
             .then(
                 (page) => {
                     if (read !== latestRead.current) return

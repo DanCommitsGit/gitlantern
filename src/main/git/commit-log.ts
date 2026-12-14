@@ -90,18 +90,21 @@ interface LogRequest {
     revisions: string[]
     search: string
     skip: number
+    // The page holds at least this many commits, so a list that grew past one page can be read again in one command.
+    minimumCount: number
     hasSides: boolean
 }
 
 async function readLogPage(
     repository: GitRepository,
-    { typedArguments, revisions, search, skip, hasSides }: LogRequest
+    { typedArguments, revisions, search, skip, minimumCount, hasSides }: LogRequest
 ): Promise<CommitLogPage> {
+    const pageSize = Math.max(COMMIT_PAGE_SIZE, minimumCount)
     const lowerCaseSearch = search.trim().toLowerCase()
     const isSearching = lowerCaseSearch !== ''
     // shortcut: a search reads and loosely matches the whole log for every page, because git can't match the message,
     // author and hash in one command. Cache the log if large repositories feel slow.
-    const pageArguments = isSearching ? [] : [`--skip=${skip}`, `--max-count=${COMMIT_PAGE_SIZE + 1}`]
+    const pageArguments = isSearching ? [] : [`--skip=${skip}`, `--max-count=${pageSize + 1}`]
     const gitArguments = [
         '--no-optional-locks',
         ...typedArguments,
@@ -123,8 +126,8 @@ async function readLogPage(
     const commits = isSearching ? searchCommits(allCommits, lowerCaseSearch).slice(skip) : allCommits
 
     return {
-        commits: commits.slice(0, COMMIT_PAGE_SIZE),
-        hasMore: commits.length > COMMIT_PAGE_SIZE,
+        commits: commits.slice(0, pageSize),
+        hasMore: commits.length > pageSize,
         record:
             isSearching || skip > 0
                 ? null
@@ -144,13 +147,15 @@ export async function readCommitLog(
     repository: GitRepository,
     scope: LogScope,
     search: string,
-    skip: number
+    skip: number,
+    minimumCount: number
 ): Promise<CommitLogPage> {
     return readLogPage(repository, {
         typedArguments: ['log', ...SCOPE_ARGUMENTS[scope]],
         revisions: [],
         search,
         skip,
+        minimumCount,
         hasSides: false
     })
 }
@@ -159,7 +164,8 @@ export async function readComparedCommits(
     repository: GitRepository,
     comparison: BranchComparison,
     commits: ComparedCommits,
-    skip: number
+    skip: number,
+    minimumCount: number
 ): Promise<CommitLogPage> {
     const { options, range } = comparedLogArguments(comparison, commits)
     return readLogPage(repository, {
@@ -167,6 +173,7 @@ export async function readComparedCommits(
         revisions: [range],
         search: '',
         skip,
+        minimumCount,
         hasSides: commits === 'both'
     })
 }

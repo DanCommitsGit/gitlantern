@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { RepositoryStatus } from './repository-types'
-import { tagRemoteOf } from './remote-choice'
+import type { RepositoryStatus, TagList } from './repository-types'
+import { tagRemoteOf, tagsWithRemoteState } from './remote-choice'
 
 function status(overrides: Partial<RepositoryStatus>): RepositoryStatus {
     return {
@@ -30,5 +30,28 @@ describe('tagRemoteOf', () => {
 
     it('is null without a remote', () => {
         expect(tagRemoteOf(status({ remotes: [] }))).toBeNull()
+    })
+})
+
+describe('tagsWithRemoteState', () => {
+    const tag = { commitHash: 'a'.repeat(40), isAnnotated: false, subject: '', createdAt: 0 }
+    const tags = [
+        { ...tag, name: 'v2' },
+        { ...tag, name: 'v1' }
+    ]
+    const isOnRemoteOf = (list: TagList, repositoryStatus: RepositoryStatus): (boolean | null)[] =>
+        tagsWithRemoteState(list, repositoryStatus).map((markedTag) => markedTag.isOnRemote)
+
+    it('marks which tags the tag remote has', () => {
+        const remoteTags = { remote: 'origin', names: ['v1'] }
+
+        expect(isOnRemoteOf({ tags, remoteTags }, status({}))).toEqual([false, true])
+    })
+
+    it("doesn't know when the tags were read from another remote or not at all", () => {
+        const fromBackup = { remote: 'backup', names: ['v1'] }
+
+        expect(isOnRemoteOf({ tags, remoteTags: fromBackup }, status({}))).toEqual([null, null])
+        expect(isOnRemoteOf({ tags, remoteTags: null }, status({}))).toEqual([null, null])
     })
 })

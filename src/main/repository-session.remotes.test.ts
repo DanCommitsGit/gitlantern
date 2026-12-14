@@ -59,13 +59,13 @@ describe('remotes in a repository session', () => {
             exitCode: 0,
             typedCommand: 'git fetch origin'
         })
-        expect((await session.readTags()).find((tag) => tag.name === 'v1')?.isOnRemote).toBe(true)
+        expect((await session.readTags()).remoteTags).toEqual({ remote: 'origin', names: ['v1'] })
     })
 
     it("doesn't read the remote's tags after fetching from another remote", async () => {
         repository.git('tag', 'v1')
 
         expect(await session.fetchRemote('backup')).toMatchObject({ exitCode: 0 })
-        expect((await session.readTags()).find((tag) => tag.name === 'v1')?.isOnRemote).toBeNull()
+        expect((await session.readTags()).remoteTags).toBeNull()
     })
 })

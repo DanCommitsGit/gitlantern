@@ -6,6 +6,7 @@ import {
     isolateGitEnvironment,
     type TestRepository
 } from './git/test-repository'
+import { tagsWithRemoteState } from '../shared/remote-choice'
 import { RepositorySession } from './repository-session'
 import { createMemorySettingsStore } from './test-settings-store'
 
@@ -16,7 +17,8 @@ describe('tags in a repository session', () => {
     let commitHash: string
 
     async function isOnRemote(tagName: string): Promise<boolean | null | undefined> {
-        return (await session.readTags()).find((tag) => tag.name === tagName)?.isOnRemote
+        const tags = tagsWithRemoteState(await session.readTags(), await session.readStatus())
+        return tags.find((tag) => tag.name === tagName)?.isOnRemote
     }
 
     beforeAll(() => {
@@ -75,7 +77,7 @@ describe('tags in a repository session', () => {
 
         expect(records).toHaveLength(1)
         expect(records[0].exitCode).not.toBe(0)
-        expect((await session.readTags()).map((tag) => tag.name)).toEqual(['v1'])
+        expect((await session.readTags()).tags.map((tag) => tag.name)).toEqual(['v1'])
     })
 
     it('deletes the tag on the remote and here', async () => {
@@ -85,7 +87,7 @@ describe('tags in a repository session', () => {
         const records = await session.deleteTag('v1', true)
 
         expect(records.map((record) => record.exitCode)).toEqual([0, 0])
-        expect(await session.readTags()).toEqual([])
+        expect((await session.readTags()).tags).toEqual([])
         expect(repository.git('ls-remote', '--tags', 'origin').trim()).toBe('')
     })
 

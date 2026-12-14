@@ -56,7 +56,7 @@ describe('commit history', () => {
         repository.git('commit', '-qam', 'Change a', '-m', 'Because of b.')
         const second = repository.git('rev-parse', 'HEAD').trim()
 
-        const page = await readCommitLog(location(), 'this-branch', '', 0)
+        const page = await readCommitLog(location(), 'this-branch', '', 0, 0)
 
         expect(page.hasMore).toBe(false)
         expect(page.record?.typedCommand).toBe('git log')
@@ -99,7 +99,7 @@ describe('commit history', () => {
         repository.git('merge', '-q', '--no-ff', '-m', 'Merge side', 'side')
 
         const subjects = async (scope: Parameters<typeof readCommitLog>[1]): Promise<string[]> =>
-            (await readCommitLog(location(), scope, '', 0)).commits.map((commit) => commit.subject)
+            (await readCommitLog(location(), scope, '', 0, 0)).commits.map((commit) => commit.subject)
 
         expect(await subjects('all-branches')).toContain('Add other.txt')
         expect(await subjects('this-branch')).toEqual(
@@ -115,7 +115,7 @@ describe('commit history', () => {
         repository.writeFile('untracked.txt', 'a\n')
         repository.git('stash', 'push', '-q', '--include-untracked', '-m', 'half-done refactor')
 
-        const page = await readCommitLog(location(), 'all-branches', '', 0)
+        const page = await readCommitLog(location(), 'all-branches', '', 0, 0)
 
         expect(page.commits.map((commit) => commit.subject)).toEqual(['Add a.txt'])
     })
@@ -125,7 +125,7 @@ describe('commit history', () => {
         commitFile('b.txt', 'a\n', 'Add a lexer')
 
         const subjects = async (search: string): Promise<string[]> =>
-            (await readCommitLog(location(), 'this-branch', search, 0)).commits.map(
+            (await readCommitLog(location(), 'this-branch', search, 0, 0)).commits.map(
                 (commit) => commit.subject
             )
 
@@ -134,17 +134,35 @@ describe('commit history', () => {
         expect(await subjects(first.slice(0, 8))).toEqual(['Fix the parser'])
         expect(await subjects('test author')).toEqual(['Add a lexer', 'Fix the parser'])
         expect(await subjects('nothing like this')).toEqual([])
-        expect((await readCommitLog(location(), 'this-branch', 'parser', 0)).record).toBeNull()
+        expect((await readCommitLog(location(), 'this-branch', 'parser', 0, 0)).record).toBeNull()
     })
 
     it('skips commits for later pages', async () => {
         commitFile('a.txt', 'a\n')
         commitFile('b.txt', 'a\n')
 
-        const page = await readCommitLog(location(), 'this-branch', '', 1)
+        const page = await readCommitLog(location(), 'this-branch', '', 1, 0)
 
         expect(page.commits.map((commit) => commit.subject)).toEqual(['Add a.txt'])
         expect(page.record).toBeNull()
+    })
+
+    it('reads past one page when asked for a minimum count', { timeout: 60_000 }, async () => {
+        for (let number = 1; number <= 205; number++) {
+            repository.git('commit', '--allow-empty', '-qm', `Commit ${number}`)
+        }
+
+        const firstPage = await readCommitLog(location(), 'this-branch', '', 0, 0)
+        const longPage = await readCommitLog(location(), 'this-branch', '', 0, 203)
+        const everything = await readCommitLog(location(), 'this-branch', '', 0, 1000)
+
+        expect(firstPage.commits).toHaveLength(200)
+        expect(firstPage.hasMore).toBe(true)
+        expect(longPage.commits).toHaveLength(203)
+        expect(longPage.hasMore).toBe(true)
+        expect(longPage.commits.slice(0, 200)).toEqual(firstPage.commits)
+        expect(everything.commits).toHaveLength(205)
+        expect(everything.hasMore).toBe(false)
     })
 
     it('names HEAD when not on a branch and leaves out refs that are not branches or tags', () => {

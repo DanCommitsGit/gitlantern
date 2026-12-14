@@ -31,7 +31,7 @@ import type {
     RepositoryStatus,
     Stash,
     StashReference,
-    Tag
+    TagList
 } from './repository-types'
 import type { SettingKey, Settings } from './settings'
 import type { UpdateStatus } from './update-types'
@@ -245,8 +245,7 @@ export interface GitlanternApi {
     branchFromStash(stash: StashReference, branchName: string): Promise<CommandRecord>
     /** Whether git accepts `branchName` as the name of a branch; doesn't check whether the name is taken. */
     isValidBranchName(branchName: string): Promise<boolean>
-    /** Newest first. */
-    readTags(): Promise<Tag[]>
+    readTags(): Promise<TagList>
     /** Whether git accepts `tagName` as the name of a tag; doesn't check whether the name is taken. */
     isValidTagName(tagName: string): Promise<boolean>
     createTag(request: TagRequest): Promise<CommandRecord>
@@ -265,7 +264,8 @@ export interface GitlanternApi {
         showLarge: boolean,
         ignoreWhitespace: boolean
     ): Promise<FileDiff>
-    readCommitLog(scope: LogScope, search: string, skip: number): Promise<CommitLogPage>
+    /** One page of commits from `skip`; `minimumCount` makes the page hold at least that many, 0 for a normal page. */
+    readCommitLog(scope: LogScope, search: string, skip: number, minimumCount: number): Promise<CommitLogPage>
     readCommitFiles(commitHash: string): Promise<FileChange[]>
     /** The commits that changed the file, from `fromCommit` when it isn't on the current branch. */
     readFileLog(path: string, fromCommit: string | null): Promise<FileLog>
@@ -282,7 +282,8 @@ export interface GitlanternApi {
     readComparedCommits(
         comparison: BranchComparison,
         commits: ComparedCommits,
-        skip: number
+        skip: number,
+        minimumCount: number
     ): Promise<CommitLogPage>
     /** The file's changes on the branch since it split off from the base. */
     readComparedFileDiff(

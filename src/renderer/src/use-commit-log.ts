@@ -19,8 +19,8 @@ export interface CommitLog extends PagedCommits<LogQuery> {
     setSearch(search: string): void
 }
 
-const readLogPage: ReadCommitPage<LogQuery> = (query, skip) =>
-    window.api.readCommitLog(query.scope, query.search, skip)
+const readLogPage: ReadCommitPage<LogQuery> = (query, skip, minimumCount) =>
+    window.api.readCommitLog(query.scope, query.search, skip, minimumCount)
 
 // Reads the log again each time it is shown and each time `refreshCount` changes, so new commits appear.
 export function useCommitLog(

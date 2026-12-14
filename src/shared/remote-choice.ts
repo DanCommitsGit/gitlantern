@@ -1,4 +1,4 @@
-import type { RepositoryStatus } from './repository-types'
+import type { RepositoryStatus, Tag, TagList } from './repository-types'
 
 // origin, or else the first remote. `remotes` must not be empty.
 export function preferredRemoteOf(remotes: string[]): string {
@@ -12,4 +12,15 @@ export function tagRemoteOf(status: RepositoryStatus): string | null {
     // A remote's name can hold a slash, so the upstream is matched against each name.
     const upstreamRemote = status.remotes.find((remote) => status.upstream?.startsWith(`${remote}/`))
     return upstreamRemote ?? preferredRemoteOf(status.remotes)
+}
+
+// Marks each tag as on the tag remote (true), not on it (false), or unknown (null) when no remote tags were read or
+// they came from a different remote than the one tagRemoteOf picks now.
+export function tagsWithRemoteState(tagList: TagList, status: RepositoryStatus): Tag[] {
+    const { remoteTags } = tagList
+    const knownNames = remoteTags?.remote === tagRemoteOf(status) ? new Set(remoteTags.names) : null
+    return tagList.tags.map((tag) => ({
+        ...tag,
+        isOnRemote: knownNames === null ? null : knownNames.has(tag.name)
+    }))
 }

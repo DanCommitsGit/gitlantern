@@ -46,7 +46,7 @@ describe('branch comparison', () => {
     })
 
     it('lists the commits only the branch has, as git log main..fix', async () => {
-        const page = await readComparedCommits(location(), comparison, 'only-in-branch', 0)
+        const page = await readComparedCommits(location(), comparison, 'only-in-branch', 0, 0)
 
         expect(page.record?.typedCommand).toBe('git log main..fix')
         expect(page.commits.map((commit) => [commit.subject, commit.side])).toEqual([
@@ -56,14 +56,14 @@ describe('branch comparison', () => {
     })
 
     it('lists the commits only the base has, as git log fix..main', async () => {
-        const page = await readComparedCommits(location(), comparison, 'only-in-base', 0)
+        const page = await readComparedCommits(location(), comparison, 'only-in-base', 0, 0)
 
         expect(page.record?.typedCommand).toBe('git log fix..main')
         expect(page.commits.map((commit) => commit.subject)).toEqual(['Main change'])
     })
 
     it('marks which side has each commit in one list', async () => {
-        const page = await readComparedCommits(location(), comparison, 'both', 0)
+        const page = await readComparedCommits(location(), comparison, 'both', 0, 0)
 
         expect(page.record?.typedCommand).toBe('git log --left-right main...fix')
         expect(

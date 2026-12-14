@@ -24,8 +24,8 @@ interface CommitsQuery {
     commits: ComparedCommits
 }
 
-const readComparedCommitsPage: ReadCommitPage<CommitsQuery> = (query, skip) =>
-    window.api.readComparedCommits(query.comparison, query.commits, skip)
+const readComparedCommitsPage: ReadCommitPage<CommitsQuery> = (query, skip, minimumCount) =>
+    window.api.readComparedCommits(query.comparison, query.commits, skip, minimumCount)
 
 interface BranchComparisonViewProps {
     baseName: string
