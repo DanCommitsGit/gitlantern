@@ -1,9 +1,9 @@
 import { useVirtualizer } from '@tanstack/react-virtual'
-import { useEffect, useEffectEvent, useMemo, useRef, type ReactNode } from 'react'
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, type ReactNode } from 'react'
 import type { Commit, CommitRef } from '../../../shared/history-types'
 import type { BranchMenu } from '../branch-menu-items'
 import type { UncommittedCount } from '../changed-files'
-import { commitMenuItems, type CommitMenuActions } from '../commit-menu-items'
+import type { CommitMenuActions } from '../commit-menu-items'
 import { layoutCommitGraph } from '../commit-graph'
 import { hasGraphColorRef } from '../graph-color-refs'
 import { graphWidth, laneWidthOf } from '../graph-drawing'
@@ -12,9 +12,8 @@ import { useSettings } from '../settings/settings-context'
 import { useNow } from '../use-now'
 import { CommitGraph, type GraphDot } from './CommitGraph'
 import { COMPACT_ROW_HEIGHT, CommitRow, ROW_HEIGHT } from './CommitRow'
+import { SIDE_MARK_WIDTH } from './SideMark'
 import { UncommittedRow } from './UncommittedRow'
-
-const SIDE_MARK_WIDTH = 20
 
 const NO_COLOR_REFS: readonly CommitRef[] = []
 
@@ -54,19 +53,6 @@ interface CommitTableProps {
     commitActions: CommitMenuActions
 }
 
-function SideMark({ name, arrow }: { name: string; arrow: string }): React.JSX.Element {
-    return (
-        <span
-            className="flex-none text-center text-ink-2"
-            style={{ width: SIDE_MARK_WIDTH }}
-            title={`Only in ${name}`}
-        >
-            <span aria-hidden="true">{arrow}</span>
-            <span className="sr-only">Only in {name}</span>
-        </span>
-    )
-}
-
 export function CommitTable({
     commits,
     hasMore,
@@ -84,6 +70,22 @@ export function CommitTable({
     commitActions
 }: CommitTableProps): React.JSX.Element {
     const now = useNow()
+    // Stable across renders so memoized rows can skip redrawing.
+    const onSelectRef = useRef(onSelect)
+    useEffect(() => {
+        onSelectRef.current = onSelect
+    })
+    const selectCommit = useCallback((commitHash: string) => onSelectRef.current(commitHash), [])
+    const baseName = sideNames?.base
+    const branchName = sideNames?.branch
+    // Same object while the names are unchanged, so memoized rows can skip redrawing.
+    const rowSideNames = useMemo(
+        () =>
+            baseName === undefined || branchName === undefined
+                ? null
+                : { base: baseName, branch: branchName },
+        [baseName, branchName]
+    )
     const { graphLineShape, graphSpacing } = useSettings().settings
     const laneWidth = laneWidthOf(graphSpacing)
     const listRef = useRef<HTMLDivElement>(null)
@@ -205,32 +207,21 @@ export function CommitTable({
                                         <CommitRow
                                             key={commit.hash}
                                             commit={commit}
-                                            graph={
+                                            graphWidth={
                                                 commitGraph === null
                                                     ? null
-                                                    : {
-                                                          width: graphWidth(
-                                                              commitGraph.rows[row].laneCount,
-                                                              laneWidth
-                                                          ),
-                                                          color: commitGraph.rows[row].color
-                                                      }
+                                                    : graphWidth(commitGraph.rows[row].laneCount, laneWidth)
                                             }
-                                            sideMark={
-                                                sideNames !== null && commit.side !== undefined ? (
-                                                    commit.side === 'base' ? (
-                                                        <SideMark name={sideNames.base} arrow="←" />
-                                                    ) : (
-                                                        <SideMark name={sideNames.branch} arrow="→" />
-                                                    )
-                                                ) : null
+                                            graphColor={
+                                                commitGraph === null ? null : commitGraph.rows[row].color
                                             }
+                                            sideNames={rowSideNames}
                                             isSelected={commit.hash === selectedHash}
                                             isCompact={isCompact}
                                             now={now}
                                             branchMenu={branchMenu}
-                                            menuItems={commitMenuItems(commit, commitActions)}
-                                            onSelect={() => onSelect(commit.hash)}
+                                            commitActions={commitActions}
+                                            onSelect={selectCommit}
                                         />
                                     )
                                 })}
