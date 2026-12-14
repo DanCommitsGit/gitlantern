@@ -1,4 +1,3 @@
-import { useEffect, useRef } from 'react'
 import type { UncommittedCount } from '../changed-files'
 import { COMPACT_ROW_HEIGHT, ROW_HEIGHT } from './CommitRow'
 
@@ -20,12 +19,6 @@ export function UncommittedRow({
     isCompact,
     onSelect
 }: UncommittedRowProps): React.JSX.Element {
-    const rowRef = useRef<HTMLLIElement>(null)
-
-    useEffect(() => {
-        if (isSelected) rowRef.current?.scrollIntoView({ block: 'nearest' })
-    }, [isSelected])
-
     const countPills = (
         <span className="flex min-w-0 gap-1">
             {counts.map((count) => (
@@ -42,7 +35,6 @@ export function UncommittedRow({
 
     return (
         <li
-            ref={rowRef}
             className="list-row pr-0"
             style={{ height: isCompact ? COMPACT_ROW_HEIGHT : ROW_HEIGHT }}
             data-selected={isSelected}

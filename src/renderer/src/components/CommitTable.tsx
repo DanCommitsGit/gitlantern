@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, type ReactNode } from 'react'
+import { useVirtualizer } from '@tanstack/react-virtual'
+import { useEffect, useEffectEvent, useMemo, useRef, type ReactNode } from 'react'
 import type { Commit, CommitRef } from '../../../shared/history-types'
 import type { BranchMenu } from '../branch-menu-items'
 import type { UncommittedCount } from '../changed-files'
@@ -16,6 +17,9 @@ import { UncommittedRow } from './UncommittedRow'
 const SIDE_MARK_WIDTH = 20
 
 const NO_COLOR_REFS: readonly CommitRef[] = []
+
+// Extra rows drawn above and below the visible ones, so fast scrolling doesn't show blank space.
+const OVERSCAN_ROWS = 10
 
 /** The row above the commits for changes not yet committed. */
 export interface UncommittedChanges {
@@ -83,7 +87,6 @@ export function CommitTable({
     const { graphLineShape, graphSpacing } = useSettings().settings
     const laneWidth = laneWidthOf(graphSpacing)
     const listRef = useRef<HTMLDivElement>(null)
-    const listEndRef = useRef<HTMLLIElement>(null)
     const isFirstParent = graph?.isFirstParent ?? false
     const isGraphShown = graph !== null
 
@@ -121,19 +124,36 @@ export function CommitTable({
     const leadingWidth =
         commitGraph !== null ? graphWidth(1, laneWidth) : sideNames !== null ? SIDE_MARK_WIDTH : 8
 
-    useEffect(() => {
-        const listEnd = listEndRef.current
-        if (listEnd === null) return
+    const rowHeight = isCompact ? COMPACT_ROW_HEIGHT : ROW_HEIGHT
+    const rowCount = firstCommitRow + (commits?.length ?? 0)
+    const virtualizer = useVirtualizer({
+        count: rowCount,
+        getScrollElement: () => listRef.current,
+        estimateSize: () => rowHeight,
+        overscan: OVERSCAN_ROWS
+    })
+    const virtualRows = virtualizer.getVirtualItems()
+    const lastDrawnRow = virtualRows.length === 0 ? -1 : virtualRows[virtualRows.length - 1].index
 
-        const observer = new IntersectionObserver(
-            (entries) => {
-                if (entries.some((entry) => entry.isIntersecting)) loadMore()
-            },
-            { root: listRef.current, rootMargin: '400px' }
-        )
-        observer.observe(listEnd)
-        return () => observer.disconnect()
-    }, [loadMore, hasMore])
+    // The row to scroll to for the selected commit, or 0 for the uncommitted row. -1 when the selected commit isn't loaded.
+    const selectedCommitIndex = commits?.findIndex((commit) => commit.hash === selectedHash) ?? -1
+    const selectedRow = uncommitted?.isSelected
+        ? 0
+        : selectedCommitIndex < 0
+          ? -1
+          : firstCommitRow + selectedCommitIndex
+    const scrollToSelectedRow = useEffectEvent(() => {
+        if (selectedRow >= 0) virtualizer.scrollToIndex(selectedRow)
+    })
+    const isSelectedRowListed = selectedRow >= 0
+    const selectionKey = uncommitted?.isSelected ? null : selectedHash
+    useEffect(() => {
+        scrollToSelectedRow()
+    }, [selectionKey, isSelectedRowListed])
+
+    useEffect(() => {
+        if (hasMore && lastDrawnRow >= rowCount - 1) loadMore()
+    }, [hasMore, lastDrawnRow, rowCount, loadMore])
 
     return (
         <>
@@ -152,53 +172,68 @@ export function CommitTable({
                 <div className="list-scroll" ref={listRef}>
                     <SearchHighlight query={search.query} mode="fuzzy" isSearchFocused={search.isFocused}>
                         <div className="relative">
-                            <ul>
-                                {uncommitted !== null && (
-                                    <UncommittedRow
-                                        counts={uncommitted.counts}
-                                        graphWidth={
-                                            commitGraph === null
-                                                ? null
-                                                : graphWidth(commitGraph.rows[0].laneCount, laneWidth)
-                                        }
-                                        isSelected={uncommitted.isSelected}
-                                        isCompact={isCompact}
-                                        onSelect={uncommitted.onSelect}
-                                    />
-                                )}
-                                {commits?.map((commit, index) => (
-                                    <CommitRow
-                                        key={commit.hash}
-                                        commit={commit}
-                                        graph={
-                                            commitGraph === null
-                                                ? null
-                                                : {
-                                                      width: graphWidth(
-                                                          commitGraph.rows[firstCommitRow + index].laneCount,
-                                                          laneWidth
-                                                      ),
-                                                      color: commitGraph.rows[firstCommitRow + index].color
-                                                  }
-                                        }
-                                        sideMark={
-                                            sideNames !== null && commit.side !== undefined ? (
-                                                commit.side === 'base' ? (
-                                                    <SideMark name={sideNames.base} arrow="←" />
-                                                ) : (
-                                                    <SideMark name={sideNames.branch} arrow="→" />
-                                                )
-                                            ) : null
-                                        }
-                                        isSelected={commit.hash === selectedHash}
-                                        isCompact={isCompact}
-                                        now={now}
-                                        branchMenu={branchMenu}
-                                        menuItems={commitMenuItems(commit, commitActions)}
-                                        onSelect={() => onSelect(commit.hash)}
-                                    />
-                                ))}
-                                {hasMore && <li className="h-px" ref={listEndRef} />}
+                            <ul
+                                style={{
+                                    paddingTop: virtualRows.length === 0 ? 0 : virtualRows[0].start,
+                                    paddingBottom:
+                                        virtualRows.length === 0
+                                            ? 0
+                                            : virtualizer.getTotalSize() -
+                                              virtualRows[virtualRows.length - 1].end
+                                }}
+                            >
+                                {virtualRows.map(({ index: row }) => {
+                                    if (uncommitted !== null && row === 0) {
+                                        return (
+                                            <UncommittedRow
+                                                key="uncommitted"
+                                                counts={uncommitted.counts}
+                                                graphWidth={
+                                                    commitGraph === null
+                                                        ? null
+                                                        : graphWidth(commitGraph.rows[0].laneCount, laneWidth)
+                                                }
+                                                isSelected={uncommitted.isSelected}
+                                                isCompact={isCompact}
+                                                onSelect={uncommitted.onSelect}
+                                            />
+                                        )
+                                    }
+                                    const commit = commits?.[row - firstCommitRow]
+                                    if (commit === undefined) return null
+                                    return (
+                                        <CommitRow
+                                            key={commit.hash}
+                                            commit={commit}
+                                            graph={
+                                                commitGraph === null
+                                                    ? null
+                                                    : {
+                                                          width: graphWidth(
+                                                              commitGraph.rows[row].laneCount,
+                                                              laneWidth
+                                                          ),
+                                                          color: commitGraph.rows[row].color
+                                                      }
+                                            }
+                                            sideMark={
+                                                sideNames !== null && commit.side !== undefined ? (
+                                                    commit.side === 'base' ? (
+                                                        <SideMark name={sideNames.base} arrow="←" />
+                                                    ) : (
+                                                        <SideMark name={sideNames.branch} arrow="→" />
+                                                    )
+                                                ) : null
+                                            }
+                                            isSelected={commit.hash === selectedHash}
+                                            isCompact={isCompact}
+                                            now={now}
+                                            branchMenu={branchMenu}
+                                            menuItems={commitMenuItems(commit, commitActions)}
+                                            onSelect={() => onSelect(commit.hash)}
+                                        />
+                                    )
+                                })}
                             </ul>
                             {commitGraph !== null && (
                                 <CommitGraph
@@ -206,7 +241,7 @@ export function CommitTable({
                                     graph={commitGraph}
                                     dots={graphDots}
                                     laneWidth={laneWidth}
-                                    rowHeight={isCompact ? COMPACT_ROW_HEIGHT : ROW_HEIGHT}
+                                    rowHeight={rowHeight}
                                     lineShape={graphLineShape}
                                 />
                             )}

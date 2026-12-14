@@ -23,6 +23,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@tanstack/react-virtual": "^3.14.33",
     "dugite": "^3.3.3",
     "electron-serve": "^3.0.1",
     "electron-updater": "^6.8.11",

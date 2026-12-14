@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import type { Commit } from '../../../shared/history-types'
 import { shortHashOf } from '../../../shared/short-hash'
 import type { BranchMenu } from '../branch-menu-items'
@@ -47,16 +47,10 @@ export function CommitRow({
         />
     )
     const shortHash = shortHashOf(commit.hash)
-    const rowRef = useRef<HTMLLIElement>(null)
-
-    // Scrolls to a commit selected from outside the log, such as from a tag.
-    useEffect(() => {
-        if (isSelected) rowRef.current?.scrollIntoView({ block: 'nearest' })
-    }, [isSelected])
 
     return (
         <RowMenu items={menuItems}>
-            <li ref={rowRef} className="list-row pr-0" style={{ height }} data-selected={isSelected}>
+            <li className="list-row pr-0" style={{ height }} data-selected={isSelected}>
                 <button
                     className="list-row-select self-stretch py-0 pr-3 pl-1 whitespace-nowrap"
                     type="button"
