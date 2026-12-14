@@ -1,5 +1,6 @@
 import type { Commit } from '../../../shared/history-types'
 import { shortHashOf } from '../../../shared/short-hash'
+import { commitDateText } from '../date-text'
 import { TextTooltip } from './TextTooltip'
 
 export function CommitSummary({ commit }: { commit: Commit }): React.JSX.Element {
@@ -14,10 +15,14 @@ export function CommitSummary({ commit }: { commit: Commit }): React.JSX.Element
                     </span>
                 </TextTooltip>
                 ,{' '}
-                {new Date(commit.authorDate).toLocaleString([], {
-                    dateStyle: 'medium',
-                    timeStyle: 'short'
-                })}
+                <TextTooltip text={commitDateText(commit.authorDate, commit.committerDate)}>
+                    <span className="cursor-help" tabIndex={0}>
+                        {new Date(commit.authorDate).toLocaleString([], {
+                            dateStyle: 'medium',
+                            timeStyle: 'short'
+                        })}
+                    </span>
+                </TextTooltip>
             </p>
             <p className="font-mono text-code text-ink-3">
                 <TextTooltip text={commit.hash}>

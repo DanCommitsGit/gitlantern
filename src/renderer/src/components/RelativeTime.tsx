@@ -17,7 +17,7 @@ interface RelativeTimeProps {
  */
 export function RelativeTime({ timestamp, now, exactText, className }: RelativeTimeProps): React.JSX.Element {
     return (
-        <TextTooltip text={exactText ?? formatDateTime(timestamp / 1000)}>
+        <TextTooltip text={exactText ?? formatDateTime(timestamp)}>
             <span className={className}>{formatDateAgo(timestamp, now)}</span>
         </TextTooltip>
     )

@@ -23,7 +23,7 @@ function DateHint({ option }: { option: AddedCommitOption }): React.JSX.Element 
     return option.dateSeconds === null ? (
         <span className="pl-14 text-small text-danger">Not a date git understands</span>
     ) : (
-        <span className="pl-14 text-small text-ink-3">{formatDateTime(option.dateSeconds)}</span>
+        <span className="pl-14 text-small text-ink-3">{formatDateTime(option.dateSeconds * 1000)}</span>
     )
 }
 

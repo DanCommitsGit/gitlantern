@@ -1,6 +1,8 @@
 import { Check, TriangleAlert } from 'lucide-react'
 import { useState } from 'react'
 import type { CommandRecord } from '../../../shared/command-record'
+import { formatDateTime } from '../date-text'
+import { TextTooltip } from './TextTooltip'
 
 function StatusMark({ exitCode }: { exitCode: number }): React.JSX.Element {
     return exitCode === 0 ? (
@@ -28,7 +30,9 @@ function HistoryEntry({ record }: { record: CommandRecord }): React.JSX.Element 
                 aria-expanded={isExpanded}
                 onClick={() => setIsExpanded(!isExpanded)}
             >
-                <span className="w-15 flex-none text-small text-ink-3">{time}</span>
+                <TextTooltip text={formatDateTime(record.finishedAt)}>
+                    <span className="w-15 flex-none text-small text-ink-3">{time}</span>
+                </TextTooltip>
                 <span className="command-past min-w-0 flex-1 truncate">{record.typedCommand}</span>
                 <StatusMark exitCode={record.exitCode} />
             </button>

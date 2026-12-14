@@ -2,23 +2,25 @@ function twoDigits(value: number): string {
     return String(value).padStart(2, '0')
 }
 
-// Such as "Sun 30 Nov 2026, 17:00" in the user's locale.
-export function formatDateTime(unixSeconds: number): string {
-    return new Date(unixSeconds * 1000).toLocaleString([], {
+// Milliseconds since 1970 as, for example, "Mon, Nov 30, 2026, 05:05:09.045 PM" in the user's locale.
+export function formatDateTime(milliseconds: number): string {
+    return new Date(milliseconds).toLocaleString([], {
         weekday: 'short',
         day: 'numeric',
         month: 'short',
         year: 'numeric',
         hour: '2-digit',
-        minute: '2-digit'
+        minute: '2-digit',
+        second: '2-digit',
+        fractionalSecondDigits: 3
     })
 }
 
 // The author date as formatDateTime writes it, or both dates on two lines, "Authored …" and "Committed …", when
 // they show different times, as after a rebase or amend. Both dates are ISO 8601.
 export function commitDateText(authorDate: string, committerDate: string): string {
-    const authored = formatDateTime(Date.parse(authorDate) / 1000)
-    const committed = formatDateTime(Date.parse(committerDate) / 1000)
+    const authored = formatDateTime(Date.parse(authorDate))
+    const committed = formatDateTime(Date.parse(committerDate))
     return committed === authored ? authored : `Authored ${authored}\nCommitted ${committed}`
 }
 

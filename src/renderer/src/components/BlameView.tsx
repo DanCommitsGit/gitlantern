@@ -42,7 +42,7 @@ function targetNote(target: BlameTarget): string | null {
 
 function tooltipOf(commit: BlameCommit | undefined): string {
     if (commit === undefined) return NOT_COMMITTED
-    const date = formatDateTime(Date.parse(commit.authorDate) / 1000)
+    const date = formatDateTime(Date.parse(commit.authorDate))
     return `${commit.summary}\n${commit.authorName}, ${date}\n${commit.hash}`
 }
 

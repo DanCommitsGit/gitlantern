@@ -2,9 +2,11 @@ import { Terminal } from 'lucide-react'
 import { useState } from 'react'
 import type { CommandRecord } from '../../../shared/command-record'
 import type { CommandPreview } from '../command-preview'
+import { formatDateTime } from '../date-text'
 import { formatTimeAgo } from '../time-ago'
 import { useNow } from '../use-now'
 import { CommandHistory } from './CommandHistory'
+import { TextTooltip } from './TextTooltip'
 
 interface CommandStripProps {
     preview: CommandPreview | null
@@ -46,9 +48,11 @@ export function CommandStrip({ preview, records }: CommandStripProps): React.JSX
                             {lastRecord.typedCommand}
                         </span>
                         {lastRecord.exitCode !== 0 && <span className="text-small text-attn">Failed</span>}
-                        <span className="text-small text-ink-3">
-                            {formatTimeAgo(lastRecord.finishedAt, Math.max(now, lastRecord.finishedAt))}
-                        </span>
+                        <TextTooltip text={formatDateTime(lastRecord.finishedAt)}>
+                            <span className="text-small text-ink-3">
+                                {formatTimeAgo(lastRecord.finishedAt, Math.max(now, lastRecord.finishedAt))}
+                            </span>
+                        </TextTooltip>
                     </>
                 ) : (
                     <span className="min-w-0 flex-1" />
