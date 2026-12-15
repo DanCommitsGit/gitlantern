@@ -41,7 +41,7 @@ export function SelectChoice({ settingKey, labelId, onChoose }: SelectChoiceProp
             <Select.Portal>
                 <Select.Positioner sideOffset={4}>
                     <Select.Popup className="popover-card w-auto min-w-(--anchor-width) gap-0 p-1">
-                        <Select.List>
+                        <Select.List className="max-h-(--available-height) overflow-y-auto">
                             {choices.map((choice) => (
                                 <Select.Item
                                     key={choice.value}

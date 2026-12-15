@@ -53,7 +53,7 @@ export function DiffOptions({ options, isInline }: DiffOptionsProps): React.JSX.
             </Menu.Trigger>
             <Menu.Portal>
                 <Menu.Positioner side="bottom" align="end" sideOffset={4}>
-                    <Menu.Popup className="popover-card w-auto min-w-40 gap-0 p-1">
+                    <Menu.Popup className="popover-card menu-popup">
                         {options.map((option) => {
                             const item = (
                                 <Menu.CheckboxItem

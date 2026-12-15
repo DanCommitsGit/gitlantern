@@ -4,8 +4,7 @@ import { useEffect, useState } from 'react'
 import type { EditorRecents, EditorRepository } from '../../../shared/editor-recents'
 import { useSettings } from '../settings/settings-context'
 
-const POPUP_CLASS =
-    'popover-card max-h-(--available-height) w-auto max-w-120 min-w-40 gap-0 overflow-y-auto p-1'
+const POPUP_CLASS = 'popover-card menu-popup max-w-120'
 
 function RepositoryItems({
     repositories,

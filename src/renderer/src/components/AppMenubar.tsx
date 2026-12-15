@@ -74,7 +74,7 @@ export function AppMenubar(): React.JSX.Element {
                             <Menu.Portal>
                                 <Menu.Positioner sideOffset={4} align="start">
                                     <Menu.Popup
-                                        className="popover-card w-auto min-w-56 gap-0 p-1"
+                                        className="popover-card menu-popup min-w-56"
                                         finalFocus={finalFocus}
                                     >
                                         {menu.entries.map((entry, index) => (

@@ -53,7 +53,7 @@ function MenuItems({ items }: { items: RowMenuItem[] }): React.JSX.Element {
                         </ContextMenu.SubmenuTrigger>
                         <ContextMenu.Portal>
                             <ContextMenu.Positioner>
-                                <ContextMenu.Popup className="popover-card w-auto min-w-40 gap-0 p-1">
+                                <ContextMenu.Popup className="popover-card menu-popup">
                                     <MenuItems items={item.submenu} />
                                 </ContextMenu.Popup>
                             </ContextMenu.Positioner>
@@ -93,7 +93,7 @@ export function RowMenu({ items, children }: RowMenuProps): React.JSX.Element {
             <ContextMenu.Trigger render={children} />
             <ContextMenu.Portal>
                 <ContextMenu.Positioner>
-                    <ContextMenu.Popup className="popover-card w-auto min-w-40 gap-0 p-1">
+                    <ContextMenu.Popup className="popover-card menu-popup">
                         <MenuItems items={items} />
                     </ContextMenu.Popup>
                 </ContextMenu.Positioner>

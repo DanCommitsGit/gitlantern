@@ -37,6 +37,21 @@
         box-shadow: var(--shadow-popover);
     }
 
+    /* Added to a popover-card that holds menu items. */
+    .menu-popup {
+        gap: 0;
+        width: auto;
+        min-width: 10rem;
+        max-height: var(--available-height);
+        padding: 4px;
+        overflow-y: auto;
+    }
+
+    /* Flex items shrink before a max-height container scrolls, which overlaps two-line rows. */
+    .menu-popup > * {
+        flex-shrink: 0;
+    }
+
     /* A row in a popup list, highlighted by the pointer or the arrow keys. */
     .menu-item {
         display: flex;
