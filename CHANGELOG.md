@@ -1,5 +1,48 @@
 # Changelog
 
+## [1.2.0](https://github.com/DanCommitsGit/gitlantern/compare/v1.1.0...v1.2.0) (2026-12-15)
+
+
+### Features
+
+* add an "Explain git words on hover" switch in Settings to turn the explanations off ([ac83ed3](https://github.com/DanCommitsGit/gitlantern/commit/ac83ed356b26761ff44511c0762c1def20ff7ac1))
+* add an Insert template button that fills the commit message from the repository's commit template ([5ce4242](https://github.com/DanCommitsGit/gitlantern/commit/5ce42426b299c3804c43ba72ccbabae484346cc2))
+* add an Open from another editor menu with repositories recently opened in VS Code and JetBrains IDEs ([b389f02](https://github.com/DanCommitsGit/gitlantern/commit/b389f02289641cb75924147807e1cbeff477d8fc))
+* add Fixup commit and Squash commit to a commit's right-click menu ([9b7c345](https://github.com/DanCommitsGit/gitlantern/commit/9b7c345c3412ed3788b1a828212c58f6d97249b5))
+* add icons to the toolbar buttons, Compare, sidebar headings and right-click menus ([b5c52b2](https://github.com/DanCommitsGit/gitlantern/commit/b5c52b2c3698b12dfe4b0f360441a73f4daa680e))
+* add Open folder to the Repository menu and use it in place of Show in folder in the right-click menu of recent repositories ([ad5472f](https://github.com/DanCommitsGit/gitlantern/commit/ad5472f8dd5bd4e5c14c6e096842a4d1298da6e7))
+* add Use this message to a commit's right-click menu, which fills the commit form with that commit's message ([dce720a](https://github.com/DanCommitsGit/gitlantern/commit/dce720ad60a1e35565fc754a80265d90700fa8c3))
+* join Fetch, Pull and Push into one group and show the commit counts in a pill ([9803c82](https://github.com/DanCommitsGit/gitlantern/commit/9803c82745c766d9fd82c9b42ca4c6ac8ecdb118))
+* keep the commit message you were writing when the repository or the app closes ([673558c](https://github.com/DanCommitsGit/gitlantern/commit/673558c9f3ea86fbb34197c9627f868b82bdbe6e))
+* let the Branches section in the sidebar collapse like Remotes, Tags and Stashes ([4ba0e6c](https://github.com/DanCommitsGit/gitlantern/commit/4ba0e6c88a85ddf9c5ffe3ced0cb55970b88687a))
+* let the summary span several lines, with Enter moving to the description ([9bab0ba](https://github.com/DanCommitsGit/gitlantern/commit/9bab0ba94b2b2be37da9e9db04dad28e4e808f60))
+* list repositories from Visual Studio and GitHub Desktop under Open from another app ([80db49a](https://github.com/DanCommitsGit/gitlantern/commit/80db49a98777a6b5ca1367779d87400d2eb8cbf7))
+* regroup Settings into sections with pictures for layouts, and search that lists each matching setting ([54ff7e2](https://github.com/DanCommitsGit/gitlantern/commit/54ff7e27e0c2c6365bd8a477716c2cf479815b20))
+* show the date and time to the millisecond when hovering over a time ([582d084](https://github.com/DanCommitsGit/gitlantern/commit/582d0842eff5c4b4998ad0f7d9eaa61c55f48889))
+* start a new commit graph line color at the current branch, its remote branch and the branch it was made from ([989a378](https://github.com/DanCommitsGit/gitlantern/commit/989a378a878fdb5d0274dd65f0af899e0c35dcae))
+
+
+### Bug Fixes
+
+* center text vertically on buttons, tabs, menus and checkboxes ([1183f9f](https://github.com/DanCommitsGit/gitlantern/commit/1183f9fe5ff489168277a5308b69d8997634654f))
+* keep "Split" on the Split button in a narrow window, with "Needs a wider window" on hover ([d45fb7b](https://github.com/DanCommitsGit/gitlantern/commit/d45fb7b92a472ecbb81dff22533b2865ec7b40f3))
+* keep History fast after scrolling through thousands of commits ([09dc45c](https://github.com/DanCommitsGit/gitlantern/commit/09dc45c24c71b0847851689d2dd23ac6ef472452))
+* make commit details show a short hash, with the full hash and email on hover ([8fe9d97](https://github.com/DanCommitsGit/gitlantern/commit/8fe9d97b70187b57bc8d3e880fc916d0cb8cf1c5))
+* make most buttons highlight while you press them ([44daadd](https://github.com/DanCommitsGit/gitlantern/commit/44daadd8f8d1a497518ffed1e75674e4a8da6c61))
+* make refreshing and reopening History faster in repositories with many commits ([be094c8](https://github.com/DanCommitsGit/gitlantern/commit/be094c870fcf9566f194c68ca11e7439885199e9))
+* make switching between Changes and History faster when a diff is shown in Split view ([0a08eae](https://github.com/DanCommitsGit/gitlantern/commit/0a08eaecacdeb4484e1ff04acc28728f073fc006))
+* make the gray text inside empty text boxes easier to read ([1281cba](https://github.com/DanCommitsGit/gitlantern/commit/1281cba3c6db24ca0765f2b9a0bbd5361f1a185a))
+* make the U icon on untracked files green instead of grey ([3987a77](https://github.com/DanCommitsGit/gitlantern/commit/3987a77a67e6e6aee9c57b061631da6f8bc26c28)), closes [#29](https://github.com/DanCommitsGit/gitlantern/issues/29)
+* reduce lag when scrolling the History list on slower computers ([a020688](https://github.com/DanCommitsGit/gitlantern/commit/a02068872d24e1dbf1289ad64de57583f609774b))
+* say "Write a summary to commit." under the Commit button while the summary is empty ([2efc960](https://github.com/DanCommitsGit/gitlantern/commit/2efc9607a22460d4b6a53dbd7ce3cffa7c05d892))
+* show each file's name first in file lists, then its folder in gray, so a long folder path no longer hides the name ([bf3839c](https://github.com/DanCommitsGit/gitlantern/commit/bf3839c514e4adca5eda670f915962e00a8c6a84))
+* show the file's name before its folder above a diff, blame or conflict ([08ef9f1](https://github.com/DanCommitsGit/gitlantern/commit/08ef9f1f04a0df6b3b04c9d4091f9563a23671ce))
+* stop red and green line backgrounds ending early when a Unified or Words diff scrolls sideways ([ecd9a55](https://github.com/DanCommitsGit/gitlantern/commit/ecd9a556156a42deeecb1a6375ebcebef3984b33))
+* stop Shift and other keys outlining the button you just clicked; the outline now shows once you press Tab, Alt or F10 ([6c96bc3](https://github.com/DanCommitsGit/gitlantern/commit/6c96bc35c25f2b07816414d456e279e866584b70))
+* when the branch you switch to is open in another folder, show that folder and offer to open it ([95fc12e](https://github.com/DanCommitsGit/gitlantern/commit/95fc12e22288ae76eed2b9680f3a936a43e3f6c7))
+* with Word wrap off, make the two sides of a Split diff scroll together with the mouse wheel, Shift+wheel or their own scrollbars ([b750829](https://github.com/DanCommitsGit/gitlantern/commit/b750829eb879d84f2083349ebd5b972586d37e90))
+* wrap long names inside popups instead of letting them spill out ([4e41b05](https://github.com/DanCommitsGit/gitlantern/commit/4e41b05167d0540829888b6b3a0a6494b5c05880))
+
 ## [1.1.0](https://github.com/DanCommitsGit/gitlantern/compare/v1.0.0...v1.1.0) (2026-12-09)
 
 
