@@ -451,6 +451,7 @@ export function RepositoryWindow({
                                             }}
                                             isReflogOpen={isReflogOpen}
                                             branches={state.branches}
+                                            remotes={state.remotes}
                                             onOpenReflog={openReflog}
                                             onCloseReflog={() => setIsReflogOpen(false)}
                                             onRecord={onRecord}

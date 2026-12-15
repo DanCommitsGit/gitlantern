@@ -13,6 +13,7 @@ interface ReflogListProps {
     selectedId: string | null
     commitActions: CommitMenuActions
     resetBlockedReason: string | null
+    resetLabel: string
     onSelect(id: string): void
 }
 
@@ -21,6 +22,7 @@ export function ReflogList({
     selectedId,
     commitActions,
     resetBlockedReason,
+    resetLabel,
     onSelect
 }: ReflogListProps): React.JSX.Element {
     const now = useNow()
@@ -53,6 +55,7 @@ export function ReflogList({
                         now={now}
                         commitActions={commitActions}
                         resetBlockedReason={resetBlockedReason}
+                        resetLabel={resetLabel}
                         onSelect={onSelect}
                         index={index}
                         measure={virtualizer.measureElement}

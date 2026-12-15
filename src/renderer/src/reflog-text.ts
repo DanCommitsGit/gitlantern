@@ -48,6 +48,10 @@ const RULES: Rule[] = [
         /^(rebase|pull)\b[^:(]*\((\w+)\)/,
         (match, _move, branch) => rebaseTitle(match[2], match[1] === 'pull', branch)
     ],
+    // Git writes "fast-forward" in a remote branch's reflog and "Fast-forward" in HEAD's.
+    [/^(?:fetch|pull)\b.*: fast-forward$/, (_match, move) => `Fetched ${quoted(move.commit.subject)}`],
+    [/^(?:fetch|pull)\b.*: forced-update$/, (_match, _move, branch) => `Fetched a force push to ${branch}`],
+    [/^update by push$/, (_match, move) => `Pushed ${quoted(move.commit.subject)}`],
     [/^pull\b/, (_match, move) => (move.branchName === null ? 'Pulled' : `Pulled into ${move.branchName}`)],
     [
         /^merge (\S+):/,

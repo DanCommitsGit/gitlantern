@@ -13,6 +13,7 @@ interface ReflogRowProps {
     commitActions: CommitMenuActions
     // Why the current branch can't be reset from this list; null when it can.
     resetBlockedReason: string | null
+    resetLabel: string
     onSelect(id: string): void
     // The row's place in the virtualized list, and the ref that measures its height.
     index: number
@@ -22,15 +23,14 @@ interface ReflogRowProps {
 function menuItemsOf(
     listed: ListedMove,
     actions: CommitMenuActions,
-    resetBlockedReason: string | null
+    resetBlockedReason: string | null,
+    resetLabel: string
 ): RowMenuItem[] {
-    const items = commitMenuItems(listed.move.commit, actions)
-    if (resetBlockedReason === null) return items
-    return items.map((item) =>
-        item.label === 'Reset branch to here…'
-            ? { ...item, disabled: true, tooltip: resetBlockedReason }
-            : item
-    )
+    return commitMenuItems(listed.move.commit, actions).map((item) => {
+        if (item.label !== 'Reset branch to here…') return item
+        if (resetBlockedReason !== null) return { ...item, disabled: true, tooltip: resetBlockedReason }
+        return { ...item, label: resetLabel }
+    })
 }
 
 export function ReflogRow({
@@ -39,6 +39,7 @@ export function ReflogRow({
     now,
     commitActions,
     resetBlockedReason,
+    resetLabel,
     onSelect,
     index,
     measure
@@ -55,12 +56,12 @@ export function ReflogRow({
             onClick={() => resetBlockedReason === null && commitActions.reset(hash)}
         >
             <TimerReset className="size-4 flex-none" aria-hidden="true" />
-            <span className="centered-label">Reset branch to here…</span>
+            <span className="centered-label">{resetLabel}</span>
         </button>
     )
 
     return (
-        <RowMenu items={menuItemsOf(listed, commitActions, resetBlockedReason)}>
+        <RowMenu items={menuItemsOf(listed, commitActions, resetBlockedReason, resetLabel)}>
             <li
                 ref={measure}
                 data-index={index}

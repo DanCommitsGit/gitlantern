@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import type { CommandRecord } from '../../../shared/command-record'
 import type { SwitchTarget } from '../../../shared/git-actions'
 import type { Commit } from '../../../shared/history-types'
-import type { Branch, RepositoryStatus, Stash } from '../../../shared/repository-types'
+import type { Branch, Remote, RepositoryStatus, Stash } from '../../../shared/repository-types'
 import type { BranchMenu } from '../branch-menu-items'
 import { currentBranchLabel } from '../branch-join-text'
 import { uncommittedCountsOf } from '../changed-files'
@@ -63,6 +63,7 @@ interface HistoryViewProps {
     // True shows the reflog in place of the log.
     isReflogOpen: boolean
     branches: Branch[]
+    remotes: Remote[]
     branchMenu: BranchMenu
     commitActions: CommitMenuActions
     // The commit actions for a move in the reflog.
@@ -240,6 +241,7 @@ export function HistoryView({
     fileHistory,
     isReflogOpen,
     branches,
+    remotes,
     reflogActions,
     onCloseComparison,
     onCloseFileHistory,
@@ -285,6 +287,7 @@ export function HistoryView({
                     status={historyProps.status}
                     refreshCount={historyProps.refreshCount}
                     branches={branches}
+                    remotes={remotes}
                     commitActions={reflogActions}
                     onRecord={historyProps.onRecord}
                     onClose={onCloseReflog}

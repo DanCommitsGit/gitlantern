@@ -1,6 +1,9 @@
 import type { CommandRecord } from './command-record'
 import type { Commit } from './history-types'
 
+/** Whose reflog: HEAD's, a local branch's, or a remote branch's, such as origin/main. */
+export type ReflogSource = { kind: 'head' } | { kind: 'branch' | 'remote'; name: string }
+
 /** One move of HEAD or a branch. A rebase is one move, apart from what was done while the rebase was paused. */
 export interface ReflogMove {
     // The commit HEAD or the branch pointed to after the move.

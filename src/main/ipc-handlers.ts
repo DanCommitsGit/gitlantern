@@ -45,6 +45,7 @@ import {
     requireStrings,
     requireBranchAtRequest,
     requireCommitReplay,
+    requireReflogSource,
     requireResetRequest,
     requireSwitchTarget,
     requireRemoteName,
@@ -291,9 +292,7 @@ export function registerIpcHandlers(
             fromCommit === null ? null : requireCommitHash(fromCommit)
         )
     )
-    handle(IPC_CHANNELS.readReflog, ({ session }, branchName) =>
-        session.readReflog(branchName === null ? null : requireNonEmptyString(branchName))
-    )
+    handle(IPC_CHANNELS.readReflog, ({ session }, source) => session.readReflog(requireReflogSource(source)))
     handle(IPC_CHANNELS.readFileBlame, ({ session }, path, commitHash, fromParent) =>
         session.readFileBlame(
             requireNonEmptyString(path),

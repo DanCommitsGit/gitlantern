@@ -1,5 +1,5 @@
 import { formatCommand } from '../../shared/git-actions'
-import type { Reflog, ReflogMove } from '../../shared/reflog-types'
+import type { Reflog, ReflogMove, ReflogSource } from '../../shared/reflog-types'
 import { withoutUrlCredentials } from '../../shared/url-credentials'
 import { readLostCommits } from './lost-commits'
 import {
@@ -70,11 +70,15 @@ async function readCurrentBranchName(repository: GitRepository): Promise<string 
     return result.exitCode === 0 ? result.stdout.toString().trim() : null
 }
 
-/** The reflog of the branch `branchName`, or of HEAD when it is null. */
-export async function readReflogMoves(repository: GitRepository, branchName: string | null): Promise<Reflog> {
-    // The full ref name, so a branch name can't be read as an option or as a tag.
-    const ref = branchName === null ? 'HEAD' : `refs/heads/${branchName}`
-    const typedArguments = ['reflog', 'show', branchName ?? 'HEAD']
+// The full name, so a branch name can't be read as an option or as a tag.
+function fullRefOf(source: ReflogSource): string {
+    if (source.kind === 'head') return 'HEAD'
+    return `refs/${source.kind === 'branch' ? 'heads' : 'remotes'}/${source.name}`
+}
+
+export async function readReflogMoves(repository: GitRepository, source: ReflogSource): Promise<Reflog> {
+    const ref = fullRefOf(source)
+    const typedArguments = ['reflog', 'show', source.kind === 'head' ? 'HEAD' : source.name]
     const gitArguments = [
         '--no-optional-locks',
         'log',
@@ -94,9 +98,9 @@ export async function readReflogMoves(repository: GitRepository, branchName: str
 
     const entries = parseReflogEntries(result.stdout.toString())
     const branchNames =
-        branchName === null
+        source.kind === 'head'
             ? branchNamesOfHeadEntries(entries, await readCurrentBranchName(repository))
-            : entries.map(() => branchName)
+            : entries.map(() => source.name)
     const branchNameOf = new Map(entries.map((entry, index) => [entry, branchNames[index]]))
     const [resets, lostHashes] = await Promise.all([
         readResets(repository, entries),

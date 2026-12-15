@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import type { ReflogMove } from '../../shared/reflog-types'
+import type { ReflogMove, ReflogSource } from '../../shared/reflog-types'
 import { readReflogMoves } from './reflog'
 import {
     createTestRepository,
@@ -21,9 +21,9 @@ describe('readReflogMoves', () => {
         return repository.git('rev-parse', 'HEAD').trim()
     }
 
-    async function movesOf(branchName: string | null = null): Promise<ReflogMove[]> {
+    async function movesOf(source: ReflogSource = { kind: 'head' }): Promise<ReflogMove[]> {
         const location = { gitPath: testGitPath(), repositoryPath: repository.path }
-        return (await readReflogMoves(location, branchName)).moves
+        return (await readReflogMoves(location, source)).moves
     }
 
     async function lostSubjects(): Promise<string[]> {
@@ -178,13 +178,40 @@ describe('readReflogMoves', () => {
         expect((await movesOf())[0].message).toBe('')
     })
 
+    it("reads a remote branch's reflog, where a commit a force push replaced is lost", async () => {
+        const fetched = commitFile('pay.txt', 'Fix payments')
+        repository.git('reset', '-q', '--hard', 'HEAD~1')
+        repository.git(
+            'update-ref',
+            '--create-reflog',
+            '-m',
+            'fetch: fast-forward',
+            'refs/remotes/origin/main',
+            fetched
+        )
+        repository.git('update-ref', '-m', 'fetch: forced-update', 'refs/remotes/origin/main', 'HEAD')
+        // A local branch with the remote branch's name, which the reflog must not be read from.
+        repository.git('branch', 'origin/main')
+
+        const moves = await movesOf({ kind: 'remote', name: 'origin/main' })
+        expect(moves.map((move) => [move.message, move.branchName, move.isLost])).toEqual([
+            ['fetch: forced-update', 'origin/main', false],
+            ['fetch: fast-forward', 'origin/main', true]
+        ])
+    })
+
     it("reads one branch's reflog", async () => {
         repository.git('switch', '-qc', 'feature')
         commitFile('login.txt', 'Add login')
         repository.git('switch', '-q', 'main')
         commitFile('main.txt', 'Update main')
 
-        expect((await movesOf('feature')).map((move) => [move.message, move.branchName])).toEqual([
+        expect(
+            (await movesOf({ kind: 'branch', name: 'feature' })).map((move) => [
+                move.message,
+                move.branchName
+            ])
+        ).toEqual([
             ['commit: Add login', 'feature'],
             ['branch: Created from HEAD', 'feature']
         ])

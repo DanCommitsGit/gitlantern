@@ -1,3 +1,4 @@
+import type { ReflogSource } from '../shared/reflog-types'
 import { MENU_COMMAND_NAMES, type MenuCommand } from '../shared/app-menus'
 import { COMPARED_COMMITS, type BranchComparison, type ComparedCommits } from '../shared/branch-comparison'
 import {
@@ -155,6 +156,15 @@ export function requireStashReference(value: unknown): StashReference {
     const stash = value as Partial<StashReference> | null
     if (stash === null || typeof stash !== 'object') throw new TypeError('Expected a stash')
     return { hash: requireCommitHash(stash.hash), index: requireCount(stash.index) }
+}
+
+export function requireReflogSource(value: unknown): ReflogSource {
+    const source = value as { kind?: unknown; name?: unknown } | null
+    if (source === null || typeof source !== 'object') throw new TypeError('Expected a reflog')
+    if (source.kind === 'head') return { kind: 'head' }
+    if (source.kind === 'branch' || source.kind === 'remote')
+        return { kind: source.kind, name: requireBranchName(source.name) }
+    throw new TypeError('Unknown reflog kind')
 }
 
 export function requireSwitchTarget(value: unknown): SwitchTarget {
