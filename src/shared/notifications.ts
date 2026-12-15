@@ -28,6 +28,8 @@ export const NOTIFICATION_SOURCES = {
     commitDiff: 'commit-diff',
     fileHistory: 'file-history',
     fileBlame: 'file-blame',
+    reflog: 'reflog',
+    oldStashes: 'old-stashes',
     branchComparison: 'branch-comparison',
     sync: 'sync',
     autoFetch: 'auto-fetch',

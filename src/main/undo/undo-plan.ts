@@ -3,8 +3,10 @@ import {
     deleteTagAction,
     dropStashAction,
     resetAction,
+    storeStashAction,
     type GitAction
 } from '../../shared/git-actions'
+import { shortHashOf } from '../../shared/short-hash'
 import type { UndoDirection } from '../../shared/undo'
 import type { Checkpoint } from './checkpoint'
 import type { CheckpointDifference, PathChange } from './checkpoint-difference'
@@ -17,8 +19,7 @@ import {
     restoreFilesFromAction,
     restoreStagedFromAction,
     setRefAction,
-    setUpstreamAction,
-    storeStashAction
+    setUpstreamAction
 } from './undo-actions'
 
 /** The checkpoints around one action, and what differs between them. */
@@ -64,6 +65,13 @@ export function shortRefName(ref: string): string {
     return ref.replace(/^refs\/(heads|tags)\//, '')
 }
 
+// The branch or short commit hash HEAD is on in `checkpoint`.
+function headNameOf({ head }: Checkpoint): string | null {
+    if (head === null) return null
+    if ('branch' in head) return shortRefName(head.branch)
+    return 'commit' in head ? shortHashOf(head.commit) : null
+}
+
 function fileActions({ to, files, untrackedInFrom }: Restore): GitAction[] {
     const restoredPaths: string[] = []
     const untrackedPaths: string[] = []
@@ -92,6 +100,7 @@ function stashActions({ from, to }: Restore): GitAction[] {
         .filter(({ stash }) => !toHashes.has(stash.hash))
         .reverse()
         .map(({ index }) => dropStashAction(index))
+    // The message is the one `git stash list` showed, so the stash reads the same once it's back.
     const stores = toStashes
         .filter((stash) => !fromHashes.has(stash.hash))
         .reverse()
@@ -105,6 +114,7 @@ function stashActions({ from, to }: Restore): GitAction[] {
  */
 function refActions(
     { from, to }: Restore,
+    direction: UndoDirection,
     difference: CheckpointDifference,
     missingUpstreams: ReadonlySet<string>
 ): GitAction[] {
@@ -131,9 +141,9 @@ function refActions(
                 setUpstreamIfCreated(headBranch, hash)
                 handled.add(headBranch)
             }
-            actions.push(pointHeadAtBranchAction(headBranch))
+            actions.push(pointHeadAtBranchAction(direction, headNameOf(from), headBranch))
         } else if ('commit' in to.head) {
-            actions.push(detachHeadAtAction(to.head.commit))
+            actions.push(detachHeadAtAction(direction, headNameOf(from), to.head.commit))
         }
     }
 
@@ -150,7 +160,7 @@ function refActions(
             const fromHash = from.refs[ref]
             actions.push(
                 hash === null || fromHash === undefined
-                    ? setRefAction(ref, hash)
+                    ? setRefAction(direction, ref, hash)
                     : resetAction({ mode: 'soft', commitHash: hash })
             )
         } else {
@@ -179,6 +189,6 @@ export function planRestore(
             ? [restoreStagedFromAction(restore.to.indexTree, difference.indexPaths)]
             : []),
         ...(difference.stashes ? stashActions(restore) : []),
-        ...refActions(restore, difference, missingUpstreams)
+        ...refActions(restore, direction, difference, missingUpstreams)
     ]
 }

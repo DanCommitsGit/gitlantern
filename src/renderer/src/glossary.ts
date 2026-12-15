@@ -29,6 +29,12 @@ export const GLOSSARY = {
         term: 'HEAD',
         explanation: "The commit you're on right now, usually the tip of the current branch."
     },
+    reflog: {
+        term: 'Reflog',
+        explanation:
+            'Every commit HEAD or a branch has pointed to on this computer. Use it to get back commits after a reset or a deleted branch.',
+        command: 'git reflog'
+    },
     ahead: {
         term: 'Ahead',
         explanation: "Commits on this branch that the upstream branch doesn't have yet.",

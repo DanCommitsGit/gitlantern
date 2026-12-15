@@ -11,7 +11,8 @@ interface Loaded<Result> {
 /**
  * The result of `read` for `key`, read while `isShown`, again each time `key` or `refreshCount` changes. null until
  * the result for the current key arrives. Each key's command goes into the command history once. `read` is not called
- * while `key` is null.
+ * while `key` is null. A change of `requestKey` also reads again, and the earlier result stays until the new one
+ * arrives.
  */
 export function useRecordedRead<Result extends { record: CommandRecord }>(
     key: string | null,
@@ -19,7 +20,8 @@ export function useRecordedRead<Result extends { record: CommandRecord }>(
     isShown: boolean,
     refreshCount: number,
     onRecord: (record: CommandRecord) => void,
-    notificationSource: string
+    notificationSource: string,
+    requestKey = ''
 ): Result | null {
     const [loaded, setLoaded] = useState<Loaded<Result> | null>(null)
     const recordedKey = useRef<string | null>(null)
@@ -44,7 +46,7 @@ export function useRecordedRead<Result extends { record: CommandRecord }>(
         return () => {
             isCurrent = false
         }
-    }, [key, isShown, refreshCount, notificationSource])
+    }, [key, requestKey, isShown, refreshCount, notificationSource])
 
     return loaded !== null && loaded.key === key ? loaded.result : null
 }

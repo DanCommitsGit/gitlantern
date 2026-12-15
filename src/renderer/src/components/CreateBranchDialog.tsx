@@ -7,6 +7,8 @@ import { BranchNameDialog } from './BranchNameDialog'
 interface CreateBranchDialogProps {
     commitHash: string
     branches: Branch[]
+    // Whether Switch to the new branch starts ticked.
+    startsSwitching: boolean
     onCreate(request: BranchAtRequest): void
     onCancel(): void
 }
@@ -14,10 +16,11 @@ interface CreateBranchDialogProps {
 export function CreateBranchDialog({
     commitHash,
     branches,
+    startsSwitching,
     onCreate,
     onCancel
 }: CreateBranchDialogProps): React.JSX.Element {
-    const [switchToBranch, setSwitchToBranch] = useState(true)
+    const [switchToBranch, setSwitchToBranch] = useState(startsSwitching)
     const requestOf = (name: string): BranchAtRequest => ({ name, commitHash, switchToBranch })
 
     return (

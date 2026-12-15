@@ -95,6 +95,26 @@ describe('stashes in a repository session', () => {
         expect(stashMessages()).toEqual(['On main: newer'])
     })
 
+    it('puts a dropped stash back in the list', async () => {
+        stashNew('two\n', 'Half done')
+        const [stash] = await session.readStashes()
+        await session.dropStash(stash)
+        const { stashes } = await session.readOldStashes()
+        expect(stashes.map((commit) => commit.hash)).toEqual([stash.hash])
+
+        const record = await session.restoreOldStash(stash.hash)
+
+        expect(record.exitCode).toBe(0)
+        expect(stashMessages()).toEqual(['On main: Half done'])
+        expect((await session.readOldStashes()).stashes).toEqual([])
+    })
+
+    it('refuses to put back a commit that is not an old stash', async () => {
+        const head = repository.git('rev-parse', 'HEAD').trim()
+
+        await expect(session.restoreOldStash(head)).rejects.toThrow('The stashes changed')
+    })
+
     it('keeps the stash when popping it stops on a conflict', async () => {
         stashNew('two\n', 'conflicting')
         repository.writeFile('notes.txt', 'other\n')

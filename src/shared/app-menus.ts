@@ -9,6 +9,7 @@ export const MENU_COMMANDS = {
     searchCommands: { label: 'Search commands…', accelerator: 'CommandOrControl+Shift+P' },
     showChanges: { label: 'Changes', accelerator: 'CommandOrControl+1' },
     showHistory: { label: 'History', accelerator: 'CommandOrControl+2' },
+    showReflog: { label: 'Reflog', accelerator: 'CommandOrControl+3' },
     fetch: { label: 'Fetch', accelerator: 'CommandOrControl+Shift+F' },
     pull: { label: 'Pull', accelerator: 'CommandOrControl+Shift+L' },
     push: { label: 'Push', accelerator: 'CommandOrControl+P' },
@@ -193,6 +194,7 @@ export function appMenus(platform: string, isDevelopment: boolean): AppMenu[] {
             SEPARATOR,
             command('showChanges'),
             command('showHistory'),
+            command('showReflog'),
             SEPARATOR,
             ...(isDevelopment
                 ? [

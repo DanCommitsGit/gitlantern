@@ -23,17 +23,19 @@ export interface CommitActions {
     createBranchCommitHash: string | null
     // The commit the Reset branch dialog is open for, or null when it's closed.
     resetCommitHash: string | null
+    // True while the open Create branch or Reset branch dialog was opened from the reflog.
+    isFromReflog: boolean
     // The last commit, while the dialog asking to soft reset it is open, or null when it's closed.
     pushedCommitToUndo: LastCommit | null
     // The cherry-pick or revert whose stopped dialog is open, or null when it's closed.
     stoppedReplay: StoppedReplay | null
-    openCreateBranch(commitHash: string): void
+    openCreateBranch(commitHash: string, fromReflog?: boolean): void
     closeCreateBranch(): void
     // Soft resets the last commit, after asking first when a remote already has it.
     softResetLastCommit(): void
     confirmSoftReset(): void
     closeSoftReset(): void
-    openReset(commitHash: string): void
+    openReset(commitHash: string, fromReflog?: boolean): void
     closeReset(): void
     // Closes the Reset branch dialog and runs git reset. A failure is reported as a notification.
     reset(request: ResetRequest): void
@@ -63,6 +65,7 @@ export function useCommitActions(
     const [isRunning, setIsRunning] = useState(false)
     const [createBranchCommitHash, setCreateBranchCommitHash] = useState<string | null>(null)
     const [resetCommitHash, setResetCommitHash] = useState<string | null>(null)
+    const [isFromReflog, setIsFromReflog] = useState(false)
     const [pushedCommitToUndo, setPushedCommitToUndo] = useState<LastCommit | null>(null)
     const [stoppedReplay, setStoppedReplay] = useState<StoppedReplay | null>(null)
 
@@ -123,15 +126,22 @@ export function useCommitActions(
         isRunning,
         createBranchCommitHash,
         resetCommitHash,
+        isFromReflog,
         pushedCommitToUndo,
         stoppedReplay,
         softResetLastCommit: () => void softResetLastCommit(),
         confirmSoftReset: () => pushedCommitToUndo !== null && void softReset(pushedCommitToUndo),
         closeSoftReset: () => setPushedCommitToUndo(null),
-        openReset: setResetCommitHash,
+        openReset: (commitHash, fromReflog = false) => {
+            setIsFromReflog(fromReflog)
+            setResetCommitHash(commitHash)
+        },
         closeReset: () => setResetCommitHash(null),
         reset: (request) => void runAndReport(() => window.api.resetBranch(request)),
-        openCreateBranch: setCreateBranchCommitHash,
+        openCreateBranch: (commitHash, fromReflog = false) => {
+            setIsFromReflog(fromReflog)
+            setCreateBranchCommitHash(commitHash)
+        },
         closeCreateBranch: () => setCreateBranchCommitHash(null),
         createBranch: (request) => void runAndReport(() => window.api.createBranchAt(request)),
         replay: (replayToRun, commitHash) => void replay(replayToRun, commitHash),
