@@ -1,4 +1,4 @@
-import { GitCompare } from 'lucide-react'
+import { GitCompare, ListRestart } from 'lucide-react'
 import { useId } from 'react'
 import { LOG_SCOPES, type CommitRef, type LogScope } from '../../../shared/history-types'
 import type { BranchMenu } from '../branch-menu-items'
@@ -7,6 +7,7 @@ import type { CommitMenuActions } from '../commit-menu-items'
 import { useSearchFocus } from '../search/use-search-focus'
 import { CommitTable, type UncommittedChanges } from './CommitTable'
 import { DiffMessage } from './DiffMessage'
+import { ShortcutTooltip } from './ShortcutTooltip'
 
 const SCOPE_LABELS: Record<LogScope, string> = {
     'all-branches': 'All branches',
@@ -29,6 +30,7 @@ interface CommitLogProps {
     commitActions: CommitMenuActions
     // Opens the list of branches to compare the current branch with, under `button`.
     onCompare(button: HTMLElement): void
+    onOpenReflog(): void
 }
 
 export function CommitLog({
@@ -41,7 +43,8 @@ export function CommitLog({
     branchMenu,
     onSelect,
     commitActions,
-    onCompare
+    onCompare,
+    onOpenReflog
 }: CommitLogProps): React.JSX.Element {
     const searchId = useId()
     const { isSearchFocused, focusHandlers } = useSearchFocus()
@@ -84,6 +87,12 @@ export function CommitLog({
                     <GitCompare className="size-4" aria-hidden="true" />
                     <span className="centered-label">Compare…</span>
                 </button>
+                <ShortcutTooltip command="showReflog">
+                    <button className="button flex-none" type="button" onClick={onOpenReflog}>
+                        <ListRestart className="size-4" aria-hidden="true" />
+                        <span className="centered-label">Reflog</span>
+                    </button>
+                </ShortcutTooltip>
             </div>
             <CommitTable
                 commits={log.commits}

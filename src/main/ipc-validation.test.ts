@@ -135,7 +135,7 @@ describe('IPC validation', () => {
         ['a fraction as a count', () => requireCount(1.5)],
         ['a short hash', () => requireCommitHash('034eac8')],
         ['an option as a hash', () => requireCommitHash('--output=x')],
-        ['an unknown reset mode', () => requireResetRequest({ mode: 'keep', commitHash: 'a'.repeat(40) })],
+        ['an unknown reset mode', () => requireResetRequest({ mode: 'merge', commitHash: 'a'.repeat(40) })],
         ['a reset to a short hash', () => requireResetRequest({ mode: 'soft', commitHash: 'abc1234' })],
         ['a commit message without a description', () => requireCommitMessage({ summary: 'Fix' })],
         ['an unknown commit replay', () => requireCommitReplay('rebase')],

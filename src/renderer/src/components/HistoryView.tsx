@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import type { CommandRecord } from '../../../shared/command-record'
 import type { SwitchTarget } from '../../../shared/git-actions'
 import type { Commit } from '../../../shared/history-types'
-import type { RepositoryStatus, Stash } from '../../../shared/repository-types'
+import type { Branch, RepositoryStatus, Stash } from '../../../shared/repository-types'
 import type { BranchMenu } from '../branch-menu-items'
 import { currentBranchLabel } from '../branch-join-text'
 import { uncommittedCountsOf } from '../changed-files'
@@ -18,6 +18,7 @@ import { CommitDetail } from './CommitDetail'
 import { CommitLog } from './CommitLog'
 import { DiffMessage } from './DiffMessage'
 import { FileHistoryView } from './FileHistoryView'
+import { ReflogView } from './ReflogView'
 import { ResizableSplit } from './ResizableSplit'
 import { UncommittedDetail } from './UncommittedDetail'
 
@@ -59,8 +60,13 @@ interface HistoryViewProps {
     comparedBranch: SwitchTarget | null
     // The file whose history shows in place of the log; null shows the log.
     fileHistory: FileHistoryRequest | null
+    // True shows the reflog in place of the log.
+    isReflogOpen: boolean
+    branches: Branch[]
     branchMenu: BranchMenu
     commitActions: CommitMenuActions
+    // The commit actions for a move in the reflog.
+    reflogActions: CommitMenuActions
     onRecord(record: CommandRecord): void
     runCommand(command: () => Promise<CommandRecord | null>): Promise<CommandRecord | null>
     // Opens Changes, selecting `selection` unless it is null.
@@ -69,6 +75,8 @@ interface HistoryViewProps {
     onCompare(button: HTMLElement): void
     onCloseComparison(): void
     onCloseFileHistory(): void
+    onOpenReflog(): void
+    onCloseReflog(): void
     // Selects a commit in the whole log.
     onShowCommit(commitHash: string): void
 }
@@ -87,6 +95,7 @@ type CommitHistoryProps = Pick<
     | 'onOpenChanges'
     | 'commitActions'
     | 'onCompare'
+    | 'onOpenReflog'
 >
 
 function CommitHistory({
@@ -101,7 +110,8 @@ function CommitHistory({
     runCommand,
     onOpenChanges,
     commitActions,
-    onCompare
+    onCompare,
+    onOpenReflog
 }: CommitHistoryProps): React.JSX.Element {
     const log = useCommitLog(isShown, refreshCount, onRecord)
     // The commit picked in the log; null selects the uncommitted changes row while it shows, or else the newest commit.
@@ -189,6 +199,7 @@ function CommitHistory({
                 setIsStashShown(false)
             }}
             onCompare={onCompare}
+            onOpenReflog={onOpenReflog}
         />
     )
     const detailCommit = shownStash === undefined ? selectedCommit : commitOfStash(shownStash)
@@ -227,8 +238,12 @@ function CommitHistory({
 export function HistoryView({
     comparedBranch,
     fileHistory,
+    isReflogOpen,
+    branches,
+    reflogActions,
     onCloseComparison,
     onCloseFileHistory,
+    onCloseReflog,
     onShowCommit,
     ...historyProps
 }: HistoryViewProps): React.JSX.Element {
@@ -242,7 +257,7 @@ export function HistoryView({
             </section>
         )
     }
-    const isLogShown = comparedBranch === null && fileHistory === null
+    const isLogShown = comparedBranch === null && fileHistory === null && !isReflogOpen
     // The log stays mounted, so closing the comparison or file history returns to the same commit.
     return (
         <>
@@ -262,6 +277,17 @@ export function HistoryView({
                     onOpenChanges={historyProps.onOpenChanges}
                     onShowCommit={onShowCommit}
                     onClose={onCloseFileHistory}
+                />
+            )}
+            {isReflogOpen && (
+                <ReflogView
+                    isShown={historyProps.isShown}
+                    status={historyProps.status}
+                    refreshCount={historyProps.refreshCount}
+                    branches={branches}
+                    commitActions={reflogActions}
+                    onRecord={historyProps.onRecord}
+                    onClose={onCloseReflog}
                 />
             )}
             {comparedBranch !== null && (

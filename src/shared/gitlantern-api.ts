@@ -19,6 +19,7 @@ import type {
 } from './git-actions'
 import type { CommitLogPage, CommitRef, FileBlame, FileLog, LogScope } from './history-types'
 import type { Notification, Severity } from './notifications'
+import type { Reflog } from './reflog-types'
 import type { OpenSourceNotice } from './open-source-notices'
 import type {
     Branch,
@@ -272,6 +273,8 @@ export interface GitlanternApi {
     readCommitFiles(commitHash: string): Promise<FileChange[]>
     /** The commits that changed the file, from `fromCommit` when it isn't on the current branch. */
     readFileLog(path: string, fromCommit: string | null): Promise<FileLog>
+    /** The reflog of the branch `branchName`, or of HEAD when it is null. */
+    readReflog(branchName: string | null): Promise<Reflog>
     /** The file on disk when `commitHash` is null; with `fromParent`, the version in the commit's first parent. */
     readFileBlame(path: string, commitHash: string | null, fromParent: boolean): Promise<FileBlame>
     readCommitDiff(
@@ -478,6 +481,7 @@ export const IPC_CHANNELS = {
     readCommitLog: 'repository:commit-log',
     readCommitFiles: 'repository:commit-files',
     readFileLog: 'repository:file-log',
+    readReflog: 'repository:reflog',
     readFileBlame: 'repository:file-blame',
     readCommitDiff: 'repository:commit-diff',
     readComparisonSummary: 'repository:comparison-summary',

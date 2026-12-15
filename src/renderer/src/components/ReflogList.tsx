@@ -1,0 +1,64 @@
+import { useVirtualizer } from '@tanstack/react-virtual'
+import { useRef } from 'react'
+import type { CommitMenuActions } from '../commit-menu-items'
+import type { ListedMove } from '../reflog-text'
+import { useNow } from '../use-now'
+import { ReflogRow } from './ReflogRow'
+
+// A row with a one-line title and git's message under it. Each row is measured once drawn.
+const ESTIMATED_ROW_HEIGHT = 50
+
+interface ReflogListProps {
+    moves: ListedMove[]
+    selectedId: string | null
+    commitActions: CommitMenuActions
+    resetBlockedReason: string | null
+    onSelect(id: string): void
+}
+
+export function ReflogList({
+    moves,
+    selectedId,
+    commitActions,
+    resetBlockedReason,
+    onSelect
+}: ReflogListProps): React.JSX.Element {
+    const now = useNow()
+    const listRef = useRef<HTMLDivElement>(null)
+    const virtualizer = useVirtualizer({
+        count: moves.length,
+        getScrollElement: () => listRef.current,
+        estimateSize: () => ESTIMATED_ROW_HEIGHT,
+        getItemKey: (index) => moves[index].id,
+        overscan: 10
+    })
+    const virtualRows = virtualizer.getVirtualItems()
+
+    return (
+        <div className="list-scroll" ref={listRef}>
+            <ul
+                style={{
+                    paddingTop: virtualRows.length === 0 ? 0 : virtualRows[0].start,
+                    paddingBottom:
+                        virtualRows.length === 0
+                            ? 0
+                            : virtualizer.getTotalSize() - virtualRows[virtualRows.length - 1].end
+                }}
+            >
+                {virtualRows.map(({ index }) => (
+                    <ReflogRow
+                        key={moves[index].id}
+                        listed={moves[index]}
+                        isSelected={moves[index].id === selectedId}
+                        now={now}
+                        commitActions={commitActions}
+                        resetBlockedReason={resetBlockedReason}
+                        onSelect={onSelect}
+                        index={index}
+                        measure={virtualizer.measureElement}
+                    />
+                ))}
+            </ul>
+        </div>
+    )
+}

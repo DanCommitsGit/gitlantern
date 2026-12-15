@@ -505,7 +505,7 @@ export function softResetLastCommitAction(): GitAction {
     return { typedArguments: gitArguments, gitArguments }
 }
 
-export const RESET_MODES = ['soft', 'mixed', 'hard'] as const
+export const RESET_MODES = ['keep', 'soft', 'mixed', 'hard'] as const
 
 export type ResetMode = (typeof RESET_MODES)[number]
 

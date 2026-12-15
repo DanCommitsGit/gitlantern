@@ -13,6 +13,7 @@ import { copyText } from '../clipboard'
 import { SetCommandPreviewContext, type CommandPreview } from '../command-preview'
 import { OpenFileHistoryContext, type FileHistoryRequest } from '../file-history'
 import type { CommitFormRequest } from '../commit-form-request'
+import type { CommitMenuActions } from '../commit-menu-items'
 import { abortReplayPreview } from '../commit-previews'
 import { replayTitle } from '../operation-text'
 import { useSettings } from '../settings/settings-context'
@@ -120,6 +121,7 @@ export function RepositoryWindow({
     const [commitToShow, setCommitToShow] = useState<CommitToShow | null>(null)
     const [comparedBranch, setComparedBranch] = useState<SwitchTarget | null>(null)
     const [fileHistory, setFileHistory] = useState<FileHistoryRequest | null>(null)
+    const [isReflogOpen, setIsReflogOpen] = useState(false)
     const stashActions = useStashActions(state.runCommand)
     const [stashToShow, setStashToShow] = useState<StashToShow | null>(null)
     const tagRemote = status && tagRemoteOf(status)
@@ -162,18 +164,28 @@ export function RepositoryWindow({
         showView('history')
         setComparedBranch(null)
         setFileHistory(null)
+        setIsReflogOpen(false)
         setCommitToShow({ hash: commitHash })
     }
 
     function compareWith(target: SwitchTarget): void {
         setComparedBranch(target)
         setFileHistory(null)
+        setIsReflogOpen(false)
         showView('history')
     }
 
     function openFileHistory(request: FileHistoryRequest): void {
         setFileHistory(request)
         setComparedBranch(null)
+        setIsReflogOpen(false)
+        showView('history')
+    }
+
+    function openReflog(): void {
+        setIsReflogOpen(true)
+        setComparedBranch(null)
+        setFileHistory(null)
         showView('history')
     }
 
@@ -184,6 +196,7 @@ export function RepositoryWindow({
 
     function showStash(stash: Stash): void {
         showView('history')
+        setIsReflogOpen(false)
         setStashToShow({ stash })
     }
 
@@ -212,6 +225,33 @@ export function RepositoryWindow({
         onDelete: (branchName) => branchActions.openDialog({ kind: 'delete', branchName })
     }
 
+    const historyActions: CommitMenuActions | null = status && {
+        headHash: status.headHash,
+        switchTo: branchSwitching.switchTo,
+        createBranch: (hash) => commitActions.openCreateBranch(hash),
+        replay: commitActions.replay,
+        reset: (hash) => commitActions.openReset(hash),
+        amend: () => {
+            setCommitFormRequest({ kind: 'amend' })
+            showView('changes')
+        },
+        softResetLastCommit: commitActions.softResetLastCommit,
+        createTag: tagActions.openCreateTag,
+        copyText,
+        useMessage: (message, name) => {
+            setCommitFormRequest({
+                kind: 'message',
+                ...message,
+                askFirstAs: name
+            })
+            showView('changes')
+        },
+        startFixup: (target) => {
+            setCommitFormRequest({ kind: 'fixup', target })
+            showView('changes')
+        }
+    }
+
     const { stashToBranch } = stashActions
     const openBranchSwitcher = (): void =>
         setSwitcherPlacement({ anchor: toolbarRef.current, align: 'center' })
@@ -230,6 +270,7 @@ export function RepositoryWindow({
     )
     useMenuCommand('showChanges', status && (() => showView('changes')))
     useMenuCommand('showHistory', status && (() => showView('history')))
+    useMenuCommand('showReflog', status?.hasCommits ? openReflog : null)
     useMenuCommand('switchBranch', branchMenu && openBranchSwitcher)
     useMenuCommand('newBranch', branchMenu && !branchMenu.isSwitching ? openBranchSwitcher : null)
     useMenuCommand(
@@ -314,7 +355,7 @@ export function RepositoryWindow({
                     <OperationBanner status={status} message={commitMessage} runCommand={state.runCommand} />
                 )}
                 <NotificationBanner />
-                {status && branchMenu && (
+                {status && branchMenu && historyActions && (
                     <ResizableSplit
                         sizeSetting="sidebarWidth"
                         separatorLabel="Resize sidebar"
@@ -401,32 +442,17 @@ export function RepositoryWindow({
                                             comparedBranch={comparedBranch}
                                             fileHistory={fileHistory}
                                             branchMenu={branchMenu}
-                                            commitActions={{
-                                                headHash: status.headHash,
-                                                switchTo: branchSwitching.switchTo,
-                                                createBranch: commitActions.openCreateBranch,
-                                                replay: commitActions.replay,
-                                                reset: commitActions.openReset,
-                                                amend: () => {
-                                                    setCommitFormRequest({ kind: 'amend' })
-                                                    showView('changes')
-                                                },
-                                                softResetLastCommit: commitActions.softResetLastCommit,
-                                                createTag: tagActions.openCreateTag,
-                                                copyText,
-                                                useMessage: (message, name) => {
-                                                    setCommitFormRequest({
-                                                        kind: 'message',
-                                                        ...message,
-                                                        askFirstAs: name
-                                                    })
-                                                    showView('changes')
-                                                },
-                                                startFixup: (target) => {
-                                                    setCommitFormRequest({ kind: 'fixup', target })
-                                                    showView('changes')
-                                                }
+                                            commitActions={historyActions}
+                                            reflogActions={{
+                                                ...historyActions,
+                                                createBranch: (hash) =>
+                                                    commitActions.openCreateBranch(hash, true),
+                                                reset: (hash) => commitActions.openReset(hash, true)
                                             }}
+                                            isReflogOpen={isReflogOpen}
+                                            branches={state.branches}
+                                            onOpenReflog={openReflog}
+                                            onCloseReflog={() => setIsReflogOpen(false)}
                                             onRecord={onRecord}
                                             runCommand={state.runCommand}
                                             onOpenChanges={(selection) => {
@@ -530,6 +556,7 @@ export function RepositoryWindow({
                         commitHash={commitActions.resetCommitHash}
                         branchName={status.branchName}
                         status={status}
+                        offersKeep={commitActions.isFromReflog}
                         onReset={commitActions.reset}
                         onCancel={commitActions.closeReset}
                     />
@@ -566,6 +593,7 @@ export function RepositoryWindow({
                     <CreateBranchDialog
                         commitHash={commitActions.createBranchCommitHash}
                         branches={state.branches}
+                        startsSwitching={!commitActions.isFromReflog}
                         onCreate={commitActions.createBranch}
                         onCancel={commitActions.closeCreateBranch}
                     />

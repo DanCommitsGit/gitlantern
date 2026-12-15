@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { createMemoryAppDataStore } from './app-data-store'
 import { createTestRepository, isolateGitEnvironment, type TestRepository } from './git/test-repository'
@@ -59,6 +61,33 @@ describe('resetting the current branch', () => {
         expect(repository.git('rev-parse', 'HEAD').trim()).toBe(firstHash)
         expect(repository.git('diff', '--cached', '--name-only')).toBe('')
         expect(repository.git('show', ':notes.txt')).toBe('first\n')
+    })
+
+    it('moves the branch and leaves uncommitted changes to other files with a keep reset', async () => {
+        repository.git('reset', '-q', '--hard')
+        repository.writeFile('untouched.txt', 'mine\n')
+
+        const record = await session.resetBranch({ mode: 'keep', commitHash: firstHash })
+
+        expect(record).toMatchObject({
+            typedCommand: `git reset --keep ${firstHash.slice(0, 7)}`,
+            exitCode: 0
+        })
+        expect(repository.git('rev-parse', 'HEAD').trim()).toBe(firstHash)
+        expect(readFileSync(join(repository.path, 'untouched.txt'), 'utf8')).toBe('mine\n')
+    })
+
+    it('refuses a keep reset that would overwrite an uncommitted change', async () => {
+        const headHash = repository.git('rev-parse', 'HEAD').trim()
+        repository.git('reset', '-q', '--hard')
+        const [changedPath] = repository.git('diff', '--name-only', firstHash, headHash).split('\n')
+        repository.writeFile(changedPath, 'mine\n')
+
+        const record = await session.resetBranch({ mode: 'keep', commitHash: firstHash })
+
+        expect(record.exitCode).not.toBe(0)
+        expect(repository.git('rev-parse', 'HEAD').trim()).toBe(headHash)
+        expect(readFileSync(join(repository.path, changedPath), 'utf8')).toBe('mine\n')
     })
 
     it('matches the files to the commit with a hard reset, and leaves untracked files', async () => {

@@ -1,0 +1,129 @@
+import { formatCommand } from '../../shared/git-actions'
+import type { Reflog, ReflogMove } from '../../shared/reflog-types'
+import { withoutUrlCredentials } from '../../shared/url-credentials'
+import { readLostCommits } from './lost-commits'
+import {
+    branchNamesOfHeadEntries,
+    ENTRY_FIELDS,
+    parseReflogEntries,
+    withRebasesCollapsed,
+    type ReflogLogEntry
+} from './reflog-moves'
+import { runGit, type GitRepository } from './run-git'
+
+// shortcut: only the newest entries are read, in one go. Page the list if people need to go further back.
+const MAX_ENTRIES = 5000
+// shortcut: each reset's commit counts take a git command, so only the newest resets get them. Older ones show without.
+const MAX_COUNTED_RESETS = 100
+const PARALLEL_COUNTS = 8
+
+async function readResetCounts(
+    repository: GitRepository,
+    fromHash: string,
+    toHash: string
+): Promise<ReflogMove['reset']> {
+    if (fromHash === toHash) return { removed: 0, added: 0 }
+    const result = await runGit({
+        ...repository,
+        gitArguments: [
+            '--no-optional-locks',
+            'rev-list',
+            '--left-right',
+            '--count',
+            `${fromHash}...${toHash}`,
+            '--'
+        ]
+    })
+    if (result.exitCode !== 0) return undefined
+    const [removed, added] = result.stdout.toString().trim().split(/\s+/).map(Number)
+    return { removed, added }
+}
+
+async function readResets(
+    repository: GitRepository,
+    entries: readonly ReflogLogEntry[]
+): Promise<Map<ReflogLogEntry, ReflogMove['reset']>> {
+    const resets = entries
+        .flatMap((entry, index) => {
+            const older = entries[index + 1]
+            return entry.message.startsWith('reset: ') && older !== undefined
+                ? [{ entry, fromHash: older.commit.hash }]
+                : []
+        })
+        .slice(0, MAX_COUNTED_RESETS)
+    const counts = new Map<ReflogLogEntry, ReflogMove['reset']>()
+    for (let start = 0; start < resets.length; start += PARALLEL_COUNTS) {
+        await Promise.all(
+            resets.slice(start, start + PARALLEL_COUNTS).map(async ({ entry, fromHash }) => {
+                counts.set(entry, await readResetCounts(repository, fromHash, entry.commit.hash))
+            })
+        )
+    }
+    return counts
+}
+
+async function readCurrentBranchName(repository: GitRepository): Promise<string | null> {
+    const result = await runGit({
+        ...repository,
+        gitArguments: ['--no-optional-locks', 'symbolic-ref', '-q', '--short', 'HEAD']
+    })
+    return result.exitCode === 0 ? result.stdout.toString().trim() : null
+}
+
+/** The reflog of the branch `branchName`, or of HEAD when it is null. */
+export async function readReflogMoves(repository: GitRepository, branchName: string | null): Promise<Reflog> {
+    // The full ref name, so a branch name can't be read as an option or as a tag.
+    const ref = branchName === null ? 'HEAD' : `refs/heads/${branchName}`
+    const typedArguments = ['reflog', 'show', branchName ?? 'HEAD']
+    const gitArguments = [
+        '--no-optional-locks',
+        'log',
+        '--walk-reflogs',
+        '--date=unix',
+        '--decorate=full',
+        // log.showSignature would print gpg output into the parsed text.
+        '--no-show-signature',
+        `--max-count=${MAX_ENTRIES}`,
+        `--format=${ENTRY_FIELDS.join('%x00')}`,
+        '-z',
+        ref,
+        '--'
+    ]
+    const result = await runGit({ ...repository, gitArguments })
+    if (result.exitCode !== 0) throw new Error(result.stderr.toString().trim())
+
+    const entries = parseReflogEntries(result.stdout.toString())
+    const branchNames =
+        branchName === null
+            ? branchNamesOfHeadEntries(entries, await readCurrentBranchName(repository))
+            : entries.map(() => branchName)
+    const branchNameOf = new Map(entries.map((entry, index) => [entry, branchNames[index]]))
+    const [resets, lostHashes] = await Promise.all([
+        readResets(repository, entries),
+        readLostCommits(
+            repository,
+            entries.map((entry) => entry.commit.hash)
+        )
+    ])
+
+    return {
+        moves: withRebasesCollapsed(entries).map((entry) => ({
+            commit: entry.commit,
+            // A clone's message holds the URL it cloned from.
+            message: withoutUrlCredentials(entry.message),
+            time: entry.time,
+            branchName: branchNameOf.get(entry) ?? null,
+            reset: resets.get(entry),
+            isLost: lostHashes.has(entry.commit.hash)
+        })),
+        record: {
+            typedCommand: formatCommand(typedArguments),
+            ranCommand: formatCommand(gitArguments),
+            exactCommand: formatCommand(result.fullArguments),
+            differsFromTyped: true,
+            exitCode: 0,
+            output: '',
+            finishedAt: Date.now()
+        }
+    }
+}

@@ -59,6 +59,7 @@ const api: GitlanternApi = {
         ipcRenderer.invoke(IPC_CHANNELS.readCommitLog, scope, search, skip, minimumCount),
     readCommitFiles: (commitHash) => ipcRenderer.invoke(IPC_CHANNELS.readCommitFiles, commitHash),
     readFileLog: (path, fromCommit) => ipcRenderer.invoke(IPC_CHANNELS.readFileLog, path, fromCommit),
+    readReflog: (branchName) => ipcRenderer.invoke(IPC_CHANNELS.readReflog, branchName),
     readFileBlame: (path, commitHash, fromParent) =>
         ipcRenderer.invoke(IPC_CHANNELS.readFileBlame, path, commitHash, fromParent),
     readCommitDiff: (commitHash, change, showLarge, ignoreWhitespace) =>
