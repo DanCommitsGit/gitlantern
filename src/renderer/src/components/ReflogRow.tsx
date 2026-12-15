@@ -2,6 +2,7 @@ import { GitBranchPlus, TimerReset, Unlink } from 'lucide-react'
 import { shortHashOf } from '../../../shared/short-hash'
 import { commitMenuItems, type CommitMenuActions } from '../commit-menu-items'
 import { moveTitle, type ListedMove } from '../reflog-text'
+import { HighlightedText } from '../search/SearchHighlight'
 import { RelativeTime } from './RelativeTime'
 import { RowMenu, type RowMenuItem } from './RowMenu'
 import { TextTooltip } from './TextTooltip'
@@ -88,9 +89,13 @@ export function ReflogRow({
                         )}
                     </span>
                     <span className="flex min-w-0 flex-1 flex-col">
-                        <span className="line-clamp-2 wrap-anywhere">{title}</span>
+                        <span className="line-clamp-2 wrap-anywhere">
+                            <HighlightedText text={title} />
+                        </span>
                         {move.message !== '' && move.message !== title && (
-                            <span className="truncate font-mono text-code text-ink-3">{move.message}</span>
+                            <span className="truncate font-mono text-code text-ink-3">
+                                <HighlightedText text={move.message} />
+                            </span>
                         )}
                     </span>
                     <span className="flex w-22.5 flex-none flex-col items-end">
@@ -99,7 +104,9 @@ export function ReflogRow({
                             timestamp={move.time * 1000}
                             now={now}
                         />
-                        <span className="font-mono text-code text-ink-3">{shortHashOf(hash)}</span>
+                        <span className="font-mono text-code text-ink-3">
+                            <HighlightedText text={shortHashOf(hash)} mode="prefix" />
+                        </span>
                     </span>
                 </button>
                 {isSelected && (

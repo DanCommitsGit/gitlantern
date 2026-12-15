@@ -1,11 +1,14 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useDeferredValue, useMemo, useState } from 'react'
 import type { CommandRecord } from '../../../shared/command-record'
 import { NOTIFICATION_SOURCES } from '../../../shared/notifications'
 import type { ReflogSource } from '../../../shared/reflog-types'
 import type { Branch, Remote, RepositoryStatus } from '../../../shared/repository-types'
 import type { CommitMenuActions } from '../commit-menu-items'
 import type { ReflogFilter } from '../reflog-filter'
+import { searchMoves, searchOldStashes } from '../reflog-search'
 import { listedMoves } from '../reflog-text'
+import { SearchHighlight } from '../search/SearchHighlight'
+import { useSearchFocus } from '../search/use-search-focus'
 import type { StashActions } from '../use-stash-actions'
 import { useSettings } from '../settings/settings-context'
 import { useRecordedRead } from '../use-recorded-read'
@@ -46,6 +49,9 @@ export function ReflogView({
     const [pickedFilter, setPickedFilter] = useState<ReflogFilter>('all')
     const [pickedStashHash, setPickedStashHash] = useState<string | null>(null)
     const [pickedId, setPickedId] = useState<string | null>(null)
+    const [search, setSearch] = useState('')
+    const appliedSearch = useDeferredValue(search.trim())
+    const { isSearchFocused, focusHandlers } = useSearchFocus()
 
     const branchNames = branches.map((branch) => branch.name)
     const remoteBranchNames = remotes.flatMap((remote) => remote.branches.map((branch) => branch.name))
@@ -79,12 +85,16 @@ export function ReflogView({
         onRecord,
         NOTIFICATION_SOURCES.oldStashes
     )
-    const stashList = oldStashes?.stashes ?? null
+    const allOldStashes = oldStashes?.stashes ?? null
+    const stashList = useMemo(
+        () => (allOldStashes === null ? null : searchOldStashes(allOldStashes, appliedSearch)),
+        [allOldStashes, appliedSearch]
+    )
     const selectedStash = stashList?.find((stash) => stash.hash === pickedStashHash) ?? stashList?.[0] ?? null
     const allMoves = reflog?.moves ?? null
     const moves = useMemo(
-        () => (allMoves === null ? null : listedMoves(allMoves, lostOnly)),
-        [allMoves, lostOnly]
+        () => (allMoves === null ? null : searchMoves(listedMoves(allMoves, lostOnly), appliedSearch)),
+        [allMoves, lostOnly, appliedSearch]
     )
     // Falls back to the first row, so there is always a commit to show.
     const selected = moves?.find((listed) => listed.id === pickedId) ?? moves?.[0] ?? null
@@ -110,9 +120,12 @@ export function ReflogView({
                 />
             )
         } else if (stashList !== null) {
-            listContent = (
-                <DiffMessage title="No old stashes" message="Stashes you pop or drop show up here." />
-            )
+            listContent =
+                appliedSearch === '' ? (
+                    <DiffMessage title="No old stashes" message="Stashes you pop or drop show up here." />
+                ) : (
+                    <DiffMessage title="No old stashes found" message="Nothing matches this search." />
+                )
         }
     } else if (moves !== null && moves.length > 0) {
         listContent = (
@@ -123,6 +136,13 @@ export function ReflogView({
                 resetBlockedReason={resetBlockedReason}
                 resetLabel={resetLabel}
                 onSelect={setPickedId}
+            />
+        )
+    } else if (moves !== null && appliedSearch !== '') {
+        listContent = (
+            <DiffMessage
+                title={lostOnly ? 'No lost commits found' : 'No moves found'}
+                message="Nothing matches this search."
             />
         )
     } else if (moves !== null) {
@@ -143,11 +163,16 @@ export function ReflogView({
                 remoteBranchNames={remoteBranchNames}
                 source={source}
                 filter={filter}
+                search={search}
+                onSearch={setSearch}
+                searchFocusHandlers={focusHandlers}
                 onChooseSource={setPickedSource}
                 onChooseFilter={setPickedFilter}
                 onClose={onClose}
             />
-            {listContent}
+            <SearchHighlight query={appliedSearch} mode="fuzzy" isSearchFocused={isSearchFocused}>
+                {listContent}
+            </SearchHighlight>
         </>
     )
     let shownCommit = selected?.move.commit ?? null

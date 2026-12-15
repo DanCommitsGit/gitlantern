@@ -1,4 +1,5 @@
 import { Archive, Unlink } from 'lucide-react'
+import { useId } from 'react'
 import type { ReflogSource } from '../../../shared/reflog-types'
 import { GLOSSARY } from '../glossary'
 import type { ReflogFilter } from '../reflog-filter'
@@ -11,6 +12,9 @@ interface ReflogBarProps {
     remoteBranchNames: readonly string[]
     source: ReflogSource
     filter: ReflogFilter
+    search: string
+    onSearch(search: string): void
+    searchFocusHandlers: { onFocus(): void; onBlur(): void }
     onChooseSource(source: ReflogSource): void
     onChooseFilter(filter: ReflogFilter): void
     onClose(): void
@@ -21,10 +25,14 @@ export function ReflogBar({
     remoteBranchNames,
     source,
     filter,
+    search,
+    onSearch,
+    searchFocusHandlers,
     onChooseSource,
     onChooseFilter,
     onClose
 }: ReflogBarProps): React.JSX.Element {
+    const searchId = useId()
     return (
         <div className="flex flex-none flex-wrap items-center gap-2 border-b border-line p-3">
             <h2 className="font-semibold">
@@ -57,6 +65,18 @@ export function ReflogBar({
                 )}
             </div>
             <span className="min-w-0 flex-1" />
+            <label className="flex w-65 max-w-full items-center gap-2" htmlFor={searchId}>
+                <span className="text-small text-ink-2">Search</span>
+                <input
+                    className="input"
+                    id={searchId}
+                    type="search"
+                    placeholder="Message, author or commit"
+                    value={search}
+                    onChange={(event) => onSearch(event.target.value)}
+                    {...searchFocusHandlers}
+                />
+            </label>
             <DismissButton label="Close reflog" onClick={onClose} />
         </div>
     )

@@ -2,6 +2,7 @@ import { ArchiveRestore } from 'lucide-react'
 import type { Commit } from '../../../shared/history-types'
 import { shortHashOf } from '../../../shared/short-hash'
 import { parseStashSubject } from '../../../shared/stash-subject'
+import { HighlightedText } from '../search/SearchHighlight'
 import { putBackStashPreview } from '../stash-previews'
 import { CommandButton } from './CommandButton'
 import { RelativeTime } from './RelativeTime'
@@ -33,9 +34,11 @@ export function OldStashRow({
             >
                 <span className="flex min-w-0 flex-1 flex-col">
                     <span className="line-clamp-2 wrap-anywhere">
-                        {parseStashSubject(stash.subject).message}
+                        <HighlightedText text={parseStashSubject(stash.subject).message} />
                     </span>
-                    <span className="truncate font-mono text-code text-ink-3">{stash.subject}</span>
+                    <span className="truncate font-mono text-code text-ink-3">
+                        <HighlightedText text={stash.subject} />
+                    </span>
                 </span>
                 <span className="flex w-22.5 flex-none flex-col items-end">
                     <RelativeTime
@@ -43,7 +46,9 @@ export function OldStashRow({
                         timestamp={Date.parse(stash.committerDate)}
                         now={now}
                     />
-                    <span className="font-mono text-code text-ink-3">{shortHashOf(stash.hash)}</span>
+                    <span className="font-mono text-code text-ink-3">
+                        <HighlightedText text={shortHashOf(stash.hash)} mode="prefix" />
+                    </span>
                 </span>
             </button>
             {isSelected && (

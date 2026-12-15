@@ -9,7 +9,7 @@ import { ReflogRow } from './ReflogRow'
 const ESTIMATED_ROW_HEIGHT = 50
 
 interface ReflogListProps {
-    moves: ListedMove[]
+    moves: readonly ListedMove[]
     selectedId: string | null
     commitActions: CommitMenuActions
     resetBlockedReason: string | null
