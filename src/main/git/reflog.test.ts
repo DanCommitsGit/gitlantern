@@ -23,7 +23,7 @@ describe('readReflogMoves', () => {
 
     async function movesOf(source: ReflogSource = { kind: 'head' }): Promise<ReflogMove[]> {
         const location = { gitPath: testGitPath(), repositoryPath: repository.path }
-        return (await readReflogMoves(location, source)).moves
+        return (await readReflogMoves(location, source, null)).moves
     }
 
     async function lostSubjects(): Promise<string[]> {
@@ -198,6 +198,19 @@ describe('readReflogMoves', () => {
             ['fetch: forced-update', 'origin/main', false],
             ['fetch: fast-forward', 'origin/main', true]
         ])
+    })
+
+    it('reads only the newest entries up to a limit, and says whether there are older ones', async () => {
+        commitFile('login.txt', 'Add login')
+        repository.git('reset', '-q', '--hard', 'HEAD~1')
+        const location = { gitPath: testGitPath(), repositoryPath: repository.path }
+
+        const newest = await readReflogMoves(location, { kind: 'head' }, 1)
+        expect(newest.moves.map((move) => [move.message, move.reset])).toEqual([
+            ['reset: moving to HEAD~1', { removed: 1, added: 0 }]
+        ])
+        expect(newest.hasMore).toBe(true)
+        expect((await readReflogMoves(location, { kind: 'head' }, 3)).hasMore).toBe(false)
     })
 
     it("reads one branch's reflog", async () => {

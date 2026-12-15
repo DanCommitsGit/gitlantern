@@ -292,7 +292,9 @@ export function registerIpcHandlers(
             fromCommit === null ? null : requireCommitHash(fromCommit)
         )
     )
-    handle(IPC_CHANNELS.readReflog, ({ session }, source) => session.readReflog(requireReflogSource(source)))
+    handle(IPC_CHANNELS.readReflog, ({ session }, source, limit) =>
+        session.readReflog(requireReflogSource(source), limit === null ? null : requireCount(limit))
+    )
     handle(IPC_CHANNELS.readOldStashes, ({ session }) => session.readOldStashes())
     handle(IPC_CHANNELS.restoreOldStash, ({ session }, commitHash) =>
         session.restoreOldStash(requireCommitHash(commitHash))

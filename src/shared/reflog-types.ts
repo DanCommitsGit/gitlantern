@@ -23,6 +23,8 @@ export interface ReflogMove {
 export interface Reflog {
     // Newest first.
     moves: ReflogMove[]
+    // True when the reflog has entries older than the ones read.
+    hasMore: boolean
     record: CommandRecord
 }
 

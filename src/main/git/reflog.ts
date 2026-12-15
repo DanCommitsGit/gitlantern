@@ -11,8 +11,6 @@ import {
 } from './reflog-moves'
 import { runGit, type GitRepository } from './run-git'
 
-// shortcut: only the newest entries are read, in one go. Page the list if people need to go further back.
-const MAX_ENTRIES = 5000
 // shortcut: each reset's commit counts take a git command, so only the newest resets get them. Older ones show without.
 const MAX_COUNTED_RESETS = 100
 const PARALLEL_COUNTS = 8
@@ -76,7 +74,15 @@ function fullRefOf(source: ReflogSource): string {
     return `refs/${source.kind === 'branch' ? 'heads' : 'remotes'}/${source.name}`
 }
 
-export async function readReflogMoves(repository: GitRepository, source: ReflogSource): Promise<Reflog> {
+/**
+ * The newest `limit` entries of the reflog as moves, or all of them when `limit` is null. A longer list is read again
+ * from the start, because a move's branch, reset counts and rebase come from the entries around it.
+ */
+export async function readReflogMoves(
+    repository: GitRepository,
+    source: ReflogSource,
+    limit: number | null
+): Promise<Reflog> {
     const ref = fullRefOf(source)
     const typedArguments = ['reflog', 'show', source.kind === 'head' ? 'HEAD' : source.name]
     const gitArguments = [
@@ -87,7 +93,8 @@ export async function readReflogMoves(repository: GitRepository, source: ReflogS
         '--decorate=full',
         // log.showSignature would print gpg output into the parsed text.
         '--no-show-signature',
-        `--max-count=${MAX_ENTRIES}`,
+        // One more than asked for, which tells whether there are older entries and what the oldest reset moved from.
+        ...(limit === null ? [] : [`--max-count=${limit + 1}`]),
         `--format=${ENTRY_FIELDS.join('%x00')}`,
         '-z',
         ref,
@@ -96,14 +103,15 @@ export async function readReflogMoves(repository: GitRepository, source: ReflogS
     const result = await runGit({ ...repository, gitArguments })
     if (result.exitCode !== 0) throw new Error(result.stderr.toString().trim())
 
-    const entries = parseReflogEntries(result.stdout.toString())
+    const readEntries = parseReflogEntries(result.stdout.toString())
+    const entries = limit === null ? readEntries : readEntries.slice(0, limit)
     const branchNames =
         source.kind === 'head'
             ? branchNamesOfHeadEntries(entries, await readCurrentBranchName(repository))
             : entries.map(() => source.name)
     const branchNameOf = new Map(entries.map((entry, index) => [entry, branchNames[index]]))
     const [resets, lostHashes] = await Promise.all([
-        readResets(repository, entries),
+        readResets(repository, readEntries),
         readLostCommits(
             repository,
             entries.map((entry) => entry.commit.hash)
@@ -120,6 +128,7 @@ export async function readReflogMoves(repository: GitRepository, source: ReflogS
             reset: resets.get(entry),
             isLost: lostHashes.has(entry.commit.hash)
         })),
+        hasMore: readEntries.length > entries.length,
         record: {
             typedCommand: formatCommand(typedArguments),
             ranCommand: formatCommand(gitArguments),

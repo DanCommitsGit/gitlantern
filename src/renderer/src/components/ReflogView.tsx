@@ -19,6 +19,9 @@ import { ReflogBar } from './ReflogBar'
 import { ReflogList } from './ReflogList'
 import { ResizableSplit } from './ResizableSplit'
 
+// How many reflog entries are read at first. Scrolling to the end doubles the number.
+const FIRST_PAGE_SIZE = 1000
+
 interface ReflogViewProps {
     isShown: boolean
     status: RepositoryStatus
@@ -64,18 +67,27 @@ export function ReflogView({
         () => (kind === 'head' || name === null ? { kind: 'head' } : { kind, name }),
         [kind, name]
     )
-    const readReflog = useCallback(() => window.api.readReflog(source), [source])
+    // Old stashes are offered only with HEAD's reflog.
+    const filter = pickedFilter === 'old-stashes' && source.kind !== 'head' ? 'all' : pickedFilter
+    const lostOnly = filter === 'lost'
+    const [pageSize, setPageSize] = useState(FIRST_PAGE_SIZE)
+    // A search or Lost commits could miss older entries, so both read the whole reflog.
+    const limit = appliedSearch !== '' || lostOnly ? null : pageSize
+    const readReflog = useCallback(
+        async () => ({ ...(await window.api.readReflog(source, limit)), limit }),
+        [source, limit]
+    )
     const reflog = useRecordedRead(
         JSON.stringify(source),
         readReflog,
         isShown,
         refreshCount,
         onRecord,
-        NOTIFICATION_SOURCES.reflog
+        NOTIFICATION_SOURCES.reflog,
+        String(limit)
     )
-    // Old stashes are offered only with HEAD's reflog.
-    const filter = pickedFilter === 'old-stashes' && source.kind !== 'head' ? 'all' : pickedFilter
-    const lostOnly = filter === 'lost'
+    const hasMore = reflog?.hasMore ?? false
+    const loadMore = reflog?.hasMore && reflog.limit === pageSize ? () => setPageSize(pageSize * 2) : null
     // Read only while shown, because git has to walk the whole repository to find them.
     const oldStashes = useRecordedRead(
         filter === 'old-stashes' ? 'old-stashes' : null,
@@ -136,8 +148,12 @@ export function ReflogView({
                 resetBlockedReason={resetBlockedReason}
                 resetLabel={resetLabel}
                 onSelect={setPickedId}
+                onReachEnd={loadMore}
             />
         )
+    } else if (moves !== null && hasMore) {
+        // No empty message until the whole reflog has been read.
+        listContent = null
     } else if (moves !== null && appliedSearch !== '') {
         listContent = (
             <DiffMessage

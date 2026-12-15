@@ -273,7 +273,8 @@ export interface GitlanternApi {
     readCommitFiles(commitHash: string): Promise<FileChange[]>
     /** The commits that changed the file, from `fromCommit` when it isn't on the current branch. */
     readFileLog(path: string, fromCommit: string | null): Promise<FileLog>
-    readReflog(source: ReflogSource): Promise<Reflog>
+    /** The newest `limit` entries of the reflog, or all of them when `limit` is null. */
+    readReflog(source: ReflogSource, limit: number | null): Promise<Reflog>
     /** The stashes that were popped or dropped and that git hasn't deleted yet. */
     readOldStashes(): Promise<OldStashes>
     /** Adds a stash from readOldStashes back to the stash list, as the newest one. */

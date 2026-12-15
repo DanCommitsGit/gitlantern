@@ -795,8 +795,8 @@ export class RepositorySession {
         return readFileLog(this.requireRepository(), path, fromCommit)
     }
 
-    async readReflog(source: ReflogSource): Promise<Reflog> {
-        return readReflogMoves(this.requireRepository(), source)
+    async readReflog(source: ReflogSource, limit: number | null): Promise<Reflog> {
+        return readReflogMoves(this.requireRepository(), source, limit)
     }
 
     async readOldStashes(): Promise<OldStashes> {

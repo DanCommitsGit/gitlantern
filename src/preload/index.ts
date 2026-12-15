@@ -59,7 +59,7 @@ const api: GitlanternApi = {
         ipcRenderer.invoke(IPC_CHANNELS.readCommitLog, scope, search, skip, minimumCount),
     readCommitFiles: (commitHash) => ipcRenderer.invoke(IPC_CHANNELS.readCommitFiles, commitHash),
     readFileLog: (path, fromCommit) => ipcRenderer.invoke(IPC_CHANNELS.readFileLog, path, fromCommit),
-    readReflog: (source) => ipcRenderer.invoke(IPC_CHANNELS.readReflog, source),
+    readReflog: (source, limit) => ipcRenderer.invoke(IPC_CHANNELS.readReflog, source, limit),
     readOldStashes: () => ipcRenderer.invoke(IPC_CHANNELS.readOldStashes),
     restoreOldStash: (commitHash) => ipcRenderer.invoke(IPC_CHANNELS.restoreOldStash, commitHash),
     readFileBlame: (path, commitHash, fromParent) =>

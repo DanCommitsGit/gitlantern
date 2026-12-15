@@ -1,5 +1,5 @@
 import { useVirtualizer } from '@tanstack/react-virtual'
-import { useRef } from 'react'
+import { useEffect, useEffectEvent, useRef } from 'react'
 import type { CommitMenuActions } from '../commit-menu-items'
 import type { ListedMove } from '../reflog-text'
 import { useNow } from '../use-now'
@@ -15,6 +15,8 @@ interface ReflogListProps {
     resetBlockedReason: string | null
     resetLabel: string
     onSelect(id: string): void
+    // Called when the last row is drawn; null when no more moves can load now.
+    onReachEnd: (() => void) | null
 }
 
 export function ReflogList({
@@ -23,7 +25,8 @@ export function ReflogList({
     commitActions,
     resetBlockedReason,
     resetLabel,
-    onSelect
+    onSelect,
+    onReachEnd
 }: ReflogListProps): React.JSX.Element {
     const now = useNow()
     const listRef = useRef<HTMLDivElement>(null)
@@ -35,6 +38,12 @@ export function ReflogList({
         overscan: 10
     })
     const virtualRows = virtualizer.getVirtualItems()
+    const isLastRowDrawn = virtualRows.at(-1)?.index === moves.length - 1
+    const canLoadMore = onReachEnd !== null
+    const reachEnd = useEffectEvent(() => onReachEnd?.())
+    useEffect(() => {
+        if (isLastRowDrawn && canLoadMore) reachEnd()
+    }, [isLastRowDrawn, canLoadMore, moves.length])
 
     return (
         <div className="list-scroll" ref={listRef}>
