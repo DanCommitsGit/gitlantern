@@ -112,9 +112,9 @@ import { findPathsWithConflictMarkers } from './git/conflict-markers'
 import { readCommitLog, readComparedCommits } from './git/commit-log'
 import { readFileBlame } from './git/file-blame'
 import { readFileLog } from './git/file-log'
-import type { OldStashes, Reflog, ReflogSource } from '../shared/reflog-types'
+import type { OldStashes, Reflog, ReflogEntryReference, ReflogSource } from '../shared/reflog-types'
 import { readOldStashes } from './git/old-stashes'
-import { readReflogMoves } from './git/reflog'
+import { deleteReflogEntries, readReflogMoves } from './git/reflog'
 import { readGitFolders } from './git/git-folders'
 import { messageFileOf, readStop } from './git/operation'
 import { readCommitFileDiff, readComparedFileDiff, readFileDiff } from './git/file-diff'
@@ -797,6 +797,10 @@ export class RepositorySession {
 
     async readReflog(source: ReflogSource, limit: number | null): Promise<Reflog> {
         return readReflogMoves(this.requireRepository(), source, limit)
+    }
+
+    async deleteReflogEntries(source: ReflogSource, entries: ReflogEntryReference[]): Promise<CommandRecord> {
+        return deleteReflogEntries(this.requireRepository(), source, entries)
     }
 
     async readOldStashes(): Promise<OldStashes> {

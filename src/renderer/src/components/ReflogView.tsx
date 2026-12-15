@@ -1,7 +1,8 @@
 import { useCallback, useDeferredValue, useMemo, useState } from 'react'
 import type { CommandRecord } from '../../../shared/command-record'
 import { NOTIFICATION_SOURCES } from '../../../shared/notifications'
-import type { ReflogSource } from '../../../shared/reflog-types'
+import type { ReflogMove, ReflogSource } from '../../../shared/reflog-types'
+import { raiseNotification, resolveNotifications } from '../notifications/raise-notification'
 import type { Branch, Remote, RepositoryStatus } from '../../../shared/repository-types'
 import type { CommitMenuActions } from '../commit-menu-items'
 import type { ReflogFilter } from '../reflog-filter'
@@ -13,6 +14,7 @@ import type { StashActions } from '../use-stash-actions'
 import { useSettings } from '../settings/settings-context'
 import { useRecordedRead } from '../use-recorded-read'
 import { CommitDetail } from './CommitDetail'
+import { DeleteReflogEntriesDialog } from './DeleteReflogEntriesDialog'
 import { DiffMessage } from './DiffMessage'
 import { OldStashList } from './OldStashList'
 import { ReflogBar } from './ReflogBar'
@@ -32,6 +34,7 @@ interface ReflogViewProps {
     commitActions: CommitMenuActions
     stashActions: Pick<StashActions, 'isRunning' | 'putBack'>
     onRecord(record: CommandRecord): void
+    runCommand(command: () => Promise<CommandRecord>): Promise<CommandRecord | null>
     onClose(): void
 }
 
@@ -45,6 +48,7 @@ export function ReflogView({
     commitActions,
     stashActions,
     onRecord,
+    runCommand,
     onClose
 }: ReflogViewProps): React.JSX.Element {
     const { commitDetailPlace } = useSettings().settings
@@ -53,6 +57,21 @@ export function ReflogView({
     const [pickedStashHash, setPickedStashHash] = useState<string | null>(null)
     const [pickedId, setPickedId] = useState<string | null>(null)
     const [search, setSearch] = useState('')
+    // The move whose dialog is open, with the reflog it was picked from.
+    const [deleting, setDeleting] = useState<{ source: ReflogSource; move: ReflogMove } | null>(null)
+
+    async function deleteEntries(from: ReflogSource, move: ReflogMove): Promise<void> {
+        setDeleting(null)
+        const record = await runCommand(() => window.api.deleteReflogEntries(from, move.entries))
+        if (record === null) return
+        if (record.exitCode === 0) resolveNotifications(NOTIFICATION_SOURCES.reflog)
+        else
+            raiseNotification(
+                'error',
+                record.output || `${record.typedCommand} failed`,
+                NOTIFICATION_SOURCES.reflog
+            )
+    }
     const appliedSearch = useDeferredValue(search.trim())
     const { isSearchFocused, focusHandlers } = useSearchFocus()
 
@@ -143,11 +162,13 @@ export function ReflogView({
         listContent = (
             <ReflogList
                 moves={moves}
+                source={source}
                 selectedId={selected?.id ?? null}
                 commitActions={commitActions}
                 resetBlockedReason={resetBlockedReason}
                 resetLabel={resetLabel}
                 onSelect={setPickedId}
+                onDelete={(listed) => setDeleting({ source, move: listed.move })}
                 onReachEnd={loadMore}
             />
         )
@@ -189,6 +210,14 @@ export function ReflogView({
             <SearchHighlight query={appliedSearch} mode="fuzzy" isSearchFocused={isSearchFocused}>
                 {listContent}
             </SearchHighlight>
+            {deleting !== null && (
+                <DeleteReflogEntriesDialog
+                    source={deleting.source}
+                    move={deleting.move}
+                    onDelete={() => void deleteEntries(deleting.source, deleting.move)}
+                    onCancel={() => setDeleting(null)}
+                />
+            )}
         </>
     )
     let shownCommit = selected?.move.commit ?? null

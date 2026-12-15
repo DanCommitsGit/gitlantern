@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { ReflogMove, ReflogSource } from '../../shared/reflog-types'
-import { readReflogMoves } from './reflog'
+import { deleteReflogEntries, readReflogMoves } from './reflog'
 import {
     createTestRepository,
     isolateGitEnvironment,
@@ -226,7 +226,111 @@ describe('readReflogMoves', () => {
         const moves = await movesOf()
 
         expect(moves.length).toBeLessThan(gitNames.length)
-        for (const move of moves) expect(gitNames).toContain(`${move.selector} ${move.message}`)
+        for (const move of moves)
+            expect(gitNames).toContain(`HEAD@{${move.entries[0].position}} ${move.message}`)
+    })
+
+    it('reads past the limit to the start of a rebase, so the rebase is one move', async () => {
+        repository.git('switch', '-q', '-c', 'feature')
+        commitFile('one.txt', 'One')
+        commitFile('two.txt', 'Two')
+        repository.git('switch', '-q', 'main')
+        commitFile('other.txt', 'Other')
+        repository.git('switch', '-q', 'feature')
+        repository.git('rebase', '-q', 'main')
+        const location = { gitPath: testGitPath(), repositoryPath: repository.path }
+        const [wholeRebase] = await movesOf()
+
+        const [firstMove] = (await readReflogMoves(location, { kind: 'head' }, 2)).moves
+
+        expect(wholeRebase.entries.length).toBeGreaterThan(2)
+        expect(firstMove.entries).toEqual(wholeRebase.entries)
+    })
+
+    describe('deleteReflogEntries', () => {
+        const location = (): { gitPath: string; repositoryPath: string } => ({
+            gitPath: testGitPath(),
+            repositoryPath: repository.path
+        })
+        const gitMessages = (ref: string): string[] =>
+            repository.git('log', '-g', '--format=%gs', ref, '--').trim().split('\n')
+
+        it('deletes the entries of a move from the reflog it was read from', async () => {
+            commitFile('login.txt', 'Add login')
+            commitFile('search.txt', 'Add search')
+            const source = { kind: 'branch', name: 'main' } as const
+            const move = (await movesOf(source)).find(({ message }) => message === 'commit: Add login')!
+
+            const record = await deleteReflogEntries(location(), source, move.entries)
+
+            expect(record.exitCode).toBe(0)
+            expect(record.typedCommand).toBe('git reflog delete "main@{1}"')
+            expect(gitMessages('refs/heads/main')).not.toContain('commit: Add login')
+            expect(gitMessages('HEAD')).toContain('commit: Add login')
+        })
+
+        it('deletes all of a rebase and leaves what was committed while the rebase was paused', async () => {
+            commitFile('login.txt', 'Add login')
+            repository.git('switch', '-q', '-c', 'feature', 'HEAD~1')
+            commitFile('login.txt', 'Another login')
+            expect(() => repository.git('rebase', 'main')).toThrow()
+            repository.writeFile('login.txt', 'resolved\n')
+            repository.git('add', '.')
+            repository.git('commit', '-q', '-m', 'Work during the rebase')
+            repository.git('rebase', '--abort')
+            commitFile('later.txt', 'Later')
+            const abort = (await movesOf()).find(({ message }) => message.startsWith('rebase (abort)'))!
+            expect(abort.entries.length).toBeGreaterThan(1)
+
+            await deleteReflogEntries(location(), { kind: 'head' }, abort.entries)
+
+            const left = gitMessages('HEAD')
+            expect(left.filter((message) => message.startsWith('rebase'))).toEqual([])
+            expect(left).toContain('commit: Work during the rebase')
+        })
+
+        it('still counts a reset from the commit git recorded, after the entry before the reset is deleted', async () => {
+            commitFile('login.txt', 'Add login')
+            repository.git('reset', '-q', '--hard', 'HEAD~1')
+            const beforeReset = (await movesOf())[1]
+
+            await deleteReflogEntries(location(), { kind: 'head' }, beforeReset.entries)
+
+            expect((await movesOf())[0].reset).toEqual({ removed: 1, added: 0 })
+        })
+
+        it("refuses to delete a reflog's newest entry", async () => {
+            const [newest] = await movesOf()
+
+            await expect(deleteReflogEntries(location(), { kind: 'head' }, newest.entries)).rejects.toThrow(
+                "The newest entry can't be deleted"
+            )
+        })
+
+        it('deletes nothing when an entry is named twice', async () => {
+            commitFile('login.txt', 'Add login')
+            commitFile('search.txt', 'Add search')
+            const move = (await movesOf()).find(({ message }) => message === 'commit: Add login')!
+            const before = gitMessages('HEAD')
+
+            await expect(
+                deleteReflogEntries(location(), { kind: 'head' }, [...move.entries, ...move.entries])
+            ).rejects.toThrow('can only be named once')
+            expect(gitMessages('HEAD')).toEqual(before)
+        })
+
+        it('deletes nothing when the reflog changed after it was read', async () => {
+            commitFile('login.txt', 'Add login')
+            commitFile('search.txt', 'Add search')
+            const move = (await movesOf()).find(({ message }) => message === 'commit: Add login')!
+            commitFile('later.txt', 'Later')
+            const before = gitMessages('HEAD')
+
+            await expect(deleteReflogEntries(location(), { kind: 'head' }, move.entries)).rejects.toThrow(
+                'The reflog changed'
+            )
+            expect(gitMessages('HEAD')).toEqual(before)
+        })
     })
 
     it("reads one branch's reflog", async () => {

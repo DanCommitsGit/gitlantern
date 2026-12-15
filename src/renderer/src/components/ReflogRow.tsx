@@ -1,5 +1,9 @@
-import { GitBranchPlus, TimerReset, Unlink } from 'lucide-react'
+import { GitBranchPlus, TimerReset, Trash2, Unlink } from 'lucide-react'
+import { deleteReflogEntriesAction } from '../../../shared/git-actions'
+import { shortRefOf } from '../../../shared/reflog-names'
+import type { ReflogSource } from '../../../shared/reflog-types'
 import { shortHashOf } from '../../../shared/short-hash'
+import { previewAction } from '../command-preview'
 import { commitMenuItems, type CommitMenuActions } from '../commit-menu-items'
 import { moveTitle, type ListedMove } from '../reflog-text'
 import { HighlightedText } from '../search/SearchHighlight'
@@ -9,6 +13,7 @@ import { TextTooltip } from './TextTooltip'
 
 interface ReflogRowProps {
     listed: ListedMove
+    source: ReflogSource
     isSelected: boolean
     now: number
     commitActions: CommitMenuActions
@@ -16,9 +21,24 @@ interface ReflogRowProps {
     resetBlockedReason: string | null
     resetLabel: string
     onSelect(id: string): void
+    onDelete(listed: ListedMove): void
     // The row's place in the virtualized list, and the ref that measures its height.
     index: number
     measure(element: HTMLElement | null): void
+}
+
+function deleteItemOf(listed: ListedMove, source: ReflogSource, onDelete: () => void): RowMenuItem {
+    const positions = listed.move.entries.map(({ position }) => position)
+    const isNewest = positions.includes(0)
+    return {
+        label: 'Delete from reflog…',
+        icon: Trash2,
+        startsGroup: true,
+        preview: previewAction(deleteReflogEntriesAction(source, positions), 'Deletes this from the reflog'),
+        disabled: isNewest,
+        tooltip: isNewest ? "The newest entry can't be deleted" : undefined,
+        onSelect: onDelete
+    }
 }
 
 function menuItemsOf(
@@ -36,12 +56,14 @@ function menuItemsOf(
 
 export function ReflogRow({
     listed,
+    source,
     isSelected,
     now,
     commitActions,
     resetBlockedReason,
     resetLabel,
     onSelect,
+    onDelete,
     index,
     measure
 }: ReflogRowProps): React.JSX.Element {
@@ -62,7 +84,12 @@ export function ReflogRow({
     )
 
     return (
-        <RowMenu items={menuItemsOf(listed, commitActions, resetBlockedReason, resetLabel)}>
+        <RowMenu
+            items={[
+                ...menuItemsOf(listed, commitActions, resetBlockedReason, resetLabel),
+                deleteItemOf(listed, source, () => onDelete(listed))
+            ]}
+        >
             <li
                 ref={measure}
                 data-index={index}
@@ -104,7 +131,7 @@ export function ReflogRow({
                             timestamp={move.time * 1000}
                             now={now}
                         />
-                        <TextTooltip text={move.selector}>
+                        <TextTooltip text={`${shortRefOf(source)}@{${move.entries[0].position}}`}>
                             <span className="font-mono text-code text-ink-3">
                                 <HighlightedText text={shortHashOf(hash)} mode="prefix" />
                             </span>

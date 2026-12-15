@@ -1,3 +1,5 @@
+import { fullRefOf, shortRefOf } from './reflog-names'
+import type { ReflogSource } from './reflog-types'
 import { type CommitRequest, commitOptionDefinition } from './commit-options'
 import type { DiffHunk, FileChange } from './repository-types'
 import { shortHashOf } from './short-hash'
@@ -539,6 +541,21 @@ export function storeStashAction(hash: string, message: string): GitAction {
         typedArguments: ['stash', 'store', '-m', message, shortHashOf(hash)],
         gitArguments: ['stash', 'store', '-m', message, hash],
         differsFromTyped: true
+    }
+}
+
+export function deleteReflogEntriesAction(source: ReflogSource, positions: readonly number[]): GitAction {
+    // Highest first, because deleting an entry renumbers the entries older than it.
+    const descending = positions.toSorted((first, second) => second - first)
+    const argumentsFor = (ref: string): string[] => [
+        'reflog',
+        'delete',
+        ...descending.map((position) => `${ref}@{${position}}`)
+    ]
+    return {
+        typedArguments: argumentsFor(shortRefOf(source)),
+        gitArguments: argumentsFor(fullRefOf(source)),
+        differsFromTyped: source.kind !== 'head'
     }
 }
 

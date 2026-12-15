@@ -60,6 +60,8 @@ const api: GitlanternApi = {
     readCommitFiles: (commitHash) => ipcRenderer.invoke(IPC_CHANNELS.readCommitFiles, commitHash),
     readFileLog: (path, fromCommit) => ipcRenderer.invoke(IPC_CHANNELS.readFileLog, path, fromCommit),
     readReflog: (source, limit) => ipcRenderer.invoke(IPC_CHANNELS.readReflog, source, limit),
+    deleteReflogEntries: (source, entries) =>
+        ipcRenderer.invoke(IPC_CHANNELS.deleteReflogEntries, source, entries),
     readOldStashes: () => ipcRenderer.invoke(IPC_CHANNELS.readOldStashes),
     restoreOldStash: (commitHash) => ipcRenderer.invoke(IPC_CHANNELS.restoreOldStash, commitHash),
     readFileBlame: (path, commitHash, fromParent) =>

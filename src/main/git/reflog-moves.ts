@@ -37,15 +37,17 @@ function isRebaseEntry(message: string): boolean {
 }
 
 /**
- * The entries, with each rebase's own entries reduced to the newest one. In HEAD's reflog a rebase is a start, an entry
- * for each replayed commit and a finish or abort. A branch's reflog has only the finish. What was done while a rebase
- * was paused, such as a commit, stays.
+ * The entries in groups, newest first: all of a rebase's own entries are one group, and every other entry is a group of
+ * its own. In HEAD's reflog a rebase is a start, an entry for each replayed commit and a finish or abort. A branch's
+ * reflog has only the finish. What was done while a rebase was paused, such as a commit, is not part of the rebase's
+ * group, and comes after it.
  */
-export function withRebasesCollapsed<Entry extends { message: string }>(entries: readonly Entry[]): Entry[] {
-    const collapsed: Entry[] = []
+export function groupedByRebase<Entry extends { message: string }>(entries: readonly Entry[]): Entry[][] {
+    const groups: Entry[][] = []
     for (let index = 0; index < entries.length; index++) {
         const entry = entries[index]
-        collapsed.push(entry)
+        const group = [entry]
+        groups.push(group)
         const step = rebaseStepOf(entry.message)
         if (step === null || step === 'start') continue
         const isEnd = step === 'finish' || step === 'abort'
@@ -58,12 +60,24 @@ export function withRebasesCollapsed<Entry extends { message: string }>(entries:
             .slice(index + 1, startIndex)
             .some((between) => ['finish', 'abort'].includes(rebaseStepOf(between.message) ?? ''))
         if (hasOtherEnd) continue
-        collapsed.push(
-            ...entries.slice(index + 1, startIndex).filter((between) => !isRebaseEntry(between.message))
-        )
+        for (const between of entries.slice(index + 1, startIndex)) {
+            if (isRebaseEntry(between.message)) group.push(between)
+            else groups.push([between])
+        }
+        group.push(entries[startIndex])
         index = startIndex
     }
-    return collapsed
+    return groups
+}
+
+/** True when the oldest of `entries` belong to a rebase whose start is older than all of them. */
+export function endsInsideRebase(entries: readonly { message: string }[]): boolean {
+    const oldestStep = entries.findLast((entry) => rebaseStepOf(entry.message) !== null)
+    if (oldestStep === undefined) return false
+    const step = rebaseStepOf(oldestStep.message)
+    if (step === 'start') return false
+    // A branch's finish has no start or "returning to".
+    return !(step === 'finish' || step === 'abort') || oldestStep.message.includes('returning to')
 }
 
 const FULL_HASH = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/

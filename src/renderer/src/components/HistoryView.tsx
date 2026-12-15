@@ -294,6 +294,7 @@ export function HistoryView({
                     commitActions={reflogActions}
                     stashActions={stashActions}
                     onRecord={historyProps.onRecord}
+                    runCommand={historyProps.runCommand}
                     onClose={onCloseReflog}
                 />
             )}

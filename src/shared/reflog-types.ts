@@ -4,10 +4,19 @@ import type { Commit } from './history-types'
 /** Whose reflog: HEAD's, a local branch's, or a remote branch's, such as origin/main. */
 export type ReflogSource = { kind: 'head' } | { kind: 'branch' | 'remote'; name: string }
 
+// One entry of a reflog, with what tells it apart from the entry that takes its position after a change.
+export interface ReflogEntryReference {
+    // The n in git's name for the entry, such as the 3 in "HEAD@{3}".
+    position: number
+    hash: string
+    message: string
+    time: number
+}
+
 /** One move of HEAD or a branch. A rebase is one move, apart from what was done while the rebase was paused. */
 export interface ReflogMove {
-    // How git names the newest reflog entry of the move, such as "HEAD@{3}".
-    selector: string
+    // The reflog entries the move stands for, newest first: one, or all of a rebase's own entries.
+    entries: ReflogEntryReference[]
     // The commit HEAD or the branch pointed to after the move.
     commit: Commit
     // What git recorded, such as "reset: moving to HEAD~2". Empty when git recorded nothing.

@@ -1,5 +1,6 @@
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { useEffect, useEffectEvent, useRef } from 'react'
+import type { ReflogSource } from '../../../shared/reflog-types'
 import type { CommitMenuActions } from '../commit-menu-items'
 import type { ListedMove } from '../reflog-text'
 import { useNow } from '../use-now'
@@ -10,22 +11,26 @@ const ESTIMATED_ROW_HEIGHT = 50
 
 interface ReflogListProps {
     moves: readonly ListedMove[]
+    source: ReflogSource
     selectedId: string | null
     commitActions: CommitMenuActions
     resetBlockedReason: string | null
     resetLabel: string
     onSelect(id: string): void
+    onDelete(listed: ListedMove): void
     // Called when the last row is drawn; null when no more moves can load now.
     onReachEnd: (() => void) | null
 }
 
 export function ReflogList({
     moves,
+    source,
     selectedId,
     commitActions,
     resetBlockedReason,
     resetLabel,
     onSelect,
+    onDelete,
     onReachEnd
 }: ReflogListProps): React.JSX.Element {
     const now = useNow()
@@ -60,12 +65,14 @@ export function ReflogList({
                     <ReflogRow
                         key={moves[index].id}
                         listed={moves[index]}
+                        source={source}
                         isSelected={moves[index].id === selectedId}
                         now={now}
                         commitActions={commitActions}
                         resetBlockedReason={resetBlockedReason}
                         resetLabel={resetLabel}
                         onSelect={onSelect}
+                        onDelete={onDelete}
                         index={index}
                         measure={virtualizer.measureElement}
                     />

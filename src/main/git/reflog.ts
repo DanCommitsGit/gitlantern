@@ -1,14 +1,19 @@
-import { formatCommand } from '../../shared/git-actions'
-import type { Reflog, ReflogMove, ReflogSource } from '../../shared/reflog-types'
+import type { CommandRecord } from '../../shared/command-record'
+import { deleteReflogEntriesAction, formatCommand } from '../../shared/git-actions'
+import { fullRefOf, shortRefOf } from '../../shared/reflog-names'
+import type { Reflog, ReflogEntryReference, ReflogMove, ReflogSource } from '../../shared/reflog-types'
 import { withoutUrlCredentials } from '../../shared/url-credentials'
 import { readLostCommits } from './lost-commits'
+import { readReflogFileEntries } from './reflog-file'
 import {
     branchNamesOfHeadEntries,
+    endsInsideRebase,
     ENTRY_FIELDS,
     parseReflogEntries,
-    withRebasesCollapsed,
+    groupedByRebase,
     type ReflogLogEntry
 } from './reflog-moves'
+import { runAction } from './run-action'
 import { runGit, type GitRepository } from './run-git'
 
 // shortcut: each reset's commit counts take a git command, so only the newest resets get them. Older ones show without.
@@ -39,14 +44,20 @@ async function readResetCounts(
 
 async function readResets(
     repository: GitRepository,
+    source: ReflogSource,
     entries: readonly ReflogLogEntry[]
 ): Promise<Map<ReflogLogEntry, ReflogMove['reset']>> {
+    if (!entries.some((entry) => entry.message.startsWith('reset: '))) return new Map()
+    const fileEntries = await readReflogFileEntries(repository, source)
     const resets = entries
         .flatMap((entry, index) => {
-            const older = entries[index + 1]
-            return entry.message.startsWith('reset: ') && older !== undefined
-                ? [{ entry, fromHash: older.commit.hash }]
-                : []
+            if (!entry.message.startsWith('reset: ')) return []
+            // Without a matching file line, the next older entry stands in, which is wrong if an entry between them was deleted.
+            const fromHash =
+                fileEntries[index]?.toHash === entry.commit.hash
+                    ? fileEntries[index].fromHash
+                    : entries[index + 1]?.commit.hash
+            return fromHash !== undefined && !/^0+$/.test(fromHash) ? [{ entry, fromHash }] : []
         })
         .slice(0, MAX_COUNTED_RESETS)
     const counts = new Map<ReflogLogEntry, ReflogMove['reset']>()
@@ -60,18 +71,17 @@ async function readResets(
     return counts
 }
 
+function messageOf(entry: ReflogLogEntry): string {
+    // A clone's message holds the URL it cloned from.
+    return withoutUrlCredentials(entry.message)
+}
+
 async function readCurrentBranchName(repository: GitRepository): Promise<string | null> {
     const result = await runGit({
         ...repository,
         gitArguments: ['--no-optional-locks', 'symbolic-ref', '-q', '--short', 'HEAD']
     })
     return result.exitCode === 0 ? result.stdout.toString().trim() : null
-}
-
-// The full name, so a branch name can't be read as an option or as a tag.
-function fullRefOf(source: ReflogSource): string {
-    if (source.kind === 'head') return 'HEAD'
-    return `refs/${source.kind === 'branch' ? 'heads' : 'remotes'}/${source.name}`
 }
 
 /**
@@ -84,7 +94,7 @@ export async function readReflogMoves(
     limit: number | null
 ): Promise<Reflog> {
     const ref = fullRefOf(source)
-    const typedArguments = ['reflog', 'show', source.kind === 'head' ? 'HEAD' : source.name]
+    const typedArguments = ['reflog', 'show', shortRefOf(source)]
     const gitArguments = [
         '--no-optional-locks',
         'log',
@@ -105,15 +115,18 @@ export async function readReflogMoves(
 
     const readEntries = parseReflogEntries(result.stdout.toString())
     const entries = limit === null ? readEntries : readEntries.slice(0, limit)
+    // Without the start, a rebase's entries are listed and deleted one by one.
+    if (limit !== null && readEntries.length > entries.length && endsInsideRebase(entries)) {
+        return readReflogMoves(repository, source, limit * 2)
+    }
     const branchNames =
         source.kind === 'head'
             ? branchNamesOfHeadEntries(entries, await readCurrentBranchName(repository))
             : entries.map(() => source.name)
     const branchNameOf = new Map(entries.map((entry, index) => [entry, branchNames[index]]))
-    const name = source.kind === 'head' ? 'HEAD' : source.name
-    const selectorOf = new Map(entries.map((entry, index) => [entry, `${name}@{${index}}`]))
+    const positionOf = new Map(entries.map((entry, index) => [entry, index]))
     const [resets, lostHashes] = await Promise.all([
-        readResets(repository, readEntries),
+        readResets(repository, source, readEntries),
         readLostCommits(
             repository,
             entries.map((entry) => entry.commit.hash)
@@ -121,11 +134,15 @@ export async function readReflogMoves(
     ])
 
     return {
-        moves: withRebasesCollapsed(entries).map((entry) => ({
-            selector: selectorOf.get(entry)!,
+        moves: groupedByRebase(entries).map(([entry, ...rest]) => ({
+            entries: [entry, ...rest].map((grouped) => ({
+                position: positionOf.get(grouped)!,
+                hash: grouped.commit.hash,
+                message: messageOf(grouped),
+                time: grouped.time
+            })),
             commit: entry.commit,
-            // A clone's message holds the URL it cloned from.
-            message: withoutUrlCredentials(entry.message),
+            message: messageOf(entry),
             time: entry.time,
             branchName: branchNameOf.get(entry) ?? null,
             reset: resets.get(entry),
@@ -142,4 +159,46 @@ export async function readReflogMoves(
             finishedAt: Date.now()
         }
     }
+}
+
+/** Deletes entries from a reflog, after checking that each position still holds the entry the caller read. */
+export async function deleteReflogEntries(
+    repository: GitRepository,
+    source: ReflogSource,
+    expected: readonly ReflogEntryReference[]
+): Promise<CommandRecord> {
+    // Without its newest entry, git shows the ref on a commit the ref isn't on.
+    if (expected.some(({ position }) => position === 0)) throw new Error("The newest entry can't be deleted")
+    // If a position is named twice, git deletes another entry too.
+    if (new Set(expected.map(({ position }) => position)).size !== expected.length)
+        throw new Error('A reflog entry can only be named once')
+    const result = await runGit({
+        ...repository,
+        gitArguments: [
+            '--no-optional-locks',
+            'log',
+            '--walk-reflogs',
+            '--date=unix',
+            '--no-show-signature',
+            `--max-count=${Math.max(...expected.map(({ position }) => position)) + 1}`,
+            `--format=${ENTRY_FIELDS.join('%x00')}`,
+            '-z',
+            fullRefOf(source),
+            '--'
+        ]
+    })
+    if (result.exitCode !== 0) throw new Error(result.stderr.toString().trim())
+    const entries = parseReflogEntries(result.stdout.toString())
+    const isUnchanged = expected.every(({ position, hash, message, time }) => {
+        const entry = entries.at(position)
+        return entry?.commit.hash === hash && messageOf(entry) === message && entry.time === time
+    })
+    if (!isUnchanged) throw new Error('The reflog changed since the list was read. Try again.')
+    return runAction(
+        repository,
+        deleteReflogEntriesAction(
+            source,
+            expected.map(({ position }) => position)
+        )
+    )
 }

@@ -19,7 +19,7 @@ import type {
 } from './git-actions'
 import type { CommitLogPage, CommitRef, FileBlame, FileLog, LogScope } from './history-types'
 import type { Notification, Severity } from './notifications'
-import type { OldStashes, Reflog, ReflogSource } from './reflog-types'
+import type { OldStashes, Reflog, ReflogEntryReference, ReflogSource } from './reflog-types'
 import type { OpenSourceNotice } from './open-source-notices'
 import type {
     Branch,
@@ -275,6 +275,8 @@ export interface GitlanternApi {
     readFileLog(path: string, fromCommit: string | null): Promise<FileLog>
     /** The newest `limit` entries of the reflog, or all of them when `limit` is null. */
     readReflog(source: ReflogSource, limit: number | null): Promise<Reflog>
+    /** Deletes entries from a reflog. Rejects if any entry is no longer at the position it was read at. */
+    deleteReflogEntries(source: ReflogSource, entries: ReflogEntryReference[]): Promise<CommandRecord>
     /** The stashes that were popped or dropped and that git hasn't deleted yet. */
     readOldStashes(): Promise<OldStashes>
     /** Adds a stash from readOldStashes back to the stash list, as the newest one. */
@@ -486,6 +488,7 @@ export const IPC_CHANNELS = {
     readCommitFiles: 'repository:commit-files',
     readFileLog: 'repository:file-log',
     readReflog: 'repository:reflog',
+    deleteReflogEntries: 'repository:delete-reflog-entries',
     readOldStashes: 'repository:old-stashes',
     restoreOldStash: 'repository:restore-old-stash',
     readFileBlame: 'repository:file-blame',

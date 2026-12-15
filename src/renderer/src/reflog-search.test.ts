@@ -21,7 +21,7 @@ describe('searchMoves', () => {
     const moves = listedMoves(
         [
             {
-                selector: 'HEAD@{0}',
+                entries: [],
                 commit: commitOf('a1b2', 'Add readme'),
                 message: 'reset: moving to HEAD~2',
                 time: 2,
@@ -29,7 +29,7 @@ describe('searchMoves', () => {
                 isLost: false
             },
             {
-                selector: 'HEAD@{1}',
+                entries: [],
                 commit: commitOf('c3d4', 'Fix payments'),
                 message: 'commit: Fix payments',
                 time: 1,

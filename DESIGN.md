@@ -107,6 +107,7 @@
 - The reflog loads older moves as you scroll to the end. A search and Lost commits read the whole reflog first.
 - Hovering over a move's hash shows the name git has for the reflog entry, such as `HEAD@{3}`.
 - The reflog has a search box like the log's. It filters the rows of whichever filter is picked by message, author or commit, keeping their order.
+- Delete from reflog… is in a move's right-click menu and asks first. It deletes every reflog entry the move stands for, so deleting a rebase leaves what was done while the rebase was paused. A reflog's newest entry can't be deleted, because git would then show the branch on a commit it isn't on.
 - From the reflog, Create branch here… starts with Switch to the new branch unticked, and Reset branch to here… has Keep as its first option, picked, which runs `git reset --keep`.
 - Selecting a commit shows its message, its changed files and the diff of one file, picked from the list as in Changes. A setting puts this under the log or to the right of it.
 - The message comes with the author's name, the date and the short hash. Hovering over the name shows the email address, and hovering over the short hash shows the full hash.
