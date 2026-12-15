@@ -22,6 +22,7 @@ import {
     createBranchAtAction,
     createBranchFromAction,
     dropStashAction,
+    storeStashAction,
     resetAction,
     softResetLastCommitAction,
     createTagAction,
@@ -111,7 +112,8 @@ import { findPathsWithConflictMarkers } from './git/conflict-markers'
 import { readCommitLog, readComparedCommits } from './git/commit-log'
 import { readFileBlame } from './git/file-blame'
 import { readFileLog } from './git/file-log'
-import type { Reflog, ReflogSource } from '../shared/reflog-types'
+import type { OldStashes, Reflog, ReflogSource } from '../shared/reflog-types'
+import { readOldStashes } from './git/old-stashes'
 import { readReflogMoves } from './git/reflog'
 import { readGitFolders } from './git/git-folders'
 import { messageFileOf, readStop } from './git/operation'
@@ -795,6 +797,20 @@ export class RepositorySession {
 
     async readReflog(source: ReflogSource): Promise<Reflog> {
         return readReflogMoves(this.requireRepository(), source)
+    }
+
+    async readOldStashes(): Promise<OldStashes> {
+        return readOldStashes(this.requireRepository())
+    }
+
+    async restoreOldStash(commitHash: string): Promise<CommandRecord> {
+        const repository = this.requireRepository()
+        // git stash store takes any merge commit, so only a commit from the list is passed on.
+        const stash = (await readOldStashes(repository)).stashes.find((commit) => commit.hash === commitHash)
+        if (stash === undefined) throw new Error('The stashes changed since the list was read. Try again.')
+        return this.recorded({ label: 'put back stash', scope: STASH_LIST_SCOPE }, () =>
+            runAction(repository, storeStashAction(commitHash, stash.subject))
+        )
     }
 
     async readFileBlame(path: string, commitHash: string | null, fromParent: boolean): Promise<FileBlame> {

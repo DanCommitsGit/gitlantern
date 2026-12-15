@@ -3,7 +3,8 @@ import {
     stashAction,
     branchFromStashAction,
     dropStashAction,
-    popStashAction
+    popStashAction,
+    storeStashAction
 } from '../../shared/git-actions'
 import { previewAction, type CommandPreview } from './command-preview'
 
@@ -31,4 +32,8 @@ export function pushStashPreview(message: string, includeUntracked: boolean): Co
         stashAction(message, includeUntracked),
         'Saves your uncommitted changes in a stash and reverts the files to the last commit'
     )
+}
+
+export function putBackStashPreview(hash: string, subject: string): CommandPreview {
+    return previewAction(storeStashAction(hash, subject), 'Adds this stash back to your stashes')
 }

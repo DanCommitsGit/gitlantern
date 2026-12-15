@@ -3,6 +3,7 @@ import {
     deleteTagAction,
     dropStashAction,
     resetAction,
+    storeStashAction,
     type GitAction
 } from '../../shared/git-actions'
 import { shortHashOf } from '../../shared/short-hash'
@@ -18,8 +19,7 @@ import {
     restoreFilesFromAction,
     restoreStagedFromAction,
     setRefAction,
-    setUpstreamAction,
-    storeStashAction
+    setUpstreamAction
 } from './undo-actions'
 
 /** The checkpoints around one action, and what differs between them. */
@@ -100,6 +100,7 @@ function stashActions({ from, to }: Restore): GitAction[] {
         .filter(({ stash }) => !toHashes.has(stash.hash))
         .reverse()
         .map(({ index }) => dropStashAction(index))
+    // The message is the one `git stash list` showed, so the stash reads the same once it's back.
     const stores = toStashes
         .filter((stash) => !fromHashes.has(stash.hash))
         .reverse()

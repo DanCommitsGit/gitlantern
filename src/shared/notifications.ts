@@ -29,6 +29,7 @@ export const NOTIFICATION_SOURCES = {
     fileHistory: 'file-history',
     fileBlame: 'file-blame',
     reflog: 'reflog',
+    oldStashes: 'old-stashes',
     branchComparison: 'branch-comparison',
     sync: 'sync',
     autoFetch: 'auto-fetch',

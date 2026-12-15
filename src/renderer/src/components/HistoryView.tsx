@@ -10,6 +10,7 @@ import type { CommitMenuActions } from '../commit-menu-items'
 import type { FileHistoryRequest } from '../file-history'
 import { graphColorRefsOf } from '../graph-color-refs'
 import type { FileSelection } from '../selected-change'
+import type { StashActions } from '../use-stash-actions'
 import { useSettings } from '../settings/settings-context'
 import { useBranchBase } from '../use-branch-base'
 import { useCommitLog } from '../use-commit-log'
@@ -64,6 +65,7 @@ interface HistoryViewProps {
     isReflogOpen: boolean
     branches: Branch[]
     remotes: Remote[]
+    stashActions: StashActions
     branchMenu: BranchMenu
     commitActions: CommitMenuActions
     // The commit actions for a move in the reflog.
@@ -242,6 +244,7 @@ export function HistoryView({
     isReflogOpen,
     branches,
     remotes,
+    stashActions,
     reflogActions,
     onCloseComparison,
     onCloseFileHistory,
@@ -289,6 +292,7 @@ export function HistoryView({
                     branches={branches}
                     remotes={remotes}
                     commitActions={reflogActions}
+                    stashActions={stashActions}
                     onRecord={historyProps.onRecord}
                     onClose={onCloseReflog}
                 />

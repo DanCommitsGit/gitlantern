@@ -452,6 +452,7 @@ export function RepositoryWindow({
                                             isReflogOpen={isReflogOpen}
                                             branches={state.branches}
                                             remotes={state.remotes}
+                                            stashActions={stashActions}
                                             onOpenReflog={openReflog}
                                             onCloseReflog={() => setIsReflogOpen(false)}
                                             onRecord={onRecord}

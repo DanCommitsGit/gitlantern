@@ -293,6 +293,10 @@ export function registerIpcHandlers(
         )
     )
     handle(IPC_CHANNELS.readReflog, ({ session }, source) => session.readReflog(requireReflogSource(source)))
+    handle(IPC_CHANNELS.readOldStashes, ({ session }) => session.readOldStashes())
+    handle(IPC_CHANNELS.restoreOldStash, ({ session }, commitHash) =>
+        session.restoreOldStash(requireCommitHash(commitHash))
+    )
     handle(IPC_CHANNELS.readFileBlame, ({ session }, path, commitHash, fromParent) =>
         session.readFileBlame(
             requireNonEmptyString(path),

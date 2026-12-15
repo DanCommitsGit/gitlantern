@@ -25,3 +25,9 @@ export interface Reflog {
     moves: ReflogMove[]
     record: CommandRecord
 }
+
+export interface OldStashes {
+    // The commit git made for each stash that is no longer in the stash list, newest first.
+    stashes: Commit[]
+    record: CommandRecord
+}

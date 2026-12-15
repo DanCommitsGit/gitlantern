@@ -19,7 +19,7 @@ import type {
 } from './git-actions'
 import type { CommitLogPage, CommitRef, FileBlame, FileLog, LogScope } from './history-types'
 import type { Notification, Severity } from './notifications'
-import type { Reflog, ReflogSource } from './reflog-types'
+import type { OldStashes, Reflog, ReflogSource } from './reflog-types'
 import type { OpenSourceNotice } from './open-source-notices'
 import type {
     Branch,
@@ -274,6 +274,10 @@ export interface GitlanternApi {
     /** The commits that changed the file, from `fromCommit` when it isn't on the current branch. */
     readFileLog(path: string, fromCommit: string | null): Promise<FileLog>
     readReflog(source: ReflogSource): Promise<Reflog>
+    /** The stashes that were popped or dropped and that git hasn't deleted yet. */
+    readOldStashes(): Promise<OldStashes>
+    /** Adds a stash from readOldStashes back to the stash list, as the newest one. */
+    restoreOldStash(commitHash: string): Promise<CommandRecord>
     /** The file on disk when `commitHash` is null; with `fromParent`, the version in the commit's first parent. */
     readFileBlame(path: string, commitHash: string | null, fromParent: boolean): Promise<FileBlame>
     readCommitDiff(
@@ -481,6 +485,8 @@ export const IPC_CHANNELS = {
     readCommitFiles: 'repository:commit-files',
     readFileLog: 'repository:file-log',
     readReflog: 'repository:reflog',
+    readOldStashes: 'repository:old-stashes',
+    restoreOldStash: 'repository:restore-old-stash',
     readFileBlame: 'repository:file-blame',
     readCommitDiff: 'repository:commit-diff',
     readComparisonSummary: 'repository:comparison-summary',

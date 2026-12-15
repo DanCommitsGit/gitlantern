@@ -41,15 +41,6 @@ export function deleteUntrackedAction(paths: string[]): GitAction {
     }
 }
 
-// The message is the one `git stash list` showed, so the stash reads the same once it's back.
-export function storeStashAction(hash: string, message: string): GitAction {
-    return {
-        typedArguments: ['stash', 'store', '-m', message, shortHashOf(hash)],
-        gitArguments: ['stash', 'store', '-m', message, hash],
-        differsFromTyped: true
-    }
-}
-
 // `from` names the branch or commit HEAD leaves, for the reflog; null when it isn't known.
 export function pointHeadAtBranchAction(
     direction: UndoDirection,

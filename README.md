@@ -13,7 +13,7 @@ GitLantern is a free, open source git client for Windows, macOS and Linux. It ai
 
 - See what changed in a file side by side or line by line, and stage or unstage whole files, single hunks or selected lines.
 - Browse the History view's commit graph, and compare your branch with any other branch.
-- Get back commits lost by a reset or a deleted branch, from the reflog.
+- Get back commits lost by a reset, a deleted branch or a force push, and stashes you dropped or popped, from the reflog.
 - Create, switch, rename, merge, rebase and delete branches, and manage tags, stashes and remotes from the sidebar.
 - Cherry-pick and revert commits, amend the last commit, and squash a branch into another.
 - Resolve merge conflicts by choosing a side for each conflicting block.

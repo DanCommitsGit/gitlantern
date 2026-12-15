@@ -4,11 +4,14 @@ import { NOTIFICATION_SOURCES } from '../../../shared/notifications'
 import type { ReflogSource } from '../../../shared/reflog-types'
 import type { Branch, Remote, RepositoryStatus } from '../../../shared/repository-types'
 import type { CommitMenuActions } from '../commit-menu-items'
+import type { ReflogFilter } from '../reflog-filter'
 import { listedMoves } from '../reflog-text'
+import type { StashActions } from '../use-stash-actions'
 import { useSettings } from '../settings/settings-context'
 import { useRecordedRead } from '../use-recorded-read'
 import { CommitDetail } from './CommitDetail'
 import { DiffMessage } from './DiffMessage'
+import { OldStashList } from './OldStashList'
 import { ReflogBar } from './ReflogBar'
 import { ReflogList } from './ReflogList'
 import { ResizableSplit } from './ResizableSplit'
@@ -21,6 +24,7 @@ interface ReflogViewProps {
     branches: Branch[]
     remotes: Remote[]
     commitActions: CommitMenuActions
+    stashActions: Pick<StashActions, 'isRunning' | 'putBack'>
     onRecord(record: CommandRecord): void
     onClose(): void
 }
@@ -33,12 +37,14 @@ export function ReflogView({
     branches,
     remotes,
     commitActions,
+    stashActions,
     onRecord,
     onClose
 }: ReflogViewProps): React.JSX.Element {
     const { commitDetailPlace } = useSettings().settings
     const [pickedSource, setPickedSource] = useState<ReflogSource>({ kind: 'head' })
-    const [lostOnly, setLostOnly] = useState(false)
+    const [pickedFilter, setPickedFilter] = useState<ReflogFilter>('all')
+    const [pickedStashHash, setPickedStashHash] = useState<string | null>(null)
     const [pickedId, setPickedId] = useState<string | null>(null)
 
     const branchNames = branches.map((branch) => branch.name)
@@ -61,6 +67,20 @@ export function ReflogView({
         onRecord,
         NOTIFICATION_SOURCES.reflog
     )
+    // Old stashes are offered only with HEAD's reflog.
+    const filter = pickedFilter === 'old-stashes' && source.kind !== 'head' ? 'all' : pickedFilter
+    const lostOnly = filter === 'lost'
+    // Read only while shown, because git has to walk the whole repository to find them.
+    const oldStashes = useRecordedRead(
+        filter === 'old-stashes' ? 'old-stashes' : null,
+        window.api.readOldStashes,
+        isShown,
+        refreshCount,
+        onRecord,
+        NOTIFICATION_SOURCES.oldStashes
+    )
+    const stashList = oldStashes?.stashes ?? null
+    const selectedStash = stashList?.find((stash) => stash.hash === pickedStashHash) ?? stashList?.[0] ?? null
     const allMoves = reflog?.moves ?? null
     const moves = useMemo(
         () => (allMoves === null ? null : listedMoves(allMoves, lostOnly)),
@@ -78,7 +98,23 @@ export function ReflogView({
         source.kind === 'remote' ? `Reset ${status.branchName ?? 'HEAD'} to here…` : 'Reset branch to here…'
 
     let listContent: React.ReactNode = null
-    if (moves !== null && moves.length > 0) {
+    if (filter === 'old-stashes') {
+        if (stashList !== null && stashList.length > 0) {
+            listContent = (
+                <OldStashList
+                    stashes={stashList}
+                    selectedHash={selectedStash?.hash ?? null}
+                    isRunning={stashActions.isRunning}
+                    onSelect={setPickedStashHash}
+                    onPutBack={stashActions.putBack}
+                />
+            )
+        } else if (stashList !== null) {
+            listContent = (
+                <DiffMessage title="No old stashes" message="Stashes you pop or drop show up here." />
+            )
+        }
+    } else if (moves !== null && moves.length > 0) {
         listContent = (
             <ReflogList
                 moves={moves}
@@ -106,20 +142,19 @@ export function ReflogView({
                 branchNames={branchNames}
                 remoteBranchNames={remoteBranchNames}
                 source={source}
-                lostOnly={lostOnly}
+                filter={filter}
                 onChooseSource={setPickedSource}
-                onChooseLostOnly={setLostOnly}
+                onChooseFilter={setPickedFilter}
                 onClose={onClose}
             />
             {listContent}
         </>
     )
-    const detail = selected && (
-        <CommitDetail
-            key={selected.move.commit.hash}
-            commit={selected.move.commit}
-            place={commitDetailPlace}
-        />
+    let shownCommit = selected?.move.commit ?? null
+    // Without its parents, a stash's commit shows the stashed changes and not a merge.
+    if (filter === 'old-stashes') shownCommit = selectedStash && { ...selectedStash, parentHashes: [] }
+    const detail = shownCommit && (
+        <CommitDetail key={shownCommit.hash} commit={shownCommit} place={commitDetailPlace} />
     )
 
     return commitDetailPlace === 'under' ? (

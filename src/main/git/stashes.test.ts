@@ -1,5 +1,6 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { parseStashSubject, readStashes } from './stashes'
+import { parseStashSubject } from '../../shared/stash-subject'
+import { readStashes } from './stashes'
 import {
     createTestRepository,
     isolateGitEnvironment,

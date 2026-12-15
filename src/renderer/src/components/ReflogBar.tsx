@@ -1,6 +1,7 @@
-import { Unlink } from 'lucide-react'
+import { Archive, Unlink } from 'lucide-react'
 import type { ReflogSource } from '../../../shared/reflog-types'
 import { GLOSSARY } from '../glossary'
+import type { ReflogFilter } from '../reflog-filter'
 import { DismissButton } from './DismissButton'
 import { Hint } from './Hint'
 import { ReflogSourcePicker } from './ReflogSourcePicker'
@@ -9,9 +10,9 @@ interface ReflogBarProps {
     branchNames: readonly string[]
     remoteBranchNames: readonly string[]
     source: ReflogSource
-    lostOnly: boolean
+    filter: ReflogFilter
     onChooseSource(source: ReflogSource): void
-    onChooseLostOnly(lostOnly: boolean): void
+    onChooseFilter(filter: ReflogFilter): void
     onClose(): void
 }
 
@@ -19,9 +20,9 @@ export function ReflogBar({
     branchNames,
     remoteBranchNames,
     source,
-    lostOnly,
+    filter,
     onChooseSource,
-    onChooseLostOnly,
+    onChooseFilter,
     onClose
 }: ReflogBarProps): React.JSX.Element {
     return (
@@ -36,13 +37,24 @@ export function ReflogBar({
                 onChoose={onChooseSource}
             />
             <div className="segmented" role="group" aria-label="Moves shown">
-                <button type="button" aria-pressed={!lostOnly} onClick={() => onChooseLostOnly(false)}>
+                <button type="button" aria-pressed={filter === 'all'} onClick={() => onChooseFilter('all')}>
                     All
                 </button>
-                <button type="button" aria-pressed={lostOnly} onClick={() => onChooseLostOnly(true)}>
+                <button type="button" aria-pressed={filter === 'lost'} onClick={() => onChooseFilter('lost')}>
                     <Unlink className="mr-1.5 inline size-4 align-[-3px] text-lamp" aria-hidden="true" />
                     Lost commits
                 </button>
+                {/* Stashes belong to the repository, not to a branch. */}
+                {source.kind === 'head' && (
+                    <button
+                        type="button"
+                        aria-pressed={filter === 'old-stashes'}
+                        onClick={() => onChooseFilter('old-stashes')}
+                    >
+                        <Archive className="mr-1.5 inline size-4 align-[-3px]" aria-hidden="true" />
+                        Old stashes
+                    </button>
+                )}
             </div>
             <span className="min-w-0 flex-1" />
             <DismissButton label="Close reflog" onClick={onClose} />

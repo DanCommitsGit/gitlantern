@@ -534,6 +534,14 @@ export function stashAction(message: string, includeUntracked: boolean): GitActi
     return { typedArguments: gitArguments, gitArguments }
 }
 
+export function storeStashAction(hash: string, message: string): GitAction {
+    return {
+        typedArguments: ['stash', 'store', '-m', message, shortHashOf(hash)],
+        gitArguments: ['stash', 'store', '-m', message, hash],
+        differsFromTyped: true
+    }
+}
+
 // How git names the stash at `index` in `git stash list`.
 export function stashNameOf(index: number): string {
     return `stash@{${index}}`

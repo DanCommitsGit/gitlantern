@@ -18,6 +18,8 @@ export interface StashActions {
     pop(stash: Stash): void
     drop(stash: Stash): void
     createBranch(stash: Stash, branchName: string): void
+    // Adds a popped or dropped stash back to the list.
+    putBack(commitHash: string): void
 }
 
 export function useStashActions(
@@ -62,6 +64,7 @@ export function useStashActions(
         apply: (stash) => void run(() => window.api.applyStash(stash)),
         pop: (stash) => void run(() => window.api.popStash(stash)),
         drop: (stash) => void run(() => window.api.dropStash(stash)),
+        putBack: (commitHash) => void run(() => window.api.restoreOldStash(commitHash)),
         createBranch: (stash, branchName) => void run(() => window.api.branchFromStash(stash, branchName))
     }
 }
