@@ -1,5 +1,11 @@
 import type { GitAction } from '../../shared/git-actions'
 import { shortHashOf } from '../../shared/short-hash'
+import type { UndoDirection } from '../../shared/undo'
+
+// Without `-m`, git records the move in the reflog with an empty message.
+function reflogMessage(direction: UndoDirection, from: string | null, to: string): string[] {
+    return ['-m', `${direction}: moving ${from === null ? '' : `from ${from} `}to ${to}`]
+}
 
 // The paths go through stdin, so a long list never runs past the command line's length limit.
 function restoreAction(tree: string, where: '--worktree' | '--staged', paths: string[]): GitAction {
@@ -44,26 +50,49 @@ export function storeStashAction(hash: string, message: string): GitAction {
     }
 }
 
-export function pointHeadAtBranchAction(branchRef: string): GitAction {
-    const gitArguments = ['symbolic-ref', 'HEAD', branchRef]
-    return { typedArguments: gitArguments, gitArguments }
+// `from` names the branch or commit HEAD leaves, for the reflog; null when it isn't known.
+export function pointHeadAtBranchAction(
+    direction: UndoDirection,
+    from: string | null,
+    branchRef: string
+): GitAction {
+    return {
+        typedArguments: ['symbolic-ref', 'HEAD', branchRef],
+        gitArguments: [
+            'symbolic-ref',
+            ...reflogMessage(direction, from, branchRef.replace(/^refs\/heads\//, '')),
+            'HEAD',
+            branchRef
+        ],
+        differsFromTyped: true
+    }
 }
 
-export function detachHeadAtAction(commitHash: string): GitAction {
+export function detachHeadAtAction(
+    direction: UndoDirection,
+    from: string | null,
+    commitHash: string
+): GitAction {
     return {
         typedArguments: ['update-ref', '--no-deref', 'HEAD', shortHashOf(commitHash)],
-        gitArguments: ['update-ref', '--no-deref', 'HEAD', commitHash],
+        gitArguments: [
+            'update-ref',
+            ...reflogMessage(direction, from, shortHashOf(commitHash)),
+            '--no-deref',
+            'HEAD',
+            commitHash
+        ],
         differsFromTyped: true
     }
 }
 
 // For the branch HEAD points to when it has no commits before or after, where git reset can't run.
-export function setRefAction(ref: string, hash: string | null): GitAction {
+export function setRefAction(direction: UndoDirection, ref: string, hash: string | null): GitAction {
     return hash === null
         ? { typedArguments: ['update-ref', '-d', ref], gitArguments: ['update-ref', '-d', ref] }
         : {
               typedArguments: ['update-ref', ref, shortHashOf(hash)],
-              gitArguments: ['update-ref', ref, hash],
+              gitArguments: ['update-ref', ...reflogMessage(direction, null, shortHashOf(hash)), ref, hash],
               differsFromTyped: true
           }
 }

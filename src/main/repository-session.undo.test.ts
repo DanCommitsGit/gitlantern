@@ -202,6 +202,25 @@ describe('undo and redo', () => {
         await expectRoundTrip(() => session.switchBranch({ name: 'fix', isRemote: false }), 'switch to fix')
     })
 
+    it('writes what moved HEAD into the reflog', async () => {
+        const newestReflogMessage = (): string =>
+            repository.git('log', '-g', '-1', '--format=%gs', 'HEAD').trim()
+        repository.git('branch', 'fix')
+        await session.switchBranch({ name: 'fix', isRemote: false })
+
+        await expectDone(session.undo('undo'))
+        expect(newestReflogMessage()).toBe('undo: moving from fix to main')
+        await expectDone(session.undo('redo'))
+        expect(newestReflogMessage()).toBe('redo: moving from main to fix')
+
+        const commitHash = repository.git('rev-parse', 'HEAD').trim()
+        repository.git('switch', '-q', 'main')
+        await session.switchBranch({ name: commitHash, isRemote: false, isCommit: true })
+        await expectDone(session.undo('undo'))
+        await expectDone(session.undo('redo'))
+        expect(newestReflogMessage()).toBe(`redo: moving from main to ${commitHash.slice(0, 7)}`)
+    })
+
     it('takes back a merge commit', async () => {
         repository.git('switch', '-qc', 'fix')
         commitFile('fix.txt', 'fix\n', 'Fix')

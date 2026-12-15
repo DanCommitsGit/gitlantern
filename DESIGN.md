@@ -43,6 +43,7 @@
 - Undo and Redo refuse, change nothing and say why when what the action changed was changed afterward, when an untracked file is in the way, or when commits already on the remote branch would be lost. A refusal empties both lists.
 - Undo never takes commits off a branch if they reached its remote branch after the action, because putting them back would need a force push.
 - While a merge, rebase, cherry-pick or revert is stopped, Undo and Redo are off.
+- When Undo or Redo moves HEAD with `symbolic-ref` or `update-ref`, the reflog message is like `undo: moving from fix to main` or `redo: moving from main to fix`.
 - After Undo or Redo, a short message says what happened, such as Commit “Fix login” undone. Undoing a commit puts its message back in an empty commit form, and Redo clears the form again if the message is unchanged.
 
 ## Changes
