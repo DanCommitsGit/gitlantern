@@ -64,6 +64,7 @@ export type RepositoryProgramSummary =
 export type OpenResult =
     | { kind: 'opened'; repository: OpenedRepository }
     | { kind: 'not-a-repository'; folder: string; message: string }
+    | { kind: 'folder-not-found'; folder: string }
     | { kind: 'needs-trust'; path: string; programs: RepositoryProgramSummary[] }
     | { kind: 'failed'; message: string }
     // Another window already shows the repository, so that window was brought forward instead.
@@ -178,6 +179,8 @@ export interface GitlanternApi {
     /** Reads one recent repository's status without running any program the user hasn't trusted. */
     readRecentRepositoryStatus(path: string): Promise<RecentRepositoryStatus>
     removeRecentRepository(path: string): Promise<void>
+    /** Takes the recent repository at `path` off the list when `folder` holds a different repository to open in its place. */
+    relocateRecentRepository(path: string, folder: string): Promise<void>
     /** Opens the system's file manager on a recent repository's folder. */
     openRecentRepositoryFolder(path: string): Promise<void>
     /** Opens the system's file manager on the folder of the repository open in this window. */
@@ -428,6 +431,7 @@ export const IPC_CHANNELS = {
     recentRepositories: 'repository:recent',
     readRecentRepositoryStatus: 'repository:recent-status',
     removeRecentRepository: 'repository:remove-recent',
+    relocateRecentRepository: 'repository:relocate-recent',
     openRecentRepositoryFolder: 'repository:open-recent-folder',
     openRepositoryFolder: 'repository:open-folder',
     editorRecents: 'repository:editor-recents',

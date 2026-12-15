@@ -203,9 +203,14 @@ export async function readRepositoryTop(
     git: Git,
     path: string
 ): Promise<
-    { kind: 'repository'; path: string } | Extract<OpenResult, { kind: 'not-a-repository' | 'failed' }>
+    | { kind: 'repository'; path: string }
+    | Extract<OpenResult, { kind: 'not-a-repository' | 'folder-not-found' | 'failed' }>
 > {
-    const isFile = (await stat(path).catch(() => null))?.isFile() === true
+    const pathStats = await stat(path).catch((error: NodeJS.ErrnoException) =>
+        error.code === 'ENOENT' || error.code === 'ENOTDIR' ? 'not-found' : null
+    )
+    if (pathStats === 'not-found') return { kind: 'folder-not-found', folder: path }
+    const isFile = pathStats?.isFile() === true
     const folder = isFile ? dirname(path) : path
     // Git's messages are translated, and this one is matched below.
     const topLevelResult = await runGit({
@@ -361,6 +366,13 @@ export class RepositorySession {
 
     removeRecent(path: string): void {
         this.saveRecent(this.store.get('recentRepositories').filter((recentPath) => recentPath !== path))
+    }
+
+    /** Takes `path` off the recent list when `folder` is in a different repository. The caller opens that repository next. */
+    async relocateRecent(path: string, folder: string): Promise<void> {
+        const recentPath = this.requireRecent(path)
+        const top = await readRepositoryTop(this.requireGit(), folder)
+        if (top.kind === 'repository' && top.path !== recentPath) this.removeRecent(recentPath)
     }
 
     private saveRecent(paths: string[], openedPath: string | null = null): void {

@@ -151,6 +151,9 @@ export function registerIpcHandlers(
     handle(IPC_CHANNELS.removeRecentRepository, ({ session }, path) =>
         session.removeRecent(requireString(path))
     )
+    handle(IPC_CHANNELS.relocateRecentRepository, ({ session }, path, folder) =>
+        session.relocateRecent(requireString(path), requireString(folder))
+    )
     handle(IPC_CHANNELS.openRecentRepositoryFolder, ({ session }, path) =>
         openFolder(session.requireRecent(requireString(path)))
     )

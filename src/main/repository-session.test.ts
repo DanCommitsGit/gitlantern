@@ -210,6 +210,46 @@ describe('RepositorySession', () => {
         }
     })
 
+    it('reports a folder that no longer exists', async () => {
+        const folder = join(tmpdir(), 'gitlantern-deleted-folder')
+        await session.checkGit()
+
+        await expect(session.open(folder)).resolves.toEqual({ kind: 'folder-not-found', folder })
+        await expect(session.open(join(folder, 'a.txt'))).resolves.toEqual({
+            kind: 'folder-not-found',
+            folder: join(folder, 'a.txt')
+        })
+    })
+
+    it('takes a recent repository off the list when another repository replaces it', async () => {
+        store.set('recentRepositories', ['C:\\deleted', 'C:\\other'])
+        await session.checkGit()
+
+        await session.relocateRecent('C:\\deleted', repository.path)
+
+        expect(store.get('recentRepositories')).toEqual(['C:\\other'])
+    })
+
+    it('keeps a recent repository when the chosen folder is not a repository or is the same one', async () => {
+        const folder = realpathSync(mkdtempSync(join(tmpdir(), 'gitlantern-not-repo-')))
+        store.set('recentRepositories', ['C:\\deleted', normalize(repository.path)])
+        await session.checkGit()
+        try {
+            await session.relocateRecent('C:\\deleted', folder)
+            await session.relocateRecent(normalize(repository.path), repository.path)
+
+            expect(store.get('recentRepositories')).toEqual(['C:\\deleted', normalize(repository.path)])
+        } finally {
+            rmSync(folder, { recursive: true, force: true, maxRetries: 5 })
+        }
+    })
+
+    it('refuses to relocate a repository that is not recent', async () => {
+        await session.checkGit()
+
+        await expect(session.relocateRecent('C:\\unknown', repository.path)).rejects.toThrow()
+    })
+
     it('blocks reads until a repository that can run programs is trusted', async () => {
         repository.git('config', 'core.sshCommand', 'ssh -i key')
         await session.checkGit()

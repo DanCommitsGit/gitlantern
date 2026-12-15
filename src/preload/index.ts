@@ -17,6 +17,8 @@ const api: GitlanternApi = {
     recentRepositories: () => ipcRenderer.invoke(IPC_CHANNELS.recentRepositories),
     readRecentRepositoryStatus: (path) => ipcRenderer.invoke(IPC_CHANNELS.readRecentRepositoryStatus, path),
     removeRecentRepository: (path) => ipcRenderer.invoke(IPC_CHANNELS.removeRecentRepository, path),
+    relocateRecentRepository: (path, folder) =>
+        ipcRenderer.invoke(IPC_CHANNELS.relocateRecentRepository, path, folder),
     openRecentRepositoryFolder: (path) => ipcRenderer.invoke(IPC_CHANNELS.openRecentRepositoryFolder, path),
     openRepositoryFolder: () => ipcRenderer.invoke(IPC_CHANNELS.openRepositoryFolder),
     editorRecents: () => ipcRenderer.invoke(IPC_CHANNELS.editorRecents),

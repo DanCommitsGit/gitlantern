@@ -1,18 +1,26 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import type { CommandRecord } from '../../../shared/command-record'
-import type { OpenResult, RecentRepository } from '../../../shared/gitlantern-api'
+import type { OpenResult } from '../../../shared/gitlantern-api'
 import { recentRepositoryMenuItems } from '../recent-repository-menu'
+import { useRecentRepositories } from '../use-recent-repositories'
 import { CloneDialog } from './CloneDialog'
 import { EditorRecentsMenu } from './EditorRecentsMenu'
+import { MissingRepositoryDialog } from './MissingRepositoryDialog'
+import { RecentRepositoryRow } from './RecentRepositoryRow'
 import { RowMenu } from './RowMenu'
 import { WelcomeAction } from './WelcomeAction'
 import { Wordmark } from './Wordmark'
 
+function logRecentRepositoriesFailure(error: unknown): void {
+    console.error('Could not read the recent repositories', error)
+}
+
 interface WelcomeScreenProps {
     gitVersion: string
     gitPath: string
-    problem: Extract<OpenResult, { kind: 'not-a-repository' | 'failed' }> | null
+    problem: Extract<OpenResult, { kind: 'not-a-repository' | 'folder-not-found' | 'failed' }> | null
     onOpenFolder(folder: string): void
+    onDismissProblem(): void
     onCreateInFolder(folder: string): void
     onCloned(result: OpenResult, record: CommandRecord): void
     onFailure(error: unknown): void
@@ -23,20 +31,19 @@ export function WelcomeScreen({
     gitPath,
     problem,
     onOpenFolder,
+    onDismissProblem,
     onCreateInFolder,
     onCloned,
     onFailure
 }: WelcomeScreenProps): React.JSX.Element {
-    const [recentRepositories, setRecentRepositories] = useState<RecentRepository[]>([])
     const [isCloneDialogOpen, setIsCloneDialogOpen] = useState(false)
-
-    function readRecentRepositories(): void {
-        window.api.recentRepositories().then(setRecentRepositories, (error: unknown) => {
-            console.error('Could not read the recent repositories', error)
-        })
-    }
-
-    useEffect(readRecentRepositories, [])
+    const [missingPath, setMissingPath] = useState<string | null>(null)
+    const {
+        repositories: recentRepositories,
+        statuses,
+        readAt,
+        reload: reloadRecentRepositories
+    } = useRecentRepositories(true, null, logRecentRepositoriesFailure)
 
     async function chooseFolderThen(onChosen: (folder: string) => void): Promise<void> {
         try {
@@ -81,6 +88,24 @@ export function WelcomeScreen({
                         <span className="command">git init</span>
                     </section>
                 )}
+                {problem?.kind === 'folder-not-found' && (
+                    <section className="panel message-card max-w-none">
+                        <h2 className="text-head">Folder not found</h2>
+                        <p className="font-mono text-small break-all text-ink-2">{problem.folder}</p>
+                        <div className="flex items-center gap-2">
+                            <button
+                                className="button button-primary"
+                                type="button"
+                                onClick={() => void chooseFolderThen(onOpenFolder)}
+                            >
+                                Choose another folder
+                            </button>
+                            <button className="button button-quiet" type="button" onClick={onDismissProblem}>
+                                Cancel
+                            </button>
+                        </div>
+                    </section>
+                )}
                 {problem?.kind === 'failed' && <div className="banner banner-danger">{problem.message}</div>}
 
                 <div className="grid grid-cols-3 gap-3">
@@ -112,19 +137,24 @@ export function WelcomeScreen({
                                     <RowMenu
                                         items={recentRepositoryMenuItems(
                                             repository.path,
-                                            readRecentRepositories,
+                                            reloadRecentRepositories,
                                             onFailure
                                         )}
                                     >
                                         <button
-                                            className="flex min-h-7 w-full cursor-pointer items-center gap-2 px-3 py-0.5 text-left hover:bg-hover focus-visible:-outline-offset-2"
+                                            className="flex w-full cursor-pointer flex-col gap-0.5 px-3 py-1.5 text-left hover:bg-hover focus-visible:-outline-offset-2"
                                             type="button"
-                                            onClick={() => onOpenFolder(repository.path)}
+                                            onClick={() =>
+                                                statuses[repository.path]?.kind === 'missing'
+                                                    ? setMissingPath(repository.path)
+                                                    : onOpenFolder(repository.path)
+                                            }
                                         >
-                                            <span className="flex-none font-semibold">{repository.name}</span>
-                                            <span className="min-w-0 truncate font-mono text-small text-ink-2">
-                                                {repository.path}
-                                            </span>
+                                            <RecentRepositoryRow
+                                                repository={repository}
+                                                status={statuses[repository.path]}
+                                                now={readAt}
+                                            />
                                         </button>
                                     </RowMenu>
                                 </li>
@@ -138,6 +168,14 @@ export function WelcomeScreen({
                     Using git {gitVersion} from {gitPath}
                 </p>
             </div>
+            {missingPath !== null && (
+                <MissingRepositoryDialog
+                    path={missingPath}
+                    onOpenFolder={onOpenFolder}
+                    onRemoved={reloadRecentRepositories}
+                    onClose={() => setMissingPath(null)}
+                />
+            )}
             {isCloneDialogOpen && (
                 <CloneDialog
                     onCloned={(result, record) => {

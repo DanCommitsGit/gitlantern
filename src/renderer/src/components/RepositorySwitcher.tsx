@@ -1,9 +1,9 @@
 import { Autocomplete } from '@base-ui/react/autocomplete'
 import { Popover } from '@base-ui/react/popover'
-import { useEffect, useMemo, useState, type MouseEvent } from 'react'
+import { useMemo, useState, type MouseEvent } from 'react'
 import { initAction } from '../../../shared/git-actions'
 import type { CommandRecord } from '../../../shared/command-record'
-import type { OpenResult, RecentRepository, RecentRepositoryStatus } from '../../../shared/gitlantern-api'
+import type { OpenResult, RecentRepository } from '../../../shared/gitlantern-api'
 import { fuzzyFilter } from '../../../shared/text-search'
 import { previewAction } from '../command-preview'
 import { errorMessage } from '../error-message'
@@ -11,10 +11,12 @@ import { raiseNotification } from '../notifications/raise-notification'
 import { recentRepositoryMenuItems } from '../recent-repository-menu'
 import { SearchHighlight } from '../search/SearchHighlight'
 import { useSearchFocus } from '../search/use-search-focus'
+import { useRecentRepositories } from '../use-recent-repositories'
 import type { SwitcherPlacement } from './BranchSwitcher'
 import { CloneDialog } from './CloneDialog'
 import { CommandControl } from './CommandControl'
 import { EditorRecentsMenu } from './EditorRecentsMenu'
+import { MissingRepositoryDialog } from './MissingRepositoryDialog'
 import { RecentRepositoryRow } from './RecentRepositoryRow'
 import { RowMenu } from './RowMenu'
 
@@ -45,12 +47,14 @@ export function RepositorySwitcher({
 }: RepositorySwitcherProps): React.JSX.Element {
     const isOpen = placement !== null
     const [query, setQuery] = useState('')
-    const [recentRepositories, setRecentRepositories] = useState<RecentRepository[]>([])
-    const [statuses, setStatuses] = useState<Record<string, RecentRepositoryStatus>>({})
     const [isCloneDialogOpen, setIsCloneDialogOpen] = useState(false)
-    const [readCount, setReadCount] = useState(0)
-    // When the list was read, which each row's "how long ago" counts from.
-    const [readAt, setReadAt] = useState(0)
+    const [missingPath, setMissingPath] = useState<string | null>(null)
+    const {
+        repositories: recentRepositories,
+        statuses,
+        readAt,
+        reload
+    } = useRecentRepositories(isOpen, currentPath, reportFailure)
     const { isSearchFocused, focusHandlers } = useSearchFocus()
     // Memoized, because Autocomplete highlights the first item again whenever the `items` prop changes.
     const items = useMemo(
@@ -63,37 +67,17 @@ export function RepositorySwitcher({
         [recentRepositories, currentPath, query]
     )
 
-    // Each status arrives on its own, so a slow repository doesn't hold up the rest of the list.
-    useEffect(() => {
-        if (!isOpen) return
-        let isCurrent = true
-        window.api.recentRepositories().then((repositories) => {
-            if (!isCurrent) return
-            setRecentRepositories(repositories)
-            setReadAt(Date.now())
-            for (const repository of repositories) {
-                if (repository.path === currentPath) continue
-                window.api.readRecentRepositoryStatus(repository.path).then(
-                    (status) =>
-                        isCurrent && setStatuses((previous) => ({ ...previous, [repository.path]: status })),
-                    (error: unknown) => console.error('Could not read a recent repository', error)
-                )
-            }
-        }, reportFailure)
-        return () => {
-            isCurrent = false
-        }
-    }, [isOpen, currentPath, readCount])
-
     function close(): void {
         setQuery('')
-        setStatuses({})
         onClose()
     }
 
     function pick(repository: RecentRepository, event: MouseEvent): void {
-        if (statuses[repository.path]?.kind === 'missing') return
         close()
+        if (statuses[repository.path]?.kind === 'missing') {
+            setMissingPath(repository.path)
+            return
+        }
         const inNewWindow = window.api.platform === 'darwin' ? event.metaKey : event.ctrlKey
         if (inNewWindow) window.api.openRepositoryInNewWindow(repository.path).catch(reportFailure)
         else onOpen(repository.path)
@@ -140,7 +124,7 @@ export function RepositorySwitcher({
                                                 key={repository.path}
                                                 items={recentRepositoryMenuItems(
                                                     repository.path,
-                                                    () => setReadCount((count) => count + 1),
+                                                    reload,
                                                     reportFailure
                                                 )}
                                             >
@@ -218,6 +202,14 @@ export function RepositorySwitcher({
                     </Popover.Positioner>
                 </Popover.Portal>
             </Popover.Root>
+            {missingPath !== null && (
+                <MissingRepositoryDialog
+                    path={missingPath}
+                    onOpenFolder={onOpen}
+                    onRemoved={reload}
+                    onClose={() => setMissingPath(null)}
+                />
+            )}
             {isCloneDialogOpen && (
                 <CloneDialog
                     onCloned={(result, record) => {

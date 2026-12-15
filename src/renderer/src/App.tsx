@@ -16,7 +16,7 @@ import { raiseNotification, resolveNotifications } from './notifications/raise-n
 import { useFileDrop } from './use-file-drop'
 
 type NeedsTrust = Extract<OpenResult, { kind: 'needs-trust' }>
-type OpenProblem = Extract<OpenResult, { kind: 'not-a-repository' | 'failed' }>
+type OpenProblem = Extract<OpenResult, { kind: 'not-a-repository' | 'folder-not-found' | 'failed' }>
 
 // Runs once per window load. In development Strict Mode runs the effect below twice, and the second run
 // would show the welcome screen while the first is still opening the repository.
@@ -48,7 +48,13 @@ function App(): React.JSX.Element {
         // Another window came forward, and this one keeps what it shows.
         if (result.kind === 'shown-in-other-window') return
         setTrustRequest(result.kind === 'needs-trust' ? result : null)
-        setOpenProblem(result.kind === 'not-a-repository' || result.kind === 'failed' ? result : null)
+        setOpenProblem(
+            result.kind === 'not-a-repository' ||
+                result.kind === 'folder-not-found' ||
+                result.kind === 'failed'
+                ? result
+                : null
+        )
         setRepository(result.kind === 'opened' ? result.repository : null)
         // Each repository starts with its own command history.
         setRecords(record === null ? [] : [record])
@@ -161,6 +167,7 @@ function App(): React.JSX.Element {
                     gitPath={gitCheck.path}
                     problem={openProblem}
                     onOpenFolder={(folder) => void open(window.api.openRepository(folder))}
+                    onDismissProblem={() => setOpenProblem(null)}
                     onCreateInFolder={(folder) => void createInFolder(folder)}
                     onCloned={applyOpenResult}
                     onFailure={showOpenFailure}
