@@ -213,6 +213,22 @@ describe('readReflogMoves', () => {
         expect((await readReflogMoves(location, { kind: 'head' }, 3)).hasMore).toBe(false)
     })
 
+    it('names each move as git does, counting the entries a rebase hides', async () => {
+        repository.git('switch', '-q', '-c', 'feature')
+        commitFile('one.txt', 'One')
+        commitFile('two.txt', 'Two')
+        repository.git('switch', '-q', 'main')
+        commitFile('other.txt', 'Other')
+        repository.git('switch', '-q', 'feature')
+        repository.git('rebase', '-q', 'main')
+        const gitNames = repository.git('log', '-g', '--format=%gd %gs', 'HEAD').trim().split('\n')
+
+        const moves = await movesOf()
+
+        expect(moves.length).toBeLessThan(gitNames.length)
+        for (const move of moves) expect(gitNames).toContain(`${move.selector} ${move.message}`)
+    })
+
     it("reads one branch's reflog", async () => {
         repository.git('switch', '-qc', 'feature')
         commitFile('login.txt', 'Add login')

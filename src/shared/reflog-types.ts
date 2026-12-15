@@ -6,6 +6,8 @@ export type ReflogSource = { kind: 'head' } | { kind: 'branch' | 'remote'; name:
 
 /** One move of HEAD or a branch. A rebase is one move, apart from what was done while the rebase was paused. */
 export interface ReflogMove {
+    // How git names the newest reflog entry of the move, such as "HEAD@{3}".
+    selector: string
     // The commit HEAD or the branch pointed to after the move.
     commit: Commit
     // What git recorded, such as "reset: moving to HEAD~2". Empty when git recorded nothing.

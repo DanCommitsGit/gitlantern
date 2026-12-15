@@ -105,6 +105,7 @@
 - Selecting a row shows the commit as the log does, and puts Create branch here… and Reset branch to here… in the row. A move to the commit HEAD points to has no Reset branch to here…. In another local branch's reflog the button is greyed out, with Switch to fix first on hover. In a remote branch's reflog the button names the branch it resets, such as Reset main to here…. Right-clicking a row opens the commit's menu.
 - With HEAD's reflog, a third filter, Old stashes, lists the stashes that were popped or dropped and that git hasn't deleted yet. Git records a pop and a drop the same way, so the list doesn't say which. Its stashes don't show under Lost commits. Selecting one shows the stashed changes, with Put back in Stashes in the row.
 - The reflog loads older moves as you scroll to the end. A search and Lost commits read the whole reflog first.
+- Hovering over a move's hash shows the name git has for the reflog entry, such as `HEAD@{3}`.
 - The reflog has a search box like the log's. It filters the rows of whichever filter is picked by message, author or commit, keeping their order.
 - From the reflog, Create branch here… starts with Switch to the new branch unticked, and Reset branch to here… has Keep as its first option, picked, which runs `git reset --keep`.
 - Selecting a commit shows its message, its changed files and the diff of one file, picked from the list as in Changes. A setting puts this under the log or to the right of it.

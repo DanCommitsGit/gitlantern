@@ -6,6 +6,7 @@ const HASH = 'a1b2c3d'.padEnd(40, '0')
 
 function moveOf(message: string, changes: Partial<ReflogMove> = {}, hash = HASH): ReflogMove {
     return {
+        selector: 'HEAD@{0}',
         commit: {
             hash,
             parentHashes: [],

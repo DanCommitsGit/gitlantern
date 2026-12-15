@@ -104,9 +104,11 @@ export function ReflogRow({
                             timestamp={move.time * 1000}
                             now={now}
                         />
-                        <span className="font-mono text-code text-ink-3">
-                            <HighlightedText text={shortHashOf(hash)} mode="prefix" />
-                        </span>
+                        <TextTooltip text={move.selector}>
+                            <span className="font-mono text-code text-ink-3">
+                                <HighlightedText text={shortHashOf(hash)} mode="prefix" />
+                            </span>
+                        </TextTooltip>
                     </span>
                 </button>
                 {isSelected && (

@@ -110,6 +110,8 @@ export async function readReflogMoves(
             ? branchNamesOfHeadEntries(entries, await readCurrentBranchName(repository))
             : entries.map(() => source.name)
     const branchNameOf = new Map(entries.map((entry, index) => [entry, branchNames[index]]))
+    const name = source.kind === 'head' ? 'HEAD' : source.name
+    const selectorOf = new Map(entries.map((entry, index) => [entry, `${name}@{${index}}`]))
     const [resets, lostHashes] = await Promise.all([
         readResets(repository, readEntries),
         readLostCommits(
@@ -120,6 +122,7 @@ export async function readReflogMoves(
 
     return {
         moves: withRebasesCollapsed(entries).map((entry) => ({
+            selector: selectorOf.get(entry)!,
             commit: entry.commit,
             // A clone's message holds the URL it cloned from.
             message: withoutUrlCredentials(entry.message),
