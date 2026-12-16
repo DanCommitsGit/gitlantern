@@ -1,5 +1,29 @@
 # Changelog
 
+## [1.3.0](https://github.com/DanCommitsGit/gitlantern/compare/v1.2.0...v1.3.0) (2026-12-16)
+
+
+### Features
+
+* add a reflog view for getting back commits lost by a reset or a deleted branch ([2f835ac](https://github.com/DanCommitsGit/gitlantern/commit/2f835ac4c687efaf57fdf36ff75d3240773e8f5a)), closes [#27](https://github.com/DanCommitsGit/gitlantern/issues/27)
+* add a search box to the reflog ([0dc85fa](https://github.com/DanCommitsGit/gitlantern/commit/0dc85faf7f185a61239ad5e129606de0025ccf98))
+* add an Old stashes list to the reflog, for putting back a stash you dropped or popped ([21a19c4](https://github.com/DanCommitsGit/gitlantern/commit/21a19c4a489386f7e198962c59371e1a0ece01cb))
+* add Delete from reflog… to the right-click menu in the reflog ([9ee6bef](https://github.com/DanCommitsGit/gitlantern/commit/9ee6beff4eb907b8f7e3c049d3b04ad027b888ae))
+* add diagonal stripes to the empty spaces in the Split diff view ([3fd5802](https://github.com/DanCommitsGit/gitlantern/commit/3fd58028cf7f02eb88596619ac1f75ef2022da58))
+* add remote branches to the reflog, so you can get back commits a force push replaced ([398c1f2](https://github.com/DanCommitsGit/gitlantern/commit/398c1f247c50e19bd0e7b22d3b38569be8b70c01))
+* keep a push going after you close the window, and show a notification or popup when the push finishes ([52953e3](https://github.com/DanCommitsGit/gitlantern/commit/52953e3a151576d31df71360ac7c52913e79ad48))
+* make the reflog load older entries as you scroll ([03140b2](https://github.com/DanCommitsGit/gitlantern/commit/03140b2c7e6bc884b7b4092a3dd3f1f4b7ee5d0f))
+* make the reflog show an entry's name, such as HEAD@{3}, when you hover over its hash ([15750e7](https://github.com/DanCommitsGit/gitlantern/commit/15750e70fa99ca85814aa5268864336e982b334b))
+* show the version in the title bar of the Windows installer ([703ce2a](https://github.com/DanCommitsGit/gitlantern/commit/703ce2a25f7fc9f924b75f3086ad5e64836c33ee))
+
+
+### Bug Fixes
+
+* ask what to do when the folder of a recent repository is missing ([bf71e96](https://github.com/DanCommitsGit/gitlantern/commit/bf71e96b7b1512576a3f84de7e587957eed6c4b3))
+* make code comments easier to read in dark mode ([06ead46](https://github.com/DanCommitsGit/gitlantern/commit/06ead46c6f09df27c2a9a5693797f3f622a60284))
+* make long menus scroll instead of squishing their items or running off the window ([64a1df6](https://github.com/DanCommitsGit/gitlantern/commit/64a1df6ff2e7a74bd87cb2909157c1f6b6a31021))
+* make Undo and Redo record their branch switches in git's reflog ([4ad1ccf](https://github.com/DanCommitsGit/gitlantern/commit/4ad1ccf7fa3e6e846801df5e1da2c8aa9d7642ab))
+
 ## [1.2.0](https://github.com/DanCommitsGit/gitlantern/compare/v1.1.0...v1.2.0) (2026-12-15)
 
 
