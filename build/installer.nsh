@@ -1,6 +1,6 @@
-; Changes to electron-builder's Windows installer: relabels the who-to-install-for page, adds a page for choosing shortcuts
-; and the "Open in GitLantern" entry in the Explorer right-click menu for folders and drives, and removes that entry on
-; uninstall.
+; Changes to electron-builder's Windows installer: puts the version in the title bar, relabels the who-to-install-for
+; page, adds a page for choosing shortcuts and the "Open in GitLantern" entry in the Explorer right-click menu for folders
+; and drives, and removes that entry on uninstall.
 
 ; Runs MACRO for each Explorer menu key under ROOT. Their root is SHELL_CONTEXT: HKCU for an install for one user, HKLM
 ; for all users.
@@ -23,6 +23,8 @@
 
 !ifndef BUILD_UNINSTALLER
   !include nsDialogs.nsh
+
+  Caption "${PRODUCT_NAME} ${VERSION} Setup"
 
   ; "1" while the matching box is ticked. Silent installs never show the page, so they add everything.
   Var createDesktopShortcut
