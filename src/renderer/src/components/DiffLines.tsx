@@ -160,7 +160,7 @@ interface SplitCellProps {
 
 function SplitCell({ marked, side, picking, isBesideOtherSide }: SplitCellProps): React.JSX.Element {
     const divider = isBesideOtherSide && side === 'new' ? 'border-l border-line' : ''
-    if (marked === null) return <div className={`${SPLIT_CELL_CLASS} ${divider} min-h-5 bg-sunken`} />
+    if (marked === null) return <div className={`${SPLIT_CELL_CLASS} ${divider} diff-empty-cell min-h-5`} />
     const { line, kind } = marked
     return (
         <div className={`${SPLIT_CELL_CLASS} ${divider} ${LINE_CLASSES[kind]}`}>

@@ -8,4 +8,12 @@
         white-space: pre-wrap;
         overflow-wrap: anywhere;
     }
+
+    /* The side of a Split row that has no line. The 10px tile divides the 20px line height,
+       so the stripes continue unbroken from one row to the next. */
+    .diff-empty-cell {
+        background-color: var(--color-sunken);
+        background-image: repeating-linear-gradient(-45deg, var(--color-line) 0 1px, transparent 1px 7.071px);
+        background-size: 10px 10px;
+    }
 }
