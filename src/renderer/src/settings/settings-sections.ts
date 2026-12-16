@@ -14,7 +14,8 @@ import type { SettingsPageKey } from './setting-text'
 /** Settings shown inside another setting's row, only while that setting allows them. */
 export const NESTED_SETTINGS = {
     autoFetchInterval: 'autoFetchOnlyWhenFocused',
-    refreshTrigger: 'refreshOnlyWhenFocused'
+    refreshTrigger: 'refreshOnlyWhenFocused',
+    pushSuccessAlert: 'pushFailureAlert'
 } as const satisfies Partial<Record<SettingsPageKey, SettingsPageKey>>
 
 type NestedSettingKey = (typeof NESTED_SETTINGS)[keyof typeof NESTED_SETTINGS]
@@ -71,7 +72,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
         name: 'Sync',
         group: 'Git',
         icon: RefreshCw,
-        settings: ['pullBehavior', 'autoFetchInterval', 'refreshTrigger']
+        settings: ['pullBehavior', 'autoFetchInterval', 'refreshTrigger', 'pushSuccessAlert']
     },
     {
         id: 'remotes',

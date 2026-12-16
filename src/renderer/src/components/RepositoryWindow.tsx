@@ -348,6 +348,7 @@ export function RepositoryWindow({
                             status={status}
                             branches={state.branches}
                             runCommand={state.runCommand}
+                            onRecord={onRecord}
                         />
                     )}
                 </div>

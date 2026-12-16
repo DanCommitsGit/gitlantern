@@ -26,7 +26,11 @@ export function SettingsDialog(): React.JSX.Element {
     const { saveFailed } = useSettings()
     const updateStatus = useUpdateStatus()
     const scrollToUpdates = useRef(false)
-    const hiddenKeys: SettingsRowKey[] = updateStatus?.canInstall === true ? [] : ['autoUpdate']
+    const hiddenKeys: SettingsRowKey[] = [
+        ...(updateStatus?.canInstall === true ? [] : (['autoUpdate'] as const)),
+        // macOS always shows a popup.
+        ...(window.api.platform === 'darwin' ? (['pushSuccessAlert'] as const) : [])
+    ]
     const isSearching = query.trim() !== ''
     const matches = searchSettings(query, hiddenKeys)
     const section = SETTINGS_SECTIONS.find((candidate) => candidate.id === currentId) ?? SETTINGS_SECTIONS[0]

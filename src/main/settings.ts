@@ -15,6 +15,8 @@ import {
     LOG_STYLES,
     PANEL_WIDTH_LIMITS,
     PULL_BEHAVIORS,
+    PUSH_FAILURE_ALERTS,
+    PUSH_SUCCESS_ALERTS,
     AUTO_FETCH_INTERVALS,
     REFRESH_TRIGGERS,
     REMOTE_URL_STYLES,
@@ -34,6 +36,8 @@ import {
     type GraphSpacing,
     type LogStyle,
     type PullBehavior,
+    type PushFailureAlert,
+    type PushSuccessAlert,
     type RefreshTrigger,
     type RemoteUrlRule,
     type RemoteUrlStyle,
@@ -121,6 +125,10 @@ export const SETTING_CHECKS: { [Key in SettingKey]: (value: unknown) => value is
     autoFetchOnlyWhenFocused: (value): value is boolean => typeof value === 'boolean',
     refreshTrigger: (value): value is RefreshTrigger => REFRESH_TRIGGERS.includes(value as RefreshTrigger),
     refreshOnlyWhenFocused: (value): value is boolean => typeof value === 'boolean',
+    pushSuccessAlert: (value): value is PushSuccessAlert =>
+        PUSH_SUCCESS_ALERTS.includes(value as PushSuccessAlert),
+    pushFailureAlert: (value): value is PushFailureAlert =>
+        PUSH_FAILURE_ALERTS.includes(value as PushFailureAlert),
     autoUpdate: (value): value is boolean => typeof value === 'boolean',
     gitSource: (value): value is GitSource => GIT_SOURCES.includes(value as GitSource),
     sidebarWidth: isNumberFrom(PANEL_WIDTH_LIMITS.sidebarWidth.min, PANEL_WIDTH_LIMITS.sidebarWidth.max),

@@ -53,6 +53,12 @@ const APP_DATA_REPAIRS: StoredDataRepairs<AppData> = {
                           typeof message['description'] === 'string'
                   )
               ) as AppData['commitDrafts'])
+            : undefined,
+    pushFailures: (value) =>
+        isPlainObject(value)
+            ? (Object.fromEntries(
+                  Object.entries(value).filter(([, message]) => typeof message === 'string')
+              ) as Record<string, string>)
             : undefined
 }
 
@@ -81,7 +87,8 @@ function createAppDataDefaults(): { [Key in keyof AppData]: AppData[Key] } {
         collapsedTagLists: [],
         collapsedStashLists: [],
         collapsedRemoteLists: [],
-        commitDrafts: {}
+        commitDrafts: {},
+        pushFailures: {}
     }
 }
 
@@ -106,7 +113,8 @@ function moveToMemoryWhenFileFails(fileStore: AppDataStore, onNotSaved: () => vo
         collapsedTagLists: fileStore.get('collapsedTagLists'),
         collapsedStashLists: fileStore.get('collapsedStashLists'),
         collapsedRemoteLists: fileStore.get('collapsedRemoteLists'),
-        commitDrafts: fileStore.get('commitDrafts')
+        commitDrafts: fileStore.get('commitDrafts'),
+        pushFailures: fileStore.get('pushFailures')
     }
     let memoryStore: AppDataStore | null = null
 

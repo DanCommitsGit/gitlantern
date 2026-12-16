@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, RefreshCw } from 'lucide-react'
+import { ArrowDown, ArrowUp, LoaderCircle, RefreshCw } from 'lucide-react'
 import { useState } from 'react'
 import type { CommandRecord } from '../../../shared/command-record'
 import type { PullMode } from '../../../shared/git-actions'
@@ -44,15 +44,20 @@ interface SyncButtonsProps {
     status: RepositoryStatus
     branches: Branch[]
     runCommand(command: () => Promise<CommandRecord | null>): Promise<CommandRecord | null>
+    /** Adds a command that already ran to the command history. */
+    onRecord(record: CommandRecord): void
 }
 
 export function SyncButtons({
     repositoryPath,
     status,
     branches,
-    runCommand
+    runCommand,
+    onRecord
 }: SyncButtonsProps): React.JSX.Element {
-    const [isRunning, setIsRunning] = useState(false)
+    const [runningCommand, setRunningCommand] = useState<'fetch' | 'pull' | 'push' | null>(null)
+    const isRunning = runningCommand !== null
+    const isPushing = runningCommand === 'push'
     const [openDialog, setOpenDialog] = useState<
         'publish' | 'diverged' | 'push-diverged' | 'force-push' | null
     >(null)
@@ -66,41 +71,42 @@ export function SyncButtons({
         canFetch,
         async fetchQuietly() {
             let record: CommandRecord | null = null
-            setIsRunning(true)
+            setRunningCommand('fetch')
             // Returning null from the command keeps the automatic fetch out of the command history.
             await runCommand(async () => {
                 record = await window.api.fetch()
                 return null
             })
-            setIsRunning(false)
+            setRunningCommand(null)
             return record
         }
     })
 
-    async function run(command: () => Promise<CommandRecord>): Promise<boolean> {
+    async function run(
+        kind: 'fetch' | 'pull' | 'push',
+        command: () => Promise<CommandRecord>
+    ): Promise<void> {
         setOpenDialog(null)
-        setIsRunning(true)
+        setRunningCommand(kind)
         const record = await runCommand(command)
-        setIsRunning(false)
-        if (record === null) return false
+        setRunningCommand(null)
+        if (record === null) return
         if (record.exitCode === 0) {
             resolveNotifications(NOTIFICATION_SOURCES.sync)
             autoFetch.resume()
-            return true
         } else {
             raiseNotification(
                 'error',
                 record.output || `${record.typedCommand} failed`,
                 NOTIFICATION_SOURCES.sync
             )
-            return false
         }
     }
 
     function pull(): void {
-        if (pullBehavior !== 'fast-forward-or-ask') void run(() => window.api.pull(pullBehavior))
+        if (pullBehavior !== 'fast-forward-or-ask') void run('pull', () => window.api.pull(pullBehavior))
         else if (sync.isDiverged) setOpenDialog('diverged')
-        else void run(() => window.api.pull('fast-forward-only'))
+        else void run('pull', () => window.api.pull('fast-forward-only'))
     }
 
     async function push(): Promise<void> {
@@ -117,16 +123,21 @@ export function SyncButtons({
             setRemoteOnly(remote)
             setOpenDialog(remote.replacedHere ? 'force-push' : 'push-diverged')
         } else {
-            void run(() => window.api.push())
+            void run('push', () => window.api.push())
         }
     }
 
-    async function pullThenPush(mode: PullMode): Promise<void> {
-        if (await run(() => window.api.pull(mode))) await run(() => window.api.push())
+    function pullThenPush(mode: PullMode): void {
+        void run('push', async () => {
+            const records = await window.api.pullThenPush(mode)
+            // runCommand adds the last command to the history.
+            records.slice(0, -1).forEach(onRecord)
+            return records[records.length - 1]
+        })
     }
 
     function fetch(): void {
-        void run(() => window.api.fetch())
+        void run('fetch', () => window.api.fetch())
     }
 
     const canPull = !isRunning && sync.canPull
@@ -168,22 +179,34 @@ export function SyncButtons({
                     <TrackCount count={sync.behind} description="to pull" />
                 </CommandButton>
                 <CommandButton
-                    className="button rounded-l-none border-l-0 focus-visible:z-10"
+                    className={`button rounded-l-none border-l-0 focus-visible:z-10 ${isPushing ? 'disabled:cursor-progress disabled:opacity-100' : ''}`}
                     disabled={!canPush}
                     title={noRemoteHint}
                     preview={pushPreview(sync.publishTarget)}
                     menuCommand="push"
                     onClick={() => void push()}
                 >
-                    <ArrowUp className="size-4" aria-hidden="true" />
-                    <span className="centered-label">Push</span>
-                    <TrackCount count={sync.ahead} description="to push" />
+                    {isPushing ? (
+                        <>
+                            <LoaderCircle
+                                className="size-4 animate-spin motion-reduce:animate-none"
+                                aria-hidden="true"
+                            />
+                            <span className="centered-label">Pushing…</span>
+                        </>
+                    ) : (
+                        <>
+                            <ArrowUp className="size-4" aria-hidden="true" />
+                            <span className="centered-label">Push</span>
+                            <TrackCount count={sync.ahead} description="to push" />
+                        </>
+                    )}
                 </CommandButton>
             </div>
             {openDialog === 'publish' && sync.publishTarget !== null && (
                 <PublishBranchDialog
                     target={sync.publishTarget}
-                    onPublish={() => void run(() => window.api.push())}
+                    onPublish={() => void run('push', () => window.api.push())}
                     onCancel={() => setOpenDialog(null)}
                 />
             )}
@@ -193,7 +216,7 @@ export function SyncButtons({
                     upstream={status.upstream}
                     ahead={sync.ahead}
                     behind={sync.behind}
-                    onChoose={(mode: PullMode) => void run(() => window.api.pull(mode))}
+                    onChoose={(mode: PullMode) => void run('pull', () => window.api.pull(mode))}
                     onCancel={() => setOpenDialog(null)}
                 />
             )}
@@ -203,7 +226,7 @@ export function SyncButtons({
                     upstream={status.upstream}
                     ahead={sync.ahead}
                     behind={sync.behind}
-                    onPullThenPush={(mode) => void pullThenPush(mode)}
+                    onPullThenPush={pullThenPush}
                     onOverwrite={() => setOpenDialog('force-push')}
                     onCancel={() => setOpenDialog(null)}
                 />
@@ -212,7 +235,9 @@ export function SyncButtons({
                 <ForcePushDialog
                     upstream={status.upstream}
                     remote={remoteOnly}
-                    onForcePush={(checkIncludes) => void run(() => window.api.forcePush(checkIncludes))}
+                    onForcePush={(checkIncludes) =>
+                        void run('push', () => window.api.forcePush(checkIncludes))
+                    }
                     onCancel={() => setOpenDialog(null)}
                 />
             )}

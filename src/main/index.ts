@@ -94,10 +94,13 @@ function whenReady(): void {
 
     app.on('second-instance', (_event, _argv, _workingDirectory, additionalData) => {
         const folder = folderOfLaunchData(additionalData)
-        if (folder === null) windows.open()
-        else void windows.openFolder(folder)
+        if (folder !== null) void windows.openFolder(folder)
+        else if (windows.showHiddenWindows()) return
+        // With no repository windows open, open what a new launch would.
+        else if (windows.sessions.windowIds().length === 0) windows.openStartupWindows(null)
+        else windows.open()
     })
     app.on('activate', function () {
-        if (BrowserWindow.getAllWindows().length === 0) windows.open()
+        if (!windows.showHiddenWindows() && windows.sessions.windowIds().length === 0) windows.open()
     })
 }

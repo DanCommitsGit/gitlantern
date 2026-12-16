@@ -6,6 +6,7 @@ import { EditorChoices } from './EditorChoices'
 import { GitSourceControl } from './GitSourceControl'
 import { GraphLinesControl } from './GraphLinesControl'
 import { PictureChoice } from './PictureChoice'
+import { PushAlertSettings } from './PushAlertSettings'
 import { RemoteUrlRules } from './RemoteUrlRules'
 import { SegmentedChoice } from './SegmentedChoice'
 import { SelectChoice } from './SelectChoice'
@@ -56,6 +57,7 @@ function controlsOf(
     }
     if (settingKey === 'graphLineShape') return { under: <GraphLinesControl labelId={labelId} /> }
     if (settingKey === 'remoteUrlRules') return { under: <RemoteUrlRules labelId={labelId} /> }
+    if (settingKey === 'pushSuccessAlert') return { under: <PushAlertSettings /> }
     if (settingKey === 'gitSource') return { beside: <GitSourceControl labelId={labelId} /> }
     if (SEGMENTED_SETTINGS.includes(settingKey)) {
         return { beside: <SegmentedChoice settingKey={settingKey as ChoiceSettingKey} labelId={labelId} /> }
@@ -112,7 +114,7 @@ export function SettingRow({ settingKey, sectionName }: SettingRowProps): React.
     const descriptionId = useId()
     const text: SettingText = SETTING_TEXT[settingKey]
     const { beside, under } = controlsOf(settingKey, { labelId, descriptionId })
-    const nestedKey = (NESTED_SETTINGS as Partial<Record<SettingsRowKey, SwitchSettingKey>>)[settingKey]
+    const nestedKey = (NESTED_SETTINGS as Partial<Record<SettingsRowKey, SettingKey>>)[settingKey]
     const keys: SettingKey[] = [settingKey, nestedKey, RESET_TOGETHER[settingKey]].filter(
         (key) => key !== undefined
     )

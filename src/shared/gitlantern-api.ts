@@ -35,6 +35,7 @@ import type {
     TagList
 } from './repository-types'
 import type { SettingKey, Settings } from './settings'
+import type { PushPopupContent } from './push-outcome'
 import type { UpdateStatus } from './update-types'
 
 export type GitCheck =
@@ -349,6 +350,8 @@ export interface GitlanternApi {
     abortBranchJoin(join: BranchJoin): Promise<CommandRecord>
     /** Pushes the current branch, setting its upstream when it has none. */
     push(): Promise<CommandRecord>
+    /** Pulls, then pushes if the pull worked. Returns the commands that ran. */
+    pullThenPush(mode: PullMode): Promise<CommandRecord[]>
     switchBranch(target: SwitchTarget): Promise<SwitchResult>
     /** Stashes changes, then switches. If the switch still fails, the stash this made is applied again and dropped. */
     stashAndSwitch(target: SwitchTarget, overwrittenPaths: string[]): Promise<CommandRecord[]>
@@ -414,6 +417,17 @@ export interface GitlanternApi {
     saveSetting<Key extends SettingKey>(key: Key, value: Settings[Key]): Promise<Settings>
     showLogs(): Promise<void>
     logWindowError(description: string): Promise<void>
+    /** Resolves to false unless the system confirms it showed the notification. */
+    showTestNotification(): Promise<boolean>
+    /** Opens the system's notification settings. Windows only. */
+    openNotificationSettings(): Promise<void>
+    /** What the push popup calling this shows. Like the three methods below, it works only in a push popup. */
+    readPushPopup(): Promise<PushPopupContent>
+    /** Resizes the popup to `height` pixels, and shows the popup the first time. */
+    fitPushPopup(height: number): Promise<void>
+    closePushPopup(): Promise<void>
+    /** Opens GitLantern on the popup's repository and closes the popup. */
+    openFromPushPopup(): Promise<void>
     readUpdateStatus(): Promise<UpdateStatus>
     checkForUpdates(): Promise<void>
     downloadUpdate(): Promise<void>
@@ -519,6 +533,7 @@ export const IPC_CHANNELS = {
     stashAndJoinBranch: 'repository:stash-and-join-branch',
     abortBranchJoin: 'repository:abort-branch-join',
     push: 'repository:push',
+    pullThenPush: 'repository:pull-then-push',
     switchBranch: 'repository:switch-branch',
     stashAndSwitch: 'repository:stash-and-switch',
     createBranch: 'repository:create-branch',
@@ -553,6 +568,12 @@ export const IPC_CHANNELS = {
     saveSetting: 'settings:save',
     showLogs: 'logs:show',
     logWindowError: 'logs:window-error',
+    showTestNotification: 'push-alerts:test-notification',
+    openNotificationSettings: 'push-alerts:open-notification-settings',
+    readPushPopup: 'push-popup:read',
+    fitPushPopup: 'push-popup:fit',
+    closePushPopup: 'push-popup:close',
+    openFromPushPopup: 'push-popup:open-app',
     readUpdateStatus: 'updates:status',
     checkForUpdates: 'updates:check',
     downloadUpdate: 'updates:download',

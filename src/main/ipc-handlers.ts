@@ -17,6 +17,7 @@ import { IPC_CHANNELS } from '../shared/gitlantern-api'
 import { isOpenableFile } from '../shared/openable-files'
 import { APP_WIDE_NOTIFICATION_SOURCES } from '../shared/notifications'
 import { sendToAllWindows } from './broadcast'
+import { openNotificationSettings, showTestNotification } from './background-push/push-notifications'
 import { editorRecentsOf, findInstalledEditors } from './editor-recents/editor-recents'
 import {
     requireBoolean,
@@ -116,7 +117,7 @@ export function registerIpcHandlers(
     appMenu: AppMenuControl,
     rendererUrl: string
 ): void {
-    const { sessions } = windows
+    const { sessions, pushes } = windows
 
     function handle(
         channel: string,
@@ -258,7 +259,15 @@ export function registerIpcHandlers(
         session.isValidTagName(requireString(tagName))
     )
     handle(IPC_CHANNELS.createTag, ({ session }, request) => session.createTag(requireTagRequest(request)))
-    handle(IPC_CHANNELS.pushTag, ({ session }, tagName) => session.pushTag(requireTagName(tagName)))
+    handle(IPC_CHANNELS.pushTag, async ({ windowId, session }, tagName) => {
+        const name = requireTagName(tagName)
+        const [record] = await pushes.run(
+            windowId,
+            () => session.describeTagPush(name),
+            async () => [await session.pushTag(name)]
+        )
+        return record
+    })
     handle(IPC_CHANNELS.deleteTag, ({ session }, tagName, alsoFromRemote) =>
         session.deleteTag(requireTagName(tagName), requireBoolean(alsoFromRemote))
     )
@@ -389,7 +398,22 @@ export function registerIpcHandlers(
     handle(IPC_CHANNELS.abortBranchJoin, ({ session }, join) =>
         session.abortBranchJoin(requireBranchJoin(join))
     )
-    handle(IPC_CHANNELS.push, ({ session }) => session.push())
+    handle(IPC_CHANNELS.push, async ({ windowId, session }) => {
+        const [record] = await pushes.run(
+            windowId,
+            () => session.describePush(),
+            async () => [await session.push()]
+        )
+        return record
+    })
+    handle(IPC_CHANNELS.pullThenPush, ({ windowId, session }, mode) => {
+        const pullMode = requirePullMode(mode)
+        return pushes.run(
+            windowId,
+            () => session.describePush(),
+            () => session.pullThenPush(pullMode)
+        )
+    })
     handle(IPC_CHANNELS.switchBranch, ({ session }, target) =>
         session.switchBranch(requireSwitchTarget(target))
     )
@@ -430,9 +454,15 @@ export function registerIpcHandlers(
     handle(IPC_CHANNELS.softResetLastCommit, ({ session }) => session.softResetLastCommit())
     handle(IPC_CHANNELS.readUndoState, ({ session }) => session.readUndoState())
     handle(IPC_CHANNELS.undo, ({ session }, direction) => session.undo(requireUndoDirection(direction)))
-    handle(IPC_CHANNELS.forcePush, ({ session }, checkIncludes) =>
-        session.forcePush(requireBoolean(checkIncludes))
-    )
+    handle(IPC_CHANNELS.forcePush, async ({ windowId, session }, checkIncludes) => {
+        const shouldCheckIncludes = requireBoolean(checkIncludes)
+        const [record] = await pushes.run(
+            windowId,
+            () => session.describePush(),
+            async () => [await session.forcePush(shouldCheckIncludes)]
+        )
+        return record
+    })
     handle(IPC_CHANNELS.readRemoteOnlyCommits, ({ session }) => session.readRemoteOnlyCommits())
     handle(IPC_CHANNELS.readAuthors, ({ session }) => session.readAuthors())
     handle(IPC_CHANNELS.saveIdentity, ({ session }, name, email) =>
@@ -502,6 +532,8 @@ export function registerIpcHandlers(
         return savedSettings
     })
     handle(IPC_CHANNELS.showLogs, () => showLogFile())
+    handle(IPC_CHANNELS.showTestNotification, () => showTestNotification())
+    handle(IPC_CHANNELS.openNotificationSettings, () => openNotificationSettings())
     handle(IPC_CHANNELS.logWindowError, (_sender, description) =>
         logError('Error in the window', requireNonEmptyString(description))
     )
@@ -509,7 +541,14 @@ export function registerIpcHandlers(
     handle(IPC_CHANNELS.checkForUpdates, () => updater.check())
     handle(IPC_CHANNELS.downloadUpdate, () => updater.download())
     // The installer closes the app as soon as it starts, so ask about running clones first.
-    handle(IPC_CHANNELS.installUpdate, async () => {
+    handle(IPC_CHANNELS.installUpdate, async ({ windowId }) => {
+        // The installer would stop a running push.
+        if (pushes.hasPushes()) {
+            notifications.raise('warning', 'A push is still running. Update when the push has finished.', {
+                windowId
+            })
+            return
+        }
         if (await windows.confirmQuit()) updater.install()
     })
     handle(IPC_CHANNELS.readNotifications, ({ windowId }) => notifications.list(windowId))

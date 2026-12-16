@@ -1,14 +1,29 @@
 import { app, BrowserWindow, dialog, shell, webContents } from 'electron'
 import { IPC_CHANNELS } from '../shared/gitlantern-api'
+import { NOTIFICATION_SOURCES } from '../shared/notifications'
+import { createBackgroundPushes } from './background-push/background-pushes'
+import { showNotification } from './background-push/push-notifications'
+import { createPushPopups } from './background-push/push-popups'
+import type { PushTracker } from './background-push/push-tracker'
 import { logError } from './log'
 import { createMainWindow } from './main-window'
 import type { Notifications } from './notifications'
-import { readRepositoryTop, RepositorySession, type AppDataStore, type GitInUse } from './repository-session'
+import {
+    readRepositoryTop,
+    RepositorySession,
+    type AppDataStore,
+    type GitInUse,
+    type WindowLink
+} from './repository-session'
 import type { SettingsStore } from './settings'
 import { WindowSessions } from './window-sessions'
 
 export interface AppWindows {
     sessions: WindowSessions<RepositorySession>
+    /** Branch and tag pushes go through this, so a window closed during one stays hidden until the push ends. */
+    pushes: PushTracker
+    /** Shows the windows that are hidden until their push ends. Returns false when there are none. */
+    showHiddenWindows(): boolean
     /** Opens a window that starts on `startupRepository`, or on the welcome screen when it is null. */
     open(startupRepository?: string | null): BrowserWindow
     /**
@@ -31,13 +46,6 @@ export interface AppWindows {
 function windowOf(windowId: number): BrowserWindow | null {
     const contents = webContents.fromId(windowId)
     return contents === undefined ? null : BrowserWindow.fromWebContents(contents)
-}
-
-function showWindow(windowId: number): void {
-    const window = windowOf(windowId)
-    if (window === null) return
-    if (window.isMinimized()) window.restore()
-    window.focus()
 }
 
 async function askToCancelClone(window: BrowserWindow): Promise<boolean> {
@@ -65,8 +73,88 @@ export function createAppWindows(
     // The cleanup of each clone cancelled by closing its window, which the app waits for before it quits.
     const cloneCleanups = new Set<Promise<void>>()
     let isQuitConfirmed = false
+    // A quit is waiting for running pushes to end, with every window hidden.
+    let isQuitPending = false
+
+    const popups = createPushPopups(rendererUrl)
+    const backgroundPushes = createBackgroundPushes({
+        store,
+        settingsStore,
+        platform: process.platform,
+        showPopup: (content, onOpen) => popups.show(content, onOpen),
+        showNotification: (title, body, handlers) => showNotification(title, body, handlers),
+        showWindow,
+        destroyWindow: (windowId) => windowOf(windowId)?.destroy(),
+        openFolder: (folder) =>
+            openFolder(folder)
+                .then(() => {
+                    // A window that already had the repository open hasn't been told about the failure.
+                    const windowId = sessions.windowShowing(folder)
+                    if (windowId !== null) raiseSavedPushFailure(windowId)
+                })
+                .catch((error: unknown) =>
+                    logError('Could not open the repository of a finished push', error)
+                ),
+        onAllFinished: finishPendingQuit
+    })
+    const { tracker: pushes } = backgroundPushes
+
+    function raiseSavedPushFailure(windowId: number): void {
+        const repositoryPath = sessions.get(windowId).openRepositoryPath()
+        const failure = repositoryPath === null ? undefined : store.get('pushFailures')[repositoryPath]
+        if (failure === undefined) return
+        notifications.raise('error', failure, { source: NOTIFICATION_SOURCES.sync, windowId })
+    }
+
+    function cancelPendingQuit(): void {
+        if (!isQuitPending) return
+        isQuitPending = false
+        sessions.cancelQuitting()
+    }
+
+    function showWindow(windowId: number): void {
+        const window = windowOf(windowId)
+        if (window === null) return
+        cancelPendingQuit()
+        const wasHidden = backgroundPushes.hiddenWindowIds().includes(windowId)
+        backgroundPushes.markShown(windowId)
+        sessions.markReopened(windowId)
+        if (wasHidden) raiseSavedPushFailure(windowId)
+        if (window.isMinimized()) window.restore()
+        window.show()
+        window.focus()
+    }
+
+    function showHiddenWindows(): boolean {
+        const hiddenWindowIds = backgroundPushes.hiddenWindowIds()
+        for (const windowId of hiddenWindowIds) showWindow(windowId)
+        return hiddenWindowIds.length > 0
+    }
+
+    function hideUntilPushEnds(windowId: number): void {
+        backgroundPushes.markHidden(windowId)
+        windowOf(windowId)?.hide()
+    }
+
+    // The windows that were only waiting for another window's push are closed, and the app quits once no window or
+    // push popup is left.
+    function finishPendingQuit(): void {
+        if (!isQuitPending) return
+        sessions.startQuitting()
+        // Waits until the push that ended last has been reported.
+        setImmediate(() => {
+            if (!isQuitPending) return
+            backgroundPushes.closeIdleWindows()
+            if (BrowserWindow.getAllWindows().length === 0) app.quit()
+        })
+    }
+
+    app.on('window-all-closed', () => {
+        if (isQuitPending) app.quit()
+    })
 
     function open(startupRepository: string | null = null): BrowserWindow {
+        cancelPendingQuit()
         const window = createMainWindow(rendererUrl)
         const windowId = window.webContents.id
         const session = new RepositorySession(
@@ -80,21 +168,27 @@ export function createAppWindows(
             },
             (path) => shell.trashItem(path),
             gitInUse,
-            sessions.linkFor(windowId, showWindow)
+            withSavedPushFailures(sessions.linkFor(windowId, showWindow), windowId)
         )
         sessions.add(windowId, session, startupRepository)
 
         let isCloseConfirmed = false
         window.on('close', (event) => {
-            if (isCloseConfirmed || isQuitConfirmed || !session.isCloning()) return
-            event.preventDefault()
-            void askToCancelClone(window).then((shouldClose) => {
-                if (!shouldClose) return
-                isCloseConfirmed = true
-                window.close()
-            })
+            if (session.isCloning() && !isCloseConfirmed && !isQuitConfirmed) {
+                event.preventDefault()
+                void askToCancelClone(window).then((shouldClose) => {
+                    if (!shouldClose) return
+                    isCloseConfirmed = true
+                    window.close()
+                })
+            } else if (pushes.isPushing(windowId)) {
+                event.preventDefault()
+                hideUntilPushEnds(windowId)
+                sessions.markClosed(windowId)
+            }
         })
         window.on('closed', () => {
+            backgroundPushes.markShown(windowId)
             sessions.remove(windowId)
             notifications.removeWindow(windowId)
             const cleanup = session.dispose()
@@ -102,6 +196,16 @@ export function createAppWindows(
             void cleanup.finally(() => cloneCleanups.delete(cleanup))
         })
         return window
+    }
+
+    function withSavedPushFailures(link: WindowLink, windowId: number): WindowLink {
+        return {
+            ...link,
+            onRepositoryChanged: () => {
+                link.onRepositoryChanged()
+                raiseSavedPushFailure(windowId)
+            }
+        }
     }
 
     async function openFolder(folder: string): Promise<void> {
@@ -130,15 +234,18 @@ export function createAppWindows(
     }
 
     app.on('before-quit', (event) => {
-        if (isQuitConfirmed || cloningWindows().length === 0) {
+        if (!isQuitConfirmed && cloningWindows().length > 0) {
+            event.preventDefault()
+            void confirmQuit().then((shouldQuit) => {
+                if (shouldQuit) app.quit()
+            })
+        } else if (pushes.hasPushes()) {
+            event.preventDefault()
+            isQuitPending = true
+            for (const windowId of sessions.windowIds()) hideUntilPushEnds(windowId)
+        } else {
             sessions.startQuitting()
-            return
         }
-
-        event.preventDefault()
-        void confirmQuit().then((shouldQuit) => {
-            if (shouldQuit) app.quit()
-        })
     })
 
     // A cancelled clone removes its folder, which has to finish before the app exits.
@@ -150,6 +257,8 @@ export function createAppWindows(
 
     return {
         sessions,
+        pushes,
+        showHiddenWindows,
         open,
         confirmQuit,
         openFolder,

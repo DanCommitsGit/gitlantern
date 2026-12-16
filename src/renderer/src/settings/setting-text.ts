@@ -211,6 +211,21 @@ export const SETTING_TEXT = {
     refreshOnlyWhenFocused: {
         label: 'Only while GitLantern is focused'
     },
+    pushSuccessAlert: {
+        label: 'When a push finishes after you close the window',
+        choices: [
+            { value: 'nothing', label: 'Nothing' },
+            { value: 'notification', label: 'Notification' },
+            { value: 'popup', label: 'Popup' }
+        ]
+    },
+    pushFailureAlert: {
+        label: 'If the push fails',
+        choices: [
+            { value: 'notification', label: 'Notification' },
+            { value: 'popup', label: 'Popup' }
+        ]
+    },
     autoUpdate: {
         label: 'Update automatically',
         description: 'Downloads new versions and installs them when you quit.'

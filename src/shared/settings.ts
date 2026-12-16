@@ -83,6 +83,14 @@ export const AUTO_FETCH_INTERVALS = ['never', '2', '5', '15', '30', '60'] as con
 
 export type AutoFetchInterval = (typeof AUTO_FETCH_INTERVALS)[number]
 
+export const PUSH_SUCCESS_ALERTS = ['nothing', 'notification', 'popup'] as const
+
+export type PushSuccessAlert = (typeof PUSH_SUCCESS_ALERTS)[number]
+
+export const PUSH_FAILURE_ALERTS = ['notification', 'popup'] as const
+
+export type PushFailureAlert = (typeof PUSH_FAILURE_ALERTS)[number]
+
 export const REMOTE_URL_STYLES = ['short', 'whole'] as const
 
 export type RemoteUrlStyle = (typeof REMOTE_URL_STYLES)[number]
@@ -137,6 +145,10 @@ export interface Settings {
     autoFetchOnlyWhenFocused: boolean
     refreshTrigger: RefreshTrigger
     refreshOnlyWhenFocused: boolean
+    /** How GitLantern says that a push worked after its window was closed. macOS always shows a popup. */
+    pushSuccessAlert: PushSuccessAlert
+    /** How GitLantern says that a push failed after its window was closed. macOS always shows a popup. */
+    pushFailureAlert: PushFailureAlert
     autoUpdate: boolean
     gitSource: GitSource
     sidebarWidth: number
@@ -179,6 +191,8 @@ export const DEFAULT_SETTINGS: Settings = {
     autoFetchOnlyWhenFocused: true,
     refreshTrigger: 'repository-change',
     refreshOnlyWhenFocused: true,
+    pushSuccessAlert: 'notification',
+    pushFailureAlert: 'popup',
     autoUpdate: true,
     gitSource: 'included',
     sidebarWidth: 230,

@@ -114,6 +114,34 @@ describe('WindowSessions', () => {
         expect(store.get('openRepositories')).toEqual([pathOf(0), pathOf(1)])
     })
 
+    it('drops a window that stays hidden after it was closed from the saved list, until it is shown again', async () => {
+        const first = await addWindow(1)
+        const second = await addWindow(2)
+        await first.open(repositories[0].path)
+        await second.open(repositories[1].path)
+
+        windows.markClosed(1)
+        expect(store.get('openRepositories')).toEqual([pathOf(1)])
+
+        windows.markReopened(1)
+        expect(store.get('openRepositories')).toEqual([pathOf(0), pathOf(1)])
+    })
+
+    it('keeps the last window on screen in the saved list when a hidden one closes after it', async () => {
+        const first = await addWindow(1)
+        const second = await addWindow(2)
+        await first.open(repositories[0].path)
+        await second.open(repositories[1].path)
+
+        windows.markClosed(1)
+        windows.remove(2)
+        await second.dispose()
+        windows.remove(1)
+        await first.dispose()
+
+        expect(store.get('openRepositories')).toEqual([pathOf(1)])
+    })
+
     it('forgets a repository that cannot be opened again', async () => {
         const first = await addWindow(1)
         await first.open(repositories[0].path)

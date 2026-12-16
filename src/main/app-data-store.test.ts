@@ -83,7 +83,8 @@ describe('createAppDataStore', () => {
                 commitDrafts: {
                     'C:\\work\\site': { summary: 'Fix', description: '' },
                     'C:\\work\\other': { summary: 3 }
-                }
+                },
+                pushFailures: { 'C:\\work\\site': "Couldn't push main", 'C:\\work\\other': 4 }
             })
         )
 
@@ -97,6 +98,7 @@ describe('createAppDataStore', () => {
         expect(store.get('collapsedTagLists')).toEqual(['C:\\work\\site'])
         expect(store.get('collapsedStashLists')).toEqual(['C:\\work\\site'])
         expect(store.get('commitDrafts')).toEqual({ 'C:\\work\\site': { summary: 'Fix', description: '' } })
+        expect(store.get('pushFailures')).toEqual({ 'C:\\work\\site': "Couldn't push main" })
     })
 
     it.each([

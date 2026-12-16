@@ -11,6 +11,8 @@ export interface WindowSession {
 export class WindowSessions<Session extends WindowSession> {
     private readonly sessions = new Map<number, Session>()
     private readonly startupRepositories = new Map<number, string>()
+    // Windows the user closed that stay hidden until their push ends.
+    private readonly closedWindowIds = new Set<number>()
     private isQuitting = false
 
     constructor(private readonly store: Pick<AppDataStore, 'set'>) {}
@@ -72,8 +74,9 @@ export class WindowSessions<Session extends WindowSession> {
     /** Saves the repository open in each window, unless the app is quitting. */
     saveOpenRepositories(): void {
         if (this.isQuitting) return
-        const paths = this.all()
-            .map((session) => session.openRepositoryPath())
+        const paths = [...this.sessions]
+            .filter(([windowId]) => !this.closedWindowIds.has(windowId))
+            .map(([, session]) => session.openRepositoryPath())
             .filter((path) => path !== null)
         this.store.set('openRepositories', [...new Set(paths)])
     }
@@ -82,11 +85,30 @@ export class WindowSessions<Session extends WindowSession> {
     remove(windowId: number): void {
         if (!this.sessions.delete(windowId)) return
         this.startupRepositories.delete(windowId)
-        if (this.sessions.size > 0) this.saveOpenRepositories()
+        this.closedWindowIds.delete(windowId)
+        if (this.hasOpenWindows()) this.saveOpenRepositories()
+    }
+
+    /** Treats a window that the user closed but that stays hidden as closed, for the saved list. */
+    markClosed(windowId: number): void {
+        this.closedWindowIds.add(windowId)
+        if (this.hasOpenWindows()) this.saveOpenRepositories()
+    }
+
+    markReopened(windowId: number): void {
+        if (this.closedWindowIds.delete(windowId)) this.saveOpenRepositories()
+    }
+
+    private hasOpenWindows(): boolean {
+        return this.sessions.size > this.closedWindowIds.size
     }
 
     /** Stops saving the list, so the windows that close while the app quits stay in it. */
     startQuitting(): void {
         this.isQuitting = true
+    }
+
+    cancelQuitting(): void {
+        this.isQuitting = false
     }
 }

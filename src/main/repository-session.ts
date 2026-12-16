@@ -64,6 +64,7 @@ import {
 import { tagRemoteOf } from '../shared/remote-choice'
 import type { CommitRequest, LastCommit } from '../shared/commit-options'
 import { publishTargetOf } from '../shared/publish-target'
+import type { PushTarget } from '../shared/push-outcome'
 import { stashBeforeJoinAction, stashBeforeSwitchAction } from '../shared/stash-before-switch'
 import type { CommandRecord } from '../shared/command-record'
 import { pathsText } from '../shared/count-text'
@@ -177,6 +178,8 @@ export interface AppData {
     collapsedRemoteLists: string[]
     // Commit form text not yet committed, by repository path. An empty draft is removed.
     commitDrafts: Record<string, CommitMessage>
+    // Repository path to the message about a push that failed after its window was closed. A push that works removes it.
+    pushFailures: Record<string, string>
 }
 
 export interface AppDataStore {
@@ -1101,6 +1104,33 @@ export class RepositorySession {
     async abortBranchJoin(join: BranchJoin): Promise<CommandRecord> {
         await this.undoHistory.forgetStopped()
         return runAction(this.requireRepository(), abortBranchJoinAction(join))
+    }
+
+    /** Where `push` would send the current branch. What git can't say is null. */
+    async describePush(): Promise<PushTarget> {
+        const repository = this.requireRepository()
+        const { repositoryPath } = repository
+        try {
+            const status = await this.readStatus()
+            const remote = publishTargetOf(status)?.remote ?? (await readUpstreamTarget(repository)).remote
+            return { repositoryPath, subject: status.branchName, remote }
+        } catch {
+            return { repositoryPath, subject: null, remote: null }
+        }
+    }
+
+    /** Where `pushTag` would send the tag. What git can't say is null. */
+    async describeTagPush(tagName: string): Promise<PushTarget> {
+        const { repositoryPath } = this.requireRepository()
+        const remote = await this.requireTagRemote().catch(() => null)
+        return { repositoryPath, subject: `tag ${tagName}`, remote }
+    }
+
+    /** Pulls, then pushes if the pull worked. Returns the commands that ran. */
+    async pullThenPush(mode: PullMode): Promise<CommandRecord[]> {
+        const pullRecord = await this.pull(mode)
+        if (pullRecord.exitCode !== 0) return [pullRecord]
+        return [pullRecord, await this.push()]
     }
 
     // Pushes with -u to publishTargetOf's remote when the branch has no upstream; otherwise git push --follow-tags.
