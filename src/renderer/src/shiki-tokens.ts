@@ -11,7 +11,7 @@ export interface CodeToken {
     style: Record<string, string>
 }
 
-const THEMES = { light: 'github-light', dark: 'github-dark' } as const
+const THEMES = { light: 'github-light', dark: 'github-dark-default' } as const
 
 let highlighter: Promise<HighlighterCore> | null = null
 
