@@ -280,6 +280,15 @@ export function pullAction(mode: PullMode): GitAction {
     return { typedArguments: gitArguments, gitArguments, contactsRemote: true }
 }
 
+// Pulls the branch of the same name from one remote and leaves the branch's upstream as it is.
+export function pullFromRemoteAction(mode: PullMode, target: PublishTarget): GitAction {
+    return {
+        typedArguments: ['pull', PULL_OPTIONS[mode], target.remote, target.branchName],
+        gitArguments: ['pull', PULL_OPTIONS[mode], '--', target.remote, target.branchName],
+        contactsRemote: true
+    }
+}
+
 // Ways to bring another local branch into the current one.
 export const BRANCH_JOINS = ['merge', 'squash', 'rebase'] as const
 

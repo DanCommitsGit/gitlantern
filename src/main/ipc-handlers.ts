@@ -389,7 +389,9 @@ export function registerIpcHandlers(
         session.setPushRemotes(requirePushRemoteChanges(changes))
     )
     handle(IPC_CHANNELS.fetch, ({ session }) => session.fetch())
-    handle(IPC_CHANNELS.pull, ({ session }, mode) => session.pull(requirePullMode(mode)))
+    handle(IPC_CHANNELS.pull, ({ session }, mode, remote) =>
+        session.pull(requirePullMode(mode), remote === undefined ? undefined : requireRemoteName(remote))
+    )
     handle(IPC_CHANNELS.readMergePreview, ({ session }, branchName) =>
         session.readMergePreview(requireBranchName(branchName))
     )

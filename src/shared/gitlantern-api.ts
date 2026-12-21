@@ -335,7 +335,8 @@ export interface GitlanternApi {
     /** Unix seconds for a date as `git commit --date` reads it, or null when git can't read it. */
     readDate(text: string): Promise<number | null>
     fetch(): Promise<CommandRecord>
-    pull(mode: PullMode): Promise<CommandRecord>
+    /** Pulls the upstream. With `remote`, pulls that remote's branch of the same name once and keeps the upstream. */
+    pull(mode: PullMode, remote?: string): Promise<CommandRecord>
     /** What merging the local branch into the current one would do, without changing any files. */
     readMergePreview(branchName: string): Promise<MergePreview>
     /** Merges or squashes a local branch into the current one, or rebases the current one onto it. */

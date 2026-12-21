@@ -7,7 +7,14 @@ import { NOTIFICATION_SOURCES } from '../../../shared/notifications'
 import { raiseNotification, resolveNotifications } from '../notifications/raise-notification'
 import { errorMessage } from '../error-message'
 import type { PushRemoteChanges } from '../../../shared/push-remote'
-import { fetchPreview, pullPreview, pushPreview, pushToRemotePreview } from '../sync-previews'
+import {
+    fetchFromRemotePreview,
+    fetchPreview,
+    pullFromRemotePreview,
+    pullPreview,
+    pushPreview,
+    pushToRemotePreview
+} from '../sync-previews'
 import { useSettings } from '../settings/settings-context'
 import { syncStateOf } from '../sync-state'
 import { useAutoFetch } from '../use-auto-fetch'
@@ -21,6 +28,9 @@ import { SyncRemoteMenu, type SyncMenuRow } from './SyncRemoteMenu'
 
 const NO_REMOTE_HINT = 'This repository has no remote'
 const NO_UPSTREAM_HINT = "This branch isn't tracking a remote branch yet"
+
+const SUMMARY_TITLE = 'Where this branch syncs'
+const ARROW_BUTTON_CLASS = 'button border-l-0 px-1.5 focus-visible:z-10 disabled:cursor-default'
 
 // A remote's name in a button, cut short when it is long.
 function RemoteName({ remote }: { remote: string }): React.JSX.Element {
@@ -79,7 +89,7 @@ export function SyncButtons({
     >(null)
     // The remote chosen in the Push menu to publish to; null when the Push button was clicked.
     const [publishRemote, setPublishRemote] = useState<string | null>(null)
-    const [isPushMenuOpen, setPushMenuOpen] = useState(false)
+    const [openMenu, setOpenMenu] = useState<'fetch' | 'pull' | 'push' | null>(null)
     const [pushRemoteChange, setPushRemoteChange] = useState<PushRemoteChange | null>(null)
     // What the upstream has that this branch doesn't, read when Push is clicked on a diverged branch.
     const [remoteOnly, setRemoteOnly] = useState<RemoteOnlyCommits | null>(null)
@@ -211,8 +221,22 @@ export function SyncButtons({
         if (await changePushRemotes(change.previous)) setPushRemoteChange(null)
     }
 
-    function setPushMenuOpenState(isOpen: boolean): void {
-        setPushMenuOpen(isOpen)
+    function fetchFrom(remote: string): void {
+        void run('fetch', () => window.api.fetchRemote(remote))
+    }
+
+    // A pull from a remote that isn't the upstream's goes ahead without the dialog about diverged branches, which
+    // compares with the upstream. With the pullBehavior value 'fast-forward-or-ask', it only fast-forwards.
+    const oneOffPullMode: PullMode =
+        pullBehavior === 'fast-forward-or-ask' ? 'fast-forward-only' : pullBehavior
+
+    function pullFrom(remote: string): void {
+        if (remote === sync.pullRemote) pull()
+        else void run('pull', () => window.api.pull(oneOffPullMode, remote))
+    }
+
+    function setMenuOpen(menu: 'fetch' | 'pull' | 'push', isOpen: boolean): void {
+        setOpenMenu(isOpen ? menu : null)
         if (!isOpen) setPushRemoteChange(null)
     }
 
@@ -223,6 +247,15 @@ export function SyncButtons({
     useMenuCommand('push', canPush ? () => void push() : null)
 
     const hasRemoteChoice = status.remotes.length >= 2
+    function openMenuOnRightClick(
+        event: React.MouseEvent,
+        menu: 'fetch' | 'pull' | 'push',
+        isEnabled: boolean
+    ): void {
+        if (!hasRemoteChoice || !isEnabled) return
+        event.preventDefault()
+        setMenuOpen(menu, true)
+    }
     const shownPushRemoteChange =
         pushRemoteChange !== null && pushRemoteChange.branchName === status.branchName
             ? pushRemoteChange
@@ -240,6 +273,27 @@ export function SyncButtons({
             }
         }
     })
+    const fetchRows: SyncMenuRow[] = [
+        { label: 'All remotes', preview: fetchPreview(), onSelect: fetch },
+        ...status.remotes.map((remote) => ({
+            label: remote,
+            preview: fetchFromRemotePreview(remote),
+            onSelect: () => fetchFrom(remote)
+        }))
+    ]
+    const pullRows: SyncMenuRow[] = status.remotes.map((remote) => ({
+        label: remote,
+        preview:
+            remote === sync.pullRemote
+                ? pullPreview(sync.isDiverged, pullBehavior)
+                : pullFromRemotePreview(status, oneOffPullMode, remote),
+        onSelect: () => pullFrom(remote)
+    }))
+    const syncSummary = [
+        { name: 'Fetch', value: 'All remotes' },
+        { name: 'Pull', value: status.upstream ?? 'No upstream branch' },
+        { name: 'Push', value: sync.pushRemote ?? 'No remote' }
+    ]
     const noRemoteHint = sync.hasRemote ? undefined : NO_REMOTE_HINT
     const pullHint =
         sync.hasRemote && status.branchName !== null && status.upstream === null
@@ -256,17 +310,37 @@ export function SyncButtons({
                     preview={fetchPreview()}
                     menuCommand="fetch"
                     onClick={fetch}
+                    onContextMenu={(event) => openMenuOnRightClick(event, 'fetch', canFetch)}
                 >
                     <RefreshCw className="size-4" aria-hidden="true" />
                     <span className="centered-label">Fetch</span>
                 </CommandButton>
+                {hasRemoteChoice && (
+                    <SyncRemoteMenu
+                        arrowLabel="Fetch from a different remote"
+                        arrowClassName={`${ARROW_BUTTON_CLASS} rounded-none`}
+                        heading="Fetch from"
+                        rows={fetchRows}
+                        isDisabled={!canFetch}
+                        summaryTitle={SUMMARY_TITLE}
+                        summary={syncSummary}
+                        isOpen={openMenu === 'fetch'}
+                        onOpenChange={(isOpen) => setMenuOpen('fetch', isOpen)}
+                    />
+                )}
                 <CommandButton
                     className="button rounded-none border-l-0 focus-visible:z-10"
                     disabled={!canPull}
                     title={pullHint}
                     preview={pullPreview(sync.isDiverged, pullBehavior)}
                     menuCommand="pull"
+                    label={
+                        hasRemoteChoice && sync.pullRemote !== null
+                            ? `Pull ${status.branchName ?? ''} from ${sync.pullRemote}`
+                            : undefined
+                    }
                     onClick={pull}
+                    onContextMenu={(event) => openMenuOnRightClick(event, 'pull', canPull)}
                 >
                     <ArrowDown className="size-4" aria-hidden="true" />
                     <span className="centered-label">
@@ -280,6 +354,19 @@ export function SyncButtons({
                     </span>
                     <TrackCount count={sync.behind} description="to pull" />
                 </CommandButton>
+                {hasRemoteChoice && (
+                    <SyncRemoteMenu
+                        arrowLabel="Pull from a different remote"
+                        arrowClassName={`${ARROW_BUTTON_CLASS} rounded-none`}
+                        heading="Pull once from"
+                        rows={pullRows}
+                        isDisabled={!canPull}
+                        summaryTitle={SUMMARY_TITLE}
+                        summary={syncSummary}
+                        isOpen={openMenu === 'pull'}
+                        onOpenChange={(isOpen) => setMenuOpen('pull', isOpen)}
+                    />
+                )}
                 <CommandButton
                     className={`button border-l-0 focus-visible:z-10 ${hasRemoteChoice ? 'rounded-none' : 'rounded-l-none'} ${isPushing ? 'disabled:cursor-progress disabled:opacity-100' : ''}`}
                     disabled={!canPush}
@@ -292,11 +379,7 @@ export function SyncButtons({
                             : undefined
                     }
                     onClick={() => void push()}
-                    onContextMenu={(event) => {
-                        if (!hasRemoteChoice || !canPush) return
-                        event.preventDefault()
-                        setPushMenuOpenState(true)
-                    }}
+                    onContextMenu={(event) => openMenuOnRightClick(event, 'push', canPush)}
                 >
                     {isPushing ? (
                         <>
@@ -325,7 +408,7 @@ export function SyncButtons({
                 {hasRemoteChoice && (
                     <SyncRemoteMenu
                         arrowLabel="Push to a different remote"
-                        arrowClassName="button rounded-l-none border-l-0 px-1.5 focus-visible:z-10 disabled:cursor-default"
+                        arrowClassName={`${ARROW_BUTTON_CLASS} rounded-l-none`}
                         heading="Push once to"
                         rows={pushRows}
                         isDisabled={!canPush}
@@ -356,14 +439,10 @@ export function SyncButtons({
                                       ]
                                   }
                         }
-                        summaryTitle="Where this branch syncs"
-                        summary={[
-                            { name: 'Fetch', value: 'All remotes' },
-                            { name: 'Pull', value: status.upstream ?? 'No upstream branch' },
-                            { name: 'Push', value: sync.pushRemote ?? 'No remote' }
-                        ]}
-                        isOpen={isPushMenuOpen}
-                        onOpenChange={setPushMenuOpenState}
+                        summaryTitle={SUMMARY_TITLE}
+                        summary={syncSummary}
+                        isOpen={openMenu === 'push'}
+                        onOpenChange={(isOpen) => setMenuOpen('push', isOpen)}
                     />
                 )}
             </div>

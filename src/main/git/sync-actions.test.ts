@@ -3,6 +3,7 @@ import type { AddressInfo } from 'node:net'
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { fetchAction, pullAction, pushAction, type GitAction, type PullMode } from '../../shared/git-actions'
 import { defaultPushRemoteOf, publishTargetOf, pushActionOf } from '../../shared/publish-target'
+import { pullActionOf } from '../../shared/pull-target'
 import { pushRemoteActionsOf, type PushRemoteChanges } from '../../shared/push-remote'
 import type { RepositoryStatus } from '../../shared/repository-types'
 import { isSignInFailure } from '../../shared/sign-in-failure'
@@ -212,6 +213,51 @@ describe('fetch, pull and push', () => {
             expect(record.typedCommand).toBe('git push --follow-tags -u backup Release.v2')
             expect((await statusNow()).upstream).toBe('backup/Release.v2')
         })
+    })
+
+    it('pulls once from another remote and keeps the upstream', async () => {
+        const backup = createBareRemote()
+        try {
+            local.git('remote', 'add', 'backup', backup.path)
+            local.git('push', '-q', 'backup', 'main')
+            const other = createTestRepository()
+            try {
+                other.git('remote', 'add', 'backup', backup.path)
+                other.git('pull', '-q', 'backup', 'main')
+                commitFile(other, 'from-backup.txt')
+                other.git('push', '-q', 'backup', 'HEAD:main')
+            } finally {
+                other.remove()
+            }
+            const status = await readRepositoryStatus({ gitPath, repositoryPath: local.path })
+
+            const record = await runIn(local, pullActionOf(status, 'fast-forward-only', 'backup'))
+
+            expect(record.exitCode).toBe(0)
+            expect(record.typedCommand).toBe('git pull --ff-only backup main')
+            expect(local.git('log', '-1', '--format=%s').trim()).toBe('Add from-backup.txt')
+            expect((await readRepositoryStatus({ gitPath, repositoryPath: local.path })).upstream).toBe(
+                'origin/main'
+            )
+        } finally {
+            backup.remove()
+        }
+    })
+
+    it('fails to pull from a remote that has no branch of that name, and changes nothing', async () => {
+        const backup = createBareRemote()
+        try {
+            local.git('remote', 'add', 'backup', backup.path)
+            const head = local.git('rev-parse', 'HEAD').trim()
+            const status = await readRepositoryStatus({ gitPath, repositoryPath: local.path })
+
+            const record = await runIn(local, pullActionOf(status, 'fast-forward-only', 'backup'))
+
+            expect(record.exitCode).not.toBe(0)
+            expect(local.git('rev-parse', 'HEAD').trim()).toBe(head)
+        } finally {
+            backup.remove()
+        }
     })
 
     it('rejects a push when the remote has newer commits', async () => {

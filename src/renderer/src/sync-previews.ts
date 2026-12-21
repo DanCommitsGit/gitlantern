@@ -1,4 +1,12 @@
-import { fetchAction, pullAction, pushAction, type PublishTarget } from '../../shared/git-actions'
+import {
+    fetchAction,
+    fetchRemoteAction,
+    pullAction,
+    pushAction,
+    type PublishTarget,
+    type PullMode
+} from '../../shared/git-actions'
+import { pullActionOf } from '../../shared/pull-target'
 import { defaultPushRemoteOf, pushActionOf } from '../../shared/publish-target'
 import type { RepositoryStatus } from '../../shared/repository-types'
 import type { PullBehavior } from '../../shared/settings'
@@ -6,6 +14,13 @@ import { previewAction, type CommandPreview } from './command-preview'
 
 export function fetchPreview(): CommandPreview {
     return previewAction(fetchAction(), 'Downloads new commits from every remote and changes no files')
+}
+
+export function fetchFromRemotePreview(remote: string): CommandPreview {
+    return previewAction(
+        fetchRemoteAction(remote),
+        `Downloads new commits from ${remote} and changes no files`
+    )
 }
 
 const PULL_EXPLANATIONS = {
@@ -27,6 +42,18 @@ export function pullPreview(isDiverged: boolean, pullBehavior: PullBehavior): Co
               pullAction('fast-forward-only'),
               'Brings new commits from the remote into this branch'
           )
+}
+
+// The pull of the current branch from another remote than its upstream's.
+export function pullFromRemotePreview(
+    status: RepositoryStatus,
+    mode: PullMode,
+    remote: string
+): CommandPreview {
+    return previewAction(
+        pullActionOf(status, mode, remote),
+        `Brings ${remote}'s branch of the same name into this one once, and keeps the upstream`
+    )
 }
 
 export function pushPreview(publishTarget: PublishTarget | null): CommandPreview {

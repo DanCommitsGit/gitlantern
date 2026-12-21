@@ -35,7 +35,6 @@ import {
     forcePushAction,
     initAction,
     popStashAction,
-    pullAction,
     stashAction,
     pushTagAction,
     removeRemoteAction,
@@ -63,6 +62,7 @@ import {
 import { tagRemoteOf } from '../shared/remote-choice'
 import type { CommitRequest, LastCommit } from '../shared/commit-options'
 import { defaultPushRemoteOf, pushActionOf } from '../shared/publish-target'
+import { pullActionOf } from '../shared/pull-target'
 import { pushRemoteActionsOf, type PushRemoteChanges } from '../shared/push-remote'
 import type { PushTarget } from '../shared/push-outcome'
 import { stashBeforeJoinAction, stashBeforeSwitchAction } from '../shared/stash-before-switch'
@@ -1019,10 +1019,12 @@ export class RepositorySession {
         return this.readRemoteTagsAfter(await runAction(this.requireRepository(), fetchAction()))
     }
 
-    async pull(mode: PullMode): Promise<CommandRecord> {
+    // See pullActionOf for where the pull comes from.
+    async pull(mode: PullMode, remote?: string): Promise<CommandRecord> {
+        const action = pullActionOf(await this.readStatus(), mode, remote)
         return this.recorded(
             { label: 'pull', scope: everythingScope(), isStopped: this.isStopped },
-            (repository) => runAction(repository, pullAction(mode))
+            (repository) => runAction(repository, action)
         )
     }
 

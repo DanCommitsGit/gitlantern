@@ -62,7 +62,12 @@ export function SyncRemoteMenu({
 }: SyncRemoteMenuProps): React.JSX.Element {
     return (
         <Menu.Root open={isOpen} onOpenChange={onOpenChange}>
-            <Menu.Trigger className={arrowClassName} aria-label={arrowLabel} title={arrowLabel}>
+            <Menu.Trigger
+                className={arrowClassName}
+                disabled={isDisabled}
+                aria-label={arrowLabel}
+                title={arrowLabel}
+            >
                 <ChevronDown className="size-4" aria-hidden="true" />
             </Menu.Trigger>
             <Menu.Portal>
