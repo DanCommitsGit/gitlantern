@@ -4,7 +4,7 @@ import { DimWindowControls } from './DimWindowControls'
 
 interface PublishBranchDialogProps {
     target: PublishTarget
-    onPublish(): void
+    onPublish(remote: string): void
     onCancel(): void
 }
 
@@ -25,7 +25,11 @@ export function PublishBranchDialog({
                     <span className="command-box">{formatCommand(pushAction(target).typedArguments)}</span>
                     <div className="flex items-center justify-end gap-2">
                         <AlertDialog.Close className="button">Cancel</AlertDialog.Close>
-                        <button className="button button-primary" type="button" onClick={onPublish}>
+                        <button
+                            className="button button-primary"
+                            type="button"
+                            onClick={() => onPublish(target.remote)}
+                        >
                             Push
                         </button>
                     </div>

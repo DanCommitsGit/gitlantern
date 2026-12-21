@@ -5,13 +5,17 @@ export function preferredRemoteOf(remotes: string[]): string {
     return remotes.includes('origin') ? 'origin' : remotes[0]
 }
 
+// The remote the current branch's upstream is on. Null when the branch has no upstream on a listed remote.
+export function upstreamRemoteOf(status: RepositoryStatus): string | null {
+    // A remote's name can hold a slash, so the upstream is matched against each name.
+    return status.remotes.find((remote) => status.upstream?.startsWith(`${remote}/`)) ?? null
+}
+
 // Where tags are pushed and looked up: the current branch's upstream remote, or else preferredRemoteOf's.
 // Null when the repository has no remote.
 export function tagRemoteOf(status: RepositoryStatus): string | null {
     if (status.remotes.length === 0) return null
-    // A remote's name can hold a slash, so the upstream is matched against each name.
-    const upstreamRemote = status.remotes.find((remote) => status.upstream?.startsWith(`${remote}/`))
-    return upstreamRemote ?? preferredRemoteOf(status.remotes)
+    return upstreamRemoteOf(status) ?? preferredRemoteOf(status.remotes)
 }
 
 // Marks each tag as on the tag remote (true), not on it (false), or unknown (null) when no remote tags were read or

@@ -32,6 +32,7 @@
 - A click runs its command right away. Only actions that can lose work, or that will need a force push, ask first.
 - Soft reset last commit in the History menu asks first only when a remote already has the commit. Reset branch to here… asks first, and shows the files a hard reset would lose. Cherry-pick and Revert in the History menu run right away. A cherry-pick or revert that stops partway asks what to do next, with Abort cherry-pick or Abort revert.
 - Push on a branch that has diverged from its remote branch asks first. When every commit only the remote has was replaced here, as after an amend, it asks to confirm a force push that names the commits being replaced. Otherwise it offers to rebase or merge and then push, with overwriting the remote as a quieter choice that asks again.
+- Right-clicking Push in a repository with two or more remotes lists Push to each remote, with the remote a plain Push uses first and ticked. Choosing a different remote pushes the branch there once, and the branch keeps its upstream. A branch with no upstream asks to publish to the chosen remote, as Push does. Right-clicking Push in a repository with one remote does nothing.
 
 ## Undo
 

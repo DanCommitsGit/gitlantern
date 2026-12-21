@@ -345,6 +345,15 @@ export function pushAction(publishTarget: PublishTarget | null): GitAction {
           }
 }
 
+// Pushes the branch to one remote and leaves the branch's upstream as it is.
+export function pushToRemoteAction(target: PublishTarget): GitAction {
+    return {
+        typedArguments: ['push', '--follow-tags', target.remote, target.branchName],
+        gitArguments: ['push', '--follow-tags', '--', target.remote, target.branchName],
+        contactsRemote: true
+    }
+}
+
 export interface TagRequest {
     name: string
     commitHash: string

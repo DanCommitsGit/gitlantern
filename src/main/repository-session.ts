@@ -37,7 +37,6 @@ import {
     popStashAction,
     pullAction,
     stashAction,
-    pushAction,
     pushTagAction,
     removeRemoteAction,
     renameBranchAction,
@@ -63,7 +62,7 @@ import {
 } from '../shared/git-actions'
 import { tagRemoteOf } from '../shared/remote-choice'
 import type { CommitRequest, LastCommit } from '../shared/commit-options'
-import { publishTargetOf } from '../shared/publish-target'
+import { defaultPushRemoteOf, pushActionOf } from '../shared/publish-target'
 import type { PushTarget } from '../shared/push-outcome'
 import { stashBeforeJoinAction, stashBeforeSwitchAction } from '../shared/stash-before-switch'
 import type { CommandRecord } from '../shared/command-record'
@@ -1107,13 +1106,15 @@ export class RepositorySession {
     }
 
     /** Where `push` would send the current branch. What git can't say is null. */
-    async describePush(): Promise<PushTarget> {
-        const repository = this.requireRepository()
-        const { repositoryPath } = repository
+    async describePush(remote?: string): Promise<PushTarget> {
+        const { repositoryPath } = this.requireRepository()
         try {
             const status = await this.readStatus()
-            const remote = publishTargetOf(status)?.remote ?? (await readUpstreamTarget(repository)).remote
-            return { repositoryPath, subject: status.branchName, remote }
+            return {
+                repositoryPath,
+                subject: status.branchName,
+                remote: remote ?? defaultPushRemoteOf(status)
+            }
         } catch {
             return { repositoryPath, subject: null, remote: null }
         }
@@ -1133,10 +1134,10 @@ export class RepositorySession {
         return [pullRecord, await this.push()]
     }
 
-    // Pushes with -u to publishTargetOf's remote when the branch has no upstream; otherwise git push --follow-tags.
-    async push(): Promise<CommandRecord> {
-        const publishTarget = publishTargetOf(await this.readStatus())
-        return this.readRemoteTagsAfter(await runAction(this.requireRepository(), pushAction(publishTarget)))
+    // See pushActionOf for where the push goes.
+    async push(remote?: string): Promise<CommandRecord> {
+        const action = pushActionOf(await this.readStatus(), remote)
+        return this.readRemoteTagsAfter(await runAction(this.requireRepository(), action))
     }
 
     async switchBranch(target: SwitchTarget): Promise<SwitchResult> {

@@ -348,8 +348,11 @@ export interface GitlanternApi {
         overwrittenPaths: string[]
     ): Promise<{ records: CommandRecord[]; result: BranchJoinResult | null }>
     abortBranchJoin(join: BranchJoin): Promise<CommandRecord>
-    /** Pushes the current branch, setting its upstream when it has none. */
-    push(): Promise<CommandRecord>
+    /**
+     * Pushes the current branch, setting its upstream when it has none. With `remote`, a branch that has an upstream
+     * is pushed to that remote once and keeps its upstream.
+     */
+    push(remote?: string): Promise<CommandRecord>
     /** Pulls, then pushes if the pull worked. Returns the commands that ran. */
     pullThenPush(mode: PullMode): Promise<CommandRecord[]>
     switchBranch(target: SwitchTarget): Promise<SwitchResult>

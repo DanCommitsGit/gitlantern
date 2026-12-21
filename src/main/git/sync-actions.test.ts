@@ -2,7 +2,7 @@ import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { fetchAction, pullAction, pushAction, type GitAction, type PullMode } from '../../shared/git-actions'
-import { publishTargetOf } from '../../shared/publish-target'
+import { publishTargetOf, pushActionOf } from '../../shared/publish-target'
 import { isSignInFailure } from '../../shared/sign-in-failure'
 import { readBranches } from './branches'
 import { readRepositoryStatus } from './repository-status'
@@ -87,6 +87,45 @@ describe('fetch, pull and push', () => {
         expect(record.typedCommand).toBe('git push --follow-tags')
         colleague.git('pull', '-q')
         expect(colleague.git('log', '-1', '--format=%s').trim()).toBe('Add second.txt')
+    })
+
+    it('pushes once to another remote and keeps the upstream', async () => {
+        const backup = createBareRemote()
+        try {
+            local.git('remote', 'add', 'backup', backup.path)
+            commitFile(local, 'second.txt')
+            const status = await readRepositoryStatus({ gitPath, repositoryPath: local.path })
+
+            const record = await runIn(local, pushActionOf(status, 'backup'))
+
+            expect(record.exitCode).toBe(0)
+            expect(record.typedCommand).toBe('git push --follow-tags backup main')
+            expect(local.git('ls-remote', 'backup', 'refs/heads/main').split('\t')[0]).toBe(
+                local.git('rev-parse', 'HEAD').trim()
+            )
+            const after = await readRepositoryStatus({ gitPath, repositoryPath: local.path })
+            expect(after.upstream).toBe('origin/main')
+        } finally {
+            backup.remove()
+        }
+    })
+
+    it('publishes a new branch to the chosen remote', async () => {
+        const backup = createBareRemote()
+        try {
+            local.git('remote', 'add', 'backup', backup.path)
+            local.git('switch', '-q', '-c', 'feature')
+            commitFile(local, 'feature.txt')
+            const status = await readRepositoryStatus({ gitPath, repositoryPath: local.path })
+
+            const record = await runIn(local, pushActionOf(status, 'backup'))
+
+            expect(record.exitCode).toBe(0)
+            const after = await readRepositoryStatus({ gitPath, repositoryPath: local.path })
+            expect(after.upstream).toBe('backup/feature')
+        } finally {
+            backup.remove()
+        }
     })
 
     it('rejects a push when the remote has newer commits', async () => {

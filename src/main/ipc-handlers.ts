@@ -398,11 +398,12 @@ export function registerIpcHandlers(
     handle(IPC_CHANNELS.abortBranchJoin, ({ session }, join) =>
         session.abortBranchJoin(requireBranchJoin(join))
     )
-    handle(IPC_CHANNELS.push, async ({ windowId, session }) => {
+    handle(IPC_CHANNELS.push, async ({ windowId, session }, remote) => {
+        const chosenRemote = remote === undefined ? undefined : requireNonEmptyString(remote)
         const [record] = await pushes.run(
             windowId,
-            () => session.describePush(),
-            async () => [await session.push()]
+            () => session.describePush(chosenRemote),
+            async () => [await session.push(chosenRemote)]
         )
         return record
     })
