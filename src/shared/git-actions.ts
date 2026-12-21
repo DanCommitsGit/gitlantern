@@ -354,6 +354,23 @@ export function pushToRemoteAction(target: PublishTarget): GitAction {
     }
 }
 
+// Saves the remote a plain push goes to in the repository's config. `settingName` is branch.<name>.pushRemote for
+// one branch or remote.pushDefault for all branches.
+export function setPushRemoteAction(settingName: string, remote: string): GitAction {
+    return {
+        typedArguments: ['config', settingName, remote],
+        gitArguments: ['config', '--', settingName, remote]
+    }
+}
+
+// Fails when the setting isn't there.
+export function unsetPushRemoteAction(settingName: string): GitAction {
+    return {
+        typedArguments: ['config', '--unset', settingName],
+        gitArguments: ['config', '--unset', '--', settingName]
+    }
+}
+
 export interface TagRequest {
     name: string
     commitHash: string

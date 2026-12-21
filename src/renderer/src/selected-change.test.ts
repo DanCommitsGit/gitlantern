@@ -12,6 +12,8 @@ function status(unstaged: (typeof a)[], staged: (typeof a)[]): RepositoryStatus 
         headHash: 'a'.repeat(40),
         upstream: null,
         remotes: [],
+        branchPushRemote: null,
+        allBranchesPushRemote: null,
         unstaged,
         staged,
         operation: null

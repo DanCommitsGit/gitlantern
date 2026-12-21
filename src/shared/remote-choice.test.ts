@@ -9,6 +9,8 @@ function status(overrides: Partial<RepositoryStatus>): RepositoryStatus {
         headHash: 'a'.repeat(40),
         upstream: null,
         remotes: ['origin'],
+        branchPushRemote: null,
+        allBranchesPushRemote: null,
         unstaged: [],
         staged: [],
         operation: null,

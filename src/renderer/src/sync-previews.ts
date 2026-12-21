@@ -1,6 +1,5 @@
 import { fetchAction, pullAction, pushAction, type PublishTarget } from '../../shared/git-actions'
-import { pushActionOf } from '../../shared/publish-target'
-import { upstreamRemoteOf } from '../../shared/remote-choice'
+import { defaultPushRemoteOf, pushActionOf } from '../../shared/publish-target'
 import type { RepositoryStatus } from '../../shared/repository-types'
 import type { PullBehavior } from '../../shared/settings'
 import { previewAction, type CommandPreview } from './command-preview'
@@ -50,8 +49,8 @@ export function pushToRemotePreview(status: RepositoryStatus, remote: string): C
     }
     return previewAction(
         action,
-        remote === upstreamRemoteOf(status)
+        remote === defaultPushRemoteOf(status)
             ? `Uploads your new commits to ${remote}`
-            : `Uploads this branch to ${remote} once. Pull and Push keep using ${status.upstream}`
+            : `Uploads this branch to ${remote} once and changes no settings`
     )
 }

@@ -2,7 +2,9 @@ import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { fetchAction, pullAction, pushAction, type GitAction, type PullMode } from '../../shared/git-actions'
-import { publishTargetOf, pushActionOf } from '../../shared/publish-target'
+import { defaultPushRemoteOf, publishTargetOf, pushActionOf } from '../../shared/publish-target'
+import { pushRemoteActionsOf, type PushRemoteChanges } from '../../shared/push-remote'
+import type { RepositoryStatus } from '../../shared/repository-types'
 import { isSignInFailure } from '../../shared/sign-in-failure'
 import { readBranches } from './branches'
 import { readRepositoryStatus } from './repository-status'
@@ -126,6 +128,90 @@ describe('fetch, pull and push', () => {
         } finally {
             backup.remove()
         }
+    })
+
+    describe('with a remote set for pushing', () => {
+        let backup: ReturnType<typeof createBareRemote>
+
+        async function statusNow(): Promise<RepositoryStatus> {
+            return readRepositoryStatus({ gitPath, repositoryPath: local.path })
+        }
+
+        async function setPushRemotes(changes: PushRemoteChanges): Promise<void> {
+            for (const action of pushRemoteActionsOf(await statusNow(), changes)) {
+                expect((await runIn(local, action)).exitCode).toBe(0)
+            }
+        }
+
+        function remoteHead(remoteName: string): string {
+            return local.git('ls-remote', remoteName, 'refs/heads/main').split('\t')[0]
+        }
+
+        beforeEach(() => {
+            backup = createBareRemote()
+            local.git('remote', 'add', 'backup', backup.path)
+            commitFile(local, 'second.txt')
+        })
+
+        afterEach(() => backup.remove())
+
+        it('sends a plain push to that remote and keeps the upstream', async () => {
+            await setPushRemotes({ branch: 'backup' })
+            const status = await statusNow()
+
+            const record = await runIn(local, pushActionOf(status))
+
+            expect(status).toMatchObject({ branchPushRemote: 'backup', upstream: 'origin/main' })
+            expect(defaultPushRemoteOf(status)).toBe('backup')
+            expect(record.exitCode).toBe(0)
+            expect(remoteHead('backup')).toBe(local.git('rev-parse', 'HEAD').trim())
+            expect(remoteHead('origin')).not.toBe(local.git('rev-parse', 'HEAD').trim())
+            expect((await statusNow()).upstream).toBe('origin/main')
+        })
+
+        it('still pushes once to the upstream remote when it is chosen', async () => {
+            await setPushRemotes({ branch: 'backup' })
+
+            const record = await runIn(local, pushActionOf(await statusNow(), 'origin'))
+
+            expect(record.typedCommand).toBe('git push --follow-tags origin main')
+            expect(record.exitCode).toBe(0)
+            expect(remoteHead('origin')).toBe(local.git('rev-parse', 'HEAD').trim())
+        })
+
+        it('follows the setting for all branches until the branch has its own', async () => {
+            await setPushRemotes({ allBranches: 'backup' })
+            expect(defaultPushRemoteOf(await statusNow())).toBe('backup')
+
+            await setPushRemotes({ branch: 'origin' })
+            const status = await statusNow()
+
+            expect(status).toMatchObject({ branchPushRemote: 'origin', allBranchesPushRemote: 'backup' })
+            expect(defaultPushRemoteOf(status)).toBe('origin')
+        })
+
+        it('removes a setting and ignores one that is already gone', async () => {
+            await setPushRemotes({ branch: 'backup', allBranches: 'backup' })
+
+            await setPushRemotes({ branch: null, allBranches: null })
+            await setPushRemotes({ branch: null })
+            const status = await statusNow()
+
+            expect(status).toMatchObject({ branchPushRemote: null, allBranchesPushRemote: null })
+            expect(defaultPushRemoteOf(status)).toBe('origin')
+        })
+
+        it('reads the setting of a branch whose name holds dots and capitals', async () => {
+            local.git('switch', '-q', '-c', 'Release.v2')
+
+            await setPushRemotes({ branch: 'backup' })
+            const status = await statusNow()
+            const record = await runIn(local, pushActionOf(status))
+
+            expect(status.branchPushRemote).toBe('backup')
+            expect(record.typedCommand).toBe('git push --follow-tags -u backup Release.v2')
+            expect((await statusNow()).upstream).toBe('backup/Release.v2')
+        })
     })
 
     it('rejects a push when the remote has newer commits', async () => {

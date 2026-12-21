@@ -1,5 +1,6 @@
 import type { PublishTarget } from '../../shared/git-actions'
-import { publishTargetOf } from '../../shared/publish-target'
+import { defaultPushRemoteOf, publishTargetOf } from '../../shared/publish-target'
+import { upstreamRemoteOf } from '../../shared/remote-choice'
 import type { Branch, RepositoryStatus } from '../../shared/repository-types'
 
 export interface SyncState {
@@ -12,6 +13,12 @@ export interface SyncState {
     isDiverged: boolean
     // Where the first push would go; null when the branch has an upstream or can't be pushed.
     publishTarget: PublishTarget | null
+    // The remote Pull takes from, which is the upstream's; null when the branch has no upstream.
+    pullRemote: string | null
+    // The remote Push sends to; null when the branch can't be pushed.
+    pushRemote: string | null
+    // True when Pull and Push use different remotes, so their buttons name them.
+    isSplit: boolean
 }
 
 export function syncStateOf(status: RepositoryStatus, branches: Branch[]): SyncState {
@@ -19,6 +26,8 @@ export function syncStateOf(status: RepositoryStatus, branches: Branch[]): SyncS
     const ahead = currentBranch?.ahead ?? 0
     const behind = currentBranch?.behind ?? 0
     const hasRemote = status.remotes.length > 0
+    const pullRemote = upstreamRemoteOf(status)
+    const pushRemote = defaultPushRemoteOf(status)
 
     return {
         hasRemote,
@@ -27,6 +36,9 @@ export function syncStateOf(status: RepositoryStatus, branches: Branch[]): SyncS
         ahead,
         behind,
         isDiverged: ahead > 0 && behind > 0,
-        publishTarget: publishTargetOf(status)
+        publishTarget: publishTargetOf(status),
+        pullRemote,
+        pushRemote,
+        isSplit: pullRemote !== null && pushRemote !== null && pullRemote !== pushRemote
     }
 }

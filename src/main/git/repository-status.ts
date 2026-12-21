@@ -16,6 +16,8 @@ export function parseStatus(statusOutput: string): RepositoryStatus {
         headHash: null,
         upstream: null,
         remotes: [],
+        branchPushRemote: null,
+        allBranchesPushRemote: null,
         unstaged: [],
         staged: [],
         operation: null
@@ -62,6 +64,31 @@ export function parseStatus(statusOutput: string): RepositoryStatus {
     return status
 }
 
+// git writes section and variable names in lower case, and keeps the case of a branch name.
+const PUSH_REMOTE_KEYS = '^(remote\\.pushdefault|branch\\..*\\.pushremote)$'
+
+// Reads `git config -z --get-regexp` output, such as "branch.main.pushremote\nforgejo\0", for the branch.
+export function parsePushRemotes(
+    output: string,
+    branchName: string | null
+): Pick<RepositoryStatus, 'branchPushRemote' | 'allBranchesPushRemote'> {
+    const pushRemotes = {
+        branchPushRemote: null as string | null,
+        allBranchesPushRemote: null as string | null
+    }
+    for (const entry of output.split('\0')) {
+        const lineBreak = entry.indexOf('\n')
+        if (lineBreak === -1) continue
+        const key = entry.slice(0, lineBreak)
+        const value = entry.slice(lineBreak + 1)
+        if (key === 'remote.pushdefault') pushRemotes.allBranchesPushRemote = value
+        else if (branchName !== null && key === `branch.${branchName}.pushremote`) {
+            pushRemotes.branchPushRemote = value
+        }
+    }
+    return pushRemotes
+}
+
 export async function readRepositoryStatus(repository: GitRepository): Promise<RepositoryStatus> {
     const result = await runGit({
         ...repository,
@@ -76,12 +103,20 @@ export async function readRepositoryStatus(repository: GitRepository): Promise<R
     })
     if (result.exitCode !== 0) throw new Error(result.stderr.toString().trim())
 
-    const remotesResult = await runGit({ ...repository, gitArguments: ['remote'] })
+    const [remotesResult, pushRemotesResult] = await Promise.all([
+        runGit({ ...repository, gitArguments: ['remote'] }),
+        runGit({ ...repository, gitArguments: ['config', '-z', '--get-regexp', PUSH_REMOTE_KEYS] })
+    ])
     if (remotesResult.exitCode !== 0) throw new Error(remotesResult.stderr.toString().trim())
+    // git config exits with 1 when nothing matches.
+    if (pushRemotesResult.exitCode !== 0 && pushRemotesResult.exitCode !== 1) {
+        throw new Error(pushRemotesResult.stderr.toString().trim())
+    }
 
     const status = parseStatus(result.stdout.toString())
     return {
         ...status,
+        ...parsePushRemotes(pushRemotesResult.stdout.toString(), status.branchName),
         operation: await readOperation(repository, status.branchName),
         remotes: remotesResult.stdout
             .toString()

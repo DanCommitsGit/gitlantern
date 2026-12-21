@@ -17,7 +17,7 @@ GitLantern is a free, open source git client for Windows, macOS and Linux. It ai
 - Create, switch, rename, merge, rebase and delete branches, and manage tags, stashes and remotes from the sidebar.
 - Cherry-pick and revert commits, amend the last commit, and squash a branch into another.
 - Resolve merge conflicts by choosing a side for each conflicting block.
-- Clone from a URL, and fetch, pull and push from the toolbar. Right-click Push to choose which remote to push to when there are several.
+- Clone from a URL, and fetch, pull and push from the toolbar. With several remotes, the arrow beside Push chooses which one to push to, and a pin makes that remote the one Push uses.
 - Open a repository you recently opened in VS Code, Visual Studio, Android Studio, IntelliJ IDEA or GitHub Desktop without finding its folder again.
 - See the git command behind each button, and every command that ran, by turning on the command card or command bar in Settings.
 - Hover over a git term, such as "staged" or "ahead", to see what it means. You can turn this off in Settings.

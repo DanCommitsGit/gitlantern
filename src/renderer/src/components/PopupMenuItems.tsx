@@ -5,7 +5,7 @@ import { popupClassNameOf, type PopupMenuItem } from '../popup-menu-item'
 import { CommandControl } from './CommandControl'
 import { TextTooltip } from './TextTooltip'
 
-const ITEM_CLASS = 'menu-item data-disabled:cursor-default data-disabled:text-ink-3'
+export const ITEM_CLASS = 'menu-item data-disabled:cursor-default data-disabled:text-ink-3'
 
 function ItemContent({ item }: { item: PopupMenuItem }): React.JSX.Element {
     const Icon = item.icon

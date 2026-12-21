@@ -63,6 +63,7 @@ import {
 import { tagRemoteOf } from '../shared/remote-choice'
 import type { CommitRequest, LastCommit } from '../shared/commit-options'
 import { defaultPushRemoteOf, pushActionOf } from '../shared/publish-target'
+import { pushRemoteActionsOf, type PushRemoteChanges } from '../shared/push-remote'
 import type { PushTarget } from '../shared/push-outcome'
 import { stashBeforeJoinAction, stashBeforeSwitchAction } from '../shared/stash-before-switch'
 import type { CommandRecord } from '../shared/command-record'
@@ -1138,6 +1139,18 @@ export class RepositorySession {
     async push(remote?: string): Promise<CommandRecord> {
         const action = pushActionOf(await this.readStatus(), remote)
         return this.readRemoteTagsAfter(await runAction(this.requireRepository(), action))
+    }
+
+    /** Stops after the first command that fails. */
+    async setPushRemotes(changes: PushRemoteChanges): Promise<CommandRecord[]> {
+        const repository = this.requireRepository()
+        const records: CommandRecord[] = []
+        for (const action of pushRemoteActionsOf(await this.readStatus(), changes)) {
+            const record = await runAction(repository, action)
+            records.push(record)
+            if (record.exitCode !== 0) break
+        }
+        return records
     }
 
     async switchBranch(target: SwitchTarget): Promise<SwitchResult> {

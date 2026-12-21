@@ -19,6 +19,7 @@ import type {
 } from './git-actions'
 import type { CommitLogPage, CommitRef, FileBlame, FileLog, LogScope } from './history-types'
 import type { Notification, Severity } from './notifications'
+import type { PushRemoteChanges } from './push-remote'
 import type { OldStashes, Reflog, ReflogEntryReference, ReflogSource } from './reflog-types'
 import type { OpenSourceNotice } from './open-source-notices'
 import type {
@@ -353,6 +354,11 @@ export interface GitlanternApi {
      * is pushed to that remote once and keeps its upstream.
      */
     push(remote?: string): Promise<CommandRecord>
+    /**
+     * Sets, or with null removes, the remote a plain push of the current branch goes to: for this branch alone, for
+     * all branches, or both. Returns the commands that ran, and none for a setting that already has the value.
+     */
+    setPushRemotes(changes: PushRemoteChanges): Promise<CommandRecord[]>
     /** Pulls, then pushes if the pull worked. Returns the commands that ran. */
     pullThenPush(mode: PullMode): Promise<CommandRecord[]>
     switchBranch(target: SwitchTarget): Promise<SwitchResult>
@@ -536,6 +542,7 @@ export const IPC_CHANNELS = {
     stashAndJoinBranch: 'repository:stash-and-join-branch',
     abortBranchJoin: 'repository:abort-branch-join',
     push: 'repository:push',
+    setPushRemotes: 'repository:set-push-remotes',
     pullThenPush: 'repository:pull-then-push',
     switchBranch: 'repository:switch-branch',
     stashAndSwitch: 'repository:stash-and-switch',

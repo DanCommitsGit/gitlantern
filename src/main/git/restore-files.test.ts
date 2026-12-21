@@ -139,6 +139,8 @@ describe('restoreFiles', () => {
             headHash: null,
             upstream: null,
             remotes: [],
+            branchPushRemote: null,
+            allBranchesPushRemote: null,
             unstaged: [{ path: 'conflict.txt', status: 'U' }],
             staged: [{ path: 'other.txt', status: 'M' }],
             operation: null

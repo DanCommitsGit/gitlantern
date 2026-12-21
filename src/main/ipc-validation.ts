@@ -1,3 +1,4 @@
+import type { PushRemoteChanges } from '../shared/push-remote'
 import type { ReflogEntryReference, ReflogSource } from '../shared/reflog-types'
 import { MENU_COMMAND_NAMES, type MenuCommand } from '../shared/app-menus'
 import { COMPARED_COMMITS, type BranchComparison, type ComparedCommits } from '../shared/branch-comparison'
@@ -119,6 +120,17 @@ export function requireRemoteName(value: unknown): string {
         throw new TypeError('Expected a remote name')
     }
     return value
+}
+
+export function requirePushRemoteChanges(value: unknown): PushRemoteChanges {
+    const changes = value as PushRemoteChanges | null
+    if (changes === null || typeof changes !== 'object') throw new TypeError('Expected push remote changes')
+    const optionalRemote = (remote: unknown): string | null | undefined =>
+        remote === undefined || remote === null ? remote : requireRemoteName(remote)
+    return {
+        ...(changes.branch === undefined ? {} : { branch: optionalRemote(changes.branch) }),
+        ...(changes.allBranches === undefined ? {} : { allBranches: optionalRemote(changes.allBranches) })
+    }
 }
 
 // A URL starting with "-" could be read as an option, and a line break would end the config value.

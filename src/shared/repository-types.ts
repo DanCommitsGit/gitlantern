@@ -17,6 +17,10 @@ export interface RepositoryStatus {
     // The remote branch the current branch follows, such as "origin/main"; null when it follows none.
     upstream: string | null
     remotes: string[]
+    // The remote named by branch.<name>.pushRemote for the current branch; null when it is not set.
+    branchPushRemote: string | null
+    // The remote named by remote.pushDefault, which every branch without its own pushRemote pushes to; null when it is not set.
+    allBranchesPushRemote: string | null
     unstaged: FileChange[]
     staged: FileChange[]
     // The merge, rebase, cherry-pick or revert git stopped in the middle of, or null; see readOperation.

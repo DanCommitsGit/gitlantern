@@ -9,6 +9,8 @@ function status(overrides: Partial<RepositoryStatus> = {}): RepositoryStatus {
         headHash: 'a'.repeat(40),
         upstream: 'origin/main',
         remotes: ['origin'],
+        branchPushRemote: null,
+        allBranchesPushRemote: null,
         unstaged: [],
         staged: [],
         operation: null,
@@ -55,5 +57,39 @@ describe('syncStateOf', () => {
         const sync = syncStateOf(status({ branchName: null, upstream: null }), [branch()])
 
         expect(sync).toMatchObject({ canPull: false, canPush: false, publishTarget: null })
+    })
+})
+
+describe('syncStateOf remotes', () => {
+    it('pulls from the upstream remote and pushes there too by default', () => {
+        const sync = syncStateOf(status({ remotes: ['origin', 'backup'], upstream: 'origin/main' }), [
+            branch()
+        ])
+
+        expect(sync).toMatchObject({ pullRemote: 'origin', pushRemote: 'origin', isSplit: false })
+    })
+
+    it('is split when the config sends pushes to a different remote than pulls come from', () => {
+        const sync = syncStateOf(
+            status({ remotes: ['origin', 'backup'], upstream: 'origin/main', branchPushRemote: 'backup' }),
+            [branch()]
+        )
+
+        expect(sync).toMatchObject({ pullRemote: 'origin', pushRemote: 'backup', isSplit: true })
+    })
+
+    it('is not split when all use one remote that is not origin', () => {
+        const sync = syncStateOf(
+            status({ remotes: ['origin', 'backup'], upstream: 'backup/main', branchPushRemote: 'backup' }),
+            [branch()]
+        )
+
+        expect(sync).toMatchObject({ pullRemote: 'backup', pushRemote: 'backup', isSplit: false })
+    })
+
+    it('is not split when the branch has no upstream to pull from', () => {
+        const sync = syncStateOf(status({ remotes: ['origin', 'backup'], upstream: null }), [branch()])
+
+        expect(sync).toMatchObject({ pullRemote: null, pushRemote: 'origin', isSplit: false })
     })
 })

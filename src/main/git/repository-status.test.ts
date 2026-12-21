@@ -1,7 +1,7 @@
 import { rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { readRepositoryStatus } from './repository-status'
+import { parsePushRemotes, readRepositoryStatus } from './repository-status'
 import {
     createTestRepository,
     isolateGitEnvironment,
@@ -43,6 +43,8 @@ describe('readRepositoryStatus', () => {
             headHash: null,
             upstream: null,
             remotes: [],
+            branchPushRemote: null,
+            allBranchesPushRemote: null,
             unstaged: [],
             staged: [],
             operation: null
@@ -58,6 +60,8 @@ describe('readRepositoryStatus', () => {
             headHash: repository.git('rev-parse', 'HEAD').trim(),
             upstream: null,
             remotes: [],
+            branchPushRemote: null,
+            allBranchesPushRemote: null,
             unstaged: [],
             staged: [],
             operation: null
@@ -140,5 +144,23 @@ describe('readRepositoryStatus', () => {
 
         expect(unstaged).toEqual([{ path: 'a.txt', status: 'U' }])
         expect(staged).toEqual([])
+    })
+})
+
+describe('parsePushRemotes', () => {
+    const output =
+        'remote.pushdefault\nbackup\0branch.main.pushremote\norigin\0branch.other.pushremote\nteam\0'
+
+    it('reads the setting of the branch and the one for all branches', () => {
+        expect(parsePushRemotes(output, 'main')).toEqual({
+            branchPushRemote: 'origin',
+            allBranchesPushRemote: 'backup'
+        })
+    })
+
+    it('has no setting of its own for a branch without one, or when on no branch', () => {
+        expect(parsePushRemotes(output, 'feature').branchPushRemote).toBeNull()
+        expect(parsePushRemotes(output, null).branchPushRemote).toBeNull()
+        expect(parsePushRemotes('', 'main')).toEqual({ branchPushRemote: null, allBranchesPushRemote: null })
     })
 })
