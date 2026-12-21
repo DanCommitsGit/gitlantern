@@ -1,7 +1,7 @@
 import type { Commit, CommitRef } from '../../../shared/history-types'
 import { branchMenuItems, type BranchMenu } from '../branch-menu-items'
 import { lineLabelClass } from '../graph-drawing'
-import { RowMenu } from './RowMenu'
+import { ContextMenu } from './ContextMenu'
 
 // A local branch, including the current one; not a detached HEAD.
 function isLocalBranch(ref: CommitRef): boolean {
@@ -35,9 +35,12 @@ export function RefLabels({
                     </span>
                 )
                 return isLocalBranch(ref) ? (
-                    <RowMenu key={`${ref.kind} ${ref.name}`} items={branchMenuItems(ref.name, branchMenu)}>
+                    <ContextMenu
+                        key={`${ref.kind} ${ref.name}`}
+                        items={branchMenuItems(ref.name, branchMenu)}
+                    >
                         {label}
-                    </RowMenu>
+                    </ContextMenu>
                 ) : (
                     label
                 )

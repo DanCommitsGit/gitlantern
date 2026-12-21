@@ -20,7 +20,8 @@ import { DiffMessage } from './DiffMessage'
 import { DiffOptions, type DiffOption } from './DiffOptions'
 import { DiffViewButtons } from './DiffViewButtons'
 import { FilePath } from './FilePath'
-import { RowMenu, type RowMenuItem } from './RowMenu'
+import { ContextMenu } from './ContextMenu'
+import type { PopupMenuItem } from '../popup-menu-item'
 
 function noContentChangeMessage(details: string): React.JSX.Element {
     const similarity = /similarity index (\d+)%/.exec(details)
@@ -116,7 +117,7 @@ interface DiffViewProps {
     // Adds ", staged" or ", unstaged" to the file name; left out for a diff that is neither.
     staged?: boolean
     // The right-click menu of the file name above the diff; none when empty.
-    titleMenuItems?: RowMenuItem[]
+    titleMenuItems?: PopupMenuItem[]
     diff: FileDiff | null
     onShowLarge(): void
     // What the hunk buttons do, or null when the diff can't be changed here.
@@ -200,7 +201,7 @@ export function DiffView({
                         {titleMenuItems.length === 0 ? (
                             titleText
                         ) : (
-                            <RowMenu items={titleMenuItems}>{titleText}</RowMenu>
+                            <ContextMenu items={titleMenuItems}>{titleText}</ContextMenu>
                         )}
                         {diff?.kind === 'text' && (
                             <DiffViewButtons

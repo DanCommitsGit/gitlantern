@@ -1,32 +1,17 @@
-import { Menu } from '@base-ui/react/menu'
 import { ChevronRight } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { EditorRecents, EditorRepository } from '../../../shared/editor-recents'
+import type { PopupMenuItem } from '../popup-menu-item'
 import { useSettings } from '../settings/settings-context'
+import { ButtonMenu } from './ButtonMenu'
 
-const POPUP_CLASS = 'popover-card menu-popup max-w-120'
-
-function RepositoryItems({
-    repositories,
-    onOpen
-}: {
-    repositories: EditorRepository[]
-    onOpen(path: string): void
-}): React.JSX.Element {
-    return (
-        <>
-            {repositories.map((repository) => (
-                <Menu.Item
-                    key={repository.path}
-                    className="menu-item flex-col items-stretch gap-0.5"
-                    onClick={() => onOpen(repository.path)}
-                >
-                    <span className="truncate font-semibold">{repository.name}</span>
-                    <span className="truncate font-mono text-small text-ink-3">{repository.path}</span>
-                </Menu.Item>
-            ))}
-        </>
-    )
+function repositoryItems(repositories: EditorRepository[], onOpen: (path: string) => void): PopupMenuItem[] {
+    return repositories.map((repository) => ({
+        label: repository.name,
+        detail: repository.path,
+        preview: null,
+        onSelect: () => onOpen(repository.path)
+    }))
 }
 
 interface EditorRecentsMenuProps {
@@ -50,40 +35,24 @@ export function EditorRecentsMenu({ onOpen }: EditorRecentsMenuProps): React.JSX
     }, [settings.editorRecents, settings.hiddenEditors])
 
     if (editors.length === 0) return null
+    const items =
+        editors.length === 1
+            ? repositoryItems(editors[0].repositories, onOpen)
+            : editors.map((editor) => ({
+                  label: editor.name,
+                  preview: null,
+                  submenu: repositoryItems(editor.repositories, onOpen)
+              }))
     return (
-        <Menu.Root>
-            <Menu.Trigger className="button button-quiet self-start">
-                <span className="centered-label">Open from another app</span>
-                <ChevronRight className="size-4 text-ink-3" />
-            </Menu.Trigger>
-            <Menu.Portal>
-                <Menu.Positioner side="right" align="start" sideOffset={4}>
-                    <Menu.Popup className={POPUP_CLASS}>
-                        {editors.length === 1 ? (
-                            <RepositoryItems repositories={editors[0].repositories} onOpen={onOpen} />
-                        ) : (
-                            editors.map((editor) => (
-                                <Menu.SubmenuRoot key={editor.id}>
-                                    <Menu.SubmenuTrigger className="menu-item">
-                                        <span className="centered-label flex-1">{editor.name}</span>
-                                        <ChevronRight className="size-4 flex-none text-ink-3" />
-                                    </Menu.SubmenuTrigger>
-                                    <Menu.Portal>
-                                        <Menu.Positioner>
-                                            <Menu.Popup className={POPUP_CLASS}>
-                                                <RepositoryItems
-                                                    repositories={editor.repositories}
-                                                    onOpen={onOpen}
-                                                />
-                                            </Menu.Popup>
-                                        </Menu.Positioner>
-                                    </Menu.Portal>
-                                </Menu.SubmenuRoot>
-                            ))
-                        )}
-                    </Menu.Popup>
-                </Menu.Positioner>
-            </Menu.Portal>
-        </Menu.Root>
+        <ButtonMenu
+            buttonClassName="button button-quiet self-start"
+            side="right"
+            align="start"
+            popupClassName="max-w-120"
+            items={items}
+        >
+            <span className="centered-label">Open from another app</span>
+            <ChevronRight className="size-4 text-ink-3" />
+        </ButtonMenu>
     )
 }

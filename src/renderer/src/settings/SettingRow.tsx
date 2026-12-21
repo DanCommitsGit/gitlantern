@@ -1,6 +1,6 @@
 import { useId, type ReactNode } from 'react'
 import { DEFAULT_SETTINGS, type SettingKey } from '../../../shared/settings'
-import { RowMenu } from '../components/RowMenu'
+import { ContextMenu } from '../components/ContextMenu'
 import { HighlightedText } from '../search/SearchHighlight'
 import { EditorChoices } from './EditorChoices'
 import { GitSourceControl } from './GitSourceControl'
@@ -142,7 +142,7 @@ export function SettingRow({ settingKey, sectionName }: SettingRowProps): React.
 
     if (SETTINGS_WITHOUT_RESET.includes(settingKey)) return row
     return (
-        <RowMenu
+        <ContextMenu
             items={[
                 {
                     label: 'Reset to default',
@@ -153,6 +153,6 @@ export function SettingRow({ settingKey, sectionName }: SettingRowProps): React.
             ]}
         >
             {row}
-        </RowMenu>
+        </ContextMenu>
     )
 }

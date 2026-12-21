@@ -11,7 +11,8 @@ import { keepSidePreview, useKeepSide } from '../use-keep-side'
 import { useStaging } from '../use-staging'
 import { FilePath } from './FilePath'
 import { Hint } from './Hint'
-import { RowMenu, type RowMenuItem } from './RowMenu'
+import { ContextMenu } from './ContextMenu'
+import type { PopupMenuItem } from '../popup-menu-item'
 import { StatusBadge } from './StatusBadge'
 
 interface ConflictListProps {
@@ -32,7 +33,7 @@ export function ConflictList({
     const staging = useStaging()
     const keepSide = useKeepSide(runCommand)
 
-    function menuItemsFor(path: string): RowMenuItem[] {
+    function menuItemsFor(path: string): PopupMenuItem[] {
         return [
             ...(['ours', 'theirs'] as const).map((side) => ({
                 label: `Use ${sideLabelOf(sides, side)} for the whole file`,
@@ -65,7 +66,7 @@ export function ConflictList({
                 {conflicts.map((change) => {
                     const isSelected = selected?.change.path === change.path && !selected.staged
                     return (
-                        <RowMenu key={change.path} items={menuItemsFor(change.path)}>
+                        <ContextMenu key={change.path} items={menuItemsFor(change.path)}>
                             <li className="list-row" data-selected={isSelected}>
                                 <button
                                     className="list-row-select"
@@ -78,7 +79,7 @@ export function ConflictList({
                                     <FilePath path={change.path} />
                                 </button>
                             </li>
-                        </RowMenu>
+                        </ContextMenu>
                     )
                 })}
             </ul>

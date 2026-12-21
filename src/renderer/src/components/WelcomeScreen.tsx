@@ -7,7 +7,7 @@ import { CloneDialog } from './CloneDialog'
 import { EditorRecentsMenu } from './EditorRecentsMenu'
 import { MissingRepositoryDialog } from './MissingRepositoryDialog'
 import { RecentRepositoryRow } from './RecentRepositoryRow'
-import { RowMenu } from './RowMenu'
+import { ContextMenu } from './ContextMenu'
 import { WelcomeAction } from './WelcomeAction'
 import { Wordmark } from './Wordmark'
 
@@ -134,7 +134,7 @@ export function WelcomeScreen({
                         <ul className="panel">
                             {recentRepositories.map((repository) => (
                                 <li key={repository.path}>
-                                    <RowMenu
+                                    <ContextMenu
                                         items={recentRepositoryMenuItems(
                                             repository.path,
                                             reloadRecentRepositories,
@@ -156,7 +156,7 @@ export function WelcomeScreen({
                                                 now={readAt}
                                             />
                                         </button>
-                                    </RowMenu>
+                                    </ContextMenu>
                                 </li>
                             ))}
                         </ul>

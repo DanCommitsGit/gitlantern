@@ -6,7 +6,7 @@ import { commitMenuItems, type CommitMenuActions } from '../commit-menu-items'
 import { commitDateText } from '../date-text'
 import { RefLabels } from './RefLabels'
 import { RelativeTime } from './RelativeTime'
-import { RowMenu } from './RowMenu'
+import { ContextMenu } from './ContextMenu'
 import { SideMark } from './SideMark'
 import { HighlightedText } from '../search/SearchHighlight'
 
@@ -62,7 +62,7 @@ export const CommitRow = memo(function CommitRow({
         ) : null
 
     return (
-        <RowMenu items={commitMenuItems(commit, commitActions)}>
+        <ContextMenu items={commitMenuItems(commit, commitActions)}>
             <li className="list-row pr-0" style={{ height }} data-selected={isSelected}>
                 <button
                     className="list-row-select self-stretch py-0 pr-3 pl-1 whitespace-nowrap"
@@ -107,6 +107,6 @@ export const CommitRow = memo(function CommitRow({
                     )}
                 </button>
             </li>
-        </RowMenu>
+        </ContextMenu>
     )
 })

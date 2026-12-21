@@ -3,7 +3,8 @@ import type { FileChange } from '../../../shared/repository-types'
 import type { CommandPreview } from '../command-preview'
 import { CommandButton } from './CommandButton'
 import { FilePath } from './FilePath'
-import { RowMenu, type RowMenuItem } from './RowMenu'
+import { ContextMenu } from './ContextMenu'
+import type { PopupMenuItem } from '../popup-menu-item'
 import { StatusBadge } from './StatusBadge'
 
 interface FileRowProps {
@@ -16,7 +17,7 @@ interface FileRowProps {
     onAction(): void
     // Opens the Restore dialog. Rows without this prop show no Restore button.
     onRestore?(): void
-    menuItems: RowMenuItem[]
+    menuItems: PopupMenuItem[]
 }
 
 export function FileRow({
@@ -31,7 +32,7 @@ export function FileRow({
     menuItems
 }: FileRowProps): React.JSX.Element {
     return (
-        <RowMenu items={menuItems}>
+        <ContextMenu items={menuItems}>
             <li className="list-row group" data-selected={isSelected}>
                 <button
                     className="list-row-select"
@@ -63,6 +64,6 @@ export function FileRow({
                     <ActionIcon className="size-4 flex-none" />
                 </CommandButton>
             </li>
-        </RowMenu>
+        </ContextMenu>
     )
 }

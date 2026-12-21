@@ -4,7 +4,8 @@ import { switchPreview } from '../branch-previews'
 import { GLOSSARY, type GlossaryEntry } from '../glossary'
 import { CommandButton } from './CommandButton'
 import { Hint } from './Hint'
-import { RowMenu, type RowMenuItem } from './RowMenu'
+import { ContextMenu } from './ContextMenu'
+import type { PopupMenuItem } from '../popup-menu-item'
 
 function TrackCount({
     entry,
@@ -74,12 +75,12 @@ export function BranchRow({
     isSwitching: boolean
     // Whether Tab reaches this row.
     isTabStop: boolean
-    menuItems: RowMenuItem[]
+    menuItems: PopupMenuItem[]
     onSwitch(): void
     onFocus(): void
 }): React.JSX.Element {
     return (
-        <RowMenu items={menuItems}>
+        <ContextMenu items={menuItems}>
             <div
                 className="focus-visible:-outline-offset-2"
                 tabIndex={isTabStop ? 0 : -1}
@@ -109,6 +110,6 @@ export function BranchRow({
                     )}
                 </SidebarRow>
             </div>
-        </RowMenu>
+        </ContextMenu>
     )
 }

@@ -1,12 +1,12 @@
 import { AppWindow, FolderOpen, ListX } from 'lucide-react'
-import type { RowMenuItem } from './components/RowMenu'
+import type { PopupMenuItem } from './popup-menu-item'
 
 /** The right-click menu of a row in a list of recent repositories. */
 export function recentRepositoryMenuItems(
     path: string,
     onRemoved: () => void,
     onFailure: (error: unknown) => void
-): RowMenuItem[] {
+): PopupMenuItem[] {
     return [
         {
             label: 'Open in new window',

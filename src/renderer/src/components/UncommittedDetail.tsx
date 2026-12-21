@@ -14,7 +14,7 @@ import { DetailPanes } from './DetailPanes'
 import { DiffView } from './DiffView'
 import { Hint } from './Hint'
 import { RestoreDialog } from './RestoreDialog'
-import type { RowMenuItem } from './RowMenu'
+import type { PopupMenuItem } from '../popup-menu-item'
 
 // Header content width that fits the heading and "Open in Changes View"; narrower shows "Open in Changes".
 const FULL_OPEN_LABEL_MIN_WIDTH = 320
@@ -63,7 +63,7 @@ export function UncommittedDetail({
         NOTIFICATION_SOURCES.fileDiff
     )
 
-    const menuItemsOf = (change: FileChange, staged: boolean): RowMenuItem[] =>
+    const menuItemsOf = (change: FileChange, staged: boolean): PopupMenuItem[] =>
         changesFileMenuItems(
             change,
             staged || change.status === 'U' ? null : () => setChangesToRestore([change]),

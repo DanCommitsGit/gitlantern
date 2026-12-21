@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { Commit } from '../../shared/history-types'
-import type { RowMenuItem } from './components/RowMenu'
+import type { PopupMenuItem } from './popup-menu-item'
 import { commitMenuItems, type CommitMenuActions } from './commit-menu-items'
 
 const commit: Commit = {
@@ -32,7 +32,7 @@ function actionsWith(overrides: Partial<CommitMenuActions> = {}): CommitMenuActi
     }
 }
 
-function itemLabeled(items: RowMenuItem[], label: string): RowMenuItem {
+function itemLabeled(items: PopupMenuItem[], label: string): PopupMenuItem {
     const item = items.find((candidate) => candidate.label === label)
     if (item === undefined) throw new Error(`No menu item ${label}`)
     return item
@@ -118,7 +118,7 @@ describe('commitMenuItems', () => {
     })
 
     it('greys out Reset branch to here… on the commit HEAD points to', () => {
-        const resetItem = (headHash: string): RowMenuItem =>
+        const resetItem = (headHash: string): PopupMenuItem =>
             itemLabeled(commitMenuItems(commit, actionsWith({ headHash })), 'Reset branch to here…')
 
         expect(resetItem(commit.hash).disabled).toBe(true)
@@ -145,7 +145,7 @@ describe('commitMenuItems', () => {
     })
 
     describe('on the commit HEAD points to', () => {
-        const onHead = (target: Commit = commit): RowMenuItem[] =>
+        const onHead = (target: Commit = commit): PopupMenuItem[] =>
             commitMenuItems(target, actionsWith({ headHash: target.hash }))
 
         it('starts with Amend… and Soft reset last commit in their own group', () => {

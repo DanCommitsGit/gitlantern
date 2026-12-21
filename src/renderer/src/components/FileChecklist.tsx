@@ -16,7 +16,7 @@ import type { FileSelection, SelectedChange } from '../selected-change'
 import { useStaging } from '../use-staging'
 import { CommandControl } from './CommandControl'
 import { FilePath } from './FilePath'
-import { RowMenu } from './RowMenu'
+import { ContextMenu } from './ContextMenu'
 import { StatusBadge } from './StatusBadge'
 
 interface FileChecklistProps {
@@ -135,12 +135,12 @@ export function FileChecklist({
                     const restore =
                         unstaged === undefined || unstaged.status === 'U' ? null : () => onRestore([unstaged])
                     return (
-                        <RowMenu
+                        <ContextMenu
                             key={file.path}
                             items={changesFileMenuItems(change, restore, openFileHistory)}
                         >
                             {row}
-                        </RowMenu>
+                        </ContextMenu>
                     )
                 })}
             </ul>

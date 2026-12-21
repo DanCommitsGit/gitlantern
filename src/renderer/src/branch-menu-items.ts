@@ -3,7 +3,7 @@ import type { SwitchTarget } from '../../shared/git-actions'
 import { branchJoinMenuItems, type BranchJoinMenu } from './branch-join-menu'
 import { switchPreview } from './branch-previews'
 import { copyText } from './clipboard'
-import type { RowMenuItem } from './components/RowMenu'
+import type { PopupMenuItem } from './popup-menu-item'
 
 export interface BranchMenu extends BranchJoinMenu {
     isSwitching: boolean
@@ -14,7 +14,7 @@ export interface BranchMenu extends BranchJoinMenu {
 }
 
 // The right-click menu of a local branch.
-export function branchMenuItems(branchName: string, menu: BranchMenu): RowMenuItem[] {
+export function branchMenuItems(branchName: string, menu: BranchMenu): PopupMenuItem[] {
     const isCurrent = branchName === menu.currentBranchName
     const switchTarget = { name: branchName, isRemote: false }
     return [

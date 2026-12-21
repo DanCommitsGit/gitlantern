@@ -19,7 +19,7 @@ import { CommitDetail } from './CommitDetail'
 import { CommitTable } from './CommitTable'
 import { DiffMessage } from './DiffMessage'
 import { FileHistoryBar } from './FileHistoryBar'
-import type { RowMenuItem } from './RowMenu'
+import type { PopupMenuItem } from '../popup-menu-item'
 import { ResizableSplit } from './ResizableSplit'
 import { UncommittedDetail } from './UncommittedDetail'
 
@@ -115,7 +115,7 @@ export function FileHistoryView({
     )
 
     const menuItemsOf = useCallback(
-        (hash: string): RowMenuItem[] => {
+        (hash: string): PopupMenuItem[] => {
             const commit = commits?.find((listed) => listed.hash === hash)
             return commit === undefined ? [] : commitMenuItems(commit, commitActions)
         },

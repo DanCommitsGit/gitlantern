@@ -1,7 +1,8 @@
 import type { FileChange } from '../../../shared/repository-types'
 import { pathLabelOf } from '../changed-files'
 import { FilePath } from './FilePath'
-import { RowMenu, type RowMenuItem } from './RowMenu'
+import { ContextMenu } from './ContextMenu'
+import type { PopupMenuItem } from '../popup-menu-item'
 import { StatusBadge } from './StatusBadge'
 
 interface ChangedFileListProps {
@@ -9,7 +10,7 @@ interface ChangedFileListProps {
     selectedPath: string | null
     className: string
     // Each file's right-click menu; without it the files have none.
-    menuItemsOf?(file: FileChange): RowMenuItem[]
+    menuItemsOf?(file: FileChange): PopupMenuItem[]
     onSelect(path: string): void
 }
 
@@ -40,9 +41,9 @@ export function ChangedFileList({
                 return menuItemsOf === undefined ? (
                     row
                 ) : (
-                    <RowMenu key={file.path} items={menuItemsOf(file)}>
+                    <ContextMenu key={file.path} items={menuItemsOf(file)}>
                         {row}
-                    </RowMenu>
+                    </ContextMenu>
                 )
             })}
         </ul>

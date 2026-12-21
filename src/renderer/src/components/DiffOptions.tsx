@@ -1,6 +1,6 @@
-import { Menu } from '@base-ui/react/menu'
-import { Check, ChevronDown } from 'lucide-react'
+import { ChevronDown } from 'lucide-react'
 import type { CommandPreview } from '../command-preview'
+import { ButtonMenu } from './ButtonMenu'
 import { CommandControl } from './CommandControl'
 
 export interface DiffOption {
@@ -46,39 +46,20 @@ export function DiffOptions({ options, isInline }: DiffOptionsProps): React.JSX.
     }
 
     return (
-        <Menu.Root>
-            <Menu.Trigger className="button min-h-6.5 flex-none gap-1 px-2">
-                <span className="centered-label">Options</span>
-                <ChevronDown className="size-4 text-ink-3" />
-            </Menu.Trigger>
-            <Menu.Portal>
-                <Menu.Positioner side="bottom" align="end" sideOffset={4}>
-                    <Menu.Popup className="popover-card menu-popup">
-                        {options.map((option) => {
-                            const item = (
-                                <Menu.CheckboxItem
-                                    key={option.label}
-                                    className="menu-item"
-                                    checked={option.checked}
-                                    onCheckedChange={option.onChange}
-                                >
-                                    <span className="flex size-4 flex-none items-center">
-                                        <Menu.CheckboxItemIndicator>
-                                            <Check className="size-4" />
-                                        </Menu.CheckboxItemIndicator>
-                                    </span>
-                                    {option.label}
-                                </Menu.CheckboxItem>
-                            )
-                            return option.preview === null ? (
-                                item
-                            ) : (
-                                <CommandControl key={option.label} preview={option.preview} render={item} />
-                            )
-                        })}
-                    </Menu.Popup>
-                </Menu.Positioner>
-            </Menu.Portal>
-        </Menu.Root>
+        <ButtonMenu
+            buttonClassName="button min-h-6.5 flex-none gap-1 px-2"
+            side="bottom"
+            align="end"
+            items={options.map((option) => ({
+                label: option.label,
+                preview: option.preview,
+                isChecked: option.checked,
+                keepsMenuOpen: true,
+                onSelect: () => option.onChange(!option.checked)
+            }))}
+        >
+            <span className="centered-label">Options</span>
+            <ChevronDown className="size-4 text-ink-3" />
+        </ButtonMenu>
     )
 }

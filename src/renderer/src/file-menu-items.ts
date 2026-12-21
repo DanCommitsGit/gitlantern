@@ -5,7 +5,7 @@ import { isOpenableFile } from '../../shared/openable-files'
 import type { FileChange } from '../../shared/repository-types'
 import { copyText } from './clipboard'
 import { previewAction } from './command-preview'
-import type { RowMenuItem } from './components/RowMenu'
+import type { PopupMenuItem } from './popup-menu-item'
 import { errorMessage } from './error-message'
 import { openFileVersionPreview } from './file-action-previews'
 import type { FileHistoryRequest } from './file-history'
@@ -19,7 +19,7 @@ function reportFailure(action: Promise<unknown>): void {
 }
 
 /** Opens the file in its usual app, or shows it in its folder when opening it could run it. */
-export function openFileItem(path: string, isInWorkingTree = true): RowMenuItem {
+export function openFileItem(path: string, isInWorkingTree = true): PopupMenuItem {
     return {
         label: 'Open',
         icon: ExternalLink,
@@ -39,7 +39,7 @@ function historyItems(
     commitHash: string | null,
     isUntracked: boolean,
     openFileHistory: OpenFileHistory
-): RowMenuItem[] {
+): PopupMenuItem[] {
     const untrackedNote = isUntracked ? { tooltip: "Git doesn't track this file yet." } : {}
     return [
         {
@@ -66,7 +66,7 @@ function historyItems(
 }
 
 // Open, Show in folder and the Copy items. `isInWorkingTree` greys out the first two.
-function workingTreeItems(path: string, isInWorkingTree: boolean): RowMenuItem[] {
+function workingTreeItems(path: string, isInWorkingTree: boolean): PopupMenuItem[] {
     return [
         { ...openFileItem(path, isInWorkingTree), startsGroup: true },
         {
@@ -100,8 +100,8 @@ export function changesFileMenuItems(
     change: FileChange,
     onRestore: (() => void) | null,
     openFileHistory: OpenFileHistory
-): RowMenuItem[] {
-    const gitItems: RowMenuItem[] = []
+): PopupMenuItem[] {
+    const gitItems: PopupMenuItem[] = []
     if (onRestore !== null)
         gitItems.push({ label: 'Restore…', icon: Undo2, preview: null, onSelect: onRestore })
     if (change.status === '?') {
@@ -131,7 +131,7 @@ export function historyFileMenuItems(
     change: FileChange,
     isInWorkingTree: boolean,
     openFileHistory: OpenFileHistory
-): RowMenuItem[] {
+): PopupMenuItem[] {
     // A commit that deletes the file no longer has it, so its parent's version opens.
     const fromParent = change.status === 'D'
     return [

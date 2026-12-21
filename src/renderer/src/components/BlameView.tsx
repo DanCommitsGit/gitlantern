@@ -9,7 +9,8 @@ import { useCodeTokens } from '../use-code-tokens'
 import { useNow } from '../use-now'
 import { DiffMessage } from './DiffMessage'
 import { FilePath } from './FilePath'
-import { RowMenu, type RowMenuItem } from './RowMenu'
+import { ContextMenu } from './ContextMenu'
+import type { PopupMenuItem } from '../popup-menu-item'
 import { TextTooltip } from './TextTooltip'
 
 const LARGE_BLAME_LINE_COUNT = 5000
@@ -29,7 +30,7 @@ interface BlameViewProps {
     // undefined for none.
     highlightedHash: string | null | undefined
     // The right-click menu of a commit's label; none when empty.
-    menuItemsOf(commitHash: string): RowMenuItem[]
+    menuItemsOf(commitHash: string): PopupMenuItem[]
     // Called with the commit a label names, or null for lines not committed yet.
     onPickCommit(commitHash: string | null): void
 }
@@ -50,7 +51,7 @@ interface BlameLabelProps {
     commitHash: string | null
     commit: BlameCommit | undefined
     now: number
-    menuItems: RowMenuItem[]
+    menuItems: PopupMenuItem[]
     onPick(): void
 }
 
@@ -77,7 +78,7 @@ function BlameLabel({ commitHash, commit, now, menuItems, onPick }: BlameLabelPr
         </button>
     )
     const withTooltip = <TextTooltip text={tooltipOf(commit)}>{label}</TextTooltip>
-    return menuItems.length === 0 ? withTooltip : <RowMenu items={menuItems}>{withTooltip}</RowMenu>
+    return menuItems.length === 0 ? withTooltip : <ContextMenu items={menuItems}>{withTooltip}</ContextMenu>
 }
 
 function CodeLine({ text, tokens }: { text: string; tokens: CodeToken[] | undefined }): React.JSX.Element {
@@ -99,7 +100,7 @@ interface BlameLinesProps {
     commits: Record<string, BlameCommit>
     tokens: CodeToken[][] | null
     highlightedHash: string | null | undefined
-    menuItemsOf(commitHash: string): RowMenuItem[]
+    menuItemsOf(commitHash: string): PopupMenuItem[]
     onPickCommit(commitHash: string | null): void
 }
 

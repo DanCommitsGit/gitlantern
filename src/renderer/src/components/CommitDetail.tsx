@@ -10,7 +10,7 @@ import { ChangedFileList } from './ChangedFileList'
 import { DiffMessage } from './DiffMessage'
 import { DiffView } from './DiffView'
 import { DetailPanes } from './DetailPanes'
-import type { RowMenuItem } from './RowMenu'
+import type { PopupMenuItem } from '../popup-menu-item'
 import { CommitSummary } from './CommitSummary'
 
 interface CommitDetailProps {
@@ -26,7 +26,7 @@ export function CommitDetail({ commit, place, preferredPath }: CommitDetailProps
     const filePaths = useMemo(() => files?.map((file) => file.path) ?? null, [files])
     const existingPaths = useExistingPaths(filePaths)
     const openFileHistory = useOpenFileHistory()
-    const menuItemsOf = (file: FileChange): RowMenuItem[] =>
+    const menuItemsOf = (file: FileChange): PopupMenuItem[] =>
         historyFileMenuItems(commit.hash, file, existingPaths?.has(file.path) ?? false, openFileHistory)
 
     const diffView = (

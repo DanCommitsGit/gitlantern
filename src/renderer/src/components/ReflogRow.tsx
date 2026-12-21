@@ -8,7 +8,8 @@ import { commitMenuItems, type CommitMenuActions } from '../commit-menu-items'
 import { moveTitle, type ListedMove } from '../reflog-text'
 import { HighlightedText } from '../search/SearchHighlight'
 import { RelativeTime } from './RelativeTime'
-import { RowMenu, type RowMenuItem } from './RowMenu'
+import { ContextMenu } from './ContextMenu'
+import type { PopupMenuItem } from '../popup-menu-item'
 import { TextTooltip } from './TextTooltip'
 
 interface ReflogRowProps {
@@ -27,7 +28,7 @@ interface ReflogRowProps {
     measure(element: HTMLElement | null): void
 }
 
-function deleteItemOf(listed: ListedMove, source: ReflogSource, onDelete: () => void): RowMenuItem {
+function deleteItemOf(listed: ListedMove, source: ReflogSource, onDelete: () => void): PopupMenuItem {
     const positions = listed.move.entries.map(({ position }) => position)
     const isNewest = positions.includes(0)
     return {
@@ -46,7 +47,7 @@ function menuItemsOf(
     actions: CommitMenuActions,
     resetBlockedReason: string | null,
     resetLabel: string
-): RowMenuItem[] {
+): PopupMenuItem[] {
     return commitMenuItems(listed.move.commit, actions).map((item) => {
         if (item.label !== 'Reset branch to here…') return item
         if (resetBlockedReason !== null) return { ...item, disabled: true, tooltip: resetBlockedReason }
@@ -84,7 +85,7 @@ export function ReflogRow({
     )
 
     return (
-        <RowMenu
+        <ContextMenu
             items={[
                 ...menuItemsOf(listed, commitActions, resetBlockedReason, resetLabel),
                 deleteItemOf(listed, source, () => onDelete(listed))
@@ -158,6 +159,6 @@ export function ReflogRow({
                     </div>
                 )}
             </li>
-        </RowMenu>
+        </ContextMenu>
     )
 }

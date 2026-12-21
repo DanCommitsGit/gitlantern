@@ -9,7 +9,8 @@ import {
 import { useNow } from '../use-now'
 import { CommandButton } from './CommandButton'
 import { RelativeTime } from './RelativeTime'
-import { RowMenu, type RowMenuItem } from './RowMenu'
+import { ContextMenu } from './ContextMenu'
+import type { PopupMenuItem } from '../popup-menu-item'
 
 interface StashRowProps {
     stash: Stash
@@ -35,7 +36,7 @@ export function StashRow({
 }: StashRowProps): React.JSX.Element {
     const now = useNow()
     const age = <RelativeTime timestamp={Date.parse(stash.authorDate)} now={now} />
-    const menuItems: RowMenuItem[] = [
+    const menuItems: PopupMenuItem[] = [
         {
             label: 'Apply',
             icon: ClipboardPaste,
@@ -67,7 +68,7 @@ export function StashRow({
     ]
 
     return (
-        <RowMenu items={menuItems}>
+        <ContextMenu items={menuItems}>
             <div
                 className={`group flex min-h-9 items-center gap-2 py-0.5 pr-3 ${isGrouped ? 'pl-14' : 'pl-8.5'}`}
             >
@@ -95,6 +96,6 @@ export function StashRow({
                     Pop
                 </CommandButton>
             </div>
-        </RowMenu>
+        </ContextMenu>
     )
 }

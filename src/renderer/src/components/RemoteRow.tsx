@@ -3,7 +3,8 @@ import type { Remote } from '../../../shared/repository-types'
 import { withoutUrlCredentials } from '../../../shared/url-credentials'
 import { copyText } from '../clipboard'
 import { editRemotePreview, fetchRemotePreview, removeRemotePreview } from '../remote-previews'
-import { RowMenu, type RowMenuItem } from './RowMenu'
+import { ContextMenu } from './ContextMenu'
+import type { PopupMenuItem } from '../popup-menu-item'
 import { TextTooltip } from './TextTooltip'
 
 interface RemoteRowProps {
@@ -32,7 +33,7 @@ export function RemoteRow({
 }: RemoteRowProps): React.JSX.Element {
     const shownUrl = withoutUrlCredentials(remote.url)
     const Chevron = isExpanded ? ChevronDown : ChevronRight
-    const menuItems: RowMenuItem[] = [
+    const menuItems: PopupMenuItem[] = [
         {
             label: 'Fetch',
             icon: RefreshCw,
@@ -59,7 +60,7 @@ export function RemoteRow({
 
     return (
         <>
-            <RowMenu items={menuItems}>
+            <ContextMenu items={menuItems}>
                 <div className="py-0.5 pr-3 pl-8.5 whitespace-nowrap">
                     <button
                         className="flex min-h-[1lh] w-full min-w-0 cursor-pointer items-center gap-1.5 text-left"
@@ -83,7 +84,7 @@ export function RemoteRow({
                         </TextTooltip>
                     )}
                 </div>
-            </RowMenu>
+            </ContextMenu>
             {isExpanded && remote.branches.length === 0 && (
                 <p className="py-0.5 pr-3 pl-14 text-small text-ink-2">No remote branches</p>
             )}

@@ -17,7 +17,7 @@ import type { CommitReplay, SwitchTarget } from '../../shared/git-actions'
 import type { Commit } from '../../shared/history-types'
 import { shortHashOf } from '../../shared/short-hash'
 import type { FixupTarget } from './commit-form-request'
-import type { RowMenuItem } from './components/RowMenu'
+import type { PopupMenuItem } from './popup-menu-item'
 import { commitReplayPreview, softResetLastCommitPreview, switchToCommitPreview } from './commit-previews'
 
 export interface CommitMenuActions {
@@ -42,7 +42,7 @@ function commitMessageOf(commit: Commit): string {
 }
 
 // Groups with no items are left out, and the first item of each later group starts a new group.
-function withGroupBreaks(groups: RowMenuItem[][]): RowMenuItem[] {
+function withGroupBreaks(groups: PopupMenuItem[][]): PopupMenuItem[] {
     return groups
         .filter((group) => group.length > 0)
         .flatMap((group, index) =>
@@ -52,7 +52,7 @@ function withGroupBreaks(groups: RowMenuItem[][]): RowMenuItem[] {
         )
 }
 
-export function commitMenuItems(commit: Commit, actions: CommitMenuActions): RowMenuItem[] {
+export function commitMenuItems(commit: Commit, actions: CommitMenuActions): PopupMenuItem[] {
     const isHead = commit.hash === actions.headHash
     // Replaying a merge needs the parent to compare with, which the menu doesn't offer.
     const isMerge = commit.parentHashes.length > 1

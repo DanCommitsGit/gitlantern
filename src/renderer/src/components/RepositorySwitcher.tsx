@@ -18,7 +18,7 @@ import { CommandControl } from './CommandControl'
 import { EditorRecentsMenu } from './EditorRecentsMenu'
 import { MissingRepositoryDialog } from './MissingRepositoryDialog'
 import { RecentRepositoryRow } from './RecentRepositoryRow'
-import { RowMenu } from './RowMenu'
+import { ContextMenu } from './ContextMenu'
 
 const INIT_PREVIEW = previewAction(initAction(), 'Makes a new repository in a folder you choose.')
 
@@ -120,7 +120,7 @@ export function RepositorySwitcher({
                                 <SearchHighlight query={query} mode="fuzzy" isSearchFocused={isSearchFocused}>
                                     <Autocomplete.List className="max-h-96 overflow-auto">
                                         {(repository: RecentRepository) => (
-                                            <RowMenu
+                                            <ContextMenu
                                                 key={repository.path}
                                                 items={recentRepositoryMenuItems(
                                                     repository.path,
@@ -139,7 +139,7 @@ export function RepositorySwitcher({
                                                         now={readAt}
                                                     />
                                                 </Autocomplete.Item>
-                                            </RowMenu>
+                                            </ContextMenu>
                                         )}
                                     </Autocomplete.List>
                                 </SearchHighlight>

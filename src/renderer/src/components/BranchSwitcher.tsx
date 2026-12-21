@@ -16,7 +16,8 @@ import { HighlightedText, SearchHighlight } from '../search/SearchHighlight'
 import { useSettings } from '../settings/settings-context'
 import { useSearchFocus } from '../search/use-search-focus'
 import { RelativeTime } from './RelativeTime'
-import { RowMenu, type RowMenuItem } from './RowMenu'
+import { ContextMenu } from './ContextMenu'
+import type { PopupMenuItem } from '../popup-menu-item'
 
 function itemKey(item: SwitcherItem): string {
     return item.kind === 'create'
@@ -110,7 +111,7 @@ export function BranchSwitcher({
         else onSwitch(item.target)
     }
 
-    function menuItemsOf(branchName: string): RowMenuItem[] {
+    function menuItemsOf(branchName: string): PopupMenuItem[] {
         return branchMenuItems(branchName, branchMenu).map((menuItem) => ({
             ...menuItem,
             onSelect: () => {
@@ -203,12 +204,12 @@ export function BranchSwitcher({
                                                     return item.kind === 'create' || item.target.isRemote ? (
                                                         row
                                                     ) : (
-                                                        <RowMenu
+                                                        <ContextMenu
                                                             key={itemKey(item)}
                                                             items={menuItemsOf(item.target.name)}
                                                         >
                                                             {row}
-                                                        </RowMenu>
+                                                        </ContextMenu>
                                                     )
                                                 }}
                                             </Autocomplete.Collection>

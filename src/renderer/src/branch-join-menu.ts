@@ -1,7 +1,7 @@
 import { ArrowUpToLine, Combine, GitCompare, GitMerge } from 'lucide-react'
 import { rebasePreview, squashPreview } from './branch-join-previews'
 import { currentBranchLabel } from './branch-join-text'
-import type { RowMenuItem } from './components/RowMenu'
+import type { PopupMenuItem } from './popup-menu-item'
 
 export interface BranchJoinMenu {
     currentBranchName: string | null
@@ -20,7 +20,7 @@ export function isJoinDisabled(menu: BranchJoinMenu): boolean {
 }
 
 // The current branch's own row gets none. Compare is greyed out only while the current branch has no commits.
-export function branchJoinMenuItems(branchName: string, menu: BranchJoinMenu): RowMenuItem[] {
+export function branchJoinMenuItems(branchName: string, menu: BranchJoinMenu): PopupMenuItem[] {
     if (branchName === menu.currentBranchName) return []
     const currentName = currentBranchLabel(menu.currentBranchName)
     const disabled = isJoinDisabled(menu)

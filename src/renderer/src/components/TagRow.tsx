@@ -2,7 +2,8 @@ import { ArrowUp, Trash2 } from 'lucide-react'
 import type { Tag } from '../../../shared/repository-types'
 import { pushTagPreview } from '../tag-previews'
 import { CommandButton } from './CommandButton'
-import { RowMenu, type RowMenuItem } from './RowMenu'
+import { ContextMenu } from './ContextMenu'
+import type { PopupMenuItem } from '../popup-menu-item'
 import { TextTooltip } from './TextTooltip'
 
 interface TagRowProps {
@@ -24,7 +25,7 @@ export function TagRow({
     onDelete
 }: TagRowProps): React.JSX.Element {
     const canPush = remote !== null && tag.isOnRemote === false
-    const menuItems: RowMenuItem[] = [
+    const menuItems: PopupMenuItem[] = [
         ...(remote === null
             ? []
             : [
@@ -45,7 +46,7 @@ export function TagRow({
     )
 
     return (
-        <RowMenu items={menuItems}>
+        <ContextMenu items={menuItems}>
             <div className="group flex min-h-7 items-center gap-2 py-0.5 pr-3 pl-8.5 whitespace-nowrap">
                 {tag.subject === '' ? nameButton : <TextTooltip text={tag.subject}>{nameButton}</TextTooltip>}
                 {canPush && (
@@ -70,6 +71,6 @@ export function TagRow({
                     </TextTooltip>
                 )}
             </div>
-        </RowMenu>
+        </ContextMenu>
     )
 }
