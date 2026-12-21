@@ -22,6 +22,14 @@ function refChangeReason(ref: string): string {
         : `${shortRefName(ref)} was moved afterward`
 }
 
+// What a key read by readRemoteSettings sets, such as "where main pushes". git config lowercases the variable name but
+// keeps the branch name's case, and a branch name can hold dots.
+function settingDescription(name: string): string {
+    if (name === 'remote.pushdefault') return 'where all branches push'
+    const branchName = name.slice('branch.'.length, name.lastIndexOf('.'))
+    return name.endsWith('.pushremote') ? `where ${branchName} pushes` : `where ${branchName} pulls from`
+}
+
 async function commitCount(repository: GitRepository, revisions: string[]): Promise<number | null> {
     const result = await runGit({ ...repository, gitArguments: ['rev-list', '--count', ...revisions, '--'] })
     return result.exitCode === 0 ? Number(result.stdout.toString().trim()) : null
@@ -89,6 +97,8 @@ export async function refusalReason(
     }
     const movedRef = difference.refNames.find((ref) => now.refs[ref] !== from.refs[ref])
     if (movedRef !== undefined) return refChangeReason(movedRef)
+    const changedSetting = difference.settingNames.find((name) => now.settings[name] !== from.settings[name])
+    if (changedSetting !== undefined) return `${settingDescription(changedSetting)} was changed afterward`
     if (difference.stashes) {
         const hashesOf = (checkpoint: Checkpoint): string =>
             (checkpoint.stashes ?? []).map((stash) => stash.hash).join()

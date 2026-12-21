@@ -219,6 +219,10 @@ export function RepositoryWindow({
         onSquash: (branchName) => branchJoining.join({ join: 'squash', branchName }),
         onRebase: (branchName) => branchJoining.join({ join: 'rebase', branchName }),
         onCompare: (branchName) => compareWith({ name: branchName, isRemote: false }),
+        branches: state.branches,
+        remotes: state.remotes,
+        onSetUpstream: branchActions.setUpstream,
+        onSetPushRemote: branchActions.setPushRemote,
         onSwitch: branchSwitching.switchTo,
         onCreateFrom: (branchName) => branchActions.openDialog({ kind: 'create-from', branchName }),
         onRename: (branchName) => branchActions.openDialog({ kind: 'rename', branchName }),
@@ -349,6 +353,7 @@ export function RepositoryWindow({
                             branches={state.branches}
                             runCommand={state.runCommand}
                             onRecord={onRecord}
+                            onSetPushRemote={branchActions.setPushRemote}
                         />
                     )}
                 </div>
@@ -375,9 +380,11 @@ export function RepositoryWindow({
                                         remotes={state.remotes}
                                         initialIsCollapsed={repository.isRemoteListCollapsed}
                                         isRunning={remoteActions.isRunning}
+                                        pushDefaultRemoteName={status.allBranchesPushRemote}
                                         fetchingRemoteName={remoteActions.fetchingRemoteName}
                                         onAdd={remoteActions.openAdd}
                                         onFetch={remoteActions.fetch}
+                                        onSetPushDefault={remoteActions.setPushDefault}
                                         onEdit={remoteActions.openEdit}
                                         onRemove={remoteActions.openRemove}
                                     />

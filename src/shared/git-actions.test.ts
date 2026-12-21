@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { addRemoteAction, applyPatchAction, editRemoteActions, formatCommand } from './git-actions'
+import {
+    addRemoteAction,
+    applyPatchAction,
+    editRemoteActions,
+    formatCommand,
+    setConfigAction,
+    setUpstreamAction,
+    unsetConfigAction
+} from './git-actions'
 
 describe('applyPatchAction', () => {
     it('sends the patch through stdin and shows the command without it', () => {
@@ -54,5 +62,31 @@ describe('editRemoteActions', () => {
     it('leaves out what stays the same', () => {
         expect(editRemoteActions(remote, 'origin', remote.url)).toEqual([])
         expect(editRemoteActions(remote, 'upstream', remote.url)).toHaveLength(1)
+    })
+})
+
+describe('config and upstream actions', () => {
+    it('writes and removes a setting, keeping the name from being read as an option', () => {
+        expect(setConfigAction('remote.pushDefault', 'origin').gitArguments).toEqual([
+            'config',
+            '--',
+            'remote.pushDefault',
+            'origin'
+        ])
+        expect(formatCommand(unsetConfigAction('remote.pushDefault').typedArguments)).toBe(
+            'git config --unset remote.pushDefault'
+        )
+    })
+
+    it('sets the upstream of a branch by name', () => {
+        const action = setUpstreamAction('fix', 'origin/fix')
+
+        expect(formatCommand(action.typedArguments)).toBe('git branch --set-upstream-to=origin/fix fix')
+        expect(action.gitArguments).toEqual([
+            'branch',
+            '--set-upstream-to=origin/fix',
+            '--end-of-options',
+            'fix'
+        ])
     })
 })

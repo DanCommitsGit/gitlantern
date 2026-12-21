@@ -1,3 +1,4 @@
+import type { PushRemoteSettings } from '../../shared/push-remote'
 import type { FileChange, FileStatus, RepositoryStatus } from '../../shared/repository-types'
 import { readOperation } from './operation'
 import { runGit, type GitRepository } from './run-git'
@@ -89,20 +90,15 @@ export function parsePushRemotes(
     return pushRemotes
 }
 
-export async function readRepositoryStatus(repository: GitRepository): Promise<RepositoryStatus> {
-    const result = await runGit({
-        ...repository,
-        gitArguments: [
-            '--no-optional-locks',
-            'status',
-            '--porcelain=v2',
-            '--branch',
-            '--untracked-files=all',
-            '-z'
-        ]
-    })
-    if (result.exitCode !== 0) throw new Error(result.stderr.toString().trim())
+interface RemotesAndPushRemoteConfig {
+    remotes: string[]
+    // The `git config -z --get-regexp` output that parsePushRemotes reads.
+    pushRemoteConfig: string
+}
 
+async function readRemotesAndPushRemoteConfig(
+    repository: GitRepository
+): Promise<RemotesAndPushRemoteConfig> {
     const [remotesResult, pushRemotesResult] = await Promise.all([
         runGit({ ...repository, gitArguments: ['remote'] }),
         runGit({ ...repository, gitArguments: ['config', '-z', '--get-regexp', PUSH_REMOTE_KEYS] })
@@ -112,15 +108,46 @@ export async function readRepositoryStatus(repository: GitRepository): Promise<R
     if (pushRemotesResult.exitCode !== 0 && pushRemotesResult.exitCode !== 1) {
         throw new Error(pushRemotesResult.stderr.toString().trim())
     }
+    return {
+        remotes: remotesResult.stdout
+            .toString()
+            .split('\n')
+            .filter((remote) => remote !== ''),
+        pushRemoteConfig: pushRemotesResult.stdout.toString()
+    }
+}
+
+/** The push remote settings of `branchName`, which can be any local branch, with the remotes that exist. */
+export async function readPushRemoteSettings(
+    repository: GitRepository,
+    branchName: string | null
+): Promise<PushRemoteSettings> {
+    const { remotes, pushRemoteConfig } = await readRemotesAndPushRemoteConfig(repository)
+    return { branchName, remotes, ...parsePushRemotes(pushRemoteConfig, branchName) }
+}
+
+export async function readRepositoryStatus(repository: GitRepository): Promise<RepositoryStatus> {
+    const [result, { remotes, pushRemoteConfig }] = await Promise.all([
+        runGit({
+            ...repository,
+            gitArguments: [
+                '--no-optional-locks',
+                'status',
+                '--porcelain=v2',
+                '--branch',
+                '--untracked-files=all',
+                '-z'
+            ]
+        }),
+        readRemotesAndPushRemoteConfig(repository)
+    ])
+    if (result.exitCode !== 0) throw new Error(result.stderr.toString().trim())
 
     const status = parseStatus(result.stdout.toString())
     return {
         ...status,
-        ...parsePushRemotes(pushRemotesResult.stdout.toString(), status.branchName),
+        ...parsePushRemotes(pushRemoteConfig, status.branchName),
         operation: await readOperation(repository, status.branchName),
-        remotes: remotesResult.stdout
-            .toString()
-            .split('\n')
-            .filter((remote) => remote !== '')
+        remotes
     }
 }

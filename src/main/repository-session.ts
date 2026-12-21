@@ -39,6 +39,7 @@ import {
     pushTagAction,
     removeRemoteAction,
     renameBranchAction,
+    setUpstreamAction,
     saveIdentityActions,
     checkoutSideAction,
     removeFilesAction,
@@ -131,7 +132,7 @@ import { reportGitInfo } from './git/git-reports'
 import { overwrittenPaths } from './git/overwritten-paths'
 import { findRepositoryPrograms, type RepositoryProgram } from './git/repository-trust'
 import { readBranchBase } from './git/branch-base'
-import { readRepositoryStatus } from './git/repository-status'
+import { readPushRemoteSettings, readRepositoryStatus } from './git/repository-status'
 import { applyPatch } from './git/apply-patch'
 import { readStatusSummary } from './git/status-summary'
 import { restoreFiles, type MoveToTrash } from './git/restore-files'
@@ -146,6 +147,7 @@ import { watchFolders } from './repository-watcher'
 import { UndoHistory, type RecordOptions } from './undo/undo-history'
 import {
     BRANCH_SCOPE,
+    REMOTE_SETTINGS_SCOPE,
     everythingScope,
     filesScope,
     STAGING_SCOPE,
@@ -1143,16 +1145,31 @@ export class RepositorySession {
         return this.readRemoteTagsAfter(await runAction(this.requireRepository(), action))
     }
 
-    /** Stops after the first command that fails. */
-    async setPushRemotes(changes: PushRemoteChanges): Promise<CommandRecord[]> {
+    /** Stops after the first command that fails. `branchName` is the branch `changes.branch` is for. */
+    async setPushRemotes(changes: PushRemoteChanges, branchName: string | null): Promise<CommandRecord[]> {
         const repository = this.requireRepository()
-        const records: CommandRecord[] = []
-        for (const action of pushRemoteActionsOf(await this.readStatus(), changes)) {
-            const record = await runAction(repository, action)
-            records.push(record)
-            if (record.exitCode !== 0) break
-        }
-        return records
+        const label =
+            changes.branch === undefined
+                ? 'change where all branches push'
+                : `change where ${branchName} pushes`
+        return this.recorded({ label, scope: REMOTE_SETTINGS_SCOPE }, async () => {
+            const records: CommandRecord[] = []
+            const settings = await readPushRemoteSettings(repository, branchName)
+            for (const action of pushRemoteActionsOf(settings, changes)) {
+                const record = await runAction(repository, action)
+                records.push(record)
+                if (record.exitCode !== 0) break
+            }
+            return records
+        })
+    }
+
+    /** Makes `branchName` pull from `upstream`, such as origin/main. */
+    async setBranchUpstream(branchName: string, upstream: string): Promise<CommandRecord> {
+        return this.recorded(
+            { label: `change where ${branchName} pulls from`, scope: REMOTE_SETTINGS_SCOPE },
+            (repository) => runAction(repository, setUpstreamAction(branchName, upstream))
+        )
     }
 
     async switchBranch(target: SwitchTarget): Promise<SwitchResult> {

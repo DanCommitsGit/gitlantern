@@ -1,10 +1,12 @@
 import type { ReactNode } from 'react'
+import { branchSyncTextOf } from '../../../shared/branch-sync'
 import type { Branch } from '../../../shared/repository-types'
 import { switchPreview } from '../branch-previews'
 import { GLOSSARY, type GlossaryEntry } from '../glossary'
 import { CommandButton } from './CommandButton'
 import { Hint } from './Hint'
 import { ContextMenu } from './ContextMenu'
+import { TextTooltip } from './TextTooltip'
 import type { PopupMenuItem } from '../popup-menu-item'
 
 function TrackCount({
@@ -28,6 +30,22 @@ function TrackCount({
                 </span>
             </span>
         </Hint>
+    )
+}
+
+// The remotes a branch pulls from and pushes to when they differ, with the full detail on hover. It is cut short
+// before the branch name is.
+function SyncLabel({ branch }: { branch: Branch }): React.JSX.Element | null {
+    const text = branchSyncTextOf(branch)
+    if (text === null) return null
+
+    return (
+        <TextTooltip text={text.description}>
+            <span className="min-w-0 shrink-[1000] cursor-help truncate text-small text-ink-2" tabIndex={-1}>
+                <span aria-hidden="true">{text.label}</span>
+                <span className="sr-only">{text.description}</span>
+            </span>
+        </TextTooltip>
     )
 }
 
@@ -104,6 +122,7 @@ export function BranchRow({
                         </CommandButton>
                     )}
                     <span className="flex-1" />
+                    <SyncLabel branch={branch} />
                     {branch.ahead > 0 && <TrackCount entry={GLOSSARY.ahead} arrow="↑" count={branch.ahead} />}
                     {branch.behind > 0 && (
                         <TrackCount entry={GLOSSARY.behind} arrow="↓" count={branch.behind} />

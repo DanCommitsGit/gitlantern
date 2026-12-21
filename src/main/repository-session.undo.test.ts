@@ -286,6 +286,100 @@ describe('undo and redo', () => {
             await expectRoundTrip(() => session.pull('fast-forward-only'), 'pull')
         })
 
+        describe('with a second remote', () => {
+            let backup: { path: string; remove(): void }
+
+            // branch.<name>.remote and .merge, which make the upstream, then branch.<name>.pushRemote and remote.pushDefault.
+            function remoteSettings(branchName: string): string[] {
+                return [
+                    `branch.${branchName}.remote`,
+                    `branch.${branchName}.merge`,
+                    `branch.${branchName}.pushRemote`,
+                    'remote.pushDefault'
+                ].map((key) => {
+                    try {
+                        return repository.git('config', '--local', '--get', key).trim()
+                    } catch {
+                        return ''
+                    }
+                })
+            }
+
+            beforeEach(() => {
+                backup = createBareRemote()
+                repository.git('remote', 'add', 'backup', backup.path)
+                repository.git('push', '-q', 'backup', 'main')
+                repository.git('fetch', '-q', 'backup')
+                repository.git('branch', 'other')
+            })
+
+            afterEach(() => {
+                backup.remove()
+            })
+
+            it('takes back changing where a branch pulls from', async () => {
+                expect(remoteSettings('main')[0]).toBe('origin')
+
+                await session.setBranchUpstream('main', 'backup/main')
+                expect((await session.readUndoState()).undo?.label).toBe('change where main pulls from')
+                expect(remoteSettings('main')[0]).toBe('backup')
+
+                await expectDone(session.undo('undo'))
+                expect(remoteSettings('main')).toEqual(['origin', 'refs/heads/main', '', ''])
+                await expectDone(session.undo('redo'))
+                expect(remoteSettings('main')).toEqual(['backup', 'refs/heads/main', '', ''])
+            })
+
+            it('takes back giving a branch that follows nothing an upstream', async () => {
+                await session.setBranchUpstream('other', 'origin/main')
+                expect(remoteSettings('other')[0]).toBe('origin')
+
+                await expectDone(session.undo('undo'))
+                expect(remoteSettings('other')).toEqual(['', '', '', ''])
+            })
+
+            it('takes back changing where a branch other than the current one pushes', async () => {
+                const records = await session.setPushRemotes({ branch: 'backup' }, 'other')
+                expect(records).toHaveLength(1)
+                expect(records[0]).toMatchObject({
+                    exitCode: 0,
+                    typedCommand: 'git config branch.other.pushRemote backup'
+                })
+                expect((await session.readUndoState()).undo?.label).toBe('change where other pushes')
+
+                await expectDone(session.undo('undo'))
+                expect(remoteSettings('other')).toEqual(['', '', '', ''])
+                await expectDone(session.undo('redo'))
+                expect(remoteSettings('other')).toEqual(['', '', 'backup', ''])
+            })
+
+            it('takes back changing where all branches push, and sets it again', async () => {
+                await session.setPushRemotes({ allBranches: 'backup' }, null)
+                expect((await session.readUndoState()).undo?.label).toBe('change where all branches push')
+                expect(remoteSettings('main')[3]).toBe('backup')
+
+                await session.setPushRemotes({ allBranches: null }, null)
+                expect(remoteSettings('main')[3]).toBe('')
+
+                await expectDone(session.undo('undo'))
+                expect(remoteSettings('main')[3]).toBe('backup')
+                await expectDone(session.undo('undo'))
+                expect(remoteSettings('main')[3]).toBe('')
+            })
+
+            it('refuses when the setting was changed afterward', async () => {
+                await session.setPushRemotes({ branch: 'backup' }, 'other')
+                await untilRecorded()
+                repository.git('config', 'branch.other.pushRemote', 'origin')
+
+                expect(await session.undo('undo')).toMatchObject({
+                    kind: 'refused',
+                    reason: 'where other pushes was changed afterward'
+                })
+                expect(remoteSettings('other')[2]).toBe('origin')
+            })
+        })
+
         it('takes back renaming the current branch, keeping the branch it follows', async () => {
             await expectRoundTrip(() => session.renameBranch('main', 'trunk'), 'rename main to trunk')
         })

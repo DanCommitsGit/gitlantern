@@ -6,7 +6,7 @@ import type { Branch, RemoteOnlyCommits, RepositoryStatus } from '../../../share
 import { NOTIFICATION_SOURCES } from '../../../shared/notifications'
 import { raiseNotification, resolveNotifications } from '../notifications/raise-notification'
 import { errorMessage } from '../error-message'
-import type { PushRemoteChanges } from '../../../shared/push-remote'
+import { pushRemoteMenuItems } from '../branch-sync-menu'
 import {
     fetchFromRemotePreview,
     fetchPreview,
@@ -37,15 +37,6 @@ function RemoteName({ remote }: { remote: string }): React.JSX.Element {
     return <span className="inline-block max-w-[11ch] truncate align-bottom">{remote}</span>
 }
 
-// What the Push menu says it changed, so that the change can be undone.
-interface PushRemoteChange {
-    branchName: string
-    remote: string
-    scope: 'branch' | 'all-branches'
-    // The settings as they were before, so Undo can restore them.
-    previous: PushRemoteChanges
-}
-
 function TrackCount({
     count,
     description
@@ -72,6 +63,8 @@ interface SyncButtonsProps {
     runCommand(command: () => Promise<CommandRecord | null>): Promise<CommandRecord | null>
     /** Adds a command that already ran to the command history. */
     onRecord(record: CommandRecord): void
+    // Makes a plain push of the branch go to the remote.
+    onSetPushRemote(branchName: string, remote: string): void
 }
 
 export function SyncButtons({
@@ -79,7 +72,8 @@ export function SyncButtons({
     status,
     branches,
     runCommand,
-    onRecord
+    onRecord,
+    onSetPushRemote
 }: SyncButtonsProps): React.JSX.Element {
     const [runningCommand, setRunningCommand] = useState<'fetch' | 'pull' | 'push' | null>(null)
     const isRunning = runningCommand !== null
@@ -90,7 +84,6 @@ export function SyncButtons({
     // The remote chosen in the Push menu to publish to; null when the Push button was clicked.
     const [publishRemote, setPublishRemote] = useState<string | null>(null)
     const [openMenu, setOpenMenu] = useState<'fetch' | 'pull' | 'push' | null>(null)
-    const [pushRemoteChange, setPushRemoteChange] = useState<PushRemoteChange | null>(null)
     // What the upstream has that this branch doesn't, read when Push is clicked on a diverged branch.
     const [remoteOnly, setRemoteOnly] = useState<RemoteOnlyCommits | null>(null)
     const sync = syncStateOf(status, branches)
@@ -182,45 +175,6 @@ export function SyncButtons({
         void run('fetch', () => window.api.fetch())
     }
 
-    // Returns whether the settings were changed.
-    async function changePushRemotes(changes: PushRemoteChanges): Promise<boolean> {
-        let isChanged = false
-        await runCommand(async () => {
-            const records = await window.api.setPushRemotes(changes)
-            records.slice(0, -1).forEach(onRecord)
-            const last = records[records.length - 1] ?? null
-            if (last !== null && last.exitCode !== 0) {
-                raiseNotification(
-                    'error',
-                    last.output || `${last.typedCommand} failed`,
-                    NOTIFICATION_SOURCES.sync
-                )
-            } else {
-                isChanged = true
-            }
-            return last
-        })
-        return isChanged
-    }
-
-    async function makePushRemote(remote: string): Promise<void> {
-        if (status.branchName === null) return
-        const previous = { branch: status.branchPushRemote, allBranches: status.allBranchesPushRemote }
-        if (await changePushRemotes({ branch: remote })) {
-            setPushRemoteChange({ branchName: status.branchName, remote, scope: 'branch', previous })
-        }
-    }
-
-    async function makePushRemoteForAllBranches(change: PushRemoteChange): Promise<void> {
-        if (await changePushRemotes({ branch: null, allBranches: change.remote })) {
-            setPushRemoteChange({ ...change, scope: 'all-branches' })
-        }
-    }
-
-    async function undoPushRemoteChange(change: PushRemoteChange): Promise<void> {
-        if (await changePushRemotes(change.previous)) setPushRemoteChange(null)
-    }
-
     function fetchFrom(remote: string): void {
         void run('fetch', () => window.api.fetchRemote(remote))
     }
@@ -237,7 +191,6 @@ export function SyncButtons({
 
     function setMenuOpen(menu: 'fetch' | 'pull' | 'push', isOpen: boolean): void {
         setOpenMenu(isOpen ? menu : null)
-        if (!isOpen) setPushRemoteChange(null)
     }
 
     const canPull = !isRunning && sync.canPull
@@ -256,23 +209,11 @@ export function SyncButtons({
         event.preventDefault()
         setMenuOpen(menu, true)
     }
-    const shownPushRemoteChange =
-        pushRemoteChange !== null && pushRemoteChange.branchName === status.branchName
-            ? pushRemoteChange
-            : null
-    const pushRows: SyncMenuRow[] = status.remotes.map((remote) => {
-        const isOn = remote === sync.pushRemote
-        return {
-            label: remote,
-            preview: pushToRemotePreview(status, remote),
-            onSelect: () => pushTo(remote),
-            pin: {
-                isOn,
-                hoverText: isOn ? `This branch pushes to ${remote}` : `Always push this branch to ${remote}`,
-                onSelect: () => void makePushRemote(remote)
-            }
-        }
-    })
+    const pushRows: SyncMenuRow[] = status.remotes.map((remote) => ({
+        label: remote,
+        preview: pushToRemotePreview(status, remote),
+        onSelect: () => pushTo(remote)
+    }))
     const fetchRows: SyncMenuRow[] = [
         { label: 'All remotes', preview: fetchPreview(), onSelect: fetch },
         ...status.remotes.map((remote) => ({
@@ -412,31 +353,17 @@ export function SyncButtons({
                         heading="Push once to"
                         rows={pushRows}
                         isDisabled={!canPush}
-                        change={
-                            shownPushRemoteChange === null
+                        submenu={
+                            status.branchName === null
                                 ? undefined
                                 : {
-                                      text:
-                                          shownPushRemoteChange.scope === 'branch'
-                                              ? `This branch now pushes to ${shownPushRemoteChange.remote}`
-                                              : `All branches now push to ${shownPushRemoteChange.remote}`,
-                                      actions: [
-                                          {
-                                              label: 'Undo',
-                                              onSelect: () => void undoPushRemoteChange(shownPushRemoteChange)
-                                          },
-                                          ...(shownPushRemoteChange.scope === 'branch'
-                                              ? [
-                                                    {
-                                                        label: 'Use for all branches',
-                                                        onSelect: () =>
-                                                            void makePushRemoteForAllBranches(
-                                                                shownPushRemoteChange
-                                                            )
-                                                    }
-                                                ]
-                                              : [])
-                                      ]
+                                      title: `Change where ${status.branchName} pushes`,
+                                      items: pushRemoteMenuItems(
+                                          status.branchName,
+                                          status.remotes,
+                                          sync.pushRemote,
+                                          onSetPushRemote
+                                      )
                                   }
                         }
                         summaryTitle={SUMMARY_TITLE}

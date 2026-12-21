@@ -111,14 +111,19 @@ export function BranchSwitcher({
         else onSwitch(item.target)
     }
 
-    function menuItemsOf(branchName: string): PopupMenuItem[] {
-        return branchMenuItems(branchName, branchMenu).map((menuItem) => ({
+    function closingAfter(menuItems: PopupMenuItem[]): PopupMenuItem[] {
+        return menuItems.map((menuItem) => ({
             ...menuItem,
+            ...(menuItem.submenu ? { submenu: closingAfter(menuItem.submenu) } : {}),
             onSelect: () => {
                 close()
                 menuItem.onSelect?.()
             }
         }))
+    }
+
+    function menuItemsOf(branchName: string): PopupMenuItem[] {
+        return closingAfter(branchMenuItems(branchName, branchMenu))
     }
 
     const startPoint = currentBranchName ?? headShortHash ?? 'HEAD'

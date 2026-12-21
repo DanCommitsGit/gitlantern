@@ -21,6 +21,8 @@ export interface RemoteActions {
     add(remoteName: string, url: string): void
     edit(remoteName: string, newName: string, newUrl: string): void
     remove(remoteName: string): void
+    // Makes a plain push of every branch without its own setting go to the remote, or with null stops doing that.
+    setPushDefault(remoteName: string | null): void
 }
 
 // Reports the first failed record, or clears an earlier failure when every record succeeded.
@@ -36,7 +38,7 @@ function reportOutcome(records: CommandRecord[]): void {
 }
 
 export function useRemoteActions(
-    runCommand: (command: () => Promise<CommandRecord>) => Promise<CommandRecord | null>,
+    runCommand: (command: () => Promise<CommandRecord | null>) => Promise<CommandRecord | null>,
     onRecord: (record: CommandRecord) => void
 ): RemoteActions {
     const [isRunning, setIsRunning] = useState(false)
@@ -51,7 +53,7 @@ export function useRemoteActions(
         setRemoteToRemove(null)
     }
 
-    async function run(command: () => Promise<CommandRecord>): Promise<CommandRecord | null> {
+    async function run(command: () => Promise<CommandRecord | null>): Promise<CommandRecord | null> {
         closeDialog()
         setIsRunning(true)
         try {
@@ -86,6 +88,17 @@ export function useRemoteActions(
         if (records.length > 0) reportOutcome(records)
     }
 
+    // Passes every record but the last to onRecord; runCommand passes the last.
+    async function setPushDefault(remoteName: string | null): Promise<void> {
+        let records: CommandRecord[] = []
+        await run(async () => {
+            records = await window.api.setPushRemotes({ allBranches: remoteName }, null)
+            records.slice(0, -1).forEach(onRecord)
+            return records[records.length - 1] ?? null
+        })
+        if (records.length > 0) reportOutcome(records)
+    }
+
     return {
         isRunning,
         fetchingRemoteName,
@@ -99,6 +112,7 @@ export function useRemoteActions(
         fetch: (remoteName) => void fetch(remoteName),
         add: (remoteName, url) => void runOne(() => window.api.addRemote(remoteName, url)),
         edit: (remoteName, newName, newUrl) => void edit(remoteName, newName, newUrl),
-        remove: (remoteName) => void runOne(() => window.api.removeRemote(remoteName))
+        remove: (remoteName) => void runOne(() => window.api.removeRemote(remoteName)),
+        setPushDefault: (remoteName) => void setPushDefault(remoteName)
     }
 }

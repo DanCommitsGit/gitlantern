@@ -67,6 +67,13 @@ export interface Branch {
     behind: number
     // Unix seconds of the tip commit.
     committedAt: number
+    // The branch this one follows, such as "origin/main" or "main" for a local branch; null when it follows none.
+    upstream: string | null
+    // The remote the upstream is on; null without an upstream or with one on a local branch.
+    pullRemote: string | null
+    // The remote a plain `git push` of this branch goes to: branch.<name>.pushRemote, else remote.pushDefault, else
+    // the upstream's remote. Null when none applies or the remote it names doesn't exist.
+    pushRemote: string | null
 }
 
 export interface RemoteBranch {

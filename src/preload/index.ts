@@ -105,7 +105,10 @@ const api: GitlanternApi = {
         ipcRenderer.invoke(IPC_CHANNELS.stashAndJoinBranch, request, overwrittenPaths),
     abortBranchJoin: (join) => ipcRenderer.invoke(IPC_CHANNELS.abortBranchJoin, join),
     push: (remote) => ipcRenderer.invoke(IPC_CHANNELS.push, remote),
-    setPushRemotes: (changes) => ipcRenderer.invoke(IPC_CHANNELS.setPushRemotes, changes),
+    setPushRemotes: (changes, branchName) =>
+        ipcRenderer.invoke(IPC_CHANNELS.setPushRemotes, changes, branchName),
+    setBranchUpstream: (branchName, upstream) =>
+        ipcRenderer.invoke(IPC_CHANNELS.setBranchUpstream, branchName, upstream),
     pullThenPush: (mode) => ipcRenderer.invoke(IPC_CHANNELS.pullThenPush, mode),
     switchBranch: (target) => ipcRenderer.invoke(IPC_CHANNELS.switchBranch, target),
     stashAndSwitch: (target, overwrittenPaths) =>

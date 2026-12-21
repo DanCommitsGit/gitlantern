@@ -2,11 +2,11 @@ import { describe, expect, it } from 'vitest'
 import type { Branch, RemoteBranch } from '../../shared/repository-types'
 import { switcherGroups } from './branch-switcher-items'
 
-const branches: Branch[] = [
-    { name: 'main', ahead: 0, behind: 0, committedAt: 300 },
-    { name: 'fix/old', ahead: 0, behind: 0, committedAt: 100 },
-    { name: 'fix/new', ahead: 0, behind: 0, committedAt: 200 }
-]
+function branch(name: string, committedAt: number): Branch {
+    return { name, ahead: 0, behind: 0, committedAt, upstream: null, pullRemote: null, pushRemote: null }
+}
+
+const branches: Branch[] = [branch('main', 300), branch('fix/old', 100), branch('fix/new', 200)]
 
 const remoteBranches: RemoteBranch[] = [
     { name: 'origin/main', committedAt: 300 },

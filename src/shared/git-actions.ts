@@ -363,20 +363,27 @@ export function pushToRemoteAction(target: PublishTarget): GitAction {
     }
 }
 
-// Saves the remote a plain push goes to in the repository's config. `settingName` is branch.<name>.pushRemote for
-// one branch or remote.pushDefault for all branches.
-export function setPushRemoteAction(settingName: string, remote: string): GitAction {
+// Writes one value to the repository's config, such as branch.<name>.pushRemote or remote.pushDefault.
+export function setConfigAction(settingName: string, value: string): GitAction {
     return {
-        typedArguments: ['config', settingName, remote],
-        gitArguments: ['config', '--', settingName, remote]
+        typedArguments: ['config', settingName, value],
+        gitArguments: ['config', '--', settingName, value]
     }
 }
 
 // Fails when the setting isn't there.
-export function unsetPushRemoteAction(settingName: string): GitAction {
+export function unsetConfigAction(settingName: string): GitAction {
     return {
         typedArguments: ['config', '--unset', settingName],
         gitArguments: ['config', '--unset', '--', settingName]
+    }
+}
+
+// Makes the branch pull from `upstream`, such as origin/main.
+export function setUpstreamAction(branchName: string, upstream: string): GitAction {
+    return {
+        typedArguments: ['branch', `--set-upstream-to=${upstream}`, branchName],
+        gitArguments: ['branch', `--set-upstream-to=${upstream}`, '--end-of-options', branchName]
     }
 }
 

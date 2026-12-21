@@ -356,10 +356,13 @@ export interface GitlanternApi {
      */
     push(remote?: string): Promise<CommandRecord>
     /**
-     * Sets, or with null removes, the remote a plain push of the current branch goes to: for this branch alone, for
-     * all branches, or both. Returns the commands that ran, and none for a setting that already has the value.
+     * Sets, or with null removes, the remote a plain push goes to: for `branchName` alone, for all branches, or both.
+     * `branchName` is null when only the setting for all branches changes. Returns the commands that ran, and none for
+     * a setting that already has the value.
      */
-    setPushRemotes(changes: PushRemoteChanges): Promise<CommandRecord[]>
+    setPushRemotes(changes: PushRemoteChanges, branchName: string | null): Promise<CommandRecord[]>
+    /** Makes `branchName` pull from `upstream`, such as origin/main, without changing which branch is checked out. */
+    setBranchUpstream(branchName: string, upstream: string): Promise<CommandRecord>
     /** Pulls, then pushes if the pull worked. Returns the commands that ran. */
     pullThenPush(mode: PullMode): Promise<CommandRecord[]>
     switchBranch(target: SwitchTarget): Promise<SwitchResult>
@@ -544,6 +547,7 @@ export const IPC_CHANNELS = {
     abortBranchJoin: 'repository:abort-branch-join',
     push: 'repository:push',
     setPushRemotes: 'repository:set-push-remotes',
+    setBranchUpstream: 'repository:set-branch-upstream',
     pullThenPush: 'repository:pull-then-push',
     switchBranch: 'repository:switch-branch',
     stashAndSwitch: 'repository:stash-and-switch',

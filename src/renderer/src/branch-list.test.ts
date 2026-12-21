@@ -3,7 +3,7 @@ import type { Branch } from '../../shared/repository-types'
 import { groupBranches, orderBranches, withCurrentBranch } from './branch-list'
 
 function branch(name: string, committedAt = 0): Branch {
-    return { name, ahead: 0, behind: 0, committedAt }
+    return { name, ahead: 0, behind: 0, committedAt, upstream: null, pullRemote: null, pushRemote: null }
 }
 
 const names = (branches: Branch[]): string[] => branches.map((each) => each.name)

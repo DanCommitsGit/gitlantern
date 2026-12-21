@@ -385,8 +385,14 @@ export function registerIpcHandlers(
     handle(IPC_CHANNELS.readLastCommit, ({ session }) => session.readLastCommit())
     handle(IPC_CHANNELS.readCommitTemplate, ({ session }) => session.readCommitTemplate())
     handle(IPC_CHANNELS.readDate, ({ session }, text) => session.readDate(requireNonEmptyString(text)))
-    handle(IPC_CHANNELS.setPushRemotes, ({ session }, changes) =>
-        session.setPushRemotes(requirePushRemoteChanges(changes))
+    handle(IPC_CHANNELS.setPushRemotes, ({ session }, changes, branchName) =>
+        session.setPushRemotes(
+            requirePushRemoteChanges(changes),
+            branchName === null ? null : requireBranchName(branchName)
+        )
+    )
+    handle(IPC_CHANNELS.setBranchUpstream, ({ session }, branchName, upstream) =>
+        session.setBranchUpstream(requireBranchName(branchName), requireBranchName(upstream))
     )
     handle(IPC_CHANNELS.fetch, ({ session }) => session.fetch())
     handle(IPC_CHANNELS.pull, ({ session }, mode, remote) =>

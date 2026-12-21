@@ -8,6 +8,8 @@ export type PathChange = 'A' | 'M' | 'D'
 export interface CheckpointDifference {
     head: boolean
     refNames: string[]
+    // Config keys whose values changed, or that were added or removed.
+    settingNames: string[]
     stashes: boolean
     indexPaths: string[]
     // Each file that changed on disk, and how the file after the action differs from the file before it.
@@ -51,6 +53,11 @@ function changedRefNames(before: Checkpoint, after: Checkpoint): string[] {
     return [...names].filter((name) => before.refs[name] !== after.refs[name]).sort()
 }
 
+function changedSettingNames(before: Checkpoint, after: Checkpoint): string[] {
+    const names = new Set([...Object.keys(before.settings), ...Object.keys(after.settings)])
+    return [...names].filter((name) => before.settings[name] !== after.settings[name]).sort()
+}
+
 function isSameStashList(before: Checkpoint, after: Checkpoint): boolean {
     const beforeHashes = before.stashes?.map((stash) => stash.hash) ?? []
     const afterHashes = after.stashes?.map((stash) => stash.hash) ?? []
@@ -85,6 +92,7 @@ export async function differenceOf(
     return {
         head: !isSameHead(before.head, after.head),
         refNames: changedRefNames(before, after),
+        settingNames: changedSettingNames(before, after),
         stashes: !isSameStashList(before, after),
         indexPaths: [...indexChanges.keys()],
         files,
@@ -97,6 +105,7 @@ export function isEmptyDifference(difference: CheckpointDifference): boolean {
     return (
         !difference.head &&
         difference.refNames.length === 0 &&
+        difference.settingNames.length === 0 &&
         !difference.stashes &&
         difference.indexPaths.length === 0 &&
         difference.files.size === 0

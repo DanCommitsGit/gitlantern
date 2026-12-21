@@ -61,6 +61,20 @@ describe('pushRemoteActionsOf', () => {
         expect(pushRemoteActionsOf(status(), {})).toEqual([])
     })
 
+    it('changes the setting of any branch from the settings read for it', () => {
+        const settings = {
+            branchName: 'fix/login',
+            remotes: ['origin', 'backup'],
+            branchPushRemote: 'origin',
+            allBranchesPushRemote: null
+        }
+
+        expect(
+            pushRemoteActionsOf(settings, { branch: 'backup' }).map((action) => action.typedArguments)
+        ).toEqual([['config', 'branch.fix/login.pushRemote', 'backup']])
+        expect(pushRemoteActionsOf(settings, { branch: 'origin' })).toEqual([])
+    })
+
     it('refuses a remote that does not exist, and a branch setting when on no branch', () => {
         expect(() => pushRemoteActionsOf(status(), { branch: 'gone' })).toThrow(
             'There is no remote named gone'

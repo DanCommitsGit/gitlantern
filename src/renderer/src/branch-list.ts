@@ -21,7 +21,18 @@ export function withCurrentBranch(branches: Branch[], currentBranchName: string 
     if (currentBranchName === null || branches.some((branch) => branch.name === currentBranchName)) {
         return branches
     }
-    return [...branches, { name: currentBranchName, ahead: 0, behind: 0, committedAt: 0 }]
+    return [
+        ...branches,
+        {
+            name: currentBranchName,
+            ahead: 0,
+            behind: 0,
+            committedAt: 0,
+            upstream: null,
+            pullRemote: null,
+            pushRemote: null
+        }
+    ]
 }
 
 export function orderBranches(

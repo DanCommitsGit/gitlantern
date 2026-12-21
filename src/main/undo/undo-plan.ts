@@ -3,7 +3,10 @@ import {
     deleteTagAction,
     dropStashAction,
     resetAction,
+    setConfigAction,
+    setUpstreamAction,
     storeStashAction,
+    unsetConfigAction,
     type GitAction
 } from '../../shared/git-actions'
 import { shortHashOf } from '../../shared/short-hash'
@@ -18,8 +21,7 @@ import {
     pointHeadAtBranchAction,
     restoreFilesFromAction,
     restoreStagedFromAction,
-    setRefAction,
-    setUpstreamAction
+    setRefAction
 } from './undo-actions'
 
 /** The checkpoints around one action, and what differs between them. */
@@ -171,6 +173,12 @@ function refActions(
     return actions
 }
 
+function settingActions({ to }: Restore, difference: CheckpointDifference): GitAction[] {
+    return difference.settingNames.map((name) =>
+        to.settings[name] === undefined ? unsetConfigAction(name) : setConfigAction(name, to.settings[name])
+    )
+}
+
 /**
  * The commands that bring the repository from `restore.from` to `restore.to`. Files come first and refs last, since
  * writing files is what fails most often, as on a file another program has locked, and a failure then leaves the
@@ -189,6 +197,7 @@ export function planRestore(
             ? [restoreStagedFromAction(restore.to.indexTree, difference.indexPaths)]
             : []),
         ...(difference.stashes ? stashActions(restore) : []),
-        ...refActions(restore, direction, difference, missingUpstreams)
+        ...refActions(restore, direction, difference, missingUpstreams),
+        ...settingActions(restore, difference)
     ]
 }

@@ -96,13 +96,6 @@ export function forceBranchAction(branchName: string, commitHash: string): GitAc
     }
 }
 
-export function setUpstreamAction(branchName: string, upstream: string): GitAction {
-    return {
-        typedArguments: ['branch', `--set-upstream-to=${upstream}`, branchName],
-        gitArguments: ['branch', `--set-upstream-to=${upstream}`, '--end-of-options', branchName]
-    }
-}
-
 // Points the tag at the object it had, which for an annotated tag is the tag object itself.
 export function forceTagAction(tagName: string, objectHash: string): GitAction {
     return {

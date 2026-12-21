@@ -1,25 +1,51 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { parseBranches, parseUpstream, readBranches } from './branches'
 import {
+    createBareRemote,
     createTestRepository,
     isolateGitEnvironment,
     testGitPath,
     type TestRepository
 } from './test-repository'
 
+const noRemotes = { ahead: 0, behind: 0, upstream: null, pullRemote: null, pushRemote: null }
+
 describe('parseBranches', () => {
     it('reads ahead and behind counts, and treats a gone upstream as none', () => {
         const output = [
-            'refs/heads/main\0\x001767225600',
-            'refs/heads/feature/x\0ahead 2, behind 1\x001767225700',
-            'refs/heads/old\0gone\x001767225500',
+            'refs/heads/main\0\x001767225600\0\0\0',
+            'refs/heads/feature/x\0ahead 2, behind 1\x001767225700\0\0\0',
+            'refs/heads/old\0gone\x001767225500\0\0\0',
             ''
         ].join('\n')
 
-        expect(parseBranches(output)).toEqual([
-            { name: 'main', ahead: 0, behind: 0, committedAt: 1767225600 },
-            { name: 'feature/x', ahead: 2, behind: 1, committedAt: 1767225700 },
-            { name: 'old', ahead: 0, behind: 0, committedAt: 1767225500 }
+        expect(parseBranches(output, [])).toEqual([
+            { ...noRemotes, name: 'main', ahead: 0, behind: 0, committedAt: 1767225600 },
+            { ...noRemotes, name: 'feature/x', ahead: 2, behind: 1, committedAt: 1767225700 },
+            { ...noRemotes, name: 'old', ahead: 0, behind: 0, committedAt: 1767225500 }
+        ])
+    })
+
+    it('reads the upstream, and the remotes it and a plain push use', () => {
+        const output = 'refs/heads/main\0\x001767225600\0origin/main\0origin\0forgejo\n'
+
+        expect(parseBranches(output, ['origin', 'forgejo'])).toEqual([
+            {
+                ...noRemotes,
+                name: 'main',
+                committedAt: 1767225600,
+                upstream: 'origin/main',
+                pullRemote: 'origin',
+                pushRemote: 'forgejo'
+            }
+        ])
+    })
+
+    it('gives a local upstream no remote, and ignores a push remote that does not exist', () => {
+        const output = 'refs/heads/fix\0\x001767225600\0main\0.\0gone\n'
+
+        expect(parseBranches(output, ['origin'])).toMatchObject([
+            { upstream: 'main', pullRemote: null, pushRemote: null }
         ])
     })
 })
@@ -84,8 +110,63 @@ describe('readBranches', () => {
         repository.git('tag', 'feature/x')
 
         await expect(branches()).resolves.toEqual([
-            { name: 'feature/x', ahead: 0, behind: 1, committedAt: 1767225600 },
-            { name: 'main', ahead: 0, behind: 0, committedAt: 1767225600 }
+            { ...noRemotes, name: 'feature/x', behind: 1, committedAt: 1767225600, upstream: 'main' },
+            { ...noRemotes, name: 'main', committedAt: 1767225600 }
         ])
+    })
+
+    describe('with two remotes', () => {
+        let origin: ReturnType<typeof createBareRemote>
+        let forgejo: ReturnType<typeof createBareRemote>
+
+        async function remotesOf(
+            branchName: string
+        ): Promise<{ pullRemote: string | null; pushRemote: string | null }> {
+            const branch = (await branches()).find((candidate) => candidate.name === branchName)
+            return { pullRemote: branch?.pullRemote ?? null, pushRemote: branch?.pushRemote ?? null }
+        }
+
+        beforeEach(() => {
+            origin = createBareRemote()
+            forgejo = createBareRemote()
+            repository.git('commit', '-q', '--allow-empty', '-m', 'one')
+            repository.git('remote', 'add', 'origin', origin.path)
+            repository.git('remote', 'add', 'forgejo', forgejo.path)
+            repository.git('push', '-q', '-u', 'origin', 'main')
+            repository.git('branch', 'other')
+        })
+
+        afterEach(() => {
+            origin.remove()
+            forgejo.remove()
+        })
+
+        it('pushes to the upstream remote when no setting names another', async () => {
+            expect(await remotesOf('main')).toEqual({ pullRemote: 'origin', pushRemote: 'origin' })
+            expect(await remotesOf('other')).toEqual({ pullRemote: null, pushRemote: null })
+        })
+
+        it('prefers the branch setting, then the setting for all branches, then the upstream remote', async () => {
+            repository.git('config', 'remote.pushDefault', 'forgejo')
+            expect(await remotesOf('main')).toEqual({ pullRemote: 'origin', pushRemote: 'forgejo' })
+            expect(await remotesOf('other')).toEqual({ pullRemote: null, pushRemote: 'forgejo' })
+
+            repository.git('config', 'branch.main.pushRemote', 'origin')
+            expect(await remotesOf('main')).toEqual({ pullRemote: 'origin', pushRemote: 'origin' })
+            expect(await remotesOf('other')).toEqual({ pullRemote: null, pushRemote: 'forgejo' })
+        })
+
+        it('names the push remote of a branch that has no branch of that name on it yet', async () => {
+            repository.git('config', 'branch.main.pushRemote', 'forgejo')
+
+            expect(await remotesOf('main')).toEqual({ pullRemote: 'origin', pushRemote: 'forgejo' })
+            expect(repository.git('ls-remote', 'forgejo', 'refs/heads/main')).toBe('')
+        })
+
+        it('ignores a push remote that is not configured', async () => {
+            repository.git('config', 'branch.other.pushRemote', 'missing')
+
+            expect(await remotesOf('other')).toEqual({ pullRemote: null, pushRemote: null })
+        })
     })
 })

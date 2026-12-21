@@ -2,10 +2,11 @@ import { ArrowRightLeft, Copy, GitBranchPlus, Pencil, Trash2 } from 'lucide-reac
 import type { SwitchTarget } from '../../shared/git-actions'
 import { branchJoinMenuItems, type BranchJoinMenu } from './branch-join-menu'
 import { switchPreview } from './branch-previews'
+import { branchSyncMenuItems, type BranchSyncMenu } from './branch-sync-menu'
 import { copyText } from './clipboard'
 import type { PopupMenuItem } from './popup-menu-item'
 
-export interface BranchMenu extends BranchJoinMenu {
+export interface BranchMenu extends BranchJoinMenu, BranchSyncMenu {
     isSwitching: boolean
     onSwitch(target: SwitchTarget): void
     onCreateFrom(branchName: string): void
@@ -18,11 +19,13 @@ export function branchMenuItems(branchName: string, menu: BranchMenu): PopupMenu
     const isCurrent = branchName === menu.currentBranchName
     const switchTarget = { name: branchName, isRemote: false }
     return [
+        ...branchSyncMenuItems(branchName, menu),
         {
             label: `Switch to ${branchName}`,
             icon: ArrowRightLeft,
             preview: switchPreview(switchTarget),
             disabled: isCurrent || menu.isSwitching,
+            startsGroup: true,
             onSelect: () => menu.onSwitch(switchTarget)
         },
         ...branchJoinMenuItems(branchName, menu),

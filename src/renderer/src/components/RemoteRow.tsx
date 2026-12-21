@@ -1,8 +1,13 @@
-import { ChevronDown, ChevronRight, Copy, Pencil, RefreshCw, Trash2 } from 'lucide-react'
+import { ArrowUp, ChevronDown, ChevronRight, Copy, Pencil, RefreshCw, Trash2 } from 'lucide-react'
 import type { Remote } from '../../../shared/repository-types'
 import { withoutUrlCredentials } from '../../../shared/url-credentials'
 import { copyText } from '../clipboard'
-import { editRemotePreview, fetchRemotePreview, removeRemotePreview } from '../remote-previews'
+import {
+    editRemotePreview,
+    fetchRemotePreview,
+    pushAllBranchesPreview,
+    removeRemotePreview
+} from '../remote-previews'
 import { ContextMenu } from './ContextMenu'
 import type { PopupMenuItem } from '../popup-menu-item'
 import { TextTooltip } from './TextTooltip'
@@ -14,8 +19,12 @@ interface RemoteRowProps {
     isExpanded: boolean
     isFetching: boolean
     isRunning: boolean
+    // Whether remote.pushDefault names this remote.
+    isPushDefault: boolean
     onToggle(): void
     onFetch(): void
+    // Sets remote.pushDefault to this remote, or removes it when this remote already is the one.
+    onTogglePushDefault(): void
     onEdit(): void
     onRemove(): void
 }
@@ -26,8 +35,10 @@ export function RemoteRow({
     isExpanded,
     isFetching,
     isRunning,
+    isPushDefault,
     onToggle,
     onFetch,
+    onTogglePushDefault,
     onEdit,
     onRemove
 }: RemoteRowProps): React.JSX.Element {
@@ -38,14 +49,30 @@ export function RemoteRow({
             label: 'Fetch',
             icon: RefreshCw,
             preview: fetchRemotePreview(remote.name),
+            isChecked: false,
             disabled: isRunning,
             onSelect: onFetch
         },
-        { label: 'Copy URL', icon: Copy, preview: null, onSelect: () => copyText(remote.url, shownUrl) },
+        {
+            label: 'Push all branches here',
+            icon: ArrowUp,
+            preview: pushAllBranchesPreview(remote.name, isPushDefault),
+            isChecked: isPushDefault,
+            disabled: isRunning,
+            onSelect: onTogglePushDefault
+        },
+        {
+            label: 'Copy URL',
+            icon: Copy,
+            preview: null,
+            isChecked: false,
+            onSelect: () => copyText(remote.url, shownUrl)
+        },
         {
             label: 'Edit…',
             icon: Pencil,
             preview: editRemotePreview(remote),
+            isChecked: false,
             disabled: isRunning,
             onSelect: onEdit
         },
@@ -53,6 +80,7 @@ export function RemoteRow({
             label: 'Remove…',
             icon: Trash2,
             preview: removeRemotePreview(remote.name),
+            isChecked: false,
             disabled: isRunning,
             onSelect: onRemove
         }

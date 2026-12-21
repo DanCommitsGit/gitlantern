@@ -19,7 +19,16 @@ function status(overrides: Partial<RepositoryStatus> = {}): RepositoryStatus {
 }
 
 function branch(overrides: Partial<Branch> = {}): Branch {
-    return { name: 'main', ahead: 0, behind: 0, committedAt: 0, ...overrides }
+    return {
+        name: 'main',
+        ahead: 0,
+        behind: 0,
+        committedAt: 0,
+        upstream: null,
+        pullRemote: null,
+        pushRemote: null,
+        ...overrides
+    }
 }
 
 describe('syncStateOf', () => {

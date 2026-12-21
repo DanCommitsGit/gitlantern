@@ -1,44 +1,66 @@
 import type { Branch, RemoteBranch } from '../../shared/repository-types'
 import { runGit, type GitRepository } from './run-git'
 
-const BRANCH_FIELDS = ['%(refname)', '%(upstream:track,nobracket)', '%(committerdate:unix)']
+const BRANCH_FIELDS = [
+    '%(refname)',
+    '%(upstream:track,nobracket)',
+    '%(committerdate:unix)',
+    '%(upstream:short)',
+    '%(upstream:remotename)',
+    '%(push:remotename)'
+]
 
 function trackCount(track: string, word: 'ahead' | 'behind'): number {
     const match = new RegExp(`${word} (\\d+)`).exec(track)
     return match === null ? 0 : Number(match[1])
 }
 
-// Reads one line per branch, such as "refs/heads/main\0ahead 2, behind 1\01767225600".
-export function parseBranches(output: string): Branch[] {
+// Reads one line per branch, such as "refs/heads/main\0ahead 2, behind 1\01767225600\0origin/main\0origin\0origin".
+// The remote name of a local upstream is ".". A remote that isn't in `remoteNames` counts as none.
+export function parseBranches(output: string, remoteNames: readonly string[]): Branch[] {
+    const remoteOrNull = (name: string): string | null => (remoteNames.includes(name) ? name : null)
     return output
         .split('\n')
         .filter((line) => line !== '')
         .map((line) => {
-            const [refName, track, committedAt] = line.split('\0')
+            const [refName, track, committedAt, upstream, upstreamRemote, pushRemote] = line.split('\0')
             return {
                 name: refName.slice('refs/heads/'.length),
                 ahead: trackCount(track, 'ahead'),
                 behind: trackCount(track, 'behind'),
-                committedAt: Number(committedAt)
+                committedAt: Number(committedAt),
+                upstream: upstream === '' ? null : upstream,
+                pullRemote: remoteOrNull(upstreamRemote),
+                pushRemote: remoteOrNull(pushRemote)
             }
         })
 }
 
 export async function readBranches(repository: GitRepository): Promise<Branch[]> {
-    const result = await runGit({
-        ...repository,
-        gitArguments: [
-            '--no-optional-locks',
-            'for-each-ref',
-            `--format=${BRANCH_FIELDS.join('%00')}`,
-            'refs/heads/'
-        ],
-        // The ahead and behind words are translated, and they're matched above.
-        environment: { LC_ALL: 'C' }
-    })
+    const [result, remotesResult] = await Promise.all([
+        runGit({
+            ...repository,
+            gitArguments: [
+                '--no-optional-locks',
+                'for-each-ref',
+                `--format=${BRANCH_FIELDS.join('%00')}`,
+                'refs/heads/'
+            ],
+            // The ahead and behind words are translated, and they're matched above.
+            environment: { LC_ALL: 'C' }
+        }),
+        runGit({ ...repository, gitArguments: ['remote'] })
+    ])
     if (result.exitCode !== 0) throw new Error(result.stderr.toString().trim())
+    if (remotesResult.exitCode !== 0) throw new Error(remotesResult.stderr.toString().trim())
 
-    return parseBranches(result.stdout.toString())
+    return parseBranches(
+        result.stdout.toString(),
+        remotesResult.stdout
+            .toString()
+            .split('\n')
+            .filter((remote) => remote !== '')
+    )
 }
 
 export interface Upstream {
