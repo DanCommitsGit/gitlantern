@@ -248,12 +248,14 @@ export interface GitlanternApi {
      * Makes a stash, and resolves to the records of the commands run, in order. With an empty `message`, git writes one.
      */
     pushStash(request: StashRequest): Promise<CommandRecord[]>
-    /** `applyStash`, `popStash`, `dropStash`, `branchFromStash` fail when the list no longer has
+    /** `applyStash`, `popStash`, `dropStash`, `branchFromStash` and `restoreFromStash` fail when the list no longer has
      * `stash.hash` at `stash.index`. */
     applyStash(stash: StashReference): Promise<CommandRecord>
     /** Git keeps the stash when popping it stops on a conflict. */
     popStash(stash: StashReference): Promise<CommandRecord>
     dropStash(stash: StashReference): Promise<CommandRecord>
+    /** Makes one working tree file match the stash. */
+    restoreFromStash(stash: StashReference, change: FileChange): Promise<CommandRecord>
     readStashFiles(stashHash: string): Promise<StashFiles>
     /** Switches to the new branch and applies the stash there. Git drops the stash only if that succeeds. */
     branchFromStash(stash: StashReference, branchName: string): Promise<CommandRecord>
@@ -508,6 +510,7 @@ export const IPC_CHANNELS = {
     applyStash: 'repository:apply-stash',
     popStash: 'repository:pop-stash',
     dropStash: 'repository:drop-stash',
+    restoreFromStash: 'repository:restore-from-stash',
     readStashFiles: 'repository:stash-files',
     branchFromStash: 'repository:branch-from-stash',
     isValidBranchName: 'repository:is-valid-branch-name',

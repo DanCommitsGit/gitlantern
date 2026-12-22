@@ -147,6 +147,7 @@ const api: GitlanternApi = {
     applyStash: (stash) => ipcRenderer.invoke(IPC_CHANNELS.applyStash, stash),
     popStash: (stash) => ipcRenderer.invoke(IPC_CHANNELS.popStash, stash),
     dropStash: (stash) => ipcRenderer.invoke(IPC_CHANNELS.dropStash, stash),
+    restoreFromStash: (stash, change) => ipcRenderer.invoke(IPC_CHANNELS.restoreFromStash, stash, change),
     readStashFiles: (stashHash) => ipcRenderer.invoke(IPC_CHANNELS.readStashFiles, stashHash),
     branchFromStash: (stash, branchName) =>
         ipcRenderer.invoke(IPC_CHANNELS.branchFromStash, stash, branchName),

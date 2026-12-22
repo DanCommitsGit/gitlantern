@@ -249,6 +249,9 @@ export function registerIpcHandlers(
     handle(IPC_CHANNELS.applyStash, ({ session }, stash) => session.applyStash(requireStashReference(stash)))
     handle(IPC_CHANNELS.popStash, ({ session }, stash) => session.popStash(requireStashReference(stash)))
     handle(IPC_CHANNELS.dropStash, ({ session }, stash) => session.dropStash(requireStashReference(stash)))
+    handle(IPC_CHANNELS.restoreFromStash, ({ session }, stash, change) =>
+        session.restoreFromStash(requireStashReference(stash), requireFileChange(change))
+    )
     handle(IPC_CHANNELS.readStashFiles, ({ session }, stashHash) =>
         session.readStashFiles(requireCommitHash(stashHash))
     )

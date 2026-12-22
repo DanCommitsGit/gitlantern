@@ -35,6 +35,7 @@ import {
     forcePushAction,
     initAction,
     popStashAction,
+    restoreFromStashAction,
     pushTagAction,
     removeRemoteAction,
     renameBranchAction,
@@ -712,6 +713,14 @@ export class RepositorySession {
         const repository = await this.requireUnchangedStash(stash)
         return this.recorded({ label: 'drop stash', scope: STASH_LIST_SCOPE }, () =>
             runAction(repository, dropStashAction(stash.index))
+        )
+    }
+
+    async restoreFromStash(stash: StashReference, change: FileChange): Promise<CommandRecord> {
+        const repository = await this.requireUnchangedStash(stash)
+        const options = { label: `restore ${change.path} from stash`, scope: filesScope([change.path]) }
+        return this.recorded(options, () =>
+            runAction(repository, restoreFromStashAction(stash.index, change))
         )
     }
 

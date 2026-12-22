@@ -40,6 +40,7 @@ import { CreateBranchDialog } from './CreateBranchDialog'
 import { CreateTagDialog } from './CreateTagDialog'
 import { DeleteTagDialog } from './DeleteTagDialog'
 import { DropStashDialog } from './DropStashDialog'
+import { RestoreStashFileDialog } from './RestoreStashFileDialog'
 import { CommandStrip } from './CommandStrip'
 import { HistoryView, type CommitToShow, type StashToShow } from './HistoryView'
 import { MergeDialog } from './MergeDialog'
@@ -679,6 +680,14 @@ export function RepositoryWindow({
                     <DropStashDialog
                         stash={stashActions.stashToDrop}
                         onDrop={() => stashActions.stashToDrop && stashActions.drop(stashActions.stashToDrop)}
+                        onCancel={stashActions.closeDialog}
+                    />
+                )}
+                {stashActions.fileToRestore !== null && (
+                    <RestoreStashFileDialog
+                        stash={stashActions.fileToRestore.stash}
+                        file={stashActions.fileToRestore.change}
+                        onRestore={stashActions.restoreFile}
                         onCancel={stashActions.closeDialog}
                     />
                 )}

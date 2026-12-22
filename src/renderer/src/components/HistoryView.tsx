@@ -92,6 +92,7 @@ type CommitHistoryProps = Pick<
     | 'commitToShow'
     | 'stashToShow'
     | 'stashes'
+    | 'stashActions'
     | 'branchMenu'
     | 'onRecord'
     | 'runCommand'
@@ -108,6 +109,7 @@ function CommitHistory({
     commitToShow,
     stashToShow,
     stashes,
+    stashActions,
     branchMenu,
     onRecord,
     runCommand,
@@ -218,7 +220,7 @@ function CommitHistory({
             <CommitDetail
                 commit={detailCommit}
                 place={commitDetailPlace}
-                isStash={shownStash !== undefined}
+                onRestoreFromStash={shownStash && ((file) => stashActions.openRestoreFile(shownStash, file))}
             />
         )
     )
@@ -273,7 +275,11 @@ export function HistoryView({
     return (
         <>
             <div className={isLogShown ? 'contents' : 'hidden'}>
-                <CommitHistory {...historyProps} isShown={historyProps.isShown && isLogShown} />
+                <CommitHistory
+                    {...historyProps}
+                    stashActions={stashActions}
+                    isShown={historyProps.isShown && isLogShown}
+                />
             </div>
             {fileHistory !== null && (
                 <FileHistoryView

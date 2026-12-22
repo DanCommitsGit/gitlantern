@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { CommandRecord } from '../../shared/command-record'
 import type { GitAction } from '../../shared/git-actions'
 import { NOTIFICATION_SOURCES } from '../../shared/notifications'
-import type { OperationKind, RepositoryStatus, Stash } from '../../shared/repository-types'
+import type { FileChange, OperationKind, RepositoryStatus, Stash } from '../../shared/repository-types'
 import { planStash, stashAffectsOperation, type StashRequest } from '../../shared/stash-plan'
 import { raiseNotification, resolveNotifications } from './notifications/raise-notification'
 
@@ -23,6 +23,10 @@ export interface StashActions {
     push(request: StashRequest): void
     confirmPush(): void
     openDrop(stash: Stash): void
+    // The file to restore from a stash while its confirmation is open, or null.
+    fileToRestore: { stash: Stash; change: FileChange } | null
+    openRestoreFile(stash: Stash, change: FileChange): void
+    restoreFile(): void
     openBranch(stash: Stash): void
     closeDialog(): void
     apply(stash: Stash): void
@@ -55,12 +59,14 @@ export function useStashActions(
     const [stashToBranch, setStashToBranch] = useState<Stash | null>(null)
     const [newStash, setNewStash] = useState<StashDialogState | null>(null)
     const [pushToConfirm, setPushToConfirm] = useState<StashActions['pushToConfirm']>(null)
+    const [fileToRestore, setFileToRestore] = useState<StashActions['fileToRestore']>(null)
 
     function closeDialog(): void {
         setNewStash(null)
         setPushToConfirm(null)
         setStashToDrop(null)
         setStashToBranch(null)
+        setFileToRestore(null)
     }
 
     async function run(command: () => Promise<CommandRecord>): Promise<void> {
@@ -114,6 +120,13 @@ export function useStashActions(
         stashToBranch,
         openDrop: setStashToDrop,
         openBranch: setStashToBranch,
+        fileToRestore,
+        openRestoreFile: (stash, change) => setFileToRestore({ stash, change }),
+        restoreFile: () => {
+            if (fileToRestore === null) return
+            const { stash, change } = fileToRestore
+            void run(() => window.api.restoreFromStash(stash, change))
+        },
         closeDialog,
         push,
         apply: (stash) => void run(() => window.api.applyStash(stash)),

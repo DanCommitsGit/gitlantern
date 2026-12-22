@@ -1,9 +1,11 @@
-import type { SettingsStore } from './settings'
-import type { StashRequest } from '../shared/stash-plan'
+import { existsSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import type { StashRequest } from '../shared/stash-plan'
 import { createMemoryAppDataStore } from './app-data-store'
 import { createTestRepository, isolateGitEnvironment, type TestRepository } from './git/test-repository'
 import { RepositorySession } from './repository-session'
+import type { SettingsStore } from './settings'
 import { createMemorySettingsStore } from './test-settings-store'
 
 describe('stashes in a repository session', () => {
@@ -118,6 +120,35 @@ describe('stashes in a repository session', () => {
         expect(record.exitCode).not.toBe(0)
         expect(record.output).toContain('turn off "Pop and Apply restage what was staged"')
         expect(await session.readStashes()).toHaveLength(1)
+    })
+
+    it('restores one file from a stash, and Undo puts the old copy back', async () => {
+        repository.writeFile('gone.txt', 'gone\n')
+        repository.git('add', 'gone.txt')
+        repository.git('commit', '-q', '-m', 'Second')
+        repository.writeFile('notes.txt', 'stashed\n')
+        repository.git('rm', '-q', 'gone.txt')
+        repository.writeFile('new.txt', 'untracked\n')
+        repository.git('stash', 'push', '-q', '--include-untracked')
+        repository.writeFile('notes.txt', 'edited since\n')
+        const [stash] = await session.readStashes()
+        const { files } = await session.readStashFiles(stash.hash)
+
+        for (const file of files) {
+            expect((await session.restoreFromStash(stash, file)).exitCode).toBe(0)
+        }
+
+        const read = (path: string): string => readFileSync(join(repository.path, path), 'utf8').trim()
+        expect([read('notes.txt'), read('new.txt')]).toEqual(['stashed', 'untracked'])
+        expect(existsSync(join(repository.path, 'gone.txt'))).toBe(false)
+        expect(await session.readStashes()).toHaveLength(1)
+
+        await session.undo('undo')
+        await session.undo('undo')
+        await session.undo('undo')
+
+        expect([read('notes.txt'), read('gone.txt')]).toEqual(['edited since', 'gone'])
+        expect(existsSync(join(repository.path, 'new.txt'))).toBe(false)
     })
 
     it('applies a stash and keeps it', async () => {
