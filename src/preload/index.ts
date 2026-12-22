@@ -142,11 +142,14 @@ const api: GitlanternApi = {
     removeRemote: (remoteName) => ipcRenderer.invoke(IPC_CHANNELS.removeRemote, remoteName),
     saveRemoteListCollapsed: (isCollapsed) =>
         ipcRenderer.invoke(IPC_CHANNELS.saveRemoteListCollapsed, isCollapsed),
-    pushStash: (message, includeUntracked) =>
-        ipcRenderer.invoke(IPC_CHANNELS.pushStash, message, includeUntracked),
+    readIgnoredPaths: () => ipcRenderer.invoke(IPC_CHANNELS.readIgnoredPaths),
+    pushStash: (request) => ipcRenderer.invoke(IPC_CHANNELS.pushStash, request),
     applyStash: (stash) => ipcRenderer.invoke(IPC_CHANNELS.applyStash, stash),
     popStash: (stash) => ipcRenderer.invoke(IPC_CHANNELS.popStash, stash),
     dropStash: (stash) => ipcRenderer.invoke(IPC_CHANNELS.dropStash, stash),
+    dropAllStashes: () => ipcRenderer.invoke(IPC_CHANNELS.dropAllStashes),
+    restoreFromStash: (stash, change) => ipcRenderer.invoke(IPC_CHANNELS.restoreFromStash, stash, change),
+    readStashFiles: (stashHash) => ipcRenderer.invoke(IPC_CHANNELS.readStashFiles, stashHash),
     branchFromStash: (stash, branchName) =>
         ipcRenderer.invoke(IPC_CHANNELS.branchFromStash, stash, branchName),
     isValidBranchName: (branchName) => ipcRenderer.invoke(IPC_CHANNELS.isValidBranchName, branchName),

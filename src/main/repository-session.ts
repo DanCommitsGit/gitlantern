@@ -21,6 +21,7 @@ import {
     commitReplayAction,
     createBranchAtAction,
     createBranchFromAction,
+    dropAllStashesAction,
     dropStashAction,
     storeStashAction,
     resetAction,
@@ -35,7 +36,7 @@ import {
     forcePushAction,
     initAction,
     popStashAction,
-    stashAction,
+    restoreFromStashAction,
     pushTagAction,
     removeRemoteAction,
     renameBranchAction,
@@ -106,6 +107,7 @@ import type {
     RemoteOnlyCommits,
     RepositoryStatus,
     Stash,
+    StashFiles,
     StashReference,
     TagList
 } from '../shared/repository-types'
@@ -114,10 +116,21 @@ import { readMergePreview, readSquashMessage } from './git/branch-joins'
 import { runPull } from './git/pull'
 import { readComparisonSummary } from './git/branch-comparison'
 import { isValidBranchName, readBranches, readRemoteBranches, readUpstream } from './git/branches'
-import { readStashes, readStashHashAt, readStashUntrackedPaths } from './git/stashes'
+import { readIgnoredFilesUnder, readIgnoredPaths } from './git/ignored-files'
+import { pushStash } from './git/push-stash'
+import { stashPatch } from './git/stash-patch'
+import { planStash, type StashRequest } from '../shared/stash-plan'
+import {
+    readStashes,
+    readStashHashAt,
+    readStashUntrackedPaths,
+    readStashIndexSetting,
+    withRestageHelp
+} from './git/stashes'
 import { isValidRemoteName, readRemotes } from './git/remotes'
 import { isValidTagName, readRemoteTagNames, readTags } from './git/tags'
 import { readCommitFiles } from './git/commit-files'
+import { readStashFiles } from './git/stash-files'
 import { writeConflictFile } from './git/conflict-file'
 import { findPathsWithConflictMarkers } from './git/conflict-markers'
 import { readCommitLog, readComparedCommits } from './git/commit-log'
@@ -680,27 +693,46 @@ export class RepositorySession {
         return readStashes(this.requireRepository())
     }
 
-    async pushStash(message: string, includeUntracked: boolean): Promise<CommandRecord> {
-        const untrackedPaths = includeUntracked ? await this.readUntrackedPaths() : []
-        return this.recorded(
-            { label: 'stash changes', scope: everythingScope(untrackedPaths) },
-            (repository) => runAction(repository, stashAction(message, includeUntracked))
+    // The records of the commands run, in order.
+    async pushStash(request: StashRequest): Promise<CommandRecord[]> {
+        const repository = this.requireRepository()
+        const status = await this.readStatus()
+        const plan = planStash(request, status)
+        // The files the stash removes that git doesn't track, which Undo has to save first.
+        let removedPaths: string[] = []
+        if (request.files !== 'staged') {
+            const picked = new Set(request.files)
+            const listed = new Set([...status.staged, ...status.unstaged].map((change) => change.path))
+            const ignored = request.files.filter((path) => !listed.has(path))
+            removedPaths = [
+                ...(await this.readUntrackedPaths()).filter((path) => picked.has(path)),
+                ...(ignored.length > 0 ? await readIgnoredFilesUnder(repository, ignored) : [])
+            ]
+        }
+        return this.recorded({ label: 'stash changes', scope: everythingScope(removedPaths) }, (target) =>
+            pushStash(target, plan)
         )
+    }
+
+    async readIgnoredPaths(): Promise<string[]> {
+        return readIgnoredPaths(this.requireRepository())
     }
 
     async applyStash(stash: StashReference): Promise<CommandRecord> {
         const repository = await this.requireUnchangedStash(stash)
         const scope = everythingScope(await readStashUntrackedPaths(repository, stash.hash))
-        return this.recorded({ label: 'apply stash', scope }, () =>
-            runAction(repository, applyStashAction(stash.index))
+        const restages = await this.restagesStashes(repository)
+        return this.recorded({ label: 'apply stash', scope }, async () =>
+            withRestageHelp(await runAction(repository, applyStashAction(stash.index, restages)))
         )
     }
 
     async popStash(stash: StashReference): Promise<CommandRecord> {
         const repository = await this.requireUnchangedStash(stash)
         const scope = everythingScope(await readStashUntrackedPaths(repository, stash.hash))
-        return this.recorded({ label: 'pop stash', scope }, () =>
-            runAction(repository, popStashAction(stash.index))
+        const restages = await this.restagesStashes(repository)
+        return this.recorded({ label: 'pop stash', scope }, async () =>
+            withRestageHelp(await runAction(repository, popStashAction(stash.index, restages)))
         )
     }
 
@@ -709,6 +741,25 @@ export class RepositorySession {
         return this.recorded({ label: 'drop stash', scope: STASH_LIST_SCOPE }, () =>
             runAction(repository, dropStashAction(stash.index))
         )
+    }
+
+    async dropAllStashes(): Promise<CommandRecord> {
+        const repository = this.requireRepository()
+        return this.recorded({ label: 'drop all stashes', scope: STASH_LIST_SCOPE }, () =>
+            runAction(repository, dropAllStashesAction())
+        )
+    }
+
+    async restoreFromStash(stash: StashReference, change: FileChange): Promise<CommandRecord> {
+        const repository = await this.requireUnchangedStash(stash)
+        const options = { label: `restore ${change.path} from stash`, scope: filesScope([change.path]) }
+        return this.recorded(options, () =>
+            runAction(repository, restoreFromStashAction(stash.index, change))
+        )
+    }
+
+    async readStashFiles(stashHash: string): Promise<StashFiles> {
+        return readStashFiles(this.requireRepository(), stashHash)
     }
 
     async branchFromStash(stash: StashReference, branchName: string): Promise<CommandRecord> {
@@ -981,8 +1032,16 @@ export class RepositorySession {
         const { operation, change, pickedLineIndexes } = request
         const part = pickedLineIndexes === null ? 'hunk' : pickedLineIndexes.length === 1 ? 'line' : 'lines'
         const label = `${operation} ${part} in ${change.path}`
+        if (operation === 'stash' || operation === 'stash-staged') {
+            const stashLabel = `stash ${part} in ${change.path}`
+            return this.recorded({ label: stashLabel, scope: everythingScope() }, (repository) =>
+                stashPatch(repository, request)
+            )
+        }
         const scope = operation === 'restore' ? filesScope([change.path]) : STAGING_SCOPE
-        return this.recorded({ label, scope }, (repository) => applyPatch(repository, request))
+        return this.recorded({ label, scope }, (repository) =>
+            applyPatch(repository, { ...request, operation })
+        )
     }
 
     /** The full path of a file in the repository. Throws unless the path is inside the repository. */
@@ -1445,6 +1504,10 @@ export class RepositorySession {
         } catch {
             this.remoteTags = null
         }
+    }
+
+    private async restagesStashes(repository: GitRepository): Promise<boolean> {
+        return this.settings.get('restageStashedChanges') || (await readStashIndexSetting(repository))
     }
 
     // Another program or window adding or dropping a stash shifts the older stashes' indexes, so an index can end up pointing at a different stash.

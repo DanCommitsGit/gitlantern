@@ -12,6 +12,7 @@ import { useSettings } from '../settings/settings-context'
 import type { CommitMessage } from '../use-amend'
 import type { RepositoryState } from '../use-repository-state'
 import { StagingContext, useStagingState } from '../use-staging'
+import type { StashDialogState } from '../use-stash-actions'
 import { CommitForm } from './CommitForm'
 import { ConflictList } from './ConflictList'
 import { ConflictMarkersDialog } from './ConflictMarkersDialog'
@@ -35,6 +36,7 @@ interface ChangesViewProps {
     commitMessage: CommitMessage
     onSaveIdentity(name: string, email: string): void
     onCommitMessageChange(message: CommitMessage): void
+    onStash(state: StashDialogState): void
 }
 
 export function ChangesView({
@@ -45,7 +47,8 @@ export function ChangesView({
     commitFormRequest,
     commitMessage,
     onSaveIdentity,
-    onCommitMessageChange
+    onCommitMessageChange,
+    onStash
 }: ChangesViewProps): React.JSX.Element {
     const FileList = useSettings().settings.fileListStyle === 'checkboxes' ? FileChecklist : FileLists
     const { selected } = state
@@ -66,7 +69,10 @@ export function ChangesView({
 
     // Memoized so the diff isn't drawn again when nothing it shows changed.
     const hunkActions = useMemo<HunkActions | null>(() => {
-        const operations = selected === null ? [] : patchOperationsOf(selected)
+        // A stash needs a commit to start from.
+        const operations = (selected === null ? [] : patchOperationsOf(selected)).filter(
+            (operation) => status.hasCommits || (operation !== 'stash' && operation !== 'stash-staged')
+        )
         if (selected === null || operations.length === 0) return null
         return {
             operations,
@@ -76,7 +82,7 @@ export function ChangesView({
                 else void runCommand(() => window.api.applyPatch(request))
             }
         }
-    }, [selected, runCommand])
+    }, [selected, runCommand, status.hasCommits])
 
     return (
         <StagingContext value={stagingState.staging}>
@@ -101,6 +107,7 @@ export function ChangesView({
                             onSelect={state.select}
                             runCommand={(command) => void state.runCommand(command)}
                             onRestore={setChangesToRestore}
+                            onStash={status.hasCommits ? onStash : null}
                         />
                         {identity.name === null || identity.email === null ? (
                             <IdentityForm identity={identity} onSave={onSaveIdentity} />
@@ -144,6 +151,10 @@ export function ChangesView({
                                           selected.staged || selected.change.status === 'U'
                                               ? null
                                               : () => setChangesToRestore([selected.change]),
+                                          status.hasCommits
+                                              ? () =>
+                                                    onStash({ kind: 'files', paths: [selected.change.path] })
+                                              : null,
                                           openFileHistory
                                       )
                             }

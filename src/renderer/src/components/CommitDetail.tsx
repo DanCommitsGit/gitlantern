@@ -1,3 +1,4 @@
+import { Undo2 } from 'lucide-react'
 import { useMemo } from 'react'
 import type { FileChange } from '../../../shared/repository-types'
 import type { Commit } from '../../../shared/history-types'
@@ -18,16 +19,38 @@ interface CommitDetailProps {
     place: CommitDetailPlace
     // The file that starts selected when the commit changes it, instead of the first.
     preferredPath?: string
+    // Set when `commit` is a stash, to list the untracked files too and offer to restore each file.
+    onRestoreFromStash?(file: FileChange): void
 }
 
-export function CommitDetail({ commit, place, preferredPath }: CommitDetailProps): React.JSX.Element {
-    const commitFiles = useCommitFiles(commit.hash, preferredPath)
+export function CommitDetail({
+    commit,
+    place,
+    preferredPath,
+    onRestoreFromStash
+}: CommitDetailProps): React.JSX.Element {
+    const commitFiles = useCommitFiles(commit.hash, preferredPath, onRestoreFromStash !== undefined)
     const { files, selectedFile } = commitFiles
     const filePaths = useMemo(() => files?.map((file) => file.path) ?? null, [files])
     const existingPaths = useExistingPaths(filePaths)
     const openFileHistory = useOpenFileHistory()
-    const menuItemsOf = (file: FileChange): PopupMenuItem[] =>
-        historyFileMenuItems(commit.hash, file, existingPaths?.has(file.path) ?? false, openFileHistory)
+    const menuItemsOf = (file: FileChange): PopupMenuItem[] => {
+        const version = commitFiles.versionOf(file)
+        const items = historyFileMenuItems(
+            version.commitHash,
+            file,
+            existingPaths?.has(file.path) ?? false,
+            openFileHistory
+        )
+        if (onRestoreFromStash === undefined) return items
+        const restore = {
+            label: 'Restore…',
+            icon: Undo2,
+            preview: null,
+            onSelect: () => onRestoreFromStash(file)
+        }
+        return [restore, ...items]
+    }
 
     const diffView = (
         <DiffView

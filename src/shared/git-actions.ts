@@ -21,6 +21,7 @@ export interface GitAction {
 }
 
 const LITERAL_PATHS = '--literal-pathspecs'
+export const PATHS_FROM_STDIN = ['--pathspec-from-file=-', '--pathspec-file-nul']
 
 export function stageFilesAction(paths: string[]): GitAction {
     return {
@@ -97,10 +98,20 @@ export function restoreFilesAction(paths: string[]): GitAction {
 }
 
 /** stage applies a patch from the unstaged diff to the staging area, unstage takes a patch from the staged diff back
- * out of it, and restore takes a patch from the unstaged diff back out of the working tree. */
-export type PatchOperation = 'stage' | 'unstage' | 'restore'
+ * out of it, and restore takes a patch from the unstaged diff back out of the working tree. stash moves a patch from the
+ * unstaged diff into a new stash, and stash-staged does that with a patch from the staged diff. */
+export type PatchOperation = 'stage' | 'unstage' | 'restore' | 'stash' | 'stash-staged'
 
-export const PATCH_OPERATIONS: readonly PatchOperation[] = ['stage', 'unstage', 'restore']
+export const PATCH_OPERATIONS: readonly PatchOperation[] = [
+    'stage',
+    'unstage',
+    'restore',
+    'stash',
+    'stash-staged'
+]
+
+// The operations that are one `git apply`.
+export type ApplyOperation = Exclude<PatchOperation, 'stash' | 'stash-staged'>
 
 export interface PatchRequest {
     change: FileChange
@@ -111,14 +122,14 @@ export interface PatchRequest {
     pickedLineIndexes: number[] | null
 }
 
-const APPLY_OPTIONS: Record<PatchOperation, string[]> = {
+const APPLY_OPTIONS: Record<ApplyOperation, string[]> = {
     stage: ['--cached'],
     unstage: ['--cached', '-R'],
     restore: ['-R']
 }
 
 // The patch goes through stdin. --whitespace=nowarn keeps an apply.whitespace setting from refusing or changing lines.
-export function applyPatchAction(operation: PatchOperation, patch: string): GitAction {
+export function applyPatchAction(operation: ApplyOperation, patch: string): GitAction {
     return {
         typedArguments: ['apply', ...APPLY_OPTIONS[operation]],
         gitArguments: ['apply', ...APPLY_OPTIONS[operation], '--whitespace=nowarn', '-'],
@@ -583,14 +594,51 @@ export function resetAction(request: ResetRequest): GitAction {
     }
 }
 
+export interface StashActionOptions {
+    // Takes ignored and untracked files (`--all`).
+    includeIgnored?: boolean
+    // Leaves staged changes in the files and the index, as well as saving them.
+    keepStaged?: boolean
+    // Saves and removes only the staged changes. Git ignores paths with this, so never pass both.
+    stagedOnly?: boolean
+    paths?: string[]
+}
+
 // An empty message leaves git to write its own.
-export function stashAction(message: string, includeUntracked: boolean): GitAction {
-    const gitArguments = [
+export function stashAction(
+    message: string,
+    includeUntracked: boolean,
+    { includeIgnored, keepStaged, stagedOnly, paths }: StashActionOptions = {}
+): GitAction {
+    const stashArguments = [
         'stash',
         'push',
-        ...(includeUntracked ? ['--include-untracked'] : []),
+        ...(stagedOnly ? ['--staged'] : []),
+        ...(keepStaged ? ['--keep-index'] : []),
+        ...(includeIgnored ? ['--all'] : includeUntracked ? ['--include-untracked'] : []),
         ...(message === '' ? [] : ['-m', message])
     ]
+    if (paths === undefined) return { typedArguments: stashArguments, gitArguments: stashArguments }
+    return {
+        typedArguments: [...stashArguments, '--', ...paths],
+        // The paths go through stdin, so a long list never runs past the command line's length limit.
+        gitArguments: [LITERAL_PATHS, ...stashArguments, ...PATHS_FROM_STDIN],
+        stdin: paths.map((path) => `${path}\0`).join('')
+    }
+}
+
+/** Puts these paths in the index back to how HEAD has them, without touching the files. */
+export function unstageFromHeadAction(paths: string[]): GitAction {
+    return {
+        typedArguments: ['restore', '--staged', '--source=HEAD', '--', ...paths],
+        gitArguments: [LITERAL_PATHS, 'restore', '--staged', '--source=HEAD', ...PATHS_FROM_STDIN],
+        stdin: paths.map((path) => `${path}\0`).join('')
+    }
+}
+
+/** The command you'd type to stash part of a file, where git asks about each hunk. */
+export function stashPatchAction(paths: string[]): GitAction {
+    const gitArguments = ['stash', 'push', '--patch', ...(paths.length > 0 ? ['--', ...paths] : [])]
     return { typedArguments: gitArguments, gitArguments }
 }
 
@@ -623,19 +671,35 @@ export function stashNameOf(index: number): string {
 }
 
 // Without an index, pops the newest stash.
-export function popStashAction(index?: number): GitAction {
-    const gitArguments = index === undefined ? ['stash', 'pop'] : ['stash', 'pop', stashNameOf(index)]
+// `restagesStaged` stages again what was staged when the stash was made, and git refuses if that conflicts.
+export function popStashAction(index?: number, restagesStaged = false): GitAction {
+    const name = index === undefined ? [] : [stashNameOf(index)]
+    const gitArguments = ['stash', 'pop', ...(restagesStaged ? ['--index'] : []), ...name]
     return { typedArguments: gitArguments, gitArguments }
 }
 
-export function applyStashAction(index: number): GitAction {
-    const gitArguments = ['stash', 'apply', stashNameOf(index)]
+export function applyStashAction(index: number, restagesStaged = false): GitAction {
+    const gitArguments = ['stash', 'apply', ...(restagesStaged ? ['--index'] : []), stashNameOf(index)]
     return { typedArguments: gitArguments, gitArguments }
 }
 
 export function dropStashAction(index: number): GitAction {
     const gitArguments = ['stash', 'drop', stashNameOf(index)]
     return { typedArguments: gitArguments, gitArguments }
+}
+
+export function dropAllStashesAction(): GitAction {
+    const gitArguments = ['stash', 'clear']
+    return { typedArguments: gitArguments, gitArguments }
+}
+
+// Makes one working tree file match the stash. An untracked file is in the stash's third parent.
+export function restoreFromStashAction(index: number, change: FileChange): GitAction {
+    const source = `--source=${stashNameOf(index)}${change.status === '?' ? '^3' : ''}`
+    return {
+        typedArguments: ['restore', source, change.path],
+        gitArguments: [LITERAL_PATHS, 'restore', source, '--', change.path]
+    }
 }
 
 // Switches to the new branch and applies the stash there. Git drops the stash only if that succeeds.

@@ -18,13 +18,18 @@ import { SettingSwitch } from './SettingSwitch'
 
 const SEGMENTED_SETTINGS: readonly SettingsRowKey[] = ['graphSpacing', 'summaryLimit']
 
-const SWITCH_SETTINGS: readonly SettingsRowKey[] = [
-    'wordExplanations',
-    'commandCard',
-    'commandBar',
-    'autoUpdate',
-    'editorRecents'
-]
+// A Record, so leaving out an on or off setting is a type error.
+const SWITCH_SETTINGS: Record<SwitchSettingKey, true> = {
+    wordExplanations: true,
+    commandCard: true,
+    commandBar: true,
+    autoUpdate: true,
+    editorRecents: true,
+    stashUntrackedFiles: true,
+    restageStashedChanges: true,
+    autoFetchOnlyWhenFocused: true,
+    refreshOnlyWhenFocused: true
+}
 
 // Settings changed in another setting's row, so resetting that row resets them too.
 const RESET_TOGETHER: Partial<Record<SettingsRowKey, SettingKey>> = { editorRecents: 'hiddenEditors' }
@@ -61,7 +66,7 @@ function controlsOf(
     if (SEGMENTED_SETTINGS.includes(settingKey)) {
         return { beside: <SegmentedChoice settingKey={settingKey as ChoiceSettingKey} labelId={labelId} /> }
     }
-    if (SWITCH_SETTINGS.includes(settingKey)) {
+    if (Object.hasOwn(SWITCH_SETTINGS, settingKey)) {
         return {
             under: settingKey === 'editorRecents' ? <EditorChoices labelId={labelId} /> : undefined,
             beside: (

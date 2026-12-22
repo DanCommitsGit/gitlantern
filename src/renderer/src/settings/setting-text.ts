@@ -160,6 +160,13 @@ export const SETTING_TEXT = {
             { value: 'grouped', label: 'Grouped by the branch the stash was made on' }
         ]
     },
+    stashUntrackedFiles: {
+        label: 'Tick untracked files in a new stash'
+    },
+    restageStashedChanges: {
+        label: 'Pop and Apply restage what was staged',
+        description: "Restages anyway if git's stash.index setting is true."
+    },
     remoteUrlStyle: {
         label: 'Remote URLs',
         choices: [

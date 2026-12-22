@@ -194,6 +194,23 @@ describe('undo and redo', () => {
         )
     })
 
+    it('takes back a stashed hunk', async () => {
+        repository.writeFile('notes.txt', 'edited\n')
+        const change = { path: 'notes.txt', status: 'M' } as const
+        const diff = await session.readDiff(change, false, false, false)
+        if (diff.kind !== 'text') throw new Error('Expected a text diff')
+        await expectRoundTrip(
+            () =>
+                session.applyPatch({
+                    change,
+                    operation: 'stash',
+                    hunk: diff.hunks[0],
+                    pickedLineIndexes: null
+                }),
+            'stash hunk in notes.txt'
+        )
+    })
+
     it('switches back, keeping changes the switch carried', async () => {
         repository.git('switch', '-qc', 'fix')
         commitFile('fix.txt', 'fix\n', 'Fix')
@@ -404,7 +421,35 @@ describe('undo and redo', () => {
     it('takes back a stash that saved untracked files', async () => {
         repository.writeFile('notes.txt', 'edited\n')
         repository.writeFile('scratch.txt', 'scratch\n')
-        await expectRoundTrip(() => session.pushStash('half done', true), 'stash changes')
+        const files = ['notes.txt', 'scratch.txt']
+        await expectRoundTrip(
+            () => session.pushStash({ message: 'half done', files, keepStaged: false }),
+            'stash changes'
+        )
+    })
+
+    it('takes back a stash that left another staged file alone', async () => {
+        repository.writeFile('other.txt', 'start\n')
+        repository.git('add', 'other.txt')
+        repository.git('commit', '-q', '-m', 'Add other')
+        repository.writeFile('notes.txt', 'edited\n')
+        repository.writeFile('other.txt', 'staged\n')
+        repository.git('add', 'other.txt')
+        await expectRoundTrip(
+            () => session.pushStash({ message: '', files: ['notes.txt'], keepStaged: false }),
+            'stash changes'
+        )
+    })
+
+    it('takes back a stash of some files, one of them ignored', async () => {
+        repository.writeFile('.gitignore', 'logs/\n')
+        repository.git('add', '.gitignore')
+        repository.writeFile('notes.txt', 'edited\n')
+        repository.writeFile('logs/today.log', 'log\n')
+        await expectRoundTrip(
+            () => session.pushStash({ message: '', files: ['notes.txt', 'logs/'], keepStaged: false }),
+            'stash changes'
+        )
     })
 
     it('brings back a dropped stash', async () => {

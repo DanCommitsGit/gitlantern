@@ -1,5 +1,19 @@
-import { Copy, ExternalLink, EyeOff, FileClock, FileUser, FolderOpen, History, Undo2 } from 'lucide-react'
+import {
+    Copy,
+    ExternalLink,
+    EyeOff,
+    FileClock,
+    FileUser,
+    FolderOpen,
+    History,
+    Minus,
+    Plus,
+    Undo2,
+    type LucideIcon,
+    Archive
+} from 'lucide-react'
 import { blameAction, fileLogAction } from '../../shared/git-actions'
+import { countOf } from '../../shared/count-text'
 import { ignoreLinesOf } from '../../shared/gitignore-lines'
 import { isOpenableFile } from '../../shared/openable-files'
 import type { FileChange } from '../../shared/repository-types'
@@ -99,9 +113,11 @@ function workingTreeItems(path: string, isInWorkingTree: boolean): PopupMenuItem
 export function changesFileMenuItems(
     change: FileChange,
     onRestore: (() => void) | null,
+    onStash: (() => void) | null,
     openFileHistory: OpenFileHistory
 ): PopupMenuItem[] {
     const gitItems: PopupMenuItem[] = []
+    if (onStash !== null) gitItems.push({ label: 'Stash…', icon: Archive, preview: null, onSelect: onStash })
     if (onRestore !== null)
         gitItems.push({ label: 'Restore…', icon: Undo2, preview: null, onSelect: onRestore })
     if (change.status === '?') {
@@ -125,6 +141,67 @@ export function changesFileMenuItems(
     ]
 }
 
+// One action on the picked files it applies to.
+interface PickedFilesAction {
+    fileCount: number
+    run(): void
+}
+
+export interface PickedFilesActions {
+    stage?: PickedFilesAction
+    unstage?: PickedFilesAction
+    restore?: PickedFilesAction
+    stash?: PickedFilesAction
+}
+
+/**
+ * The right-click menu of several picked files in Changes. Show history, Blame, Open and Show in folder stay but are
+ * greyed out.
+ */
+export function pickedFilesMenuItems(paths: string[], actions: PickedFilesActions): PopupMenuItem[] {
+    const actionItem = (
+        action: PickedFilesAction | undefined,
+        verb: string,
+        icon: LucideIcon,
+        ending = ''
+    ): PopupMenuItem[] =>
+        action === undefined
+            ? []
+            : [
+                  {
+                      label: `${verb} ${countOf(action.fileCount, 'file')}${ending}`,
+                      icon,
+                      preview: null,
+                      onSelect: action.run
+                  }
+              ]
+    const oneFileItem = (label: string, icon: LucideIcon, startsGroup = false): PopupMenuItem => ({
+        label,
+        icon,
+        preview: null,
+        startsGroup,
+        disabled: true,
+        onSelect: () => {}
+    })
+    return [
+        ...actionItem(actions.stage, 'Stage', Plus),
+        ...actionItem(actions.unstage, 'Unstage', Minus),
+        ...actionItem(actions.stash, 'Stash', Archive, '…'),
+        ...actionItem(actions.restore, 'Restore', Undo2, '…'),
+        oneFileItem('Show history', History, true),
+        oneFileItem('Blame', FileUser),
+        oneFileItem('Open', ExternalLink, true),
+        oneFileItem('Show in folder', FolderOpen),
+        {
+            label: 'Copy relative paths',
+            icon: Copy,
+            preview: null,
+            startsGroup: true,
+            onSelect: () => copyText(paths.join('\n'), `${paths.length} relative paths`)
+        }
+    ]
+}
+
 /** The right-click menu of a file in a commit in History. */
 export function historyFileMenuItems(
     commitHash: string,
@@ -144,7 +221,7 @@ export function historyFileMenuItems(
                 : { tooltip: 'Shows the copy in its folder, because opening it could run it.' }),
             onSelect: () => reportFailure(window.api.openFileVersion(commitHash, change.path, fromParent))
         },
-        ...historyItems(change.path, commitHash, false, openFileHistory),
+        ...historyItems(change.path, commitHash, change.status === '?', openFileHistory),
         ...workingTreeItems(change.path, isInWorkingTree)
     ]
 }

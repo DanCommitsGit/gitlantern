@@ -133,6 +133,10 @@ export interface Settings {
     branchOrder: BranchOrder
     squashMessage: SquashMessage
     stashListStyle: StashListStyle
+    /** Whether the Stash changes dialog opens with untracked files ticked too. */
+    stashUntrackedFiles: boolean
+    /** Whether Pop and Apply restage what was staged. When false, git's stash.index setting still can. */
+    restageStashedChanges: boolean
     remoteUrlStyle: RemoteUrlStyle
     remoteUrlRules: RemoteUrlRule[]
     autoFetchInterval: AutoFetchInterval
@@ -177,6 +181,8 @@ export const DEFAULT_SETTINGS: Settings = {
     branchOrder: 'current-first',
     squashMessage: 'commit-subjects',
     stashListStyle: 'one-list',
+    stashUntrackedFiles: false,
+    restageStashedChanges: false,
     remoteUrlStyle: 'short',
     remoteUrlRules: [],
     autoFetchInterval: '15',

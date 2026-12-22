@@ -10,6 +10,7 @@ function stash(index: number, branchName: string | null): Stash {
         branchName,
         authorName: 'A',
         authorEmail: 'a@example.com',
+        gitRestages: false,
         authorDate: '2026-01-01T00:00:00Z'
     }
 }

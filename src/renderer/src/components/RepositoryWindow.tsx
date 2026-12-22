@@ -40,7 +40,9 @@ import { ChangesView } from './ChangesView'
 import { CreateBranchDialog } from './CreateBranchDialog'
 import { CreateTagDialog } from './CreateTagDialog'
 import { DeleteTagDialog } from './DeleteTagDialog'
+import { DropAllStashesDialog } from './DropAllStashesDialog'
 import { DropStashDialog } from './DropStashDialog'
+import { RestoreStashFileDialog } from './RestoreStashFileDialog'
 import { CommandStrip } from './CommandStrip'
 import { HistoryView, type CommitToShow, type StashToShow } from './HistoryView'
 import { MergeDialog } from './MergeDialog'
@@ -55,6 +57,8 @@ import { ResizableSplit } from './ResizableSplit'
 import { RepositorySwitcher } from './RepositorySwitcher'
 import { ResetBranchDialog } from './ResetBranchDialog'
 import { SoftResetPushedDialog } from './SoftResetPushedDialog'
+import { StashDialog } from './StashDialog'
+import { StashDuringOperationDialog } from './StashDuringOperationDialog'
 import { StashList } from './StashList'
 import { StoppedCommandDialog } from './StoppedCommandDialog'
 import { SyncButtons } from './SyncButtons'
@@ -124,7 +128,7 @@ export function RepositoryWindow({
     const [fileHistory, setFileHistory] = useState<FileHistoryRequest | null>(null)
     const [gitSettingRequest, setGitSettingRequest] = useState<GitSettingRequest>()
     const [isReflogOpen, setIsReflogOpen] = useState(false)
-    const stashActions = useStashActions(state.runCommand)
+    const stashActions = useStashActions(state.runCommand, onRecord, status)
     const [stashToShow, setStashToShow] = useState<StashToShow | null>(null)
     const tagRemote = status && tagRemoteOf(status)
     const [switcherPlacement, setSwitcherPlacement] = useState<SwitcherPlacement | null>(null)
@@ -275,6 +279,9 @@ export function RepositoryWindow({
                 .openRepositoryFolder()
                 .catch((error: unknown) => raiseNotification('error', errorMessage(error)))
     )
+    const canStash = status !== null && status.hasCommits && status.unstaged.length + status.staged.length > 0
+    const openNewStash = (): void => stashActions.openNew({ kind: 'files', paths: null })
+    useMenuCommand('stash', canStash && !stashActions.isRunning ? openNewStash : null)
     useMenuCommand('showChanges', status && (() => showView('changes')))
     useMenuCommand('showHistory', status && (() => showView('history')))
     useMenuCommand('showReflog', status?.hasCommits ? openReflog : null)
@@ -410,16 +417,14 @@ export function RepositoryWindow({
                                         stashes={state.stashes}
                                         initialIsCollapsed={repository.isStashListCollapsed}
                                         isRunning={stashActions.isRunning}
-                                        canStash={
-                                            status.hasCommits &&
-                                            status.unstaged.length + status.staged.length > 0
-                                        }
-                                        onStash={stashActions.push}
+                                        canStash={canStash}
+                                        onNew={openNewStash}
                                         onShow={showStash}
                                         onApply={stashActions.apply}
                                         onPop={stashActions.pop}
                                         onCreateBranch={stashActions.openBranch}
                                         onDrop={stashActions.openDrop}
+                                        onDropAll={stashActions.openDropAll}
                                     />
                                 }
                             />
@@ -437,6 +442,7 @@ export function RepositoryWindow({
                                         onSaveIdentity={(name, email) => void saveIdentity(name, email)}
                                         commitMessage={commitMessage}
                                         onCommitMessageChange={setCommitMessage}
+                                        onStash={stashActions.openNew}
                                     />
                                 </div>
                                 {hasOpenedHistory && (
@@ -658,10 +664,40 @@ export function RepositoryWindow({
                         onCancel={remoteActions.closeDialog}
                     />
                 )}
+                {stashActions.newStash !== null && status && (
+                    <StashDialog
+                        state={stashActions.newStash}
+                        status={status}
+                        onStash={stashActions.push}
+                        onCancel={stashActions.closeDialog}
+                    />
+                )}
+                {stashActions.pushToConfirm !== null && (
+                    <StashDuringOperationDialog
+                        {...stashActions.pushToConfirm}
+                        onStash={stashActions.confirmPush}
+                        onCancel={stashActions.closeDialog}
+                    />
+                )}
                 {stashActions.stashToDrop !== null && (
                     <DropStashDialog
                         stash={stashActions.stashToDrop}
                         onDrop={() => stashActions.stashToDrop && stashActions.drop(stashActions.stashToDrop)}
+                        onCancel={stashActions.closeDialog}
+                    />
+                )}
+                {stashActions.isDroppingAll && (
+                    <DropAllStashesDialog
+                        stashCount={state.stashes.length}
+                        onDrop={stashActions.dropAll}
+                        onCancel={stashActions.closeDialog}
+                    />
+                )}
+                {stashActions.fileToRestore !== null && (
+                    <RestoreStashFileDialog
+                        stash={stashActions.fileToRestore.stash}
+                        file={stashActions.fileToRestore.change}
+                        onRestore={stashActions.restoreFile}
                         onCancel={stashActions.closeDialog}
                     />
                 )}

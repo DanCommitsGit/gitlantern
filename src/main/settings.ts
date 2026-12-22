@@ -114,6 +114,8 @@ export const SETTING_CHECKS: { [Key in SettingKey]: (value: unknown) => value is
     branchOrder: (value): value is BranchOrder => BRANCH_ORDERS.includes(value as BranchOrder),
     squashMessage: (value): value is SquashMessage => SQUASH_MESSAGES.includes(value as SquashMessage),
     stashListStyle: (value): value is StashListStyle => STASH_LIST_STYLES.includes(value as StashListStyle),
+    stashUntrackedFiles: (value): value is boolean => typeof value === 'boolean',
+    restageStashedChanges: (value): value is boolean => typeof value === 'boolean',
     remoteUrlStyle: (value): value is RemoteUrlStyle => REMOTE_URL_STYLES.includes(value as RemoteUrlStyle),
     remoteUrlRules: isRemoteUrlRules,
     autoFetchInterval: (value): value is AutoFetchInterval =>

@@ -1,7 +1,11 @@
+import { existsSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import type { StashRequest } from '../shared/stash-plan'
 import { createMemoryAppDataStore } from './app-data-store'
 import { createTestRepository, isolateGitEnvironment, type TestRepository } from './git/test-repository'
 import { RepositorySession } from './repository-session'
+import type { SettingsStore } from './settings'
 import { createMemorySettingsStore } from './test-settings-store'
 
 describe('stashes in a repository session', () => {
@@ -17,6 +21,8 @@ describe('stashes in a repository session', () => {
         return repository.git('stash', 'list', '--format=%gs').trim().split('\n').filter(Boolean)
     }
 
+    let settings: SettingsStore
+
     beforeAll(() => {
         isolateGitEnvironment()
     })
@@ -26,10 +32,8 @@ describe('stashes in a repository session', () => {
         repository.writeFile('notes.txt', 'one\n')
         repository.git('add', '.')
         repository.git('commit', '-q', '-m', 'First')
-        session = new RepositorySession(
-            createMemoryAppDataStore(),
-            createMemorySettingsStore({ gitSource: 'installed' })
-        )
+        settings = createMemorySettingsStore({ gitSource: 'installed' })
+        session = new RepositorySession(createMemoryAppDataStore(), settings)
         await session.checkGit()
         await session.open(repository.path)
     })
@@ -41,7 +45,7 @@ describe('stashes in a repository session', () => {
     it('stashes the changes with the message it was given', async () => {
         repository.writeFile('notes.txt', 'two\n')
 
-        const record = await session.pushStash('Try this', false)
+        const [record] = await session.pushStash(stashRequest('Try this', ['notes.txt']))
 
         expect(record.typedCommand).toBe('git stash push -m "Try this"')
         expect(record.exitCode).toBe(0)
@@ -52,7 +56,7 @@ describe('stashes in a repository session', () => {
     it('leaves the message to git when it is empty', async () => {
         repository.writeFile('notes.txt', 'two\n')
 
-        const record = await session.pushStash('', false)
+        const [record] = await session.pushStash(stashRequest('', ['notes.txt']))
 
         expect(record.typedCommand).toBe('git stash push')
         expect(stashMessages()).toEqual([expect.stringMatching(/^WIP on main: [0-9a-f]+ First$/)])
@@ -62,12 +66,105 @@ describe('stashes in a repository session', () => {
         repository.writeFile('added.txt', 'new\n')
         repository.writeFile('notes.txt', 'two\n')
 
-        await session.pushStash('Tracked only', false)
+        await session.pushStash(stashRequest('Tracked only', ['notes.txt']))
         expect(repository.git('status', '--porcelain').trim()).toBe('?? added.txt')
 
         repository.writeFile('notes.txt', 'three\n')
-        await session.pushStash('Everything', true)
+        await session.pushStash(stashRequest('Everything', ['notes.txt', 'added.txt']))
         expect(repository.git('status', '--porcelain').trim()).toBe('')
+    })
+
+    const stashRequest = (message: string, files: string[]): StashRequest => ({
+        message,
+        files,
+        keepStaged: false
+    })
+
+    it('stages again what was staged when the setting or git asks for it', async () => {
+        async function popStaged(): Promise<string> {
+            repository.writeFile('notes.txt', 'staged\n')
+            repository.git('add', 'notes.txt')
+            repository.git('stash', 'push', '-q')
+            const [newest] = await session.readStashes()
+            await session.popStash(newest)
+            const status = repository.git('status', '--porcelain').trimEnd()
+            repository.git('reset', '-q', '--hard')
+            return status
+        }
+
+        expect(await popStaged()).toBe(' M notes.txt')
+
+        settings.set('restageStashedChanges', true)
+        expect(await popStaged()).toBe('M  notes.txt')
+
+        settings.set('restageStashedChanges', false)
+        repository.git('config', 'stash.index', 'true')
+        expect(await popStaged()).toBe('M  notes.txt')
+
+        repository.writeFile('notes.txt', 'listed\n')
+        repository.git('stash', 'push', '-q')
+        expect(await session.readStashes()).toMatchObject([{ gitRestages: true }])
+    })
+
+    it('says how to get past a restage that conflicts, and keeps the stash', async () => {
+        settings.set('restageStashedChanges', true)
+        repository.writeFile('notes.txt', 'staged\n')
+        repository.git('add', 'notes.txt')
+        repository.git('stash', 'push', '-q')
+        repository.writeFile('notes.txt', 'committed since\n')
+        repository.git('commit', '-q', '-a', '-m', 'Second')
+        const [newest] = await session.readStashes()
+
+        const record = await session.popStash(newest)
+
+        expect(record.exitCode).not.toBe(0)
+        expect(record.output).toContain('turn off "Pop and Apply restage what was staged"')
+        expect(await session.readStashes()).toHaveLength(1)
+    })
+
+    it('restores one file from a stash, and Undo puts the old copy back', async () => {
+        repository.writeFile('gone.txt', 'gone\n')
+        repository.git('add', 'gone.txt')
+        repository.git('commit', '-q', '-m', 'Second')
+        repository.writeFile('notes.txt', 'stashed\n')
+        repository.git('rm', '-q', 'gone.txt')
+        repository.writeFile('new.txt', 'untracked\n')
+        repository.git('stash', 'push', '-q', '--include-untracked')
+        repository.writeFile('notes.txt', 'edited since\n')
+        const [stash] = await session.readStashes()
+        const { files } = await session.readStashFiles(stash.hash)
+
+        for (const file of files) {
+            expect((await session.restoreFromStash(stash, file)).exitCode).toBe(0)
+        }
+
+        const read = (path: string): string => readFileSync(join(repository.path, path), 'utf8').trim()
+        expect([read('notes.txt'), read('new.txt')]).toEqual(['stashed', 'untracked'])
+        expect(existsSync(join(repository.path, 'gone.txt'))).toBe(false)
+        expect(await session.readStashes()).toHaveLength(1)
+
+        await session.undo('undo')
+        await session.undo('undo')
+        await session.undo('undo')
+
+        expect([read('notes.txt'), read('gone.txt')]).toEqual(['edited since', 'gone'])
+        expect(existsSync(join(repository.path, 'new.txt'))).toBe(false)
+    })
+
+    it('drops every stash, and Undo brings them all back', async () => {
+        for (const contents of ['two\n', 'three\n']) {
+            repository.writeFile('notes.txt', contents)
+            repository.git('stash', 'push', '-q', '-m', contents.trim())
+        }
+
+        const record = await session.dropAllStashes()
+
+        expect(record.typedCommand).toBe('git stash clear')
+        expect(await session.readStashes()).toHaveLength(0)
+
+        await session.undo('undo')
+
+        expect(stashMessages()).toEqual(['On main: three', 'On main: two'])
     })
 
     it('applies a stash and keeps it', async () => {

@@ -1,9 +1,10 @@
-import { Archive, ChevronDown, ChevronRight } from 'lucide-react'
+import { Archive, ChevronDown, ChevronRight, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import type { Stash } from '../../../shared/repository-types'
 import { useSettings } from '../settings/settings-context'
 import { groupStashes } from '../stash-groups'
-import { NewStashPopover } from './NewStashPopover'
+import { dropAllStashesPreview } from '../stash-previews'
+import { ShortcutTooltip } from './ShortcutTooltip'
 import { SidebarSection } from './SidebarSection'
 import { StashRow } from './StashRow'
 
@@ -13,12 +14,13 @@ interface StashListProps {
     isRunning: boolean
     // Whether there is anything for git to stash.
     canStash: boolean
-    onStash(message: string, includeUntracked: boolean): void
+    onNew(): void
     onShow(stash: Stash): void
     onApply(stash: Stash): void
     onPop(stash: Stash): void
     onCreateBranch(stash: Stash): void
     onDrop(stash: Stash): void
+    onDropAll(): void
 }
 
 export function StashList({
@@ -26,12 +28,13 @@ export function StashList({
     initialIsCollapsed,
     isRunning,
     canStash,
-    onStash,
+    onNew,
     onShow,
     onApply,
     onPop,
     onCreateBranch,
-    onDrop
+    onDrop,
+    onDropAll
 }: StashListProps): React.JSX.Element {
     // Branches whose group is collapsed in the grouped list. Not saved.
     const [collapsedBranchNames, setCollapsedBranchNames] = useState<string[]>([])
@@ -66,7 +69,33 @@ export function StashList({
             icon={Archive}
             initialIsCollapsed={initialIsCollapsed}
             saveCollapsed={window.api.saveStashListCollapsed}
-            actions={<NewStashPopover canStash={canStash} isRunning={isRunning} onStash={onStash} />}
+            menuItems={
+                stashes.length === 0
+                    ? []
+                    : [
+                          {
+                              label: 'Drop all stashes…',
+                              icon: Trash2,
+                              preview: dropAllStashesPreview(),
+                              disabled: isRunning,
+                              onSelect: onDropAll
+                          }
+                      ]
+            }
+            actions={
+                <ShortcutTooltip command="stash">
+                    <button
+                        className="button button-quiet min-h-6 px-1.5"
+                        type="button"
+                        aria-label="New stash"
+                        disabled={!canStash || isRunning}
+                        onClick={onNew}
+                    >
+                        <Plus className="size-4" aria-hidden="true" />
+                        <span className="centered-label">New</span>
+                    </button>
+                </ShortcutTooltip>
+            }
         >
             {stashes.length === 0 && <p className="py-0.5 pr-3 pl-8.5 text-small text-ink-2">No stashes</p>}
             {stashListStyle === 'one-list'
