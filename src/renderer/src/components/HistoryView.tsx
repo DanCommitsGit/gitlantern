@@ -214,7 +214,13 @@ function CommitHistory({
             onOpenChanges={onOpenChanges}
         />
     ) : (
-        detailCommit && <CommitDetail commit={detailCommit} place={commitDetailPlace} />
+        detailCommit && (
+            <CommitDetail
+                commit={detailCommit}
+                place={commitDetailPlace}
+                isStash={shownStash !== undefined}
+            />
+        )
     )
 
     return commitDetailPlace === 'under' ? (

@@ -177,3 +177,10 @@ export type ConflictFile =
     | { kind: 'text'; text: string; markerSize: number; ours: string | null; theirs: string | null }
     | { kind: 'binary' }
     | { kind: 'deleted'; deletedBy: 'ours' | 'theirs' | 'both' }
+
+export interface StashFiles {
+    /** Untracked files have the status '?'. */
+    files: FileChange[]
+    /** The commit that holds the untracked files, or null when the stash has none. */
+    untrackedCommitHash: string | null
+}

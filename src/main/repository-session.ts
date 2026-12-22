@@ -97,6 +97,7 @@ import type {
     RemoteOnlyCommits,
     RepositoryStatus,
     Stash,
+    StashFiles,
     StashReference,
     TagList
 } from '../shared/repository-types'
@@ -118,6 +119,7 @@ import {
 import { isValidRemoteName, readRemotes } from './git/remotes'
 import { isValidTagName, readRemoteTagNames, readTags } from './git/tags'
 import { readCommitFiles } from './git/commit-files'
+import { readStashFiles } from './git/stash-files'
 import { writeConflictFile } from './git/conflict-file'
 import { findPathsWithConflictMarkers } from './git/conflict-markers'
 import { readCommitLog, readComparedCommits } from './git/commit-log'
@@ -711,6 +713,10 @@ export class RepositorySession {
         return this.recorded({ label: 'drop stash', scope: STASH_LIST_SCOPE }, () =>
             runAction(repository, dropStashAction(stash.index))
         )
+    }
+
+    async readStashFiles(stashHash: string): Promise<StashFiles> {
+        return readStashFiles(this.requireRepository(), stashHash)
     }
 
     async branchFromStash(stash: StashReference, branchName: string): Promise<CommandRecord> {

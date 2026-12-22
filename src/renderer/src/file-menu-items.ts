@@ -221,7 +221,7 @@ export function historyFileMenuItems(
                 : { tooltip: 'Shows the copy in its folder, because opening it could run it.' }),
             onSelect: () => reportFailure(window.api.openFileVersion(commitHash, change.path, fromParent))
         },
-        ...historyItems(change.path, commitHash, false, openFileHistory),
+        ...historyItems(change.path, commitHash, change.status === '?', openFileHistory),
         ...workingTreeItems(change.path, isInWorkingTree)
     ]
 }

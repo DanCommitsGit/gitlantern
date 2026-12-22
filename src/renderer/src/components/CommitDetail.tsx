@@ -18,16 +18,28 @@ interface CommitDetailProps {
     place: CommitDetailPlace
     // The file that starts selected when the commit changes it, instead of the first.
     preferredPath?: string
+    // Whether `commit` is a stash, whose untracked files are listed too.
+    isStash?: boolean
 }
 
-export function CommitDetail({ commit, place, preferredPath }: CommitDetailProps): React.JSX.Element {
-    const commitFiles = useCommitFiles(commit.hash, preferredPath)
+export function CommitDetail({
+    commit,
+    place,
+    preferredPath,
+    isStash
+}: CommitDetailProps): React.JSX.Element {
+    const commitFiles = useCommitFiles(commit.hash, preferredPath, isStash)
     const { files, selectedFile } = commitFiles
     const filePaths = useMemo(() => files?.map((file) => file.path) ?? null, [files])
     const existingPaths = useExistingPaths(filePaths)
     const openFileHistory = useOpenFileHistory()
     const menuItemsOf = (file: FileChange): PopupMenuItem[] =>
-        historyFileMenuItems(commit.hash, file, existingPaths?.has(file.path) ?? false, openFileHistory)
+        historyFileMenuItems(
+            commitFiles.versionOf(file).commitHash,
+            file,
+            existingPaths?.has(file.path) ?? false,
+            openFileHistory
+        )
 
     const diffView = (
         <DiffView
