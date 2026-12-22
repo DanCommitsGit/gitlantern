@@ -1,3 +1,5 @@
+import { rmSync } from 'node:fs'
+import { join } from 'node:path'
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { forcePushAction } from '../../shared/git-actions'
 import { readRemoteOnlyCommits } from './remote-only-commits'
@@ -80,6 +82,39 @@ describe('force push', () => {
         expect(remoteSubjects('other')).toEqual(['Other', 'First'])
     })
 
+    it('counts every commit replaced when an older commit was rewritten in a fresh clone', async () => {
+        for (const summary of ['Second', 'Third', 'Fourth']) {
+            local.git('commit', '-q', '--allow-empty', '-m', summary)
+        }
+        local.git('push', '-q')
+        colleague = createTestRepository()
+        colleague.git('remote', 'add', 'origin', remote.path)
+        colleague.git('pull', '-q', 'origin', 'main')
+        colleague.git('branch', '-q', '--set-upstream-to=origin/main')
+        const [fourth, third] = colleague.git('rev-list', '--max-count=2', 'HEAD').trim().split('\n')
+        colleague.git('reset', '-q', '--hard', 'HEAD~2')
+        colleague.git('commit', '-q', '--amend', '--allow-empty', '-m', 'Second, reworded')
+        colleague.git('cherry-pick', '--allow-empty', third, fourth)
+
+        const remoteOnly = await readRemoteOnlyCommits({ gitPath, repositoryPath: colleague.path })
+
+        expect(remoteOnly.commits).toHaveLength(3)
+        expect(remoteOnly.replacedHere).toBe(true)
+    })
+
+    it('reads past a branch reflog entry whose commit no longer exists', async () => {
+        local.git('commit', '-q', '--allow-empty', '-m', 'Dropped')
+        const droppedHash = local.git('rev-parse', 'HEAD').trim()
+        local.git('commit', '-q', '--amend', '--allow-empty', '-m', 'Kept')
+        rmSync(join(local.path, '.git', 'objects', droppedHash.slice(0, 2), droppedHash.slice(2)), {
+            force: true
+        })
+        local.git('push', '-q')
+        local.git('commit', '-q', '--amend', '--allow-empty', '-m', 'Kept, amended')
+
+        expect((await readRemoteOnlyCommits(inLocal())).replacedHere).toBe(true)
+    })
+
     describe('when someone else pushed a commit', () => {
         beforeEach(() => {
             colleague = createTestRepository()
@@ -96,6 +131,13 @@ describe('force push', () => {
 
             expect(remoteOnly.commits.map((commit) => commit.summary)).toEqual(['Theirs'])
             expect(remoteOnly.replacedHere).toBe(false)
+        })
+
+        it("doesn't count a commit only another branch has been on", async () => {
+            local.git('switch', '-q', '--no-track', '-c', 'side', 'origin/main')
+            local.git('switch', '-q', 'main')
+
+            expect((await readRemoteOnlyCommits(inLocal())).replacedHere).toBe(false)
         })
 
         it('refuses with --force-if-includes', async () => {
