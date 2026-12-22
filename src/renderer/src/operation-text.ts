@@ -56,6 +56,20 @@ export function keepGoingLabel(kind: OperationKind): string {
     return `Keep ${OPERATION_VERBS[kind]}`
 }
 
+/** What stashing does to the operation git stopped in, when no file has a conflict. */
+export function stashLossText(kind: OperationKind): { title: string; body: string } {
+    if (kind === 'rebase') {
+        return {
+            title: 'Stash during a rebase?',
+            body: 'Your changes go into the stash. Continuing the rebase would then skip the commit git stopped at.'
+        }
+    }
+    return {
+        title: `Stash and end the ${kind}?`,
+        body: `Your changes go into the stash, and the ${kind} ends without a commit.`
+    }
+}
+
 /** What aborting throws away, for a count of changed files that is unknown (null) or more than 0. */
 export function abortLossText(operation: Operation): string {
     const count = operation.changedSinceStopCount

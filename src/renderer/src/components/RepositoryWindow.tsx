@@ -54,6 +54,7 @@ import { ResizableSplit } from './ResizableSplit'
 import { RepositorySwitcher } from './RepositorySwitcher'
 import { ResetBranchDialog } from './ResetBranchDialog'
 import { SoftResetPushedDialog } from './SoftResetPushedDialog'
+import { StashDuringOperationDialog } from './StashDuringOperationDialog'
 import { StashList } from './StashList'
 import { StoppedCommandDialog } from './StoppedCommandDialog'
 import { SyncButtons } from './SyncButtons'
@@ -122,7 +123,7 @@ export function RepositoryWindow({
     const [comparedBranch, setComparedBranch] = useState<SwitchTarget | null>(null)
     const [fileHistory, setFileHistory] = useState<FileHistoryRequest | null>(null)
     const [isReflogOpen, setIsReflogOpen] = useState(false)
-    const stashActions = useStashActions(state.runCommand)
+    const stashActions = useStashActions(state.runCommand, status)
     const [stashToShow, setStashToShow] = useState<StashToShow | null>(null)
     const tagRemote = status && tagRemoteOf(status)
     const [switcherPlacement, setSwitcherPlacement] = useState<SwitcherPlacement | null>(null)
@@ -655,6 +656,13 @@ export function RepositoryWindow({
                             remoteActions.remove(remoteActions.remoteToRemove.name)
                         }
                         onCancel={remoteActions.closeDialog}
+                    />
+                )}
+                {stashActions.pushToConfirm !== null && (
+                    <StashDuringOperationDialog
+                        {...stashActions.pushToConfirm}
+                        onStash={stashActions.confirmPush}
+                        onCancel={stashActions.closeDialog}
                     />
                 )}
                 {stashActions.stashToDrop !== null && (

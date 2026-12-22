@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Operation } from '../../shared/repository-types'
-import { abortLossText, operationBannerText } from './operation-text'
+import { abortLossText, operationBannerText, stashLossText } from './operation-text'
 
 const rebase: Operation = {
     kind: 'rebase',
@@ -41,5 +41,18 @@ describe('abortLossText', () => {
         expect(abortLossText({ ...rebase, changedSinceStopCount: null })).toBe(
             'Files you changed since git stopped go back to how they were before the rebase.'
         )
+    })
+})
+
+describe('stashLossText', () => {
+    it('says a stash ends a merge, cherry-pick or revert', () => {
+        expect(stashLossText('cherry-pick')).toEqual({
+            title: 'Stash and end the cherry-pick?',
+            body: 'Your changes go into the stash, and the cherry-pick ends without a commit.'
+        })
+    })
+
+    it('says continuing a rebase would skip a commit', () => {
+        expect(stashLossText('rebase').body).toContain('skip the commit git stopped at')
     })
 })
