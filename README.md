@@ -27,15 +27,15 @@ GitLantern is a free, open source git client for Windows, macOS and Linux. It ai
 
 Download GitLantern from the [releases page](https://github.com/DanCommitsGit/gitlantern/releases). Pick the file for your computer:
 
-| Computer                               | File                                |
-| -------------------------------------- | ----------------------------------- |
-| Windows                                | `gitlantern-<version>-setup.exe`    |
-| Windows, portable                      | `gitlantern-<version>-portable.exe` |
-| Mac with Apple silicon                 | `gitlantern-<version>-arm64.dmg`    |
-| Mac with an Intel chip                 | `gitlantern-<version>-x64.dmg`      |
-| Linux: Debian or Ubuntu                | `gitlantern_<version>_amd64.deb`    |
-| Linux: Fedora or openSUSE              | `gitlantern-<version>.x86_64.rpm`   |
-| Linux, portable (any distribution)     | `gitlantern-<version>.AppImage`     |
+| Computer                           | File                                |
+| ---------------------------------- | ----------------------------------- |
+| Windows                            | `gitlantern-<version>-setup.exe`    |
+| Windows, portable                  | `gitlantern-<version>-portable.exe` |
+| Mac with Apple silicon             | `gitlantern-<version>-arm64.dmg`    |
+| Mac with an Intel chip             | `gitlantern-<version>-x64.dmg`      |
+| Linux: Debian or Ubuntu            | `gitlantern_<version>_amd64.deb`    |
+| Linux: Fedora or openSUSE          | `gitlantern-<version>.x86_64.rpm`   |
+| Linux, portable (any distribution) | `gitlantern-<version>.AppImage`     |
 
 GitLantern's downloads aren't signed yet, so Windows and macOS warn you the first time you open GitLantern.
 
