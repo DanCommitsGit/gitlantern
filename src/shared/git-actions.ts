@@ -672,6 +672,11 @@ export function dropStashAction(index: number): GitAction {
     return { typedArguments: gitArguments, gitArguments }
 }
 
+export function dropAllStashesAction(): GitAction {
+    const gitArguments = ['stash', 'clear']
+    return { typedArguments: gitArguments, gitArguments }
+}
+
 // Makes one working tree file match the stash. An untracked file is in the stash's third parent.
 export function restoreFromStashAction(index: number, change: FileChange): GitAction {
     const source = `--source=${stashNameOf(index)}${change.status === '?' ? '^3' : ''}`

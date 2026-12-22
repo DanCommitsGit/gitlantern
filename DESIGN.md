@@ -217,6 +217,7 @@
 - A Pop button appears while the row is hovered or the button has keyboard focus. The stash's right-click menu has Apply, Pop, Create branch from stash… and Drop…. Only Drop asks for confirmation, because it deletes the stash's changes.
 - Pop and Apply leave changes to tracked files unstaged, as git does. The "Pop and Apply restage what was staged" setting, or git's `stash.index`, stages again what was staged (`--index`). If that would conflict, git refuses, the stash is kept and the banner says how to try without restaging.
 - A stash's file list includes the untracked files the stash holds. Right-clicking a file there offers Restore…, which asks, makes that one file match the stash and keeps the stash (`git restore --source=stash@{n}`, or `stash@{n}^3` for an untracked file).
+- Right-clicking the Stashes heading offers Drop all stashes…, which asks first (`git stash clear`).
 - Create branch from stash… asks for a name, checked as it's typed against existing branches and git's naming rules. It runs `git stash branch`, so the new branch is checked out, the stash's changes are put back on it, and the stash is removed unless there's a conflict.
 - When Apply, Pop or Create branch from stash… stops on a conflict, an error banner shows git's message. Git keeps the stash.
 - Apply, Pop, Create branch from stash… and Drop… act on the clicked stash, even if another program changed the list since it was read. If that stash is no longer in the same place in the list, nothing runs and the banner says so.

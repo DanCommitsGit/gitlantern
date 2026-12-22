@@ -21,6 +21,7 @@ import {
     commitReplayAction,
     createBranchAtAction,
     createBranchFromAction,
+    dropAllStashesAction,
     dropStashAction,
     storeStashAction,
     resetAction,
@@ -713,6 +714,13 @@ export class RepositorySession {
         const repository = await this.requireUnchangedStash(stash)
         return this.recorded({ label: 'drop stash', scope: STASH_LIST_SCOPE }, () =>
             runAction(repository, dropStashAction(stash.index))
+        )
+    }
+
+    async dropAllStashes(): Promise<CommandRecord> {
+        const repository = this.requireRepository()
+        return this.recorded({ label: 'drop all stashes', scope: STASH_LIST_SCOPE }, () =>
+            runAction(repository, dropAllStashesAction())
         )
     }
 

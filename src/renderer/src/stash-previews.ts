@@ -1,5 +1,6 @@
 import {
     applyStashAction,
+    dropAllStashesAction,
     branchFromStashAction,
     dropStashAction,
     popStashAction,
@@ -34,4 +35,8 @@ export function branchFromStashPreview(branchName: string, index: number): Comma
 
 export function putBackStashPreview(hash: string, subject: string): CommandPreview {
     return previewAction(storeStashAction(hash, subject), 'Adds this stash back to your stashes')
+}
+
+export function dropAllStashesPreview(): CommandPreview {
+    return previewAction(dropAllStashesAction(), 'Deletes every stash')
 }

@@ -23,6 +23,10 @@ export interface StashActions {
     push(request: StashRequest): void
     confirmPush(): void
     openDrop(stash: Stash): void
+    // Whether the confirmation for dropping every stash is open.
+    isDroppingAll: boolean
+    openDropAll(): void
+    dropAll(): void
     // The file to restore from a stash while its confirmation is open, or null.
     fileToRestore: { stash: Stash; change: FileChange } | null
     openRestoreFile(stash: Stash, change: FileChange): void
@@ -59,6 +63,7 @@ export function useStashActions(
     const [stashToBranch, setStashToBranch] = useState<Stash | null>(null)
     const [newStash, setNewStash] = useState<StashDialogState | null>(null)
     const [pushToConfirm, setPushToConfirm] = useState<StashActions['pushToConfirm']>(null)
+    const [isDroppingAll, setIsDroppingAll] = useState(false)
     const [fileToRestore, setFileToRestore] = useState<StashActions['fileToRestore']>(null)
 
     function closeDialog(): void {
@@ -66,6 +71,7 @@ export function useStashActions(
         setPushToConfirm(null)
         setStashToDrop(null)
         setStashToBranch(null)
+        setIsDroppingAll(false)
         setFileToRestore(null)
     }
 
@@ -120,6 +126,9 @@ export function useStashActions(
         stashToBranch,
         openDrop: setStashToDrop,
         openBranch: setStashToBranch,
+        isDroppingAll,
+        openDropAll: () => setIsDroppingAll(true),
+        dropAll: () => void run(() => window.api.dropAllStashes()),
         fileToRestore,
         openRestoreFile: (stash, change) => setFileToRestore({ stash, change }),
         restoreFile: () => {

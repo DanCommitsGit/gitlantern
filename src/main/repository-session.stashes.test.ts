@@ -151,6 +151,22 @@ describe('stashes in a repository session', () => {
         expect(existsSync(join(repository.path, 'new.txt'))).toBe(false)
     })
 
+    it('drops every stash, and Undo brings them all back', async () => {
+        for (const contents of ['two\n', 'three\n']) {
+            repository.writeFile('notes.txt', contents)
+            repository.git('stash', 'push', '-q', '-m', contents.trim())
+        }
+
+        const record = await session.dropAllStashes()
+
+        expect(record.typedCommand).toBe('git stash clear')
+        expect(await session.readStashes()).toHaveLength(0)
+
+        await session.undo('undo')
+
+        expect(stashMessages()).toEqual(['On main: three', 'On main: two'])
+    })
+
     it('applies a stash and keeps it', async () => {
         stashNew('two\n', 'older')
         stashNew('three\n', 'newer')

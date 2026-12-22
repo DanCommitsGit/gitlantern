@@ -1,5 +1,7 @@
 import { ChevronDown, ChevronRight, type LucideIcon } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
+import type { PopupMenuItem } from '../popup-menu-item'
+import { ContextMenu } from './ContextMenu'
 
 interface SidebarSectionProps {
     title: string
@@ -9,6 +11,8 @@ interface SidebarSectionProps {
     saveCollapsed(isCollapsed: boolean): Promise<void>
     // The buttons at the right end of the heading, such as New.
     actions: ReactNode
+    // The heading's right-click menu.
+    menuItems?: PopupMenuItem[]
     // Shown while the section is expanded.
     children: ReactNode
 }
@@ -20,6 +24,7 @@ export function SidebarSection({
     initialIsCollapsed,
     saveCollapsed,
     actions,
+    menuItems = [],
     children
 }: SidebarSectionProps): React.JSX.Element {
     const [isCollapsed, setIsCollapsed] = useState(initialIsCollapsed)
@@ -32,19 +37,21 @@ export function SidebarSection({
 
     return (
         <>
-            <div className="flex items-center gap-2 pt-3 pr-1.5 pb-1 pl-3 first:pt-2">
-                <button
-                    className="flex min-h-[1lh] flex-1 cursor-pointer items-center gap-1.5 text-left text-label text-ink-2"
-                    type="button"
-                    aria-expanded={!isCollapsed}
-                    onClick={toggle}
-                >
-                    <Chevron className="size-4 flex-none" aria-hidden="true" />
-                    <Icon className="size-4 flex-none" aria-hidden="true" />
-                    <span className="centered-label">{title}</span>
-                </button>
-                {actions}
-            </div>
+            <ContextMenu items={menuItems}>
+                <div className="flex items-center gap-2 pt-3 pr-1.5 pb-1 pl-3 first:pt-2">
+                    <button
+                        className="flex min-h-[1lh] flex-1 cursor-pointer items-center gap-1.5 text-left text-label text-ink-2"
+                        type="button"
+                        aria-expanded={!isCollapsed}
+                        onClick={toggle}
+                    >
+                        <Chevron className="size-4 flex-none" aria-hidden="true" />
+                        <Icon className="size-4 flex-none" aria-hidden="true" />
+                        <span className="centered-label">{title}</span>
+                    </button>
+                    {actions}
+                </div>
+            </ContextMenu>
             {!isCollapsed && children}
         </>
     )

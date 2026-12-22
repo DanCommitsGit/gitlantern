@@ -1,8 +1,9 @@
-import { Archive, ChevronDown, ChevronRight, Plus } from 'lucide-react'
+import { Archive, ChevronDown, ChevronRight, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import type { Stash } from '../../../shared/repository-types'
 import { useSettings } from '../settings/settings-context'
 import { groupStashes } from '../stash-groups'
+import { dropAllStashesPreview } from '../stash-previews'
 import { ShortcutTooltip } from './ShortcutTooltip'
 import { SidebarSection } from './SidebarSection'
 import { StashRow } from './StashRow'
@@ -19,6 +20,7 @@ interface StashListProps {
     onPop(stash: Stash): void
     onCreateBranch(stash: Stash): void
     onDrop(stash: Stash): void
+    onDropAll(): void
 }
 
 export function StashList({
@@ -31,7 +33,8 @@ export function StashList({
     onApply,
     onPop,
     onCreateBranch,
-    onDrop
+    onDrop,
+    onDropAll
 }: StashListProps): React.JSX.Element {
     // Branches whose group is collapsed in the grouped list. Not saved.
     const [collapsedBranchNames, setCollapsedBranchNames] = useState<string[]>([])
@@ -66,6 +69,19 @@ export function StashList({
             icon={Archive}
             initialIsCollapsed={initialIsCollapsed}
             saveCollapsed={window.api.saveStashListCollapsed}
+            menuItems={
+                stashes.length === 0
+                    ? []
+                    : [
+                          {
+                              label: 'Drop all stashes…',
+                              icon: Trash2,
+                              preview: dropAllStashesPreview(),
+                              disabled: isRunning,
+                              onSelect: onDropAll
+                          }
+                      ]
+            }
             actions={
                 <ShortcutTooltip command="stash">
                     <button

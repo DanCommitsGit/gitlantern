@@ -254,6 +254,7 @@ export interface GitlanternApi {
     /** Git keeps the stash when popping it stops on a conflict. */
     popStash(stash: StashReference): Promise<CommandRecord>
     dropStash(stash: StashReference): Promise<CommandRecord>
+    dropAllStashes(): Promise<CommandRecord>
     /** Makes one working tree file match the stash. */
     restoreFromStash(stash: StashReference, change: FileChange): Promise<CommandRecord>
     readStashFiles(stashHash: string): Promise<StashFiles>
@@ -510,6 +511,7 @@ export const IPC_CHANNELS = {
     applyStash: 'repository:apply-stash',
     popStash: 'repository:pop-stash',
     dropStash: 'repository:drop-stash',
+    dropAllStashes: 'repository:drop-all-stashes',
     restoreFromStash: 'repository:restore-from-stash',
     readStashFiles: 'repository:stash-files',
     branchFromStash: 'repository:branch-from-stash',

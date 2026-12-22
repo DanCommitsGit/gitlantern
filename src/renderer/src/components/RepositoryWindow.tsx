@@ -39,6 +39,7 @@ import { ChangesView } from './ChangesView'
 import { CreateBranchDialog } from './CreateBranchDialog'
 import { CreateTagDialog } from './CreateTagDialog'
 import { DeleteTagDialog } from './DeleteTagDialog'
+import { DropAllStashesDialog } from './DropAllStashesDialog'
 import { DropStashDialog } from './DropStashDialog'
 import { RestoreStashFileDialog } from './RestoreStashFileDialog'
 import { CommandStrip } from './CommandStrip'
@@ -422,6 +423,7 @@ export function RepositoryWindow({
                                         onPop={stashActions.pop}
                                         onCreateBranch={stashActions.openBranch}
                                         onDrop={stashActions.openDrop}
+                                        onDropAll={stashActions.openDropAll}
                                     />
                                 }
                             />
@@ -680,6 +682,13 @@ export function RepositoryWindow({
                     <DropStashDialog
                         stash={stashActions.stashToDrop}
                         onDrop={() => stashActions.stashToDrop && stashActions.drop(stashActions.stashToDrop)}
+                        onCancel={stashActions.closeDialog}
+                    />
+                )}
+                {stashActions.isDroppingAll && (
+                    <DropAllStashesDialog
+                        stashCount={state.stashes.length}
+                        onDrop={stashActions.dropAll}
                         onCancel={stashActions.closeDialog}
                     />
                 )}
