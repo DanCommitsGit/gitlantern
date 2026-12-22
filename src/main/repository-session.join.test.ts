@@ -79,6 +79,21 @@ describe('merging, squashing and rebasing branches', () => {
             expect(repository.git('status', '--porcelain')).toBe('')
         })
 
+        it("names the folder when git can't tell where it was renamed to", async () => {
+            commitFile('docs/a.txt', 'first\nfile\n', 'Add a')
+            commitFile('docs/b.txt', 'second\nfile\n', 'Add b')
+            repository.git('switch', '-qc', 'split')
+            repository.writeFile('guides/.keep', '')
+            repository.writeFile('notes/.keep', '')
+            repository.git('mv', 'docs/a.txt', 'guides/a.txt')
+            repository.git('mv', 'docs/b.txt', 'notes/b.txt')
+            repository.git('commit', '-qm', 'Split docs')
+            repository.git('switch', '-q', 'main')
+            commitFile('docs/c.txt', 'third\n', 'Add c')
+
+            expect((await session.readMergePreview('split')).conflictingPaths).toEqual(['docs/'])
+        })
+
         it('says when the current branch already has every commit', async () => {
             repository.git('merge', '-q', 'feature')
 

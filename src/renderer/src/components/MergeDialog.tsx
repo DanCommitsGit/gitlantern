@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { formatCommand, branchJoinAction, type BranchJoinRequest } from '../../../shared/git-actions'
 import type { MergePreview } from '../../../shared/gitlantern-api'
 import { mergePreview } from '../branch-join-previews'
+import { expectedConflictsHeading } from '../branch-join-text'
 import { errorMessage } from '../error-message'
 import { CommandButton } from './CommandButton'
 import { ConflictWarning } from './ConflictWarning'
@@ -82,11 +83,7 @@ export function MergeDialog({
                         )}
                         {preview !== null && (preview.conflictingPaths?.length ?? 0) > 0 && (
                             <ConflictWarning
-                                heading={
-                                    preview.conflictingPaths?.length === 1
-                                        ? 'Git expects a conflict in this file:'
-                                        : 'Git expects conflicts in these files:'
-                                }
+                                heading={expectedConflictsHeading(preview.conflictingPaths ?? [])}
                                 paths={preview.conflictingPaths ?? []}
                             />
                         )}

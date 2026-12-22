@@ -131,7 +131,7 @@ export interface MergePreview {
     canFastForward: boolean
     /** What git's merge.ff setting says. */
     fastForward: FastForwardMode
-    // The files git expects to conflict; null when git can't tell.
+    // The files and folders git expects to conflict; null when git can't tell. A folder's path ends with a slash.
     conflictingPaths: string[] | null
 }
 

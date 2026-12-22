@@ -17,3 +17,10 @@ export function refusedJoinTitle(request: BranchJoinRequest, currentName: string
         ? `Git didn't rebase ${currentName} onto ${request.branchName}`
         : `Git didn't ${request.join} ${request.branchName}`
 }
+
+/** Introduces the paths a merge is expected to conflict in. A folder's path ends with a slash. */
+export function expectedConflictsHeading(paths: string[]): string {
+    const hasFolder = paths.some((path) => path.endsWith('/'))
+    if (paths.length === 1) return `Git expects a conflict in this ${hasFolder ? 'folder' : 'file'}:`
+    return hasFolder ? 'Git expects conflicts here:' : 'Git expects conflicts in these files:'
+}
