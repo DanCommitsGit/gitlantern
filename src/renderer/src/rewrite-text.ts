@@ -1,20 +1,25 @@
 import type { OperationKind } from '../../shared/repository-types'
-import { REWRITE_BLOCK_REASONS, type RewriteBlock } from '../../shared/rewrite-blocks'
+import { REWRITE_BLOCK_REASONS, type RewriteBlock, type RewriteKind } from '../../shared/rewrite-blocks'
 
 export const REWORD_EXPLANATION = "Changes this commit's message"
 export const SQUASH_EXPLANATION = 'Combines this commit with the one before it'
+export const DROP_EXPLANATION = 'Removes this commit and its changes from the branch'
+export const STASH_CONFLICT_WARNING = 'Your uncommitted changes now conflict. They are also saved in Stashes.'
 
 const MOST_NAMES_LISTED = 2
 
 /** Why a commit can't be rewritten, or null when it can. */
 export function rewriteBlockedReason(
+    kind: RewriteKind,
     block: RewriteBlock | null,
     operationKind: OperationKind | null,
     branchName: string | null
 ): string | null {
     if (operationKind !== null) return `Finish or abort the ${operationKind} first`
     if (block === null) return null
-    if (block !== 'not-on-current-branch') return REWRITE_BLOCK_REASONS[block]
+    if (block !== 'not-on-current-branch') {
+        return REWRITE_BLOCK_REASONS[kind === 'drop' ? 'drop' : 'squash'][block] ?? null
+    }
     return branchName === null ? 'Not part of HEAD' : `Not on ${branchName}`
 }
 

@@ -25,13 +25,21 @@ describe('moveBranchesText', () => {
 
 describe('rewriteBlockedReason', () => {
     it('says why a commit can not be squashed', () => {
-        expect(rewriteBlockedReason('merge-commit', null, 'main')).toBe("A merge commit can't be squashed")
+        expect(rewriteBlockedReason('squash', 'merge-commit', null, 'main')).toBe(
+            "A merge commit can't be squashed"
+        )
+        expect(rewriteBlockedReason('drop', 'merge-commit', null, 'main')).toBe(
+            "A merge commit can't be dropped"
+        )
+        expect(rewriteBlockedReason('drop', 'only-commit', null, 'main')).toBe(
+            "The only commit can't be dropped"
+        )
     })
 
     it('names the current branch, HEAD or the stopped operation', () => {
-        expect(rewriteBlockedReason(null, null, 'main')).toBeNull()
-        expect(rewriteBlockedReason('not-on-current-branch', null, 'main')).toBe('Not on main')
-        expect(rewriteBlockedReason('not-on-current-branch', null, null)).toBe('Not part of HEAD')
-        expect(rewriteBlockedReason(null, 'rebase', null)).toBe('Finish or abort the rebase first')
+        expect(rewriteBlockedReason('squash', null, null, 'main')).toBeNull()
+        expect(rewriteBlockedReason('squash', 'not-on-current-branch', null, 'main')).toBe('Not on main')
+        expect(rewriteBlockedReason('squash', 'not-on-current-branch', null, null)).toBe('Not part of HEAD')
+        expect(rewriteBlockedReason('squash', null, 'rebase', null)).toBe('Finish or abort the rebase first')
     })
 })

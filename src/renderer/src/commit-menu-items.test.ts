@@ -57,6 +57,7 @@ describe('commitMenuItems', () => {
             'Squash commit for aaaaaaa…',
             'Reword…',
             'Squash into previous commit…',
+            'Drop…',
             'Reset branch to here…',
             'Copy hash',
             'Copy message',
@@ -71,6 +72,7 @@ describe('commitMenuItems', () => {
             false,
             false,
             true,
+            false,
             false,
             true,
             true,
@@ -124,7 +126,8 @@ describe('commitMenuItems', () => {
 
     it.each([
         ['reword', 'Reword…', "Changes this commit's message"],
-        ['squash', 'Squash into previous commit…', 'Combines this commit with the one before it']
+        ['squash', 'Squash into previous commit…', 'Combines this commit with the one before it'],
+        ['drop', 'Drop…', 'Removes this commit and its changes from the branch']
     ])('opens the %s dialog, or greys out %s with the reason', (kind, label, explanation) => {
         const open = vi.fn()
         const itemWith = (reason: string | null): PopupMenuItem =>

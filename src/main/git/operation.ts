@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import type { Operation, OperationKind, ShortCommit } from '../../shared/repository-types'
 import { shortHashOf } from '../../shared/short-hash'
 import { readGitFolders } from './git-folders'
+import { isAncestor } from './is-ancestor'
 import { splitCommitMessage } from '../../shared/commit-message'
 import { readGitOutput, type GitRepository } from './run-git'
 
@@ -25,6 +26,13 @@ async function nameOfCommit(repository: GitRepository, commitHash: string): Prom
         'refs/remotes'
     ])
     return output.split('\n').find((name) => name !== '') ?? shortHashOf(commitHash)
+}
+
+// The name of the branch or commit that `mergeHash` merged in, or undefined when it isn't a merge.
+async function nameOfMergedCommit(repository: GitRepository, mergeHash: string): Promise<string | undefined> {
+    const parents = await readGitOutput(repository, ['rev-parse', `${mergeHash}^@`])
+    const mergedHash = parents.split('\n')[1]
+    return mergedHash ? nameOfCommit(repository, mergedHash) : undefined
 }
 
 async function readShortCommit(repository: GitRepository, commitHash: string): Promise<ShortCommit> {
@@ -102,16 +110,27 @@ export async function readOperation(
     if (rebasedBranch !== null) {
         const onto = await readGitFile(gitFolder, join('rebase-merge', 'onto'))
         const origHead = await readGitFile(gitFolder, join('rebase-merge', 'orig-head'))
-        return operationOf(
+        const branch = rebasedBranch.startsWith('refs/heads/')
+            ? rebasedBranch.slice('refs/heads/'.length)
+            : null
+        // With --root, git makes a commit of its own to rebase onto.
+        const isInPlace =
+            (await readGitFile(gitFolder, join('rebase-merge', 'squash-onto'))) !== null ||
+            (onto !== null && origHead !== null && (await isAncestor(repository, onto, origHead)))
+        const stoppedHash = await readGitFile(gitFolder, join('rebase-merge', 'stopped-sha'))
+        const operation = await operationOf(
             'rebase',
             {
                 oursName: onto === null ? 'HEAD' : await nameOfCommit(repository, onto),
-                theirsName: rebasedBranch.startsWith('refs/heads/')
-                    ? rebasedBranch.slice('refs/heads/'.length)
-                    : shortHashOf(origHead ?? '')
+                theirsName: branch ?? shortHashOf(origHead ?? '')
             },
-            await readGitFile(gitFolder, join('rebase-merge', 'stopped-sha'))
+            stoppedHash
         )
+        if (!isInPlace) return operation
+        const isMerging = (await readGitFile(gitFolder, 'MERGE_HEAD')) !== null
+        const mergedName =
+            isMerging && stoppedHash !== null ? await nameOfMergedCommit(repository, stoppedHash) : undefined
+        return { ...operation, inPlace: { branchName: branch, mergedName } }
     }
 
     const mergeHead = await readGitFile(gitFolder, 'MERGE_HEAD')
@@ -138,6 +157,12 @@ export async function readOperation(
 
 const STOP_FILES = ['MERGE_HEAD', 'CHERRY_PICK_HEAD', 'REVERT_HEAD', 'rebase-merge', 'rebase-apply']
 
+/** Whether git has state files for a command that stopped partway. */
+export async function hasStopFiles(repository: GitRepository): Promise<boolean> {
+    const [gitFolder] = await readGitFolders(repository)
+    return STOP_FILES.some((name) => existsSync(join(gitFolder, name)))
+}
+
 /**
  * Whether a command left git stopped partway, with files to resolve or a step to finish or abort. Unlike
  * readOperation, this also counts a squash that stopped on a conflict, which leaves none of the STOP_FILES.
@@ -152,7 +177,5 @@ export async function readStop(
         '--diff-filter=U'
     ])
     const hasConflicts = conflicted.trim() !== ''
-    const [gitFolder] = await readGitFolders(repository)
-    const hasStopFile = STOP_FILES.some((name) => existsSync(join(gitFolder, name)))
-    return { isStopped: hasConflicts || hasStopFile, hasConflicts }
+    return { isStopped: hasConflicts || (await hasStopFiles(repository)), hasConflicts }
 }

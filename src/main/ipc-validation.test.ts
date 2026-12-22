@@ -144,7 +144,7 @@ describe('IPC validation', () => {
         ['a reset to a short hash', () => requireResetRequest({ mode: 'soft', commitHash: 'abc1234' })],
         ['a commit message without a description', () => requireCommitMessage({ summary: 'Fix' })],
         ['an unknown commit replay', () => requireCommitReplay('rebase')],
-        ['an unknown rewrite kind', () => requireRewriteKind('drop')],
+        ['an unknown rewrite kind', () => requireRewriteKind('amend')],
         [
             'a rewrite request without a yes or no for moving branches',
             () =>

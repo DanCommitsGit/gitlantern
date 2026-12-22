@@ -16,6 +16,7 @@ import type { CommitFormRequest } from '../commit-form-request'
 import type { CommitMenuActions } from '../commit-menu-items'
 import { abortReplayPreview } from '../commit-previews'
 import { replayTitle } from '../operation-text'
+import { shortHashOf } from '../../../shared/short-hash'
 import { useSettings } from '../settings/settings-context'
 import { useBranchActions } from '../use-branch-actions'
 import { useBranchJoining } from '../use-branch-joining'
@@ -27,6 +28,7 @@ import { useMenuCommand } from '../use-menu-command'
 import { useUndo } from '../use-undo'
 import { useRemoteActions } from '../use-remote-actions'
 import { useRewrite } from '../use-rewrite'
+import { abortOperation, warnAboutStashConflict } from '../operation-actions'
 import { RewriteContext } from '../rewrite-actions'
 import { useRepositoryState } from '../use-repository-state'
 import { useStashActions } from '../use-stash-actions'
@@ -60,6 +62,7 @@ import { RepositorySwitcher } from './RepositorySwitcher'
 import { ResetBranchDialog } from './ResetBranchDialog'
 import { RewordDialog } from './RewordDialog'
 import { SquashDialog } from './SquashDialog'
+import { DropDialog } from './DropDialog'
 import { SoftResetPushedDialog } from './SoftResetPushedDialog'
 import { StashDialog } from './StashDialog'
 import { StashDuringOperationDialog } from './StashDuringOperationDialog'
@@ -628,6 +631,33 @@ export function RepositoryWindow({
                         runCommand={state.runCommand}
                         onRewritten={rewrite.finish}
                         onCancel={rewrite.close}
+                    />
+                )}
+                {rewrite.dialog?.kind === 'drop' && (
+                    <DropDialog
+                        commitHash={rewrite.dialog.commitHash}
+                        runCommand={state.runCommand}
+                        onRewritten={rewrite.finish}
+                        onCancel={rewrite.close}
+                        onStopped={rewrite.showStoppedDrop}
+                        onStashConflict={warnAboutStashConflict}
+                    />
+                )}
+                {rewrite.stoppedDrop !== null && (
+                    <StoppedCommandDialog
+                        commandName={`Drop of ${shortHashOf(rewrite.stoppedDrop.commitHash)}`}
+                        hasConflicts={rewrite.stoppedDrop.hasConflicts}
+                        output={rewrite.stoppedDrop.output}
+                        abortPreview={abortPreview('rebase')}
+                        abortLabel="Abort rebase"
+                        onAbort={() => {
+                            rewrite.closeStoppedDrop()
+                            void abortOperation(state.runCommand)
+                        }}
+                        onGoToChanges={() => {
+                            rewrite.closeStoppedDrop()
+                            showView('changes')
+                        }}
                     />
                 )}
                 <BranchDialogs actions={branchActions} branches={state.branches} />

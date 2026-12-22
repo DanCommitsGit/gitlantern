@@ -7,7 +7,7 @@ export interface RewriteActions {
     blockedReason(kind: RewriteKind, commitHash: string): string | null
     // Asks git whether the commit can be rewritten that way.
     readBlock(kind: RewriteKind, commitHash: string): void
-    // Opens the Reword or Squash dialog.
+    // Opens the Reword, Squash or Drop dialog.
     open(kind: RewriteKind, commitHash: string): void
 }
 

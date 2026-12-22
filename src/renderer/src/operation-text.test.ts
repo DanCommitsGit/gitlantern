@@ -19,6 +19,15 @@ describe('operationBannerText', () => {
         })
     })
 
+    it("calls a rebase onto the branch's own history an interactive rebase", () => {
+        expect(operationBannerText({ ...rebase, inPlace: { branchName: 'main' } }, 1)?.title).toBe(
+            'Interactive rebase of main'
+        )
+        expect(operationBannerText({ ...rebase, inPlace: { branchName: null } }, 1)?.title).toBe(
+            'Interactive rebase'
+        )
+    })
+
     it('leaves out where a merge stopped, which has no commit of its own', () => {
         const merge: Operation = { ...rebase, kind: 'merge', stoppedAt: null }
         expect(operationBannerText(merge, 0)).toEqual({

@@ -6,6 +6,7 @@ import {
 } from '../../shared/commit-message'
 import { REWRITE_BLOCK_REASONS, type RewriteBlock, type RewriteKind } from '../../shared/rewrite-blocks'
 import type { RewriteDetails, SquashDetails } from '../../shared/rewrite-types'
+import { readDropBlock } from './drop-block'
 import { readGitSwitch } from './git-switch'
 import { isAncestor } from './is-ancestor'
 import { remoteHolding } from './last-commit'
@@ -19,6 +20,7 @@ export async function readRewriteBlock(
     kind: RewriteKind,
     commitHash: string
 ): Promise<RewriteBlock | null> {
+    if (kind === 'drop') return readDropBlock(repository, commitHash, 'HEAD')
     // Only squashing reads the later commits.
     if (kind === 'squash') return readSquashBlock(repository, commitHash, 'HEAD')
     return (await isAncestor(repository, commitHash, 'HEAD')) ? null : 'not-on-current-branch'
@@ -83,7 +85,9 @@ async function readKeptBy(
 
 export async function readRewriteDetails(
     repository: GitRepository,
-    commitHash: string
+    commitHash: string,
+    // A dropped commit has no new commit, so a branch at it stays.
+    isDropped = false
 ): Promise<RewriteDetails> {
     const [parentHashes, headHash, laterMerges, laterHashes, headRef, message, movesBranchesByDefault] =
         await Promise.all([
@@ -108,7 +112,10 @@ export async function readRewriteDetails(
             readGitSwitch(repository, 'rebase.updateRefs', false)
         ])
     const [movable, pushedTo] = await Promise.all([
-        readMovableBranches(repository, new Set([commitHash, ...laterHashes.split('\n')])),
+        readMovableBranches(
+            repository,
+            new Set([...(isDropped ? [] : [commitHash]), ...laterHashes.split('\n')])
+        ),
         headRef === null ? null : readPushedTo(repository, headRef, commitHash)
     ])
     const movableBranches = movable.map((branch) => branch.name)
@@ -135,7 +142,7 @@ export async function readSquashDetails(
     commitHash: string
 ): Promise<SquashDetails> {
     const [previousHash] = await readParentHashes(repository, commitHash)
-    if (previousHash === undefined) throw new Error(REWRITE_BLOCK_REASONS['first-commit'])
+    if (previousHash === undefined) throw new Error(REWRITE_BLOCK_REASONS.squash['first-commit'])
     const [previous, message] = await Promise.all([
         // The previous commit is the oldest one that changes.
         readRewriteDetails(repository, previousHash),

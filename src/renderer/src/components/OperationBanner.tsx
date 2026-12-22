@@ -3,11 +3,13 @@ import type { CommandRecord } from '../../../shared/command-record'
 import { abortOperationAction, continueOperationAction } from '../../../shared/git-actions'
 import type { RepositoryStatus } from '../../../shared/repository-types'
 import { previewAction } from '../command-preview'
+import { GLOSSARY } from '../glossary'
 import { abortOperation, continueOperation } from '../operation-actions'
 import { operationBannerText } from '../operation-text'
 import type { CommitMessage } from '../use-amend'
 import { AbortOperationDialog } from './AbortOperationDialog'
 import { CommandButton } from './CommandButton'
+import { Hint } from './Hint'
 
 interface OperationBannerProps {
     status: RepositoryStatus
@@ -31,7 +33,13 @@ export function OperationBanner({
     return (
         <div className="banner banner-warning flex flex-none items-center gap-3 rounded-none">
             <span className="min-w-0 flex-1">
-                <span className="font-semibold">{text.title}</span>
+                <span className="font-semibold">
+                    {operation?.inPlace === undefined ? (
+                        text.title
+                    ) : (
+                        <Hint entry={GLOSSARY.interactiveRebase}>{text.title}</Hint>
+                    )}
+                </span>
                 {text.details.map((detail) => ` · ${detail}`)}
             </span>
             {operation && (

@@ -2,9 +2,14 @@ import { ACTION_TIMEOUT_MILLISECONDS } from './run-action'
 import { decodeCommitText } from './raw-commit'
 import { readGitOutput, runGit, type GitCommand, type GitRepository } from './run-git'
 
+/** What a path holds in a tree, with `mode` and `hash` as `git ls-tree` prints them; null when the path is gone. */
+export type TreeEntry = { mode: string; hash: string } | null
+
 /** A commit to make. */
 export interface NewCommit {
     tree: string
+    // Paths that differ from `tree`, each as the latin1 reading of the path's bytes. Signed commits can't have any.
+    changes?: ReadonlyMap<string, TreeEntry>
     // A hash, or the index of an earlier commit in the same list.
     parents: (string | number)[]
     // "Name <email> seconds zone", in `encoding`.
@@ -30,7 +35,23 @@ async function runWriting(
     return result.stdout.toString()
 }
 
-async function importCommits(
+// fast-import reads a quoted path the way C would.
+function quotePath(path: string): string {
+    return `"${path.replaceAll('\\', '\\\\').replaceAll('"', '\\"').replaceAll('\n', '\\n')}"`
+}
+
+// Removals come first, so a file can take the place of a folder.
+function changeLines(changes: ReadonlyMap<string, TreeEntry>): Buffer {
+    const entries = [...changes]
+    const removals = entries.filter(([, entry]) => entry === null).map(([path]) => `D ${quotePath(path)}\n`)
+    const additions = entries.flatMap(([path, entry]) =>
+        entry === null ? [] : [`M ${entry.mode} ${entry.hash} ${quotePath(path)}\n`]
+    )
+    return Buffer.from([...removals, ...additions].join(''), 'latin1')
+}
+
+/** Makes the commits with `git fast-import`, unsigned, with `committer` as their committer line. */
+export async function importCommits(
     repository: GitRepository,
     commits: NewCommit[],
     committer: string,
@@ -50,7 +71,9 @@ async function importCommits(
             chunks.push(`${command} ${typeof parent === 'number' ? `:${parent + 1}` : parent}\n`)
         })
         // Sets the whole tree. fast-import ignores an empty tree here, so the parent's files are deleted first.
-        chunks.push(`deleteall\nM 040000 ${commit.tree} \n\nget-mark ${mark}\n`)
+        chunks.push(`deleteall\nM 040000 ${commit.tree} \n`)
+        if (commit.changes !== undefined) chunks.push(changeLines(commit.changes))
+        chunks.push(`\nget-mark ${mark}\n`)
     })
     chunks.push(`reset ${TEMPORARY_REF}\nfrom ${'0'.repeat(hashLength)}\n\ndone\n`)
 

@@ -43,6 +43,9 @@ export interface Operation {
     message: { summary: string; description: string }
     // How many files differ from what git left when it stopped; null if unknown.
     changedSinceStopCount: number | null
+    // Set for a rebase onto the branch's own history. branchName is null with no branch checked out.
+    // mergedName is the branch or commit being merged when git stopped on a merge.
+    inPlace?: { branchName: string | null; mergedName?: string }
 }
 
 export interface ShortCommit {

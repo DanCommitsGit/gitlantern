@@ -36,7 +36,7 @@ export function ConflictList({
     function menuItemsFor(path: string): PopupMenuItem[] {
         return [
             ...(['ours', 'theirs'] as const).map((side) => ({
-                label: `Use ${sideLabelOf(sides, side)} for the whole file`,
+                label: `Use ${sideLabelOf(sides, side, false)} for the whole file`,
                 icon: FileCheck,
                 preview: keepSidePreview(sides, side, path),
                 onSelect: () => void keepSide(path, side)

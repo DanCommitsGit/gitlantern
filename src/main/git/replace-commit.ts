@@ -14,7 +14,7 @@ import { readGitOutput, type GitRepository } from './run-git'
 // Throws unless the commit can be rewritten in the repository as it is now.
 export async function requireRewritable(
     repository: GitRepository,
-    { commitHash, headHash }: RewriteRequest
+    { commitHash, headHash }: Pick<RewriteRequest, 'commitHash' | 'headHash'>
 ): Promise<void> {
     const { isStopped, hasConflicts } = await readStop(repository)
     if (hasConflicts) throw new Error('Resolve the conflicts first')

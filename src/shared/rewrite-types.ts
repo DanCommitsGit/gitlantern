@@ -45,3 +45,24 @@ export interface RewriteResult {
     // null when nothing changed.
     newHashes: NewHashes | null
 }
+
+export interface DropPreview {
+    // The files git's rebase is expected to stop on; empty when none, or when they can't be known.
+    expectedConflicts: string[]
+    willStash: boolean
+}
+
+export interface DropRequest {
+    commitHash: string
+    // The commit HEAD pointed to when the dialog opened.
+    headHash: string
+    movesOtherBranches: boolean
+}
+
+export interface DropResult extends RewriteResult {
+    // Git stopped partway, to be continued or aborted.
+    isStopped: boolean
+    hasConflicts: boolean
+    // The drop is done, and the uncommitted changes conflicted on the way back and are also in Stashes.
+    hasStashConflict: boolean
+}

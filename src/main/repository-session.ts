@@ -71,7 +71,15 @@ import { stashBeforeJoinAction, stashBeforeSwitchAction } from '../shared/stash-
 import type { CommandRecord } from '../shared/command-record'
 import { pathsText } from '../shared/count-text'
 import { shortHashOf } from '../shared/short-hash'
-import type { RewriteDetails, RewriteRequest, RewriteResult, SquashDetails } from '../shared/rewrite-types'
+import type {
+    DropPreview,
+    DropRequest,
+    DropResult,
+    RewriteDetails,
+    RewriteRequest,
+    RewriteResult,
+    SquashDetails
+} from '../shared/rewrite-types'
 import type { UndoDirection, UndoOutcome, UndoState } from '../shared/undo'
 import type {
     BranchDeletion,
@@ -124,6 +132,7 @@ import { planStash, type StashRequest } from '../shared/stash-plan'
 import {
     readStashes,
     readStashHashAt,
+    readStashTip,
     readStashUntrackedPaths,
     readStashIndexSetting,
     withRestageHelp
@@ -148,6 +157,10 @@ import { readCommitTemplate } from './git/commit-template'
 import { readLastCommit } from './git/last-commit'
 import { readRemoteOnlyCommits } from './git/remote-only-commits'
 import { rewordCommit } from './git/reword-commit'
+import { dropCommit } from './git/drop-commit'
+import { readDropPreview } from './git/drop-preview'
+import { runRebaseStep } from './git/rebase-step'
+import { readAutostashedChanges, type StagedChanges } from './git/staged-changes'
 import { readRewriteBlock, readRewriteDetails, readSquashDetails } from './git/rewrite-details'
 import { squashCommit } from './git/squash-commit'
 import { readParentHashes } from './git/squash-block'
@@ -286,15 +299,6 @@ async function checkGitAt(git: Git): Promise<GitCheck> {
         reportGitInfo(`Git at ${git.gitPath} could not be run`)
         return { state: 'missing' }
     }
-}
-
-// The newest stash's commit, or an empty string when there are no stashes.
-async function readStashTip(repository: GitRepository): Promise<string> {
-    const result = await runGit({
-        ...repository,
-        gitArguments: ['rev-parse', '--quiet', '--verify', 'refs/stash']
-    })
-    return result.stdout.toString().trim()
 }
 
 async function refuseToTrash(): Promise<void> {
@@ -994,22 +998,39 @@ export class RepositorySession {
 
     async continueOperation(summary: string, description: string): Promise<ContinueResult> {
         const repository = this.requireRepository()
-        const { kind } = await this.requireOperation()
+        const operation = await this.requireOperation()
+        const { kind } = operation
         const [gitFolder] = await readGitFolders(repository)
         await writeFile(join(gitFolder, messageFileOf(kind)), commitMessageText(summary, description))
-        const record = await this.undoHistory.recordContinuation(repository, this.isStopped, () =>
-            runAction(repository, continueOperationAction(kind))
+        const run = (): Promise<CommandRecord> => runAction(repository, continueOperationAction(kind))
+        const staged = await this.stagedInRebase(operation)
+        const { record, hasStashConflict } = await this.undoHistory.recordContinuation(
+            repository,
+            this.isStopped,
+            async () => {
+                if (kind !== 'rebase') return { record: await run(), hasStashConflict: false }
+                return runRebaseStep(repository, run, staged)
+            }
         )
         const hasNewConflicts =
             record.exitCode !== 0 &&
             (await this.readStatus()).unstaged.some((change) => change.status === 'U')
-        return { record, hasNewConflicts }
+        return { record, hasNewConflicts, hasStashConflict }
+    }
+
+    // What git's autostash unstages in a rebase onto the branch's own history. Other rebases are left as git leaves them.
+    private async stagedInRebase(operation: Operation): Promise<StagedChanges | null> {
+        return operation.inPlace === undefined ? null : readAutostashedChanges(this.requireRepository())
     }
 
     async abortOperation(): Promise<CommandRecord> {
-        const { kind } = await this.requireOperation()
+        const operation = await this.requireOperation()
+        const repository = this.requireRepository()
+        const staged = await this.stagedInRebase(operation)
         await this.undoHistory.forgetStopped()
-        return runAction(this.requireRepository(), abortOperationAction(kind))
+        const run = (): Promise<CommandRecord> => runAction(repository, abortOperationAction(operation.kind))
+        if (operation.kind !== 'rebase') return run()
+        return (await runRebaseStep(repository, run, staged)).record
     }
 
     async unstageFiles(paths: string[]): Promise<CommandRecord> {
@@ -1408,6 +1429,20 @@ export class RepositorySession {
         )
     }
 
+    async readDropDetails(commitHash: string): Promise<RewriteDetails> {
+        return readRewriteDetails(this.requireRepository(), commitHash, true)
+    }
+
+    async readDropPreview(commitHash: string): Promise<DropPreview> {
+        return readDropPreview(this.requireRepository(), commitHash)
+    }
+
+    async dropCommit(request: DropRequest): Promise<DropResult> {
+        const label = `drop ${shortHashOf(request.commitHash)}`
+        const options = { label, scope: everythingScope(), isStopped: this.isStopped }
+        return this.recorded(options, (repository) => dropCommit(repository, request))
+    }
+
     async resetBranch(request: ResetRequest): Promise<CommandRecord> {
         const branchName = (await this.readStatus()).branchName ?? 'HEAD'
         const label = `reset ${branchName} to ${shortHashOf(request.commitHash)}`
@@ -1429,14 +1464,19 @@ export class RepositorySession {
     async undo(direction: UndoDirection): Promise<UndoOutcome> {
         const repository = this.requireRepository()
         const step = (await this.undoHistory.readState())[direction]
-        const { operation } = await this.readStatus()
+        const { operation, unstaged } = await this.readStatus()
+        const refused = (reason: string, label: string): UndoOutcome => ({
+            kind: 'refused',
+            label,
+            reason,
+            historyCleared: false
+        })
         if (step !== null && operation !== null) {
-            return {
-                kind: 'refused',
-                label: step.label,
-                reason: `finish or abort the ${operation.kind} first`,
-                historyCleared: false
-            }
+            return refused(`finish or abort the ${operation.kind} first`, step.label)
+        }
+        // Tag and branch checkpoints don't read the index, so they alone wouldn't notice a conflict.
+        if (step !== null && unstaged.some((change) => change.status === 'U')) {
+            return refused('resolve the conflicts first', step.label)
         }
         return this.undoHistory.run(repository, direction)
     }

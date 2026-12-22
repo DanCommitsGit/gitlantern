@@ -47,7 +47,15 @@ import type {
 import type { SettingKey, Settings } from './settings'
 import type { PushPopupContent } from './push-outcome'
 import type { UpdateStatus } from './update-types'
-import type { RewriteDetails, RewriteRequest, RewriteResult, SquashDetails } from './rewrite-types'
+import type {
+    DropPreview,
+    DropRequest,
+    DropResult,
+    RewriteDetails,
+    RewriteRequest,
+    RewriteResult,
+    SquashDetails
+} from './rewrite-types'
 import type { RewriteBlock, RewriteKind } from './rewrite-blocks'
 
 export type GitCheck =
@@ -166,6 +174,8 @@ export type CloneResult =
 export interface ContinueResult {
     record: CommandRecord
     hasNewConflicts: boolean
+    // A rebase finished, and the changes git had set aside conflicted on the way back and are in Stashes.
+    hasStashConflict: boolean
 }
 
 export type StageResult =
@@ -428,6 +438,10 @@ export interface GitlanternApi {
     readRewriteDetails(commitHash: string): Promise<RewriteDetails>
     /** Changes a commit's message, giving it and every later commit new hashes. */
     rewordCommit(request: RewriteRequest): Promise<RewriteResult>
+    readDropDetails(commitHash: string): Promise<RewriteDetails>
+    readDropPreview(commitHash: string): Promise<DropPreview>
+    /** Removes a commit and its changes from the current branch. */
+    dropCommit(request: DropRequest): Promise<DropResult>
     readSquashDetails(commitHash: string): Promise<SquashDetails>
     /** Makes one commit of a commit and the one before it, giving every later commit a new hash. */
     squashCommit(request: RewriteRequest): Promise<RewriteResult>
@@ -622,6 +636,9 @@ export const IPC_CHANNELS = {
     readRewriteBlock: 'repository:rewrite-block',
     readRewriteDetails: 'repository:rewrite-details',
     rewordCommit: 'repository:reword-commit',
+    readDropDetails: 'repository:drop-details',
+    readDropPreview: 'repository:drop-preview',
+    dropCommit: 'repository:drop-commit',
     readSquashDetails: 'repository:squash-details',
     squashCommit: 'repository:squash-commit',
     softResetLastCommit: 'repository:soft-reset-last-commit',

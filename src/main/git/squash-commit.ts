@@ -17,7 +17,8 @@ export async function squashCommit(
     await requireRewritable(repository, request)
     const block = await readSquashBlock(repository, request.commitHash, request.headHash)
     // requireRewritable has refused a commit that isn't on the current branch.
-    if (block !== null && block !== 'not-on-current-branch') throw new Error(REWRITE_BLOCK_REASONS[block])
+    if (block !== null && block !== 'not-on-current-branch')
+        throw new Error(REWRITE_BLOCK_REASONS.squash[block])
 
     const commits = await readCommitsToRebuild(repository, request.commitHash, request.headHash)
     const [previousHash] = commits[0].parentHashes

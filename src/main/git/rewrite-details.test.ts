@@ -22,6 +22,10 @@ describe('reading about a commit before rewriting it', () => {
         return repository.git('rev-parse', 'HEAD').trim()
     }
 
+    function hashOf(revision: string): string {
+        return repository.git('rev-parse', revision).trim()
+    }
+
     beforeAll(() => {
         isolateGitEnvironment()
     })
@@ -87,6 +91,7 @@ describe('reading about a commit before rewriting it', () => {
         }
         expect(await readRewriteBlock(inRepository(), 'reword', headHash())).toBeNull()
         expect(await readRewriteBlock(inRepository(), 'squash', headHash())).toBe('first-commit')
+        expect(await readRewriteBlock(inRepository(), 'drop', headHash())).toBe('only-commit')
     })
 
     it('lets a commit be reworded when it can not be squashed', async () => {
@@ -97,5 +102,7 @@ describe('reading about a commit before rewriting it', () => {
 
         expect(await readRewriteBlock(inRepository(), 'reword', headHash())).toBeNull()
         expect(await readRewriteBlock(inRepository(), 'squash', headHash())).toBe('merge-commit')
+        expect(await readRewriteBlock(inRepository(), 'drop', headHash())).toBe('merge-commit')
+        expect(await readRewriteBlock(inRepository(), 'drop', hashOf('HEAD^1'))).toBeNull()
     })
 })

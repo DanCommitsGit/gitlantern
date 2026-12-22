@@ -19,6 +19,10 @@ function titleOf(operation: Operation): string {
         case 'merge':
             return `Merging ${operation.theirsName} into ${operation.oursName}`
         case 'rebase':
+            if (operation.inPlace !== undefined) {
+                const { branchName } = operation.inPlace
+                return branchName === null ? 'Interactive rebase' : `Interactive rebase of ${branchName}`
+            }
             return `Rebasing ${operation.theirsName} onto ${operation.oursName}`
         case 'cherry-pick':
             return `Cherry-picking onto ${operation.oursName}`

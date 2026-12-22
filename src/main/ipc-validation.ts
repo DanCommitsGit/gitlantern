@@ -52,7 +52,7 @@ import type {
     FileSource,
     StashReference
 } from '../shared/repository-types'
-import type { RewriteRequest } from '../shared/rewrite-types'
+import type { DropRequest, RewriteRequest } from '../shared/rewrite-types'
 import { REWRITE_KINDS, type RewriteKind } from '../shared/rewrite-blocks'
 
 const FILE_STATUSES = new Set<FileStatus>(['M', 'A', 'D', 'R', 'C', 'T', 'U', '?'])
@@ -384,15 +384,19 @@ export function requireCommitMessage(value: unknown): CommitMessage {
     return { summary: requireString(message.summary), description: requireString(message.description) }
 }
 
-export function requireRewriteRequest(value: unknown): RewriteRequest {
-    const request = value as Partial<RewriteRequest> | null
+export function requireDropRequest(value: unknown): DropRequest {
+    const request = value as Partial<DropRequest> | null
     if (request === null || typeof request !== 'object') throw new TypeError('Expected a rewrite request')
     return {
         commitHash: requireCommitHash(request.commitHash),
         headHash: requireCommitHash(request.headHash),
-        message: requireCommitMessage(request.message),
         movesOtherBranches: requireBoolean(request.movesOtherBranches)
     }
+}
+
+export function requireRewriteRequest(value: unknown): RewriteRequest {
+    const request = requireDropRequest(value)
+    return { ...request, message: requireCommitMessage((value as Partial<RewriteRequest>).message) }
 }
 
 export function requireCommitRequest(value: unknown): CommitRequest {

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { moveBranchesText, unlistedBranchesText } from '../rewrite-text'
 import { TextTooltip } from './TextTooltip'
 
@@ -9,6 +10,8 @@ interface RewriteNoticesProps {
     onMovesBranchesChange(movesBranches: boolean): void
     // Which branches and tags keep what is rewritten, or null when none do.
     keptText: string | null
+    // Shown after the pushed warning.
+    children?: ReactNode
 }
 
 /** What else a rewrite of commits touches, and whether other branches move with it. */
@@ -17,7 +20,8 @@ export function RewriteNotices({
     movableBranches,
     movesBranches,
     onMovesBranchesChange,
-    keptText
+    keptText,
+    children
 }: RewriteNoticesProps): React.JSX.Element {
     const unlisted = unlistedBranchesText(movableBranches)
     const checkbox = (
@@ -35,6 +39,7 @@ export function RewriteNotices({
     return (
         <>
             {pushedWarning !== null && <div className="banner banner-warning flex-none">{pushedWarning}</div>}
+            {children}
             {movableBranches.length > 0 &&
                 (unlisted === null ? checkbox : <TextTooltip text={unlisted}>{checkbox}</TextTooltip>)}
             {keptText !== null && <p className="flex-none text-small wrap-anywhere text-ink-2">{keptText}</p>}

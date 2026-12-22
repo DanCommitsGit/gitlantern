@@ -1,8 +1,8 @@
 import type { CommandRecord } from '../../../shared/command-record'
-import { removeFilesAction, stageFilesAction, type ConflictSide } from '../../../shared/git-actions'
+import { removeFilesAction, stageFilesAction } from '../../../shared/git-actions'
 import type { ConflictFile } from '../../../shared/repository-types'
 import { previewAction } from '../command-preview'
-import { sideNameOf, type ConflictSides } from '../conflict-sides'
+import { capitalizedSideNameOf, sideNameOf, type ConflictSides } from '../conflict-sides'
 import { keepSidePreview, useKeepSide } from '../use-keep-side'
 import { useStaging } from '../use-staging'
 import { CommandButton } from './CommandButton'
@@ -13,12 +13,6 @@ interface ConflictFileMessageProps {
     conflict: Exclude<ConflictFile, { kind: 'text' }>
     sides: ConflictSides
     runCommand(command: () => Promise<CommandRecord | null>): Promise<CommandRecord | null>
-}
-
-// "main", or "Ours" for a side with no name.
-function capitalizedNameOf(sides: ConflictSides, side: ConflictSide): string {
-    const name = sideNameOf(sides, side)
-    return sides[side] === null ? name[0].toUpperCase() + name.slice(1) : name
 }
 
 /** A conflict the resolver can't show line by line, with buttons that keep or delete the whole file. */
@@ -80,8 +74,8 @@ export function ConflictFileMessage({
     const keptBy = conflict.deletedBy === 'ours' ? 'theirs' : 'ours'
     return (
         <DiffMessage
-            title={`${capitalizedNameOf(sides, conflict.deletedBy)} deleted this file`}
-            message={`${capitalizedNameOf(sides, keptBy)} changed it.`}
+            title={`${capitalizedSideNameOf(sides, conflict.deletedBy)} deleted this file`}
+            message={`${capitalizedSideNameOf(sides, keptBy)} changed it.`}
         >
             <div className="flex gap-2">
                 <CommandButton

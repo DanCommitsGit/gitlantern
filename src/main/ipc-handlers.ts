@@ -56,6 +56,7 @@ import {
     requireReflogSource,
     requireResetRequest,
     requireRewriteRequest,
+    requireDropRequest,
     requireSwitchTarget,
     requireRemoteName,
     requireRemoteUrl,
@@ -502,6 +503,13 @@ export function registerIpcHandlers(
     handle(IPC_CHANNELS.rewordCommit, ({ session }, request) =>
         session.rewordCommit(requireRewriteRequest(request))
     )
+    handle(IPC_CHANNELS.readDropDetails, ({ session }, commitHash) =>
+        session.readDropDetails(requireCommitHash(commitHash))
+    )
+    handle(IPC_CHANNELS.readDropPreview, ({ session }, commitHash) =>
+        session.readDropPreview(requireCommitHash(commitHash))
+    )
+    handle(IPC_CHANNELS.dropCommit, ({ session }, request) => session.dropCommit(requireDropRequest(request)))
     handle(IPC_CHANNELS.readSquashDetails, ({ session }, commitHash) =>
         session.readSquashDetails(requireCommitHash(commitHash))
     )

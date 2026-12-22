@@ -11,6 +11,7 @@ import {
     SquarePen,
     Tag,
     TimerReset,
+    Trash2,
     Undo2,
     Wrench
 } from 'lucide-react'
@@ -21,7 +22,7 @@ import { shortHashOf } from '../../shared/short-hash'
 import type { FixupTarget } from './commit-form-request'
 import type { RewriteActions } from './rewrite-actions'
 import type { PopupMenuItem } from './popup-menu-item'
-import { REWORD_EXPLANATION, SQUASH_EXPLANATION } from './rewrite-text'
+import { DROP_EXPLANATION, REWORD_EXPLANATION, SQUASH_EXPLANATION } from './rewrite-text'
 import { commitReplayPreview, softResetLastCommitPreview, switchToCommitPreview } from './commit-previews'
 
 export interface CommitMenuActions {
@@ -63,6 +64,7 @@ export function commitMenuItems(commit: Commit, actions: CommitMenuActions): Pop
     const isMerge = commit.parentHashes.length > 1
     const rewordBlockedReason = actions.rewrite.blockedReason('reword', commit.hash)
     const squashBlockedReason = actions.rewrite.blockedReason('squash', commit.hash)
+    const dropBlockedReason = actions.rewrite.blockedReason('drop', commit.hash)
     return withGroupBreaks([
         isHead
             ? [
@@ -139,6 +141,14 @@ export function commitMenuItems(commit: Commit, actions: CommitMenuActions): Pop
                 disabled: squashBlockedReason !== null,
                 tooltip: squashBlockedReason ?? SQUASH_EXPLANATION,
                 onSelect: () => actions.rewrite.open('squash', commit.hash)
+            },
+            {
+                label: 'Drop…',
+                icon: Trash2,
+                preview: null,
+                disabled: dropBlockedReason !== null,
+                tooltip: dropBlockedReason ?? DROP_EXPLANATION,
+                onSelect: () => actions.rewrite.open('drop', commit.hash)
             }
         ],
         [
