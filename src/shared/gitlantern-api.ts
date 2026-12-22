@@ -458,6 +458,8 @@ export interface GitlanternApi {
     squashCommit(request: RewriteRequest): Promise<RewriteResult>
     /** Undoes the last commit and keeps its changes staged. Fails when the last commit is the first commit. */
     softResetLastCommit(): Promise<CommandRecord>
+    /** Undoes the commit a rebase stopped to edit and keeps its changes unstaged. */
+    splitCommit(): Promise<CommandRecord>
     /** The newest action Undo would take back and the newest Redo would do again. */
     readUndoState(): Promise<UndoState>
     /** Takes back the newest action, or with 'redo' does the newest undone action again. */
@@ -655,6 +657,7 @@ export const IPC_CHANNELS = {
     readSquashDetails: 'repository:squash-details',
     squashCommit: 'repository:squash-commit',
     softResetLastCommit: 'repository:soft-reset-last-commit',
+    splitCommit: 'repository:split-commit',
     readUndoState: 'repository:read-undo-state',
     undo: 'repository:undo',
     forcePush: 'repository:force-push',

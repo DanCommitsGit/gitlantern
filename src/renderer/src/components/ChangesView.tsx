@@ -41,6 +41,7 @@ interface ChangesViewProps {
     onCommitMessageChange(message: CommitMessage): void
     onStash(state: StashDialogState): void
     onTypedMessageChange(message: CommitMessage): void
+    onMessageRestored(message: CommitMessage): void
 }
 
 export function ChangesView({
@@ -54,7 +55,8 @@ export function ChangesView({
     onSaveIdentity,
     onCommitMessageChange,
     onStash,
-    onTypedMessageChange
+    onTypedMessageChange,
+    onMessageRestored
 }: ChangesViewProps): React.JSX.Element {
     const FileList = useSettings().settings.fileListStyle === 'checkboxes' ? FileChecklist : FileLists
     const { selected } = state
@@ -133,6 +135,7 @@ export function ChangesView({
                                 conflictCount={conflicts.length}
                                 steps={operationSteps}
                                 onTypedMessageChange={onTypedMessageChange}
+                                onMessageRestored={onMessageRestored}
                                 runCommand={state.runCommand}
                             />
                         )}

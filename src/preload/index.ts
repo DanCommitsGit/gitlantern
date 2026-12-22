@@ -136,6 +136,7 @@ const api: GitlanternApi = {
     readSquashDetails: (commitHash) => ipcRenderer.invoke(IPC_CHANNELS.readSquashDetails, commitHash),
     squashCommit: (request) => ipcRenderer.invoke(IPC_CHANNELS.squashCommit, request),
     softResetLastCommit: () => ipcRenderer.invoke(IPC_CHANNELS.softResetLastCommit),
+    splitCommit: () => ipcRenderer.invoke(IPC_CHANNELS.splitCommit),
     readUndoState: () => ipcRenderer.invoke(IPC_CHANNELS.readUndoState),
     undo: (direction) => ipcRenderer.invoke(IPC_CHANNELS.undo, direction),
     forcePush: (checkIncludes) => ipcRenderer.invoke(IPC_CHANNELS.forcePush, checkIncludes),

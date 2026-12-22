@@ -2,6 +2,7 @@ import {
     abortOperationAction,
     commitReplayAction,
     softResetLastCommitAction,
+    splitCommitAction,
     switchAction,
     type CommitReplay
 } from '../../shared/git-actions'
@@ -34,4 +35,11 @@ export function abortReplayPreview(replay: CommitReplay): CommandPreview {
 
 export function softResetLastCommitPreview(): CommandPreview {
     return previewAction(softResetLastCommitAction(), 'Undoes the last commit and keeps its changes staged')
+}
+
+export function splitCommitPreview(): CommandPreview {
+    return previewAction(
+        splitCommitAction(),
+        'Takes this commit apart, so you can commit its changes in parts'
+    )
 }

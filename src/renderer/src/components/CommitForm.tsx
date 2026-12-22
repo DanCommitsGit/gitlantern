@@ -26,6 +26,7 @@ import { FixupStrip } from './FixupStrip'
 import { Hint } from './Hint'
 import { ReplaceMessageDialog } from './ReplaceMessageDialog'
 import { RunningLabel } from './RunningLabel'
+import { SplitCommitButton } from './SplitCommitButton'
 import { TextTooltip } from './TextTooltip'
 import { isPlainEnter, isSubmitShortcut } from '../submit-shortcut'
 
@@ -52,6 +53,8 @@ interface CommitFormProps {
     onMessageChange(message: CommitMessage): void
     // Replaces the message that comes back once git is done.
     onTypedMessageChange(message: CommitMessage): void
+    // Unticks Amend and fills the form with the message.
+    onMessageRestored(message: CommitMessage): void
     runCommand(command: () => Promise<CommandRecord>): Promise<CommandRecord | null>
 }
 
@@ -70,6 +73,7 @@ export function CommitForm({
     steps,
     onMessageChange: setMessage,
     onTypedMessageChange: keepTypedMessage,
+    onMessageRestored,
     runCommand
 }: CommitFormProps): React.JSX.Element {
     const [failureMessage, setFailureMessage] = useState<string | null>(null)
@@ -138,7 +142,9 @@ export function CommitForm({
     // Whether git has a commit or conflict waiting, which the form's message belongs to.
     const isAwaitingContinue = operation !== null && operation.pause === undefined
     const isRunning = steps.runningStep !== null
-    const isRunningThis = isRunning && steps.runningStep !== 'skip' && button.kind !== 'commit'
+    const isRunningThis =
+        (steps.runningStep === 'continue' || steps.runningStep === 'amend-and-continue') &&
+        button.kind !== 'commit'
 
     async function commit(): Promise<void> {
         if (button.isDisabled || isRunning) return
@@ -168,6 +174,16 @@ export function CommitForm({
         setFixup(null)
         amendState.clear()
         optionsState.clear()
+    }
+
+    async function splitCommit(): Promise<void> {
+        // Read before the reset, which moves HEAD and so unticks Amend.
+        const hasText = message.summary.trim() !== '' || message.description.trim() !== ''
+        const keptMessage = lastCommit !== null || hasText ? message : operation?.pause?.headMessage
+        const record = await steps.splitCommit()
+        if (record === null) return
+        setFailureMessage(record.exitCode === 0 ? null : record.output)
+        if (record.exitCode === 0 && keptMessage !== undefined) onMessageRestored(keptMessage)
     }
 
     function setAmend(nextAmend: boolean): void {
@@ -295,7 +311,7 @@ export function CommitForm({
                 <span className="text-small text-ink-3">Message of {lastCommit.shortHash}</span>
             )}
             <CommitOptionList state={optionsState} />
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
                 <label className="flex min-h-[1lh] items-center gap-2 text-ink-2">
                     <input
                         type="checkbox"
@@ -305,10 +321,19 @@ export function CommitForm({
                     />
                     <span className="centered-label">Amend last commit</span>
                 </label>
-                <CommitOptionMenu
-                    addedNames={optionsState.added.map((option) => option.definition.name)}
-                    onAdd={optionsState.add}
-                />
+                {operation?.pause?.canSplit && (
+                    <SplitCommitButton
+                        hasStagedFiles={stagedCount > 0}
+                        isStepRunning={isRunning}
+                        onSplit={() => void splitCommit()}
+                    />
+                )}
+                <div className="ml-auto">
+                    <CommitOptionMenu
+                        addedNames={optionsState.added.map((option) => option.definition.name)}
+                        onAdd={optionsState.add}
+                    />
+                </div>
             </div>
             {lastCommit?.pushedTo != null && (
                 <div className="banner banner-warning flex items-start gap-2">

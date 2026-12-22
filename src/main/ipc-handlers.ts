@@ -521,6 +521,7 @@ export function registerIpcHandlers(
         session.squashCommit(requireRewriteRequest(request))
     )
     handle(IPC_CHANNELS.softResetLastCommit, ({ session }) => session.softResetLastCommit())
+    handle(IPC_CHANNELS.splitCommit, ({ session }) => session.splitCommit())
     handle(IPC_CHANNELS.readUndoState, ({ session }) => session.readUndoState())
     handle(IPC_CHANNELS.undo, ({ session }, direction) => session.undo(requireUndoDirection(direction)))
     handle(IPC_CHANNELS.forcePush, async ({ windowId, session }, checkIncludes) => {

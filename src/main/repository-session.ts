@@ -28,6 +28,7 @@ import {
     storeStashAction,
     resetAction,
     softResetLastCommitAction,
+    splitCommitAction,
     createTagAction,
     deleteBranchAction,
     deleteRemoteBranchAction,
@@ -154,6 +155,7 @@ import type { OldStashes, Reflog, ReflogEntryReference, ReflogSource } from '../
 import { readOldStashes } from './git/old-stashes'
 import { deleteReflogEntries, readReflogMoves } from './git/reflog'
 import { readGitFolders } from './git/git-folders'
+import { keepSplitFilesTracked } from './git/keep-split-files-tracked'
 import { messageFileOf, readStop } from './git/operation'
 import { readCommitFileDiff, readComparedFileDiff, readFileDiff } from './git/file-diff'
 import { readAuthors } from './git/authors'
@@ -1083,16 +1085,23 @@ export class RepositorySession {
 
     async unstageFiles(paths: string[]): Promise<CommandRecord> {
         const { hasCommits } = await this.readStatus()
-        return this.recorded({ label: `unstage ${pathsText(paths)}`, scope: STAGING_SCOPE }, (repository) =>
-            runAction(repository, unstageFilesAction(paths, hasCommits))
+        return this.recorded(
+            { label: `unstage ${pathsText(paths)}`, scope: STAGING_SCOPE },
+            async (repository) => {
+                const record = await runAction(repository, unstageFilesAction(paths, hasCommits))
+                await keepSplitFilesTracked(repository)
+                return record
+            }
         )
     }
 
     async unstageAll(): Promise<CommandRecord> {
         const { hasCommits } = await this.readStatus()
-        return this.recorded({ label: 'unstage all changes', scope: STAGING_SCOPE }, (repository) =>
-            runAction(repository, unstageAllAction(hasCommits))
-        )
+        return this.recorded({ label: 'unstage all changes', scope: STAGING_SCOPE }, async (repository) => {
+            const record = await runAction(repository, unstageAllAction(hasCommits))
+            await keepSplitFilesTracked(repository)
+            return record
+        })
     }
 
     async restoreFiles(paths: string[]): Promise<CommandRecord | null> {
@@ -1118,9 +1127,11 @@ export class RepositorySession {
             )
         }
         const scope = operation === 'restore' ? filesScope([change.path]) : STAGING_SCOPE
-        return this.recorded({ label, scope }, (repository) =>
-            applyPatch(repository, { ...request, operation })
-        )
+        return this.recorded({ label, scope }, async (repository) => {
+            const record = await applyPatch(repository, { ...request, operation })
+            if (operation === 'unstage') await keepSplitFilesTracked(repository)
+            return record
+        })
     }
 
     /** The full path of a file in the repository. Throws unless the path is inside the repository. */
@@ -1516,6 +1527,14 @@ export class RepositorySession {
             { label: 'soft reset last commit', scope: BRANCH_SCOPE },
             softResetLastCommitAction()
         )
+    }
+
+    async splitCommit(): Promise<CommandRecord> {
+        const { operation, staged } = await this.readStatus()
+        if (!operation?.pause?.canSplit) throw new Error("This commit can't be split")
+        // The reset would drop changes that are only in the index.
+        if (staged.length > 0) throw new Error('Unstage the staged files first')
+        return this.recordedHeadMove({ label: 'split commit', scope: everythingScope() }, splitCommitAction())
     }
 
     readUndoState(): Promise<UndoState> {

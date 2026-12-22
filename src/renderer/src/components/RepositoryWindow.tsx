@@ -461,6 +461,9 @@ export function RepositoryWindow({
                                             onCommitMessageChange={setCommitMessage}
                                             onStash={stashActions.openNew}
                                             onTypedMessageChange={setTypedCommitMessage}
+                                            onMessageRestored={(message) =>
+                                                setCommitFormRequest({ kind: 'message', ...message })
+                                            }
                                             operationSteps={operationSteps}
                                         />
                                     </div>

@@ -594,6 +594,12 @@ export function softResetLastCommitAction(): GitAction {
     return { typedArguments: gitArguments, gitArguments }
 }
 
+// -N keeps the commit's new files tracked, so git refuses to continue a rebase while one is uncommitted.
+export function splitCommitAction(): GitAction {
+    const gitArguments = ['reset', '-N', 'HEAD~1']
+    return { typedArguments: gitArguments, gitArguments }
+}
+
 /** Puts the names of these files in the index without their contents. --force also adds files .gitignore matches. */
 export function trackNamesAction(paths: string[]): GitAction {
     return {

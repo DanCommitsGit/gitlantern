@@ -98,7 +98,12 @@ describe('skipLossText', () => {
 })
 
 describe('operationBannerText at a pause', () => {
-    const paused = { commitsLeft: 2, isUntouched: true, headMessage: { summary: '', description: '' } }
+    const paused = {
+        commitsLeft: 2,
+        isUntouched: true,
+        canSplit: false,
+        headMessage: { summary: '', description: '' }
+    }
     const commit = { shortHash: '723c017', summary: 'Parse #tags' }
     const details = (pause: Pause): string[] | undefined =>
         operationBannerText({ ...rebase, stoppedAt: commit, pause }, 0)?.details

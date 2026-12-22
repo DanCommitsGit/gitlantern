@@ -25,17 +25,20 @@ export async function readPause(
     gitFolder: string,
     isUntouched: boolean
 ): Promise<Pause> {
-    const message = await readGitOutput(repository, [
+    const output = await readGitOutput(repository, [
         '--no-optional-locks',
         'show',
         '-s',
-        '--format=%B',
+        '--format=%P%x00%B',
         'HEAD'
     ])
+    const [parents = '', message = ''] = output.split('\0')
+    const reason = await readReason(repository, gitFolder)
     return {
-        ...(await readReason(repository, gitFolder)),
+        ...reason,
         commitsLeft: commitLineCount(await readTodo(gitFolder, 'git-rebase-todo')),
         isUntouched,
+        canSplit: reason.why === 'edit' && isUntouched && parents.split(' ').filter(Boolean).length === 1,
         headMessage: splitCommitMessage(message)
     }
 }

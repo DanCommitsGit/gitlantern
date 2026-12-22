@@ -10,13 +10,15 @@ import {
 } from './operation-actions'
 import type { CommitMessage } from './use-amend'
 
-export type OperationStep = 'continue' | 'skip' | 'amend-and-continue'
+export type OperationStep = 'continue' | 'skip' | 'amend-and-continue' | 'split'
 
 export interface OperationSteps {
     // The step git is running, or null.
     runningStep: OperationStep | null
     continueOperation(message: CommitMessage): Promise<void>
     skipOperation(): Promise<void>
+    // Resolves with null when git didn't run.
+    splitCommit(): Promise<CommandRecord | null>
     // Resolves with null when the step didn't run.
     amendAndContinue(request: CommitRequest): Promise<AmendOutcome | null>
 }
@@ -50,6 +52,7 @@ export function useOperationSteps(
         skipOperation: async () => {
             await runStep('skip', () => skipOperation(runCommand))
         },
+        splitCommit: () => runStep('split', () => runCommand(() => window.api.splitCommit())),
         amendAndContinue: (request) =>
             runStep('amend-and-continue', () => amendAndContinue(runCommand, onRecord, request))
     }

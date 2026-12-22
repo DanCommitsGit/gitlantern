@@ -183,6 +183,7 @@ describe('pushStash', () => {
             why: 'edit' as const,
             commitsLeft: 1,
             isUntouched: true,
+            canSplit: true,
             headMessage: { summary: '', description: '' }
         }
         expect(

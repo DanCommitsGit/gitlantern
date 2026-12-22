@@ -70,6 +70,8 @@ export type Pause = PauseReason & {
     commitsLeft: number
     // Whether nothing was committed, amended or reset since git stopped.
     isUntouched: boolean
+    // Whether git stopped to edit a one-parent commit that can still be taken apart.
+    canSplit: boolean
     // The message of HEAD.
     headMessage: { summary: string; description: string }
 }

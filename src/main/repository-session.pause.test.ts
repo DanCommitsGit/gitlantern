@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { CommitRequest } from '../shared/commit-options'
@@ -81,7 +81,9 @@ describe('a paused rebase in a session', () => {
 
         session = new RepositorySession(
             createMemoryAppDataStore(),
-            createMemorySettingsStore({ gitSource: 'installed' })
+            createMemorySettingsStore({ gitSource: 'installed' }),
+            undefined,
+            async (path) => rmSync(path)
         )
         await session.checkGit()
         await session.open(repository.path)
@@ -106,6 +108,7 @@ describe('a paused rebase in a session', () => {
                 why: 'edit',
                 commitsLeft: 2,
                 isUntouched: true,
+                canSplit: true,
                 headMessage: { summary: 'Second', description: '' }
             }
         })
@@ -236,6 +239,158 @@ describe('a paused rebase in a session', () => {
 
         expect(result.record.exitCode).toBe(0)
         expect(subjects()).toBe('Fourth\nThird\nExtra\nSecond\nFirst\n')
+    })
+
+    it("can't split a merge commit", async () => {
+        repository.git('switch', '-qc', 'side', 'HEAD~1')
+        commitFile('side.txt', 'side\n', 'Side')
+        repository.git('switch', '-q', 'main')
+        repository.git('merge', '-q', '--no-ff', '-m', 'Merge side', 'side')
+        rebase('$a break', '--rebase-merges', 'HEAD~1')
+        // Git has no `edit` line for a merge commit, so the file that marks an edit stop is written here.
+        repository.writeFile('.git/rebase-merge/amend', hashOf('HEAD'))
+
+        expect(hashOf('HEAD^2')).toBe(hashOf('side'))
+        expect((await readOperation())?.pause).toMatchObject({
+            why: 'edit',
+            isUntouched: true,
+            canSplit: false
+        })
+    })
+
+    it("can't split the first commit", async () => {
+        rebase('1s/^pick/edit/', '--root')
+
+        expect((await readOperation())?.pause).toMatchObject({ why: 'edit', canSplit: false })
+        await expect(session.splitCommit()).rejects.toThrow()
+    })
+
+    it("can't split after an amend", async () => {
+        rebase('1s/^pick/edit/', 'HEAD~3')
+        repository.git('commit', '--amend', '-qm', 'Amended')
+
+        expect((await readOperation())?.pause).toMatchObject({ why: 'edit', canSplit: false })
+        await expect(session.splitCommit()).rejects.toThrow()
+        expect(subjects()).toBe('Amended\nFirst\n')
+    })
+
+    it("can't split at a break line", async () => {
+        rebase('1a break', 'HEAD~3')
+
+        expect((await readOperation())?.pause).toMatchObject({ canSplit: false })
+        await expect(session.splitCommit()).rejects.toThrow()
+    })
+
+    it("doesn't split with something staged", async () => {
+        rebase('1s/^pick/edit/', 'HEAD~3')
+        const headHash = hashOf('HEAD')
+        stageFile('extra.txt', 'extra\n')
+
+        await expect(session.splitCommit()).rejects.toThrow('Unstage')
+        expect(hashOf('HEAD')).toBe(headHash)
+        expect(changes()).toBe('A  extra.txt\n')
+    })
+
+    it('takes a commit apart and keeps its new files tracked', async () => {
+        repository.writeFile('a.txt', 'changed\n')
+        stageFile('new.txt', 'new\n')
+        repository.git('add', 'a.txt')
+        repository.git('commit', '-qm', 'Both')
+        commitFile('later.txt', 'later\n', 'Later')
+        rebase('1s/^pick/edit/', 'HEAD~2')
+
+        const record = await session.splitCommit()
+
+        expect(record).toMatchObject({ exitCode: 0 })
+        expect(changes()).toBe(' M a.txt\n A new.txt\n')
+        expect((await session.readUndoState()).undo).toBeNull()
+        expect((await readOperation())?.pause).toMatchObject({ canSplit: false })
+
+        repository.git('add', 'a.txt')
+        await session.commit(commitRequest('Change a', ''))
+        // Only the added file is left.
+        expect(changes()).toBe(' A new.txt\n')
+        expect(() => repository.git('rebase', '--continue')).toThrow()
+
+        repository.git('add', 'new.txt')
+        await session.commit(commitRequest('Add new', ''))
+        await session.continueOperation('', '')
+
+        expect(subjects()).toBe('Later\nAdd new\nChange a\nFourth\nThird\nSecond\nFirst\n')
+        expect(await readOperation()).toBeNull()
+        expect(changes()).toBe('')
+    })
+
+    // Splits a commit that added new.txt and changed a.txt, then commits the change to a.txt.
+    async function splitAndCommitAllButNewFile(): Promise<void> {
+        repository.writeFile('a.txt', 'changed\n')
+        stageFile('new.txt', 'new\n')
+        repository.git('add', 'a.txt')
+        repository.git('commit', '-qm', 'Both')
+        rebase('1s/^pick/edit/', 'HEAD~1')
+        await session.splitCommit()
+        repository.git('add', 'a.txt')
+        await session.commit(commitRequest('Change a', ''))
+        repository.git('add', 'new.txt')
+    }
+
+    it.each([
+        ['unstaging it', () => session.unstageFiles(['new.txt'])],
+        ['unstaging all', () => session.unstageAll()],
+        [
+            'unstaging its only hunk',
+            async () => {
+                const change = { path: 'new.txt', status: 'A' as const }
+                const diff = await session.readDiff(change, true, false, false)
+                if (diff.kind !== 'text') throw new Error('Expected a text diff')
+                const [hunk] = diff.hunks
+                if (hunk === undefined) throw new Error('Expected a hunk')
+                return session.applyPatch({ change, operation: 'unstage', hunk, pickedLineIndexes: null })
+            }
+        ]
+    ])('keeps a file of the split commit tracked after %s', async (_description, unstage) => {
+        await splitAndCommitAllButNewFile()
+
+        await unstage()
+
+        expect(changes()).toBe(' A new.txt\n')
+        expect(() => repository.git('rebase', '--continue')).toThrow()
+    })
+
+    it('leaves untracked a file the edited commit lacks', async () => {
+        rebase('1s/^pick/edit/', 'HEAD~3')
+        repository.writeFile('other.txt', 'other\n')
+        await session.stageFiles(['other.txt'], false)
+
+        await session.unstageFiles(['other.txt'])
+
+        expect(changes()).toBe('?? other.txt\n')
+    })
+
+    it('continues without an added file that was restored', async () => {
+        await splitAndCommitAllButNewFile()
+        await session.unstageFiles(['new.txt'])
+
+        await session.restoreFiles(['new.txt'])
+        await session.continueOperation('', '')
+
+        expect(changes()).toBe('')
+        expect(await readOperation()).toBeNull()
+        expect(subjects()).toBe('Change a\nFourth\nThird\nSecond\nFirst\n')
+    })
+
+    it('keeps the old path of a renamed file in Changes until the deletion is committed', async () => {
+        commitFile('old.txt', '1\n2\n3\n4\n5\n', 'Add old')
+        repository.git('mv', 'old.txt', 'new.txt')
+        stageFile('new.txt', '1\n2\n3\n4\nfive\n')
+        repository.git('commit', '-qm', 'Rename')
+        rebase('1s/^pick/edit/', 'HEAD~1')
+        await session.splitCommit()
+        await session.stageFiles(['new.txt'], false)
+        await session.commit(commitRequest('Add new', ''))
+
+        expect(changes()).toBe(' D old.txt\n')
+        expect(() => repository.git('rebase', '--continue')).toThrow()
     })
 
     it('splits a commit in two', async () => {
