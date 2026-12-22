@@ -138,6 +138,10 @@ export interface Settings {
     fastForwardMerges: boolean
     squashMessage: SquashMessage
     stashListStyle: StashListStyle
+    /** Whether the Stash changes dialog opens with untracked files ticked too. */
+    stashUntrackedFiles: boolean
+    /** Whether Pop and Apply restage what was staged. When false, git's stash.index setting still can. */
+    restageStashedChanges: boolean
     remoteUrlStyle: RemoteUrlStyle
     remoteUrlRules: RemoteUrlRule[]
     pullBehavior: PullBehavior
@@ -184,6 +188,8 @@ export const DEFAULT_SETTINGS: Settings = {
     fastForwardMerges: true,
     squashMessage: 'commit-subjects',
     stashListStyle: 'one-list',
+    stashUntrackedFiles: false,
+    restageStashedChanges: false,
     remoteUrlStyle: 'short',
     remoteUrlRules: [],
     pullBehavior: 'fast-forward-or-ask',

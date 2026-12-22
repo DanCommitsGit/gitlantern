@@ -117,6 +117,8 @@ export const SETTING_CHECKS: { [Key in SettingKey]: (value: unknown) => value is
     fastForwardMerges: (value): value is boolean => typeof value === 'boolean',
     squashMessage: (value): value is SquashMessage => SQUASH_MESSAGES.includes(value as SquashMessage),
     stashListStyle: (value): value is StashListStyle => STASH_LIST_STYLES.includes(value as StashListStyle),
+    stashUntrackedFiles: (value): value is boolean => typeof value === 'boolean',
+    restageStashedChanges: (value): value is boolean => typeof value === 'boolean',
     remoteUrlStyle: (value): value is RemoteUrlStyle => REMOTE_URL_STYLES.includes(value as RemoteUrlStyle),
     remoteUrlRules: isRemoteUrlRules,
     pullBehavior: (value): value is PullBehavior => PULL_BEHAVIORS.includes(value as PullBehavior),

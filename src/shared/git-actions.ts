@@ -655,13 +655,15 @@ export function stashNameOf(index: number): string {
 }
 
 // Without an index, pops the newest stash.
-export function popStashAction(index?: number): GitAction {
-    const gitArguments = index === undefined ? ['stash', 'pop'] : ['stash', 'pop', stashNameOf(index)]
+// `restagesStaged` stages again what was staged when the stash was made, and git refuses if that conflicts.
+export function popStashAction(index?: number, restagesStaged = false): GitAction {
+    const name = index === undefined ? [] : [stashNameOf(index)]
+    const gitArguments = ['stash', 'pop', ...(restagesStaged ? ['--index'] : []), ...name]
     return { typedArguments: gitArguments, gitArguments }
 }
 
-export function applyStashAction(index: number): GitAction {
-    const gitArguments = ['stash', 'apply', stashNameOf(index)]
+export function applyStashAction(index: number, restagesStaged = false): GitAction {
+    const gitArguments = ['stash', 'apply', ...(restagesStaged ? ['--index'] : []), stashNameOf(index)]
     return { typedArguments: gitArguments, gitArguments }
 }
 

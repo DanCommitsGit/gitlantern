@@ -108,7 +108,13 @@ import { readIgnoredFilesUnder, readIgnoredPaths } from './git/ignored-files'
 import { pushStash } from './git/push-stash'
 import { stashPatch } from './git/stash-patch'
 import { planStash, type StashRequest } from '../shared/stash-plan'
-import { readStashes, readStashHashAt, readStashUntrackedPaths } from './git/stashes'
+import {
+    readStashes,
+    readStashHashAt,
+    readStashUntrackedPaths,
+    readStashIndexSetting,
+    withRestageHelp
+} from './git/stashes'
 import { isValidRemoteName, readRemotes } from './git/remotes'
 import { isValidTagName, readRemoteTagNames, readTags } from './git/tags'
 import { readCommitFiles } from './git/commit-files'
@@ -685,16 +691,18 @@ export class RepositorySession {
     async applyStash(stash: StashReference): Promise<CommandRecord> {
         const repository = await this.requireUnchangedStash(stash)
         const scope = everythingScope(await readStashUntrackedPaths(repository, stash.hash))
-        return this.recorded({ label: 'apply stash', scope }, () =>
-            runAction(repository, applyStashAction(stash.index))
+        const restages = await this.restagesStashes(repository)
+        return this.recorded({ label: 'apply stash', scope }, async () =>
+            withRestageHelp(await runAction(repository, applyStashAction(stash.index, restages)))
         )
     }
 
     async popStash(stash: StashReference): Promise<CommandRecord> {
         const repository = await this.requireUnchangedStash(stash)
         const scope = everythingScope(await readStashUntrackedPaths(repository, stash.hash))
-        return this.recorded({ label: 'pop stash', scope }, () =>
-            runAction(repository, popStashAction(stash.index))
+        const restages = await this.restagesStashes(repository)
+        return this.recorded({ label: 'pop stash', scope }, async () =>
+            withRestageHelp(await runAction(repository, popStashAction(stash.index, restages)))
         )
     }
 
@@ -1418,6 +1426,10 @@ export class RepositorySession {
         } catch {
             this.remoteTags = null
         }
+    }
+
+    private async restagesStashes(repository: GitRepository): Promise<boolean> {
+        return this.settings.get('restageStashedChanges') || (await readStashIndexSetting(repository))
     }
 
     // Another program or window adding or dropping a stash shifts the older stashes' indexes, so an index can end up pointing at a different stash.

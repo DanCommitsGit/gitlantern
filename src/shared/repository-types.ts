@@ -127,6 +127,8 @@ export interface Stash {
     authorEmail: string
     // ISO 8601.
     authorDate: string
+    // Whether git's stash.index setting asks Pop and Apply to stage again what was staged.
+    gitRestages: boolean
 }
 
 // Names a stash by its position and its commit, so an action can tell when the list changed since it was read.

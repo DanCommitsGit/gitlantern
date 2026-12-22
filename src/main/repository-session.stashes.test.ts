@@ -1,3 +1,4 @@
+import type { SettingsStore } from './settings'
 import type { StashRequest } from '../shared/stash-plan'
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { createMemoryAppDataStore } from './app-data-store'
@@ -18,6 +19,8 @@ describe('stashes in a repository session', () => {
         return repository.git('stash', 'list', '--format=%gs').trim().split('\n').filter(Boolean)
     }
 
+    let settings: SettingsStore
+
     beforeAll(() => {
         isolateGitEnvironment()
     })
@@ -27,10 +30,8 @@ describe('stashes in a repository session', () => {
         repository.writeFile('notes.txt', 'one\n')
         repository.git('add', '.')
         repository.git('commit', '-q', '-m', 'First')
-        session = new RepositorySession(
-            createMemoryAppDataStore(),
-            createMemorySettingsStore({ gitSource: 'installed' })
-        )
+        settings = createMemorySettingsStore({ gitSource: 'installed' })
+        session = new RepositorySession(createMemoryAppDataStore(), settings)
         await session.checkGit()
         await session.open(repository.path)
     })
@@ -75,6 +76,48 @@ describe('stashes in a repository session', () => {
         message,
         files,
         keepStaged: false
+    })
+
+    it('stages again what was staged when the setting or git asks for it', async () => {
+        async function popStaged(): Promise<string> {
+            repository.writeFile('notes.txt', 'staged\n')
+            repository.git('add', 'notes.txt')
+            repository.git('stash', 'push', '-q')
+            const [newest] = await session.readStashes()
+            await session.popStash(newest)
+            const status = repository.git('status', '--porcelain').trimEnd()
+            repository.git('reset', '-q', '--hard')
+            return status
+        }
+
+        expect(await popStaged()).toBe(' M notes.txt')
+
+        settings.set('restageStashedChanges', true)
+        expect(await popStaged()).toBe('M  notes.txt')
+
+        settings.set('restageStashedChanges', false)
+        repository.git('config', 'stash.index', 'true')
+        expect(await popStaged()).toBe('M  notes.txt')
+
+        repository.writeFile('notes.txt', 'listed\n')
+        repository.git('stash', 'push', '-q')
+        expect(await session.readStashes()).toMatchObject([{ gitRestages: true }])
+    })
+
+    it('says how to get past a restage that conflicts, and keeps the stash', async () => {
+        settings.set('restageStashedChanges', true)
+        repository.writeFile('notes.txt', 'staged\n')
+        repository.git('add', 'notes.txt')
+        repository.git('stash', 'push', '-q')
+        repository.writeFile('notes.txt', 'committed since\n')
+        repository.git('commit', '-q', '-a', '-m', 'Second')
+        const [newest] = await session.readStashes()
+
+        const record = await session.popStash(newest)
+
+        expect(record.exitCode).not.toBe(0)
+        expect(record.output).toContain('turn off "Pop and Apply restage what was staged"')
+        expect(await session.readStashes()).toHaveLength(1)
     })
 
     it('applies a stash and keeps it', async () => {

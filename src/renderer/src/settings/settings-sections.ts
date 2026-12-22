@@ -51,7 +51,13 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
         name: 'Changes',
         group: 'Views',
         icon: FilePen,
-        settings: ['fileListStyle', 'summaryLimit', 'conflictLayout']
+        settings: [
+            'fileListStyle',
+            'summaryLimit',
+            'conflictLayout',
+            'stashUntrackedFiles',
+            'restageStashedChanges'
+        ]
     },
     {
         id: 'history',

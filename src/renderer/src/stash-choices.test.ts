@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { RepositoryStatus } from '../../shared/repository-types'
-import { stashChoicesOf, trackedPathsOf } from './stash-choices'
+import { initialTicksOf, stashChoicesOf } from './stash-choices'
 
 const status = {
     staged: [{ path: 'b.txt', status: 'M' }],
@@ -21,7 +21,9 @@ describe('stashChoicesOf', () => {
         ])
     })
 
-    it('ticks only tracked files at first', () => {
-        expect(trackedPathsOf(stashChoicesOf(status, ['logs/']))).toEqual(['b.txt'])
+    it('ticks tracked files at first, and untracked ones when asked to', () => {
+        const choices = stashChoicesOf(status, ['logs/'])
+        expect(initialTicksOf(choices, false)).toEqual(['b.txt'])
+        expect(initialTicksOf(choices, true)).toEqual(['a.txt', 'b.txt'])
     })
 })

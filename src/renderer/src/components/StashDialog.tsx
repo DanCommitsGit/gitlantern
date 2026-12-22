@@ -6,7 +6,8 @@ import type { RepositoryStatus } from '../../../shared/repository-types'
 import type { StashRequest } from '../../../shared/stash-plan'
 import { raiseNotification } from '../notifications/raise-notification'
 import { errorMessage } from '../error-message'
-import { stashChoicesOf, trackedPathsOf } from '../stash-choices'
+import { useSettings } from '../settings/settings-context'
+import { initialTicksOf, stashChoicesOf } from '../stash-choices'
 import { tryPlanStash } from '../stash-command'
 import type { StashDialogState } from '../use-stash-actions'
 import { DimWindowControls } from './DimWindowControls'
@@ -22,13 +23,18 @@ interface StashDialogProps {
 }
 
 export function StashDialog({ state, status, onStash, onCancel }: StashDialogProps): React.JSX.Element {
+    const { stashUntrackedFiles } = useSettings().settings
     const [message, setMessage] = useState('')
     const [keepStaged, setKeepStaged] = useState(false)
     const [showIgnored, setShowIgnored] = useState(false)
     const [ignoredPaths, setIgnoredPaths] = useState<string[]>([])
     const [tickedPaths, setTickedPaths] = useState<ReadonlySet<string>>(
         () =>
-            new Set(state.kind === 'files' ? (state.paths ?? trackedPathsOf(stashChoicesOf(status, []))) : [])
+            new Set(
+                state.kind === 'files'
+                    ? (state.paths ?? initialTicksOf(stashChoicesOf(status, []), stashUntrackedFiles))
+                    : []
+            )
     )
 
     useEffect(() => {

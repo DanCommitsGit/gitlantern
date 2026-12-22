@@ -27,7 +27,9 @@ export function stashChoicesOf(status: RepositoryStatus, ignoredPaths: readonly 
     return [...changed, ...ignored]
 }
 
-/** The files ticked when the stash dialog opens without files picked: every tracked one. */
-export function trackedPathsOf(choices: readonly StashChoice[]): string[] {
-    return choices.filter((choice) => choice.status !== null && choice.status !== '?').map(({ path }) => path)
+/** The files ticked when the stash dialog opens without files picked. Ignored files never are. */
+export function initialTicksOf(choices: readonly StashChoice[], includeUntracked: boolean): string[] {
+    return choices
+        .filter((choice) => choice.status !== null && (includeUntracked || choice.status !== '?'))
+        .map(({ path }) => path)
 }

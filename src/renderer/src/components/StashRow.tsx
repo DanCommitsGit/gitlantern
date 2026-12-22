@@ -11,6 +11,7 @@ import { CommandButton } from './CommandButton'
 import { RelativeTime } from './RelativeTime'
 import { ContextMenu } from './ContextMenu'
 import type { PopupMenuItem } from '../popup-menu-item'
+import { useSettings } from '../settings/settings-context'
 
 interface StashRowProps {
     stash: Stash
@@ -35,19 +36,21 @@ export function StashRow({
     onDrop
 }: StashRowProps): React.JSX.Element {
     const now = useNow()
+    // The commands shown have --index when the app will run them with it.
+    const restages = useSettings().settings.restageStashedChanges || stash.gitRestages
     const age = <RelativeTime timestamp={Date.parse(stash.authorDate)} now={now} />
     const menuItems: PopupMenuItem[] = [
         {
             label: 'Apply',
             icon: ClipboardPaste,
-            preview: applyStashPreview(stash.index),
+            preview: applyStashPreview(stash.index, restages),
             disabled: isRunning,
             onSelect: onApply
         },
         {
             label: 'Pop',
             icon: ArchiveRestore,
-            preview: popStashPreview(stash.index),
+            preview: popStashPreview(stash.index, restages),
             disabled: isRunning,
             onSelect: onPop
         },
@@ -88,7 +91,7 @@ export function StashRow({
                 {/* Hidden until the row is hovered or the button has keyboard focus, so Tab still reaches it. */}
                 <CommandButton
                     className="button button-quiet min-h-6 flex-none px-1.5 opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
-                    preview={popStashPreview(stash.index)}
+                    preview={popStashPreview(stash.index, restages)}
                     disabled={isRunning}
                     aria-label={`Pop ${stash.message}`}
                     onClick={onPop}

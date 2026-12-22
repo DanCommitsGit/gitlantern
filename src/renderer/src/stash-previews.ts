@@ -7,12 +7,18 @@ import {
 } from '../../shared/git-actions'
 import { previewAction, type CommandPreview } from './command-preview'
 
-export function applyStashPreview(index: number): CommandPreview {
-    return previewAction(applyStashAction(index), "Puts this stash's changes back and keeps the stash")
+export function applyStashPreview(index: number, restagesStaged: boolean): CommandPreview {
+    return previewAction(
+        applyStashAction(index, restagesStaged),
+        "Puts this stash's changes back and keeps the stash"
+    )
 }
 
-export function popStashPreview(index: number): CommandPreview {
-    return previewAction(popStashAction(index), "Puts this stash's changes back and removes the stash")
+export function popStashPreview(index: number, restagesStaged: boolean): CommandPreview {
+    return previewAction(
+        popStashAction(index, restagesStaged),
+        "Puts this stash's changes back and removes the stash"
+    )
 }
 
 export function dropStashPreview(index: number): CommandPreview {
