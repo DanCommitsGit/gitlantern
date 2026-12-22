@@ -1,5 +1,18 @@
-import { Copy, ExternalLink, EyeOff, FileClock, FileUser, FolderOpen, History, Undo2 } from 'lucide-react'
+import {
+    Copy,
+    ExternalLink,
+    EyeOff,
+    FileClock,
+    FileUser,
+    FolderOpen,
+    History,
+    Minus,
+    Plus,
+    Undo2,
+    type LucideIcon
+} from 'lucide-react'
 import { blameAction, fileLogAction } from '../../shared/git-actions'
+import { countOf } from '../../shared/count-text'
 import { ignoreLinesOf } from '../../shared/gitignore-lines'
 import { isOpenableFile } from '../../shared/openable-files'
 import type { FileChange } from '../../shared/repository-types'
@@ -122,6 +135,65 @@ export function changesFileMenuItems(
         ...gitItems,
         ...historyItems(change.path, null, change.status === '?', openFileHistory),
         ...workingTreeItems(change.path, change.status !== 'D')
+    ]
+}
+
+// One action on the picked files it applies to.
+interface PickedFilesAction {
+    fileCount: number
+    run(): void
+}
+
+export interface PickedFilesActions {
+    stage?: PickedFilesAction
+    unstage?: PickedFilesAction
+    restore?: PickedFilesAction
+}
+
+/**
+ * The right-click menu of several picked files in Changes. Show history, Blame, Open and Show in folder stay but are
+ * greyed out.
+ */
+export function pickedFilesMenuItems(paths: string[], actions: PickedFilesActions): PopupMenuItem[] {
+    const actionItem = (
+        action: PickedFilesAction | undefined,
+        verb: string,
+        icon: LucideIcon,
+        ending = ''
+    ): PopupMenuItem[] =>
+        action === undefined
+            ? []
+            : [
+                  {
+                      label: `${verb} ${countOf(action.fileCount, 'file')}${ending}`,
+                      icon,
+                      preview: null,
+                      onSelect: action.run
+                  }
+              ]
+    const oneFileItem = (label: string, icon: LucideIcon, startsGroup = false): PopupMenuItem => ({
+        label,
+        icon,
+        preview: null,
+        startsGroup,
+        disabled: true,
+        onSelect: () => {}
+    })
+    return [
+        ...actionItem(actions.stage, 'Stage', Plus),
+        ...actionItem(actions.unstage, 'Unstage', Minus),
+        ...actionItem(actions.restore, 'Restore', Undo2, '…'),
+        oneFileItem('Show history', History, true),
+        oneFileItem('Blame', FileUser),
+        oneFileItem('Open', ExternalLink, true),
+        oneFileItem('Show in folder', FolderOpen),
+        {
+            label: 'Copy relative paths',
+            icon: Copy,
+            preview: null,
+            startsGroup: true,
+            onSelect: () => copyText(paths.join('\n'), `${paths.length} relative paths`)
+        }
     ]
 }
 

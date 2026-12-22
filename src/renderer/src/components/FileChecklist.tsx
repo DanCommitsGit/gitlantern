@@ -11,8 +11,10 @@ import {
     unstageFilePreview
 } from '../file-action-previews'
 import { useOpenFileHistory } from '../file-history'
-import { changesFileMenuItems } from '../file-menu-items'
+import { changesFileMenuItems, pickedFilesMenuItems } from '../file-menu-items'
+import type { PopupMenuItem } from '../popup-menu-item'
 import type { FileSelection, SelectedChange } from '../selected-change'
+import { useFilePicking } from '../use-file-picking'
 import { useStaging } from '../use-staging'
 import { CommandControl } from './CommandControl'
 import { FilePath } from './FilePath'
@@ -40,6 +42,42 @@ export function FileChecklist({
     const stagedCount = files.filter((file) => stagedStateOf(file) === 'staged').length
     const allStaged = files.length > 0 && stagedCount === files.length
     const noneStaged = status.staged.length === 0
+    const picking = useFilePicking(
+        files.map((file) => file.path),
+        selected?.change.path ?? null,
+        (path) => {
+            const file = files.find((listed) => listed.path === path) as ChangedFile
+            onSelect({ path, staged: stagedStateOf(file) === 'staged' })
+        }
+    )
+    const pickedFiles = files.filter((file) => picking.isPicked(file.path))
+
+    function pickedMenuItems(): PopupMenuItem[] {
+        const unstaged = pickedFiles.flatMap((file) => (file.unstaged ? [file.unstaged] : []))
+        const staged = pickedFiles.flatMap((file) => (file.staged ? [file.staged] : []))
+        return pickedFilesMenuItems(
+            pickedFiles.map((file) => file.path),
+            {
+                ...(unstaged.length > 0
+                    ? {
+                          stage: {
+                              fileCount: unstaged.length,
+                              run: () => staging.stageFiles(unstaged.map((change) => change.path))
+                          },
+                          restore: { fileCount: unstaged.length, run: () => onRestore(unstaged) }
+                      }
+                    : {}),
+                ...(staged.length > 0
+                    ? {
+                          unstage: {
+                              fileCount: staged.length,
+                              run: () => runCommand(() => window.api.unstageFiles(staged.flatMap(pathsOf)))
+                          }
+                      }
+                    : {})
+            }
+        )
+    }
 
     function toggleFile(file: ChangedFile): void {
         if (stagedStateOf(file) === 'staged' && file.staged) {
@@ -96,7 +134,7 @@ export function FileChecklist({
                         <li
                             key={file.path}
                             className="list-row pl-3"
-                            data-selected={selected?.change.path === file.path}
+                            data-selected={picking.isPicked(file.path)}
                         >
                             <CommandControl
                                 preview={filePreview(file)}
@@ -122,7 +160,9 @@ export function FileChecklist({
                                         : change.path
                                 }
                                 aria-current={selected?.change.path === file.path}
-                                onClick={() => onSelect({ path: file.path, staged: state === 'staged' })}
+                                data-file-row
+                                onClick={(event) => picking.onRowClick(event, file.path)}
+                                onKeyDown={(event) => picking.onRowKeyDown(event, file.path)}
                             >
                                 <StatusBadge status={change.status} />
                                 <FilePath path={file.path} />
@@ -137,7 +177,11 @@ export function FileChecklist({
                     return (
                         <ContextMenu
                             key={file.path}
-                            items={changesFileMenuItems(change, restore, openFileHistory)}
+                            items={
+                                pickedFiles.length > 1 && picking.isPicked(file.path)
+                                    ? pickedMenuItems()
+                                    : changesFileMenuItems(change, restore, openFileHistory)
+                            }
                         >
                             {row}
                         </ContextMenu>

@@ -10,7 +10,9 @@ import {
     unstageFilePreview
 } from '../file-action-previews'
 import { useOpenFileHistory } from '../file-history'
-import { changesFileMenuItems } from '../file-menu-items'
+import { changesFileMenuItems, pickedFilesMenuItems } from '../file-menu-items'
+import type { PopupMenuItem } from '../popup-menu-item'
+import { useFilePicking } from '../use-file-picking'
 import { GLOSSARY } from '../glossary'
 import { useStaging } from '../use-staging'
 import type { FileSelection, SelectedChange } from '../selected-change'
@@ -36,8 +38,44 @@ export function FileLists({
     const staging = useStaging()
     const openFileHistory = useOpenFileHistory()
     const restorableChanges = restorableChangesOf(status)
-    const isSelected = (change: FileChange, staged: boolean): boolean =>
-        selected !== null && selected.staged === staged && selected.change.path === change.path
+    const unstagedPicking = useFilePicking(
+        status.unstaged.map((change) => change.path),
+        selected !== null && !selected.staged ? selected.change.path : null,
+        (path) => onSelect({ path, staged: false })
+    )
+    const stagedPicking = useFilePicking(
+        status.staged.map((change) => change.path),
+        selected !== null && selected.staged ? selected.change.path : null,
+        (path) => onSelect({ path, staged: true })
+    )
+    const pickedUnstaged = status.unstaged.filter((change) => unstagedPicking.isPicked(change.path))
+    const pickedStaged = status.staged.filter((change) => stagedPicking.isPicked(change.path))
+
+    const unstagedMenuItems = (change: FileChange, restore: (() => void) | undefined): PopupMenuItem[] =>
+        pickedUnstaged.length > 1 && unstagedPicking.isPicked(change.path)
+            ? pickedFilesMenuItems(
+                  pickedUnstaged.map(({ path }) => path),
+                  {
+                      stage: {
+                          fileCount: pickedUnstaged.length,
+                          run: () => staging.stageFiles(pickedUnstaged.map(({ path }) => path))
+                      },
+                      restore: { fileCount: pickedUnstaged.length, run: () => onRestore(pickedUnstaged) }
+                  }
+              )
+            : changesFileMenuItems(change, restore ?? null, openFileHistory)
+    const stagedMenuItems = (change: FileChange): PopupMenuItem[] =>
+        pickedStaged.length > 1 && stagedPicking.isPicked(change.path)
+            ? pickedFilesMenuItems(
+                  pickedStaged.map(({ path }) => path),
+                  {
+                      unstage: {
+                          fileCount: pickedStaged.length,
+                          run: () => runCommand(() => window.api.unstageFiles(pickedStaged.flatMap(pathsOf)))
+                      }
+                  }
+              )
+            : changesFileMenuItems(change, null, openFileHistory)
 
     return (
         <div className="list-scroll">
@@ -72,14 +110,15 @@ export function FileLists({
                         <FileRow
                             key={change.path}
                             change={change}
-                            isSelected={isSelected(change, false)}
+                            isSelected={unstagedPicking.isPicked(change.path)}
                             actionLabel="Stage"
                             actionIcon={Plus}
                             actionPreview={stageFilePreview(change.path)}
-                            onSelect={() => onSelect({ path: change.path, staged: false })}
+                            onSelect={(event) => unstagedPicking.onRowClick(event, change.path)}
+                            onKeyDown={(event) => unstagedPicking.onRowKeyDown(event, change.path)}
                             onAction={() => staging.stageFiles([change.path])}
                             onRestore={restore}
-                            menuItems={changesFileMenuItems(change, restore ?? null, openFileHistory)}
+                            menuItems={unstagedMenuItems(change, restore)}
                         />
                     )
                 })}
@@ -105,13 +144,14 @@ export function FileLists({
                     <FileRow
                         key={change.path}
                         change={change}
-                        isSelected={isSelected(change, true)}
+                        isSelected={stagedPicking.isPicked(change.path)}
                         actionLabel="Unstage"
                         actionIcon={Minus}
                         actionPreview={unstageFilePreview(change, status.hasCommits)}
-                        onSelect={() => onSelect({ path: change.path, staged: true })}
+                        onSelect={(event) => stagedPicking.onRowClick(event, change.path)}
+                        onKeyDown={(event) => stagedPicking.onRowKeyDown(event, change.path)}
                         onAction={() => runCommand(() => window.api.unstageFiles(pathsOf(change)))}
-                        menuItems={changesFileMenuItems(change, null, openFileHistory)}
+                        menuItems={stagedMenuItems(change)}
                     />
                 ))}
             </ul>
