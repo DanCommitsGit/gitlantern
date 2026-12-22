@@ -66,7 +66,10 @@ export function GitSettingsDialog({
     )
     const searchable = useMemo(() => searchableItems(sections), [sections])
     const isSearching = query.trim() !== ''
-    const matches = useMemo(() => searchConfigItems(searchable, query), [searchable, query])
+    const { items: matches, matchMode } = useMemo(
+        () => searchConfigItems(searchable, query),
+        [searchable, query]
+    )
     const matchCountOf = (sectionName: string): number =>
         matches.filter((item) => item.sectionName === sectionName).length
 
@@ -166,6 +169,7 @@ export function GitSettingsDialog({
                     searchLabel="Search git settings"
                     query={query}
                     onQueryChange={setQuery}
+                    matchMode={matchMode}
                     navigation={
                         <div className="flex flex-col gap-0.5 pt-2">
                             <SidebarButton

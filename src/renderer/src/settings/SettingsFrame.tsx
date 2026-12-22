@@ -2,6 +2,7 @@ import { Dialog } from '@base-ui/react/dialog'
 import { X } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { DimWindowControls } from '../components/DimWindowControls'
+import type { MatchMode } from '../../../shared/text-search'
 import { SearchHighlight } from '../search/SearchHighlight'
 import { useSearchFocus } from '../search/use-search-focus'
 
@@ -11,6 +12,8 @@ interface SettingsFrameProps {
     searchLabel: string
     query: string
     onQueryChange(query: string): void
+    /** How the search matched, to highlight the matches. */
+    matchMode: MatchMode
     /** The sections, which scroll. */
     navigation: ReactNode
     /** Pinned under the sections. */
@@ -35,6 +38,7 @@ export function SettingsFrame({
     searchLabel,
     query,
     onQueryChange,
+    matchMode,
     navigation,
     navigationFooter,
     pageTitle,
@@ -51,7 +55,7 @@ export function SettingsFrame({
             <DimWindowControls />
             <Dialog.Backdrop className="dialog-backdrop" />
             <Dialog.Popup className="dialog h-[min(600px,calc(100vh-96px))] w-[min(880px,calc(100vw-48px))] flex-row gap-0 overflow-hidden p-0">
-                <SearchHighlight query={query} mode="fuzzy" isSearchFocused={isSearchFocused}>
+                <SearchHighlight query={query} mode={matchMode} isSearchFocused={isSearchFocused}>
                     <nav
                         className="flex w-55 flex-none flex-col border-r border-line bg-sunken px-2 pt-4 pb-2"
                         aria-label={navigationLabel}

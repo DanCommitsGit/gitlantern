@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { searchSettings } from './search-settings'
+import { searchByWords } from '../../../shared/word-search'
+import { searchableRows, searchSettings, textsOfRow } from './search-settings'
 import type { SettingsRowKey } from './settings-sections'
 
 function settingKeys(query: string, hiddenKeys: SettingsRowKey[] = []): string[] {
-    return searchSettings(query, hiddenKeys).map((match) => match.settingKey)
+    return searchSettings(query, hiddenKeys).matches.map((match) => match.settingKey)
 }
 
 describe('searchSettings', () => {
@@ -31,15 +32,46 @@ describe('searchSettings', () => {
         expect(settingKeys('only while')).toEqual([
             'autoFetchInterval',
             'refreshTrigger',
-            // Matched by their own text: "Only when asked", "While it runs" and "while GitLantern isn't focused".
-            'commandOutput',
-            'commandNotifications'
+            // Matched by the text of its choices, "While it runs" and "Only when asked".
+            'commandOutput'
         ])
     })
 
     it('leaves out hidden settings', () => {
         expect(settingKeys('update automatically')).toContain('autoUpdate')
         expect(settingKeys('update automatically', ['autoUpdate'])).not.toContain('autoUpdate')
+    })
+
+    it.each([
+        ['dark mode', ['theme']],
+        ['appearance', ['theme']],
+        ['night', ['theme']],
+        ['terminal', ['commandBar']],
+        ['tooltip', ['wordExplanations', 'commandCard']],
+        ['launch', ['startupPlace']],
+        ['alerts', ['pushSuccessAlert', 'commandNotifications']],
+        ['upgrade', ['autoUpdate']]
+    ])('finds settings by the search word %s', (query, expected) => {
+        expect(settingKeys(query)).toEqual(expected)
+    })
+
+    it('matches a search word only from its start, and never loosely', () => {
+        expect(settingKeys('ode')).not.toContain('theme')
+        expect(settingKeys('right')).not.toContain('theme')
+    })
+
+    it('matches loosely when only a left-out setting matches by words', () => {
+        expect(searchSettings('upgrade', ['autoUpdate']).matchMode).toBe('fuzzy')
+    })
+
+    it('has no search word that the visible text of the row already matches', () => {
+        const redundant = searchableRows.flatMap((row) => {
+            const { visible, searchWords = [] } = textsOfRow(row)
+            return searchWords.filter(
+                (phrase) => searchByWords([visible], phrase, () => ({ visible })).matchMode === 'words'
+            )
+        })
+        expect(redundant).toEqual([])
     })
 
     it('matches nothing for unrelated text', () => {

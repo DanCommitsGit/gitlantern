@@ -3,7 +3,7 @@ import Fuse, { type FuseOptionKey, type FuseResult, type IFuseOptions } from 'fu
 // Start and end index of a matched part of a text, both included.
 export type MatchRange = readonly [number, number]
 
-export type MatchMode = 'fuzzy' | 'exact' | 'prefix'
+export type MatchMode = 'fuzzy' | 'exact' | 'prefix' | 'words'
 
 // Matches of a single character count only when the query is a single character.
 function fuzzyOptions(query: string): IFuseOptions<unknown> {
@@ -59,11 +59,38 @@ function exactRanges(text: string, query: string, prefixOnly: boolean): MatchRan
     return ranges
 }
 
+/** The lower case words of a query or phrase, split on whitespace, dots and hyphens. */
+export function queryWords(query: string): string[] {
+    return query
+        .toLowerCase()
+        .split(/[\s.-]+/)
+        .filter((word) => word !== '')
+}
+
+// The whole query where the text has it as typed, or else every word of the query.
+function wordRanges(text: string, query: string): MatchRange[] {
+    const wholeQueryRanges = exactRanges(text, query, false)
+    if (wholeQueryRanges.length > 0) return wholeQueryRanges
+    const ranges = queryWords(query)
+        .flatMap((word) => exactRanges(text, word, false))
+        .toSorted((first, second) => first[0] - second[0])
+    const merged: MatchRange[] = []
+    for (const [start, end] of ranges) {
+        const last = merged.at(-1)
+        if (last !== undefined && start <= last[1] + 1) {
+            merged[merged.length - 1] = [last[0], Math.max(last[1], end)]
+        } else {
+            merged.push([start, end])
+        }
+    }
+    return merged
+}
+
 // The parts of the text that the query matches, in order, without overlaps.
 export function matchRanges(text: string, query: string, mode: MatchMode): MatchRange[] {
     const trimmedQuery = query.trim()
     if (trimmedQuery === '' || text === '') return []
-    return mode === 'fuzzy'
-        ? fuzzyRanges(text, trimmedQuery)
-        : exactRanges(text, trimmedQuery, mode === 'prefix')
+    if (mode === 'fuzzy') return fuzzyRanges(text, trimmedQuery)
+    if (mode === 'words') return wordRanges(text, trimmedQuery)
+    return exactRanges(text, trimmedQuery, mode === 'prefix')
 }

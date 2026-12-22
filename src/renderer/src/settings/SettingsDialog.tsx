@@ -38,7 +38,7 @@ export function SettingsDialog({ onOpenGitSettings }: SettingsDialogProps): Reac
         ...(window.api.platform === 'darwin' ? (['pushSuccessAlert'] as const) : [])
     ]
     const isSearching = query.trim() !== ''
-    const matches = searchSettings(query, hiddenKeys)
+    const { matches, matchMode } = searchSettings(query, hiddenKeys)
     const section = SETTINGS_SECTIONS.find((candidate) => candidate.id === currentId) ?? SETTINGS_SECTIONS[0]
 
     useMenuCommand('settings', () => setOpen(true))
@@ -68,6 +68,7 @@ export function SettingsDialog({ onOpenGitSettings }: SettingsDialogProps): Reac
                 searchLabel="Search settings"
                 query={query}
                 onQueryChange={setQuery}
+                matchMode={matchMode}
                 navigation={SETTINGS_GROUPS.map((group) => (
                     <div key={group} className="flex flex-col gap-0.5">
                         <SidebarHeading name={group} />

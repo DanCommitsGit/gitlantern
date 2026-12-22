@@ -1,4 +1,5 @@
-import { fuzzyFilter } from '../../../shared/text-search'
+import type { MatchMode } from '../../../shared/text-search'
+import { searchByWords, type SearchTexts } from '../../../shared/word-search'
 import { SETTING_TEXT, type SettingText } from './setting-text'
 import {
     NESTED_SETTINGS,
@@ -18,7 +19,7 @@ interface SearchableRow extends SettingMatch {
     settings: SettingText[]
 }
 
-const searchableRows: SearchableRow[] = SETTINGS_SECTIONS.flatMap((section) =>
+export const searchableRows: SearchableRow[] = SETTINGS_SECTIONS.flatMap((section) =>
     section.settings.map((settingKey) => {
         const nestedKey = (NESTED_SETTINGS as Partial<Record<SettingsRowKey, keyof typeof SETTING_TEXT>>)[
             settingKey
@@ -35,18 +36,31 @@ const searchableRows: SearchableRow[] = SETTINGS_SECTIONS.flatMap((section) =>
     })
 )
 
+export function textsOfRow({ sectionName, settings }: SearchableRow): SearchTexts {
+    return {
+        visible: [
+            sectionName,
+            ...settings.flatMap(({ label, description, choices = [] }) => [
+                label,
+                ...(description === undefined ? [] : [description]),
+                ...choices.map((choice) => choice.label)
+            ])
+        ],
+        searchWords: settings.flatMap(({ searchWords = [] }) => searchWords)
+    }
+}
+
 /** The setting rows matching the query, in their order on the settings pages, leaving out hiddenKeys. */
-export function searchSettings(query: string, hiddenKeys: readonly SettingsRowKey[] = []): SettingMatch[] {
-    if (query.trim() === '') return []
-    const matches = new Set(
-        fuzzyFilter(searchableRows, query, [
-            { name: 'sectionName', weight: 2 },
-            { name: 'settings.label', weight: 2 },
-            { name: 'settings.description', weight: 1 },
-            { name: 'settings.choices.label', weight: 1 }
-        ])
-    )
-    return searchableRows
-        .filter((row) => matches.has(row) && !hiddenKeys.includes(row.settingKey))
+export function searchSettings(
+    query: string,
+    hiddenKeys: readonly SettingsRowKey[] = []
+): { matches: SettingMatch[]; matchMode: MatchMode } {
+    if (query.trim() === '') return { matches: [], matchMode: 'words' }
+    const shownRows = searchableRows.filter((row) => !hiddenKeys.includes(row.settingKey))
+    const { items, matchMode } = searchByWords(shownRows, query, textsOfRow)
+    const matched = new Set(items)
+    const matches = shownRows
+        .filter((row) => matched.has(row))
         .map(({ section, settingKey }) => ({ section, settingKey }))
+    return { matches, matchMode }
 }

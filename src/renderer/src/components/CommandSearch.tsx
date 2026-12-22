@@ -2,7 +2,7 @@ import { Autocomplete } from '@base-ui/react/autocomplete'
 import { Popover } from '@base-ui/react/popover'
 import { useMemo, useRef, useState, type RefObject } from 'react'
 import { searchableMenuItems, type SearchableMenuItem } from '../../../shared/app-menus'
-import { fuzzyFilter } from '../../../shared/text-search'
+import { searchByWords, type SearchTexts } from '../../../shared/word-search'
 import { HighlightedText, SearchHighlight } from '../search/SearchHighlight'
 import { useSearchFocus } from '../search/use-search-focus'
 import { shortcutText } from '../shortcut-text'
@@ -10,6 +10,11 @@ import { useMenuCommand, useRunnableMenuCommands } from '../use-menu-command'
 import { PopoverPositioner } from './popup-positioners'
 
 const ITEMS = searchableMenuItems(window.api.platform)
+
+const textsOfItem = ({ label, searchWords }: SearchableMenuItem): SearchTexts => ({
+    visible: [label],
+    searchWords
+})
 
 /** The Search commands box, which drops from the bottom edge of `anchor`. */
 export function CommandSearch({ anchor }: { anchor: RefObject<HTMLElement | null> }): React.JSX.Element {
@@ -21,7 +26,7 @@ export function CommandSearch({ anchor }: { anchor: RefObject<HTMLElement | null
     const focusBeforeSearch = useRef<HTMLElement | null>(null)
     const chosenItemId = useRef<string | null>(null)
     // Memoized, because Autocomplete highlights the first item again whenever the `items` prop changes.
-    const items = useMemo(() => fuzzyFilter(ITEMS, query, ['label']), [query])
+    const { items, matchMode } = useMemo(() => searchByWords(ITEMS, query, textsOfItem), [query])
 
     useMenuCommand('searchCommands', () => {
         const focused = document.activeElement
@@ -74,7 +79,7 @@ export function CommandSearch({ anchor }: { anchor: RefObject<HTMLElement | null
                                 placeholder="Search commands"
                                 {...focusHandlers}
                             />
-                            <SearchHighlight query={query} mode="fuzzy" isSearchFocused={isSearchFocused}>
+                            <SearchHighlight query={query} mode={matchMode} isSearchFocused={isSearchFocused}>
                                 <Autocomplete.List className="max-h-96 overflow-auto">
                                     {(item: SearchableMenuItem) => (
                                         <Autocomplete.Item

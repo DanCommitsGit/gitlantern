@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+    MENU_COMMANDS,
     appMenus,
     MENU_COMMAND_NAMES,
     menuEntryId,
@@ -8,12 +9,50 @@ import {
     undoCommandOfKey,
     type MenuEntry
 } from './app-menus'
+import { searchByWords } from './word-search'
 
 const PLATFORMS = ['win32', 'darwin', 'linux']
 
 function entriesOf(platform: string, isDevelopment = false): MenuEntry[] {
     return appMenus(platform, isDevelopment).flatMap((menu) => ('entries' in menu ? menu.entries : []))
 }
+
+describe('Search commands words', () => {
+    const idsFound = (query: string): string[] =>
+        searchByWords(searchableMenuItems('win32'), query, ({ label, searchWords }) => ({
+            visible: [label],
+            searchWords
+        })).items.map((item) => item.id)
+
+    it.each([
+        ['upload', ['command:push']],
+        ['publish', ['command:push']],
+        ['download', ['command:fetch', 'command:pull']],
+        ['checkout', ['command:switchBranch']],
+        ['preferences', ['command:settings']],
+        ['options', ['command:settings']],
+        ['explorer', ['command:openFolder']]
+    ])('finds commands by the word %s', (query, expected) => {
+        expect(idsFound(query)).toEqual(expected)
+    })
+
+    it('never finds a command by the name of a different action', () => {
+        expect(idsFound('revert')).not.toContain('command:undo')
+        expect(idsFound('clone')).not.toContain('command:switchRepository')
+        expect(idsFound('commit')).not.toContain('command:push')
+        expect(idsFound('exit')).not.toContain('command:closeRepository')
+        expect(idsFound('branch')).not.toContain('command:pull')
+    })
+
+    it.each(PLATFORMS)('has no search word that the label already matches on %s', (platform) => {
+        const redundant = searchableMenuItems(platform).flatMap(({ label, searchWords = [] }) =>
+            searchWords.filter(
+                (phrase) => searchByWords([label], phrase, () => ({ visible: [label] })).matchMode === 'words'
+            )
+        )
+        expect(redundant).toEqual([])
+    })
+})
 
 describe('appMenus', () => {
     it.each(PLATFORMS)('shows each command once on %s', (platform) => {
@@ -59,7 +98,8 @@ describe('appMenus', () => {
             label: 'Push',
             accelerator: 'CommandOrControl+P',
             menuLabel: 'Repository',
-            command: 'push'
+            command: 'push',
+            searchWords: ['sync', 'upload', 'publish']
         })
         expect(items.find((item) => item.id === 'role:zoomIn')?.command).toBeUndefined()
         const ids = items.map((item) => item.id)
@@ -75,7 +115,8 @@ describe('appMenus', () => {
             label: 'Interactive rebase…',
             accelerator: undefined,
             menuLabel: 'Branch',
-            command: 'interactiveRebase'
+            command: 'interactiveRebase',
+            searchWords: MENU_COMMANDS.interactiveRebase.searchWords
         })
     })
 

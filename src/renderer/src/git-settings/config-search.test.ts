@@ -9,7 +9,10 @@ const documentedKeys: DocumentedConfigKey[] = [
     { name: 'push.default', effect: 'changes-gitlantern' },
     { name: 'user.name', effect: 'changes-gitlantern' },
     { name: 'remote.<name>.url', effect: 'changes-gitlantern' },
-    { name: 'gc.auto', effect: 'changes-gitlantern' }
+    { name: 'gc.auto', effect: 'changes-gitlantern' },
+    { name: 'advice.implicitIdentity', effect: 'changes-gitlantern' },
+    { name: 'credential.helper', effect: 'changes-gitlantern' },
+    { name: 'safe.directory', effect: 'changes-gitlantern' }
 ]
 
 describe('searchConfigItems', () => {
@@ -35,24 +38,42 @@ describe('searchConfigItems', () => {
     )
 
     it('finds keys across sections, even with a typo', () => {
-        expect(searchConfigItems(searchable, 'pul reb').map(itemName)).toContain('pull.rebase')
-        expect(searchConfigItems(searchable, 'usr.name').map(itemName)[0]).toBe('user.name')
+        expect(searchConfigItems(searchable, 'pul reb').items.map(itemName)).toContain('pull.rebase')
+        expect(searchConfigItems(searchable, 'usr.name').items.map(itemName)[0]).toBe('user.name')
     })
 
     it('finds the row that adds an instance of a key with a placeholder', () => {
-        expect(searchConfigItems(searchable, 'remote.url').map(itemName)).toContain('remote.<name>.url')
+        expect(searchConfigItems(searchable, 'remote.url').items.map(itemName)).toContain('remote.<name>.url')
     })
 
     it('finds a key by its name on the Common page', () => {
-        expect(searchConfigItems(searchable, 'Branch to push to').map(itemName)[0]).toBe('push.default')
+        expect(searchConfigItems(searchable, 'Branch to push to').items.map(itemName)[0]).toBe('push.default')
     })
 
     it('finds a key, and an instance of a key, by a name that is not on the Common page', () => {
-        expect(searchConfigItems(searchable, plainSettingName('gc.auto')!).map(itemName)[0]).toBe('gc.auto')
-        expect(searchConfigItems(searchable, 'URL of a remote').map(itemName)).toContain('remote.origin.url')
+        expect(searchConfigItems(searchable, plainSettingName('gc.auto')!).items.map(itemName)[0]).toBe(
+            'gc.auto'
+        )
+        expect(searchConfigItems(searchable, 'URL of a remote').items.map(itemName)).toContain(
+            'remote.origin.url'
+        )
+    })
+
+    it('finds a key by a search word, or by the text of a git error', () => {
+        expect(searchConfigItems(searchable, 'keychain').items.map(itemName)).toEqual(['credential.helper'])
+        expect(searchConfigItems(searchable, 'dubious ownership').items.map(itemName)).toEqual([
+            'safe.directory'
+        ])
+    })
+
+    it('lists a key of the Common page before others that match equally well', () => {
+        expect(searchConfigItems(searchable, 'who am i').items.map(itemName)).toEqual([
+            'user.name',
+            'advice.implicitIdentity'
+        ])
     })
 
     it('finds nothing for an empty query', () => {
-        expect(searchConfigItems(searchable, '  ')).toEqual([])
+        expect(searchConfigItems(searchable, '  ').items).toEqual([])
     })
 })

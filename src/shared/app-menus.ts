@@ -3,26 +3,73 @@
  * `useMenuCommand`. Otherwise the command's item is greyed out.
  */
 export const MENU_COMMANDS = {
-    switchRepository: { label: 'Switch repository…', accelerator: 'CommandOrControl+O' },
-    closeRepository: { label: 'Close repository', accelerator: 'CommandOrControl+W' },
-    settings: { label: 'Settings…', accelerator: 'CommandOrControl+,' },
+    switchRepository: {
+        label: 'Switch repository…',
+        accelerator: 'CommandOrControl+O',
+        searchWords: ['open repository', 'change repository', 'projects']
+    },
+    closeRepository: {
+        label: 'Close repository',
+        accelerator: 'CommandOrControl+W',
+        searchWords: ['welcome screen']
+    },
+    settings: {
+        label: 'Settings…',
+        accelerator: 'CommandOrControl+,',
+        searchWords: ['preferences', 'options', 'configuration', 'theme', 'dark mode']
+    },
     searchCommands: { label: 'Search commands…', accelerator: 'CommandOrControl+Shift+P' },
-    showChanges: { label: 'Changes', accelerator: 'CommandOrControl+1' },
-    showHistory: { label: 'History', accelerator: 'CommandOrControl+2' },
-    showReflog: { label: 'Reflog', accelerator: 'CommandOrControl+3' },
-    fetch: { label: 'Fetch', accelerator: 'CommandOrControl+Shift+F' },
-    pull: { label: 'Pull', accelerator: 'CommandOrControl+Shift+L' },
-    push: { label: 'Push', accelerator: 'CommandOrControl+P' },
-    switchBranch: { label: 'Switch branch…', accelerator: 'CommandOrControl+B' },
-    newBranch: { label: 'New branch…', accelerator: 'CommandOrControl+Shift+B' },
-    newTag: { label: 'New tag…', accelerator: 'CommandOrControl+Shift+T' },
-    interactiveRebase: { label: 'Interactive rebase…' },
-    stash: { label: 'Stash changes…', accelerator: 'CommandOrControl+Shift+S' },
-    openFolder: { label: 'Open folder', accelerator: 'CommandOrControl+Shift+O' },
-    gitSettings: { label: 'Git settings…' },
-    undo: { label: 'Undo', accelerator: 'CommandOrControl+Z' },
+    showChanges: {
+        label: 'Changes',
+        accelerator: 'CommandOrControl+1',
+        searchWords: ['staging', 'unstaged files', 'modified files', 'diff', 'working tree']
+    },
+    showHistory: {
+        label: 'History',
+        accelerator: 'CommandOrControl+2',
+        searchWords: ['log', 'commits', 'graph', 'timeline']
+    },
+    showReflog: { label: 'Reflog', accelerator: 'CommandOrControl+3', searchWords: ['recover lost commits'] },
+    fetch: { label: 'Fetch', accelerator: 'CommandOrControl+Shift+F', searchWords: ['sync', 'download'] },
+    pull: {
+        label: 'Pull',
+        accelerator: 'CommandOrControl+Shift+L',
+        searchWords: ['sync', 'download', 'update', 'get latest']
+    },
+    push: { label: 'Push', accelerator: 'CommandOrControl+P', searchWords: ['sync', 'upload', 'publish'] },
+    switchBranch: {
+        label: 'Switch branch…',
+        accelerator: 'CommandOrControl+B',
+        searchWords: ['checkout', 'check out', 'change branch']
+    },
+    newBranch: {
+        label: 'New branch…',
+        accelerator: 'CommandOrControl+Shift+B',
+        searchWords: ['create branch', 'add branch']
+    },
+    newTag: {
+        label: 'New tag…',
+        accelerator: 'CommandOrControl+Shift+T',
+        searchWords: ['create tag', 'add tag', 'release']
+    },
+    interactiveRebase: {
+        label: 'Interactive rebase…',
+        searchWords: ['reorder commits', 'reword', 'squash commits', 'fixup', 'drop commits', 'edit history']
+    },
+    stash: {
+        label: 'Stash changes…',
+        accelerator: 'CommandOrControl+Shift+S',
+        searchWords: ['new stash', 'shelve', 'save for later', 'set aside']
+    },
+    openFolder: {
+        label: 'Open folder',
+        accelerator: 'CommandOrControl+Shift+O',
+        searchWords: ['explorer', 'finder', 'file manager', 'reveal', 'directory']
+    },
+    gitSettings: { label: 'Git settings…', searchWords: ['gitconfig', 'configuration'] },
+    undo: { label: 'Undo', accelerator: 'CommandOrControl+Z', searchWords: ['go back'] },
     redo: { label: 'Redo', accelerator: 'Shift+CommandOrControl+Z' }
-} as const satisfies Record<string, { label: string; accelerator?: string }>
+} as const satisfies Record<string, { label: string; accelerator?: string; searchWords?: readonly string[] }>
 
 export type MenuCommand = keyof typeof MENU_COMMANDS
 
@@ -93,7 +140,7 @@ export type MenuEntry =
           isHidden?: boolean
       }
     // Opens a window on the welcome screen. It runs in the main process, so it works with no window open.
-    | { kind: 'new-window'; label: string; accelerator: string }
+    | { kind: 'new-window'; label: string; accelerator: string; searchWords?: readonly string[] }
     | {
           kind: 'role'
           role: MenuRole
@@ -103,6 +150,7 @@ export type MenuEntry =
           isHidden?: boolean
           // The system handles the key itself, so the app only shows it.
           isSystemKey?: boolean
+          searchWords?: readonly string[]
       }
     | { kind: 'separator' }
 
@@ -119,8 +167,8 @@ function command(name: MenuCommand, platform?: string): MenuEntry {
         : { kind: 'command', command: name, accelerator: commandAccelerator(name, platform) }
 }
 
-function role(name: MenuRole, label: string, accelerator?: string): MenuEntry {
-    return { kind: 'role', role: name, label, accelerator }
+function role(name: MenuRole, label: string, accelerator?: string, searchWords?: string[]): MenuEntry {
+    return { kind: 'role', role: name, label, accelerator, searchWords }
 }
 
 /** The menus of the menu bar, in order. Reload and Developer tools are listed only when `isDevelopment` is true. */
@@ -129,7 +177,8 @@ export function appMenus(platform: string, isDevelopment: boolean): AppMenu[] {
     const newWindow: MenuEntry = {
         kind: 'new-window',
         label: 'New window',
-        accelerator: 'CommandOrControl+Shift+N'
+        accelerator: 'CommandOrControl+Shift+N',
+        searchWords: ['another window', 'second window']
     }
     const repositoryEntries = [newWindow, command('switchRepository'), command('closeRepository')]
     // Close repository takes Ctrl+W, so Close window uses Alt+F4, or Cmd+Shift+W on macOS.
@@ -142,7 +191,7 @@ export function appMenus(platform: string, isDevelopment: boolean): AppMenu[] {
               {
                   label: 'GitLantern',
                   entries: [
-                      role('about', 'About GitLantern'),
+                      role('about', 'About GitLantern', undefined, ['version']),
                       SEPARATOR,
                       command('settings'),
                       SEPARATOR,
@@ -150,9 +199,9 @@ export function appMenus(platform: string, isDevelopment: boolean): AppMenu[] {
                       SEPARATOR,
                       role('hide', 'Hide GitLantern', 'Command+H'),
                       role('hideOthers', 'Hide others', 'Command+Alt+H'),
-                      role('unhide', 'Show all'),
+                      role('unhide', 'Show all', undefined, ['unhide']),
                       SEPARATOR,
-                      role('quit', 'Quit GitLantern', 'Command+Q')
+                      role('quit', 'Quit GitLantern', 'Command+Q', ['exit', 'close app'])
                   ]
               }
           ]
@@ -166,7 +215,9 @@ export function appMenus(platform: string, isDevelopment: boolean): AppMenu[] {
                   SEPARATOR,
                   command('settings'),
                   SEPARATOR,
-                  platform === 'win32' ? role('quit', 'Exit') : role('quit', 'Quit', 'Control+Q')
+                  platform === 'win32'
+                      ? role('quit', 'Exit', undefined, ['quit', 'close app'])
+                      : role('quit', 'Quit', 'Control+Q', ['exit', 'close app'])
               ]
     }
     const editMenu: AppMenu = {
@@ -189,7 +240,7 @@ export function appMenus(platform: string, isDevelopment: boolean): AppMenu[] {
             role('cut', 'Cut', 'CommandOrControl+X'),
             role('copy', 'Copy', 'CommandOrControl+C'),
             role('paste', 'Paste', 'CommandOrControl+V'),
-            role('selectAll', 'Select all', 'CommandOrControl+A')
+            role('selectAll', 'Select all', 'CommandOrControl+A', ['highlight all'])
         ]
     }
     const viewMenu: AppMenu = {
@@ -208,8 +259,14 @@ export function appMenus(platform: string, isDevelopment: boolean): AppMenu[] {
                       SEPARATOR
                   ]
                 : []),
-            role('resetZoom', 'Actual size', 'CommandOrControl+0'),
-            role('zoomIn', 'Zoom in', 'CommandOrControl+Plus'),
+            role('resetZoom', 'Actual size', 'CommandOrControl+0', ['reset zoom', 'default zoom', '100%']),
+            role('zoomIn', 'Zoom in', 'CommandOrControl+Plus', [
+                'bigger',
+                'larger',
+                'increase',
+                'enlarge',
+                'magnify'
+            ]),
             // Ctrl+Plus needs Shift on most layouts.
             {
                 kind: 'role',
@@ -218,9 +275,9 @@ export function appMenus(platform: string, isDevelopment: boolean): AppMenu[] {
                 accelerator: 'CommandOrControl+=',
                 isHidden: true
             },
-            role('zoomOut', 'Zoom out', 'CommandOrControl+-'),
+            role('zoomOut', 'Zoom out', 'CommandOrControl+-', ['smaller', 'decrease', 'shrink']),
             SEPARATOR,
-            role('togglefullscreen', 'Full screen', isMac ? 'Control+Command+F' : 'F11')
+            role('togglefullscreen', 'Full screen', isMac ? 'Control+Command+F' : 'F11', ['fullscreen'])
         ]
     }
     const repositoryMenu: AppMenu = {
@@ -252,7 +309,7 @@ export function appMenus(platform: string, isDevelopment: boolean): AppMenu[] {
         ? { label: 'Window', role: 'windowMenu' }
         : {
               label: 'Window',
-              entries: [role('minimize', 'Minimize'), closeWindow]
+              entries: [role('minimize', 'Minimize', undefined, ['minimise', 'taskbar']), closeWindow]
           }
 
     return [...appMenu, fileMenu, editMenu, viewMenu, repositoryMenu, branchMenu, windowMenu]
@@ -280,6 +337,14 @@ export interface SearchableMenuItem {
     menuLabel: string
     // Set for items that only run while the window can run this command.
     command: MenuCommand | undefined
+    /** Words that also find the item in Search commands. They are never shown. */
+    searchWords: readonly string[] | undefined
+}
+
+function searchWordsOf(entry: MenuEntry): readonly string[] | undefined {
+    if (entry.kind === 'separator') return undefined
+    if (entry.kind !== 'command') return entry.searchWords
+    return (MENU_COMMANDS[entry.command] as { searchWords?: readonly string[] }).searchWords
 }
 
 /** The menu bar items that Search commands lists, in menu bar order. */
@@ -291,7 +356,8 @@ export function searchableMenuItems(platform: string): SearchableMenuItem[] {
                   // Services is a submenu, and Search commands is already open.
                   if (id === null || id === 'role:services' || id === 'command:searchCommands') return []
                   const command = entry.kind === 'command' ? entry.command : undefined
-                  return [{ id, ...menuEntryText(entry), menuLabel: menu.label, command }]
+                  const searchWords = searchWordsOf(entry)
+                  return [{ id, ...menuEntryText(entry), menuLabel: menu.label, command, searchWords }]
               })
             : []
     )
