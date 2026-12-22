@@ -17,6 +17,12 @@ Use Conventional Commits. Only `feat` and `fix` commits produce a release, so gi
 
 A `feat` or `fix` subject becomes a line in `CHANGELOG.md`, read by people using the app. Describe what they see and what changed for them, in the words on screen. Don't use internal names such as component or file names or `DESIGN.md` terms.
 
+## Tests
+
+While working, run only the test files that cover the code you're changing, for example `npx vitest run src/main/repository-session.undo.test.ts`. To run every test outside `src/main` in seconds, use `npx vitest run src/renderer src/shared scripts`.
+
+Run the whole suite with `npm test` once, before the work lands on `main` or is pushed. Many `src/main` tests run real git, so the whole suite takes minutes and slows down other work on the same machine.
+
 ## Traps
 
 - After changing the Electron version, run `npm install` again, because the root `postinstall` is what downloads the binary.
