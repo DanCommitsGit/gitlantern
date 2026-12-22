@@ -402,7 +402,35 @@ describe('undo and redo', () => {
     it('takes back a stash that saved untracked files', async () => {
         repository.writeFile('notes.txt', 'edited\n')
         repository.writeFile('scratch.txt', 'scratch\n')
-        await expectRoundTrip(() => session.pushStash('half done', true), 'stash changes')
+        const files = ['notes.txt', 'scratch.txt']
+        await expectRoundTrip(
+            () => session.pushStash({ message: 'half done', files, keepStaged: false }),
+            'stash changes'
+        )
+    })
+
+    it('takes back a stash that left another staged file alone', async () => {
+        repository.writeFile('other.txt', 'start\n')
+        repository.git('add', 'other.txt')
+        repository.git('commit', '-q', '-m', 'Add other')
+        repository.writeFile('notes.txt', 'edited\n')
+        repository.writeFile('other.txt', 'staged\n')
+        repository.git('add', 'other.txt')
+        await expectRoundTrip(
+            () => session.pushStash({ message: '', files: ['notes.txt'], keepStaged: false }),
+            'stash changes'
+        )
+    })
+
+    it('takes back a stash of some files, one of them ignored', async () => {
+        repository.writeFile('.gitignore', 'logs/\n')
+        repository.git('add', '.gitignore')
+        repository.writeFile('notes.txt', 'edited\n')
+        repository.writeFile('logs/today.log', 'log\n')
+        await expectRoundTrip(
+            () => session.pushStash({ message: '', files: ['notes.txt', 'logs/'], keepStaged: false }),
+            'stash changes'
+        )
     })
 
     it('brings back a dropped stash', async () => {

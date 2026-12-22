@@ -34,10 +34,11 @@ export function restoreStagedFromAction(tree: string, paths: string[]): GitActio
     return restoreAction(tree, '--staged', paths)
 }
 
+// -x deletes ignored files too, which a stash can hold.
 export function deleteUntrackedAction(paths: string[]): GitAction {
     return {
-        typedArguments: ['clean', '-f', '--', ...paths],
-        gitArguments: ['--literal-pathspecs', 'clean', '-f', '-q', '--', ...paths]
+        typedArguments: ['clean', '-f', '-x', '--', ...paths],
+        gitArguments: ['--literal-pathspecs', 'clean', '-f', '-x', '-q', '--', ...paths]
     }
 }
 

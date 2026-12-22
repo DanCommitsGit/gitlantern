@@ -54,6 +54,7 @@ import { ResizableSplit } from './ResizableSplit'
 import { RepositorySwitcher } from './RepositorySwitcher'
 import { ResetBranchDialog } from './ResetBranchDialog'
 import { SoftResetPushedDialog } from './SoftResetPushedDialog'
+import { StashDialog } from './StashDialog'
 import { StashDuringOperationDialog } from './StashDuringOperationDialog'
 import { StashList } from './StashList'
 import { StoppedCommandDialog } from './StoppedCommandDialog'
@@ -123,7 +124,7 @@ export function RepositoryWindow({
     const [comparedBranch, setComparedBranch] = useState<SwitchTarget | null>(null)
     const [fileHistory, setFileHistory] = useState<FileHistoryRequest | null>(null)
     const [isReflogOpen, setIsReflogOpen] = useState(false)
-    const stashActions = useStashActions(state.runCommand, status)
+    const stashActions = useStashActions(state.runCommand, onRecord, status)
     const [stashToShow, setStashToShow] = useState<StashToShow | null>(null)
     const tagRemote = status && tagRemoteOf(status)
     const [switcherPlacement, setSwitcherPlacement] = useState<SwitcherPlacement | null>(null)
@@ -273,6 +274,9 @@ export function RepositoryWindow({
                 .openRepositoryFolder()
                 .catch((error: unknown) => raiseNotification('error', errorMessage(error)))
     )
+    const canStash = status !== null && status.hasCommits && status.unstaged.length + status.staged.length > 0
+    const openNewStash = (): void => stashActions.openNew({ kind: 'files', paths: null })
+    useMenuCommand('stash', canStash && !stashActions.isRunning ? openNewStash : null)
     useMenuCommand('showChanges', status && (() => showView('changes')))
     useMenuCommand('showHistory', status && (() => showView('history')))
     useMenuCommand('showReflog', status?.hasCommits ? openReflog : null)
@@ -410,11 +414,8 @@ export function RepositoryWindow({
                                         stashes={state.stashes}
                                         initialIsCollapsed={repository.isStashListCollapsed}
                                         isRunning={stashActions.isRunning}
-                                        canStash={
-                                            status.hasCommits &&
-                                            status.unstaged.length + status.staged.length > 0
-                                        }
-                                        onStash={stashActions.push}
+                                        canStash={canStash}
+                                        onNew={openNewStash}
                                         onShow={showStash}
                                         onApply={stashActions.apply}
                                         onPop={stashActions.pop}
@@ -437,6 +438,7 @@ export function RepositoryWindow({
                                         onSaveIdentity={(name, email) => void saveIdentity(name, email)}
                                         commitMessage={commitMessage}
                                         onCommitMessageChange={setCommitMessage}
+                                        onStash={stashActions.openNew}
                                     />
                                 </div>
                                 {hasOpenedHistory && (
@@ -656,6 +658,14 @@ export function RepositoryWindow({
                             remoteActions.remove(remoteActions.remoteToRemove.name)
                         }
                         onCancel={remoteActions.closeDialog}
+                    />
+                )}
+                {stashActions.newStash !== null && status && (
+                    <StashDialog
+                        state={stashActions.newStash}
+                        status={status}
+                        onStash={stashActions.push}
+                        onCancel={stashActions.closeDialog}
                     />
                 )}
                 {stashActions.pushToConfirm !== null && (

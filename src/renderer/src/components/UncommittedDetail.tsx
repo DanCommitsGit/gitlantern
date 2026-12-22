@@ -67,6 +67,7 @@ export function UncommittedDetail({
         changesFileMenuItems(
             change,
             staged || change.status === 'U' ? null : () => setChangesToRestore([change]),
+            null,
             openFileHistory
         )
 

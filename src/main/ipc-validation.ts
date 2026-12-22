@@ -1,3 +1,4 @@
+import type { StashRequest } from '../shared/stash-plan'
 import type { PushRemoteChanges } from '../shared/push-remote'
 import type { ReflogEntryReference, ReflogSource } from '../shared/reflog-types'
 import { MENU_COMMAND_NAMES, type MenuCommand } from '../shared/app-menus'
@@ -168,6 +169,16 @@ export function requireStashReference(value: unknown): StashReference {
     const stash = value as Partial<StashReference> | null
     if (stash === null || typeof stash !== 'object') throw new TypeError('Expected a stash')
     return { hash: requireCommitHash(stash.hash), index: requireCount(stash.index) }
+}
+
+export function requireStashRequest(value: unknown): StashRequest {
+    const request = value as Partial<StashRequest> | null
+    if (request === null || typeof request !== 'object') throw new TypeError('Expected a stash request')
+    return {
+        message: requireString(request.message),
+        files: request.files === 'staged' ? 'staged' : requireNonEmptyStrings(request.files),
+        keepStaged: requireBoolean(request.keepStaged)
+    }
 }
 
 export function requireReflogSource(value: unknown): ReflogSource {

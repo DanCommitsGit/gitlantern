@@ -35,7 +35,6 @@ import {
     forcePushAction,
     initAction,
     popStashAction,
-    stashAction,
     pushTagAction,
     removeRemoteAction,
     renameBranchAction,
@@ -105,6 +104,9 @@ import { readBranchDeletion, readWorktreeOf } from './git/branch-deletion'
 import { readMergePreview, readSquashMessage } from './git/branch-joins'
 import { readComparisonSummary } from './git/branch-comparison'
 import { isValidBranchName, readBranches, readRemoteBranches, readUpstream } from './git/branches'
+import { readIgnoredFilesUnder, readIgnoredPaths } from './git/ignored-files'
+import { pushStash } from './git/push-stash'
+import { planStash, type StashRequest } from '../shared/stash-plan'
 import { readStashes, readStashHashAt, readStashUntrackedPaths } from './git/stashes'
 import { isValidRemoteName, readRemotes } from './git/remotes'
 import { isValidTagName, readRemoteTagNames, readTags } from './git/tags'
@@ -654,12 +656,29 @@ export class RepositorySession {
         return readStashes(this.requireRepository())
     }
 
-    async pushStash(message: string, includeUntracked: boolean): Promise<CommandRecord> {
-        const untrackedPaths = includeUntracked ? await this.readUntrackedPaths() : []
-        return this.recorded(
-            { label: 'stash changes', scope: everythingScope(untrackedPaths) },
-            (repository) => runAction(repository, stashAction(message, includeUntracked))
+    // The records of the commands run, in order.
+    async pushStash(request: StashRequest): Promise<CommandRecord[]> {
+        const repository = this.requireRepository()
+        const status = await this.readStatus()
+        const plan = planStash(request, status)
+        // The files the stash removes that git doesn't track, which Undo has to save first.
+        let removedPaths: string[] = []
+        if (request.files !== 'staged') {
+            const picked = new Set(request.files)
+            const listed = new Set([...status.staged, ...status.unstaged].map((change) => change.path))
+            const ignored = request.files.filter((path) => !listed.has(path))
+            removedPaths = [
+                ...(await this.readUntrackedPaths()).filter((path) => picked.has(path)),
+                ...(ignored.length > 0 ? await readIgnoredFilesUnder(repository, ignored) : [])
+            ]
+        }
+        return this.recorded({ label: 'stash changes', scope: everythingScope(removedPaths) }, (target) =>
+            pushStash(target, plan)
         )
+    }
+
+    async readIgnoredPaths(): Promise<string[]> {
+        return readIgnoredPaths(this.requireRepository())
     }
 
     async applyStash(stash: StashReference): Promise<CommandRecord> {

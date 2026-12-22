@@ -12,6 +12,7 @@ import { useSettings } from '../settings/settings-context'
 import type { CommitMessage } from '../use-amend'
 import type { RepositoryState } from '../use-repository-state'
 import { StagingContext, useStagingState } from '../use-staging'
+import type { StashDialogState } from '../use-stash-actions'
 import { CommitForm } from './CommitForm'
 import { ConflictList } from './ConflictList'
 import { ConflictMarkersDialog } from './ConflictMarkersDialog'
@@ -35,6 +36,7 @@ interface ChangesViewProps {
     commitMessage: CommitMessage
     onSaveIdentity(name: string, email: string): void
     onCommitMessageChange(message: CommitMessage): void
+    onStash(state: StashDialogState): void
 }
 
 export function ChangesView({
@@ -45,7 +47,8 @@ export function ChangesView({
     commitFormRequest,
     commitMessage,
     onSaveIdentity,
-    onCommitMessageChange
+    onCommitMessageChange,
+    onStash
 }: ChangesViewProps): React.JSX.Element {
     const FileList = useSettings().settings.fileListStyle === 'checkboxes' ? FileChecklist : FileLists
     const { selected } = state
@@ -101,6 +104,7 @@ export function ChangesView({
                             onSelect={state.select}
                             runCommand={(command) => void state.runCommand(command)}
                             onRestore={setChangesToRestore}
+                            onStash={status.hasCommits ? onStash : null}
                         />
                         {identity.name === null || identity.email === null ? (
                             <IdentityForm identity={identity} onSave={onSaveIdentity} />
@@ -144,6 +148,10 @@ export function ChangesView({
                                           selected.staged || selected.change.status === 'U'
                                               ? null
                                               : () => setChangesToRestore([selected.change]),
+                                          status.hasCommits
+                                              ? () =>
+                                                    onStash({ kind: 'files', paths: [selected.change.path] })
+                                              : null,
                                           openFileHistory
                                       )
                             }

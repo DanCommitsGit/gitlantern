@@ -21,6 +21,7 @@ export interface GitAction {
 }
 
 const LITERAL_PATHS = '--literal-pathspecs'
+export const PATHS_FROM_STDIN = ['--pathspec-from-file=-', '--pathspec-file-nul']
 
 export function stageFilesAction(paths: string[]): GitAction {
     return {
@@ -567,15 +568,46 @@ export function resetAction(request: ResetRequest): GitAction {
     }
 }
 
+export interface StashActionOptions {
+    // Takes ignored and untracked files (`--all`).
+    includeIgnored?: boolean
+    // Leaves staged changes in the files and the index, as well as saving them.
+    keepStaged?: boolean
+    // Saves and removes only the staged changes. Git ignores paths with this, so never pass both.
+    stagedOnly?: boolean
+    paths?: string[]
+}
+
 // An empty message leaves git to write its own.
-export function stashAction(message: string, includeUntracked: boolean): GitAction {
-    const gitArguments = [
+export function stashAction(
+    message: string,
+    includeUntracked: boolean,
+    { includeIgnored, keepStaged, stagedOnly, paths }: StashActionOptions = {}
+): GitAction {
+    const stashArguments = [
         'stash',
         'push',
-        ...(includeUntracked ? ['--include-untracked'] : []),
+        ...(stagedOnly ? ['--staged'] : []),
+        ...(keepStaged ? ['--keep-index'] : []),
+        ...(includeIgnored ? ['--all'] : includeUntracked ? ['--include-untracked'] : []),
         ...(message === '' ? [] : ['-m', message])
     ]
-    return { typedArguments: gitArguments, gitArguments }
+    if (paths === undefined) return { typedArguments: stashArguments, gitArguments: stashArguments }
+    return {
+        typedArguments: [...stashArguments, '--', ...paths],
+        // The paths go through stdin, so a long list never runs past the command line's length limit.
+        gitArguments: [LITERAL_PATHS, ...stashArguments, ...PATHS_FROM_STDIN],
+        stdin: paths.map((path) => `${path}\0`).join('')
+    }
+}
+
+/** Puts these paths in the index back to how HEAD has them, without touching the files. */
+export function unstageFromHeadAction(paths: string[]): GitAction {
+    return {
+        typedArguments: ['restore', '--staged', '--source=HEAD', '--', ...paths],
+        gitArguments: [LITERAL_PATHS, 'restore', '--staged', '--source=HEAD', ...PATHS_FROM_STDIN],
+        stdin: paths.map((path) => `${path}\0`).join('')
+    }
 }
 
 export function storeStashAction(hash: string, message: string): GitAction {

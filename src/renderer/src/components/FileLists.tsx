@@ -10,12 +10,13 @@ import {
     unstageFilePreview
 } from '../file-action-previews'
 import { useOpenFileHistory } from '../file-history'
-import { changesFileMenuItems, pickedFilesMenuItems } from '../file-menu-items'
+import { changesFileMenuItems, pickedFilesMenuItems, type PickedFilesActions } from '../file-menu-items'
 import type { PopupMenuItem } from '../popup-menu-item'
 import { useFilePicking } from '../use-file-picking'
 import { GLOSSARY } from '../glossary'
 import { useStaging } from '../use-staging'
 import type { FileSelection, SelectedChange } from '../selected-change'
+import type { StashDialogState } from '../use-stash-actions'
 import { CommandButton } from './CommandButton'
 import { FileRow } from './FileRow'
 import { Hint } from './Hint'
@@ -26,6 +27,8 @@ interface FileListsProps {
     onSelect(selection: FileSelection): void
     runCommand(command: () => Promise<CommandRecord>): void
     onRestore(changes: FileChange[]): void
+    // Null when stashing isn't available.
+    onStash: ((state: StashDialogState) => void) | null
 }
 
 export function FileLists({
@@ -33,7 +36,8 @@ export function FileLists({
     selected,
     onSelect,
     runCommand,
-    onRestore
+    onRestore,
+    onStash
 }: FileListsProps): React.JSX.Element {
     const staging = useStaging()
     const openFileHistory = useOpenFileHistory()
@@ -51,6 +55,13 @@ export function FileLists({
     const pickedUnstaged = status.unstaged.filter((change) => unstagedPicking.isPicked(change.path))
     const pickedStaged = status.staged.filter((change) => stagedPicking.isPicked(change.path))
 
+    const stashOf = (paths: string[]): (() => void) | null =>
+        onStash && (() => onStash({ kind: 'files', paths }))
+    const stashAction = (changes: FileChange[]): PickedFilesActions['stash'] => {
+        const run = stashOf(changes.map(({ path }) => path))
+        return run === null ? undefined : { fileCount: changes.length, run }
+    }
+
     const unstagedMenuItems = (change: FileChange, restore: (() => void) | undefined): PopupMenuItem[] =>
         pickedUnstaged.length > 1 && unstagedPicking.isPicked(change.path)
             ? pickedFilesMenuItems(
@@ -60,10 +71,11 @@ export function FileLists({
                           fileCount: pickedUnstaged.length,
                           run: () => staging.stageFiles(pickedUnstaged.map(({ path }) => path))
                       },
-                      restore: { fileCount: pickedUnstaged.length, run: () => onRestore(pickedUnstaged) }
+                      restore: { fileCount: pickedUnstaged.length, run: () => onRestore(pickedUnstaged) },
+                      stash: stashAction(pickedUnstaged)
                   }
               )
-            : changesFileMenuItems(change, restore ?? null, openFileHistory)
+            : changesFileMenuItems(change, restore ?? null, stashOf([change.path]), openFileHistory)
     const stagedMenuItems = (change: FileChange): PopupMenuItem[] =>
         pickedStaged.length > 1 && stagedPicking.isPicked(change.path)
             ? pickedFilesMenuItems(
@@ -72,10 +84,11 @@ export function FileLists({
                       unstage: {
                           fileCount: pickedStaged.length,
                           run: () => runCommand(() => window.api.unstageFiles(pickedStaged.flatMap(pathsOf)))
-                      }
+                      },
+                      stash: stashAction(pickedStaged)
                   }
               )
-            : changesFileMenuItems(change, null, openFileHistory)
+            : changesFileMenuItems(change, null, stashOf([change.path]), openFileHistory)
 
     return (
         <div className="list-scroll">
@@ -129,6 +142,15 @@ export function FileLists({
                     <Hint entry={GLOSSARY.staged}>Staged</Hint>
                 </span>
                 <span className="text-small text-ink-3">{status.staged.length}</span>
+                {status.staged.length > 0 && onStash && (
+                    <button
+                        className="button button-quiet"
+                        type="button"
+                        onClick={() => onStash({ kind: 'staged' })}
+                    >
+                        Stash staged…
+                    </button>
+                )}
                 {status.staged.length > 0 && (
                     <CommandButton
                         className="button button-quiet"

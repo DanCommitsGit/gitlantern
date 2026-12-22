@@ -1,3 +1,4 @@
+import type { StashRequest } from '../shared/stash-plan'
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { createMemoryAppDataStore } from './app-data-store'
 import { createTestRepository, isolateGitEnvironment, type TestRepository } from './git/test-repository'
@@ -41,7 +42,7 @@ describe('stashes in a repository session', () => {
     it('stashes the changes with the message it was given', async () => {
         repository.writeFile('notes.txt', 'two\n')
 
-        const record = await session.pushStash('Try this', false)
+        const [record] = await session.pushStash(stashRequest('Try this', ['notes.txt']))
 
         expect(record.typedCommand).toBe('git stash push -m "Try this"')
         expect(record.exitCode).toBe(0)
@@ -52,7 +53,7 @@ describe('stashes in a repository session', () => {
     it('leaves the message to git when it is empty', async () => {
         repository.writeFile('notes.txt', 'two\n')
 
-        const record = await session.pushStash('', false)
+        const [record] = await session.pushStash(stashRequest('', ['notes.txt']))
 
         expect(record.typedCommand).toBe('git stash push')
         expect(stashMessages()).toEqual([expect.stringMatching(/^WIP on main: [0-9a-f]+ First$/)])
@@ -62,12 +63,18 @@ describe('stashes in a repository session', () => {
         repository.writeFile('added.txt', 'new\n')
         repository.writeFile('notes.txt', 'two\n')
 
-        await session.pushStash('Tracked only', false)
+        await session.pushStash(stashRequest('Tracked only', ['notes.txt']))
         expect(repository.git('status', '--porcelain').trim()).toBe('?? added.txt')
 
         repository.writeFile('notes.txt', 'three\n')
-        await session.pushStash('Everything', true)
+        await session.pushStash(stashRequest('Everything', ['notes.txt', 'added.txt']))
         expect(repository.git('status', '--porcelain').trim()).toBe('')
+    })
+
+    const stashRequest = (message: string, files: string[]): StashRequest => ({
+        message,
+        files,
+        keepStaged: false
     })
 
     it('applies a stash and keeps it', async () => {

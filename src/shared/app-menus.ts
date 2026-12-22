@@ -16,6 +16,7 @@ export const MENU_COMMANDS = {
     switchBranch: { label: 'Switch branch…', accelerator: 'CommandOrControl+B' },
     newBranch: { label: 'New branch…', accelerator: 'CommandOrControl+Shift+B' },
     newTag: { label: 'New tag…', accelerator: 'CommandOrControl+Shift+T' },
+    stash: { label: 'Stash changes…', accelerator: 'CommandOrControl+Shift+S' },
     openFolder: { label: 'Open folder', accelerator: 'CommandOrControl+Shift+O' },
     undo: { label: 'Undo', accelerator: 'CommandOrControl+Z' },
     redo: { label: 'Redo', accelerator: 'Shift+CommandOrControl+Z' }
@@ -220,7 +221,15 @@ export function appMenus(platform: string, isDevelopment: boolean): AppMenu[] {
     }
     const repositoryMenu: AppMenu = {
         label: 'Repository',
-        entries: [command('fetch'), command('pull'), command('push'), SEPARATOR, command('openFolder')]
+        entries: [
+            command('fetch'),
+            command('pull'),
+            command('push'),
+            SEPARATOR,
+            command('stash'),
+            SEPARATOR,
+            command('openFolder')
+        ]
     }
     const branchMenu: AppMenu = {
         label: 'Branch',

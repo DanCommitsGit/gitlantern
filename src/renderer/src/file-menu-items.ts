@@ -9,7 +9,8 @@ import {
     Minus,
     Plus,
     Undo2,
-    type LucideIcon
+    type LucideIcon,
+    Archive
 } from 'lucide-react'
 import { blameAction, fileLogAction } from '../../shared/git-actions'
 import { countOf } from '../../shared/count-text'
@@ -112,9 +113,11 @@ function workingTreeItems(path: string, isInWorkingTree: boolean): PopupMenuItem
 export function changesFileMenuItems(
     change: FileChange,
     onRestore: (() => void) | null,
+    onStash: (() => void) | null,
     openFileHistory: OpenFileHistory
 ): PopupMenuItem[] {
     const gitItems: PopupMenuItem[] = []
+    if (onStash !== null) gitItems.push({ label: 'Stash…', icon: Archive, preview: null, onSelect: onStash })
     if (onRestore !== null)
         gitItems.push({ label: 'Restore…', icon: Undo2, preview: null, onSelect: onRestore })
     if (change.status === '?') {
@@ -148,6 +151,7 @@ export interface PickedFilesActions {
     stage?: PickedFilesAction
     unstage?: PickedFilesAction
     restore?: PickedFilesAction
+    stash?: PickedFilesAction
 }
 
 /**
@@ -182,6 +186,7 @@ export function pickedFilesMenuItems(paths: string[], actions: PickedFilesAction
     return [
         ...actionItem(actions.stage, 'Stage', Plus),
         ...actionItem(actions.unstage, 'Unstage', Minus),
+        ...actionItem(actions.stash, 'Stash', Archive, '…'),
         ...actionItem(actions.restore, 'Restore', Undo2, '…'),
         oneFileItem('Show history', History, true),
         oneFileItem('Blame', FileUser),

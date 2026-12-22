@@ -16,6 +16,7 @@ import type { PopupMenuItem } from '../popup-menu-item'
 import type { FileSelection, SelectedChange } from '../selected-change'
 import { useFilePicking } from '../use-file-picking'
 import { useStaging } from '../use-staging'
+import type { StashDialogState } from '../use-stash-actions'
 import { CommandControl } from './CommandControl'
 import { FilePath } from './FilePath'
 import { ContextMenu } from './ContextMenu'
@@ -27,6 +28,8 @@ interface FileChecklistProps {
     onSelect(selection: FileSelection): void
     runCommand(command: () => Promise<CommandRecord>): void
     onRestore(changes: FileChange[]): void
+    // Null when stashing isn't available.
+    onStash: ((state: StashDialogState) => void) | null
 }
 
 export function FileChecklist({
@@ -34,7 +37,8 @@ export function FileChecklist({
     selected,
     onSelect,
     runCommand,
-    onRestore
+    onRestore,
+    onStash
 }: FileChecklistProps): React.JSX.Element {
     const staging = useStaging()
     const openFileHistory = useOpenFileHistory()
@@ -55,28 +59,29 @@ export function FileChecklist({
     function pickedMenuItems(): PopupMenuItem[] {
         const unstaged = pickedFiles.flatMap((file) => (file.unstaged ? [file.unstaged] : []))
         const staged = pickedFiles.flatMap((file) => (file.staged ? [file.staged] : []))
-        return pickedFilesMenuItems(
-            pickedFiles.map((file) => file.path),
-            {
-                ...(unstaged.length > 0
-                    ? {
-                          stage: {
-                              fileCount: unstaged.length,
-                              run: () => staging.stageFiles(unstaged.map((change) => change.path))
-                          },
-                          restore: { fileCount: unstaged.length, run: () => onRestore(unstaged) }
+        const paths = pickedFiles.map((file) => file.path)
+        return pickedFilesMenuItems(paths, {
+            ...(onStash
+                ? { stash: { fileCount: paths.length, run: () => onStash({ kind: 'files', paths }) } }
+                : {}),
+            ...(unstaged.length > 0
+                ? {
+                      stage: {
+                          fileCount: unstaged.length,
+                          run: () => staging.stageFiles(unstaged.map((change) => change.path))
+                      },
+                      restore: { fileCount: unstaged.length, run: () => onRestore(unstaged) }
+                  }
+                : {}),
+            ...(staged.length > 0
+                ? {
+                      unstage: {
+                          fileCount: staged.length,
+                          run: () => runCommand(() => window.api.unstageFiles(staged.flatMap(pathsOf)))
                       }
-                    : {}),
-                ...(staged.length > 0
-                    ? {
-                          unstage: {
-                              fileCount: staged.length,
-                              run: () => runCommand(() => window.api.unstageFiles(staged.flatMap(pathsOf)))
-                          }
-                      }
-                    : {})
-            }
-        )
+                  }
+                : {})
+        })
     }
 
     function toggleFile(file: ChangedFile): void {
@@ -124,6 +129,15 @@ export function FileChecklist({
                 <span className="min-w-0 flex-1">
                     {files.length} changed {files.length === 1 ? 'file' : 'files'}
                 </span>
+                {status.staged.length > 0 && onStash && (
+                    <button
+                        className="button button-quiet"
+                        type="button"
+                        onClick={() => onStash({ kind: 'staged' })}
+                    >
+                        Stash staged…
+                    </button>
+                )}
             </div>
             <ul>
                 {files.map((file) => {
@@ -180,7 +194,12 @@ export function FileChecklist({
                             items={
                                 pickedFiles.length > 1 && picking.isPicked(file.path)
                                     ? pickedMenuItems()
-                                    : changesFileMenuItems(change, restore, openFileHistory)
+                                    : changesFileMenuItems(
+                                          change,
+                                          restore,
+                                          onStash && (() => onStash({ kind: 'files', paths: [file.path] })),
+                                          openFileHistory
+                                      )
                             }
                         >
                             {row}

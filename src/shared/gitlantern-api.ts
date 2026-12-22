@@ -1,3 +1,4 @@
+import type { StashRequest } from './stash-plan'
 import type { MenuCommand } from './app-menus'
 import type { BranchComparison, ComparedCommits, ComparisonSummary } from './branch-comparison'
 import type { CommandRecord } from './command-record'
@@ -240,8 +241,12 @@ export interface GitlanternApi {
     /** Newest first. */
     readStashes(): Promise<Stash[]>
     saveStashListCollapsed(isCollapsed: boolean): Promise<void>
-    /** Stashes staged and unstaged changes, plus untracked files when `includeUntracked`. With an empty `message`, git writes one. */
-    pushStash(message: string, includeUntracked: boolean): Promise<CommandRecord>
+    /** The ignored files, with a wholly ignored folder as one path ending in a slash. */
+    readIgnoredPaths(): Promise<string[]>
+    /**
+     * Makes a stash, and resolves to the records of the commands run, in order. With an empty `message`, git writes one.
+     */
+    pushStash(request: StashRequest): Promise<CommandRecord[]>
     /** `applyStash`, `popStash`, `dropStash` and `branchFromStash` fail when the list no longer has `stash.hash` at `stash.index`. */
     applyStash(stash: StashReference): Promise<CommandRecord>
     /** Git keeps the stash when popping it stops on a conflict. */
@@ -495,6 +500,7 @@ export const IPC_CHANNELS = {
     saveRemoteListCollapsed: 'repository:save-remote-list-collapsed',
     readStashes: 'repository:stashes',
     saveStashListCollapsed: 'repository:save-stash-list-collapsed',
+    readIgnoredPaths: 'repository:read-ignored-paths',
     pushStash: 'repository:push-stash',
     applyStash: 'repository:apply-stash',
     popStash: 'repository:pop-stash',
