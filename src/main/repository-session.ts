@@ -106,6 +106,7 @@ import { readComparisonSummary } from './git/branch-comparison'
 import { isValidBranchName, readBranches, readRemoteBranches, readUpstream } from './git/branches'
 import { readIgnoredFilesUnder, readIgnoredPaths } from './git/ignored-files'
 import { pushStash } from './git/push-stash'
+import { stashPatch } from './git/stash-patch'
 import { planStash, type StashRequest } from '../shared/stash-plan'
 import { readStashes, readStashHashAt, readStashUntrackedPaths } from './git/stashes'
 import { isValidRemoteName, readRemotes } from './git/remotes'
@@ -974,8 +975,16 @@ export class RepositorySession {
         const { operation, change, pickedLineIndexes } = request
         const part = pickedLineIndexes === null ? 'hunk' : pickedLineIndexes.length === 1 ? 'line' : 'lines'
         const label = `${operation} ${part} in ${change.path}`
+        if (operation === 'stash' || operation === 'stash-staged') {
+            const stashLabel = `stash ${part} in ${change.path}`
+            return this.recorded({ label: stashLabel, scope: everythingScope() }, (repository) =>
+                stashPatch(repository, request)
+            )
+        }
         const scope = operation === 'restore' ? filesScope([change.path]) : STAGING_SCOPE
-        return this.recorded({ label, scope }, (repository) => applyPatch(repository, request))
+        return this.recorded({ label, scope }, (repository) =>
+            applyPatch(repository, { ...request, operation })
+        )
     }
 
     /** The full path of a file in the repository. Throws unless the path is inside the repository. */

@@ -194,6 +194,23 @@ describe('undo and redo', () => {
         )
     })
 
+    it('takes back a stashed hunk', async () => {
+        repository.writeFile('notes.txt', 'edited\n')
+        const change = { path: 'notes.txt', status: 'M' } as const
+        const diff = await session.readDiff(change, false, false, false)
+        if (diff.kind !== 'text') throw new Error('Expected a text diff')
+        await expectRoundTrip(
+            () =>
+                session.applyPatch({
+                    change,
+                    operation: 'stash',
+                    hunk: diff.hunks[0],
+                    pickedLineIndexes: null
+                }),
+            'stash hunk in notes.txt'
+        )
+    })
+
     it('switches back, keeping changes the switch carried', async () => {
         repository.git('switch', '-qc', 'fix')
         commitFile('fix.txt', 'fix\n', 'Fix')

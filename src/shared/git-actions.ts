@@ -98,10 +98,20 @@ export function restoreFilesAction(paths: string[]): GitAction {
 }
 
 /** stage applies a patch from the unstaged diff to the staging area, unstage takes a patch from the staged diff back
- * out of it, and restore takes a patch from the unstaged diff back out of the working tree. */
-export type PatchOperation = 'stage' | 'unstage' | 'restore'
+ * out of it, and restore takes a patch from the unstaged diff back out of the working tree. stash moves a patch from the
+ * unstaged diff into a new stash, and stash-staged does that with a patch from the staged diff. */
+export type PatchOperation = 'stage' | 'unstage' | 'restore' | 'stash' | 'stash-staged'
 
-export const PATCH_OPERATIONS: readonly PatchOperation[] = ['stage', 'unstage', 'restore']
+export const PATCH_OPERATIONS: readonly PatchOperation[] = [
+    'stage',
+    'unstage',
+    'restore',
+    'stash',
+    'stash-staged'
+]
+
+// The operations that are one `git apply`.
+export type ApplyOperation = Exclude<PatchOperation, 'stash' | 'stash-staged'>
 
 export interface PatchRequest {
     change: FileChange
@@ -112,14 +122,14 @@ export interface PatchRequest {
     pickedLineIndexes: number[] | null
 }
 
-const APPLY_OPTIONS: Record<PatchOperation, string[]> = {
+const APPLY_OPTIONS: Record<ApplyOperation, string[]> = {
     stage: ['--cached'],
     unstage: ['--cached', '-R'],
     restore: ['-R']
 }
 
 // The patch goes through stdin. --whitespace=nowarn keeps an apply.whitespace setting from refusing or changing lines.
-export function applyPatchAction(operation: PatchOperation, patch: string): GitAction {
+export function applyPatchAction(operation: ApplyOperation, patch: string): GitAction {
     return {
         typedArguments: ['apply', ...APPLY_OPTIONS[operation]],
         gitArguments: ['apply', ...APPLY_OPTIONS[operation], '--whitespace=nowarn', '-'],
@@ -608,6 +618,12 @@ export function unstageFromHeadAction(paths: string[]): GitAction {
         gitArguments: [LITERAL_PATHS, 'restore', '--staged', '--source=HEAD', ...PATHS_FROM_STDIN],
         stdin: paths.map((path) => `${path}\0`).join('')
     }
+}
+
+/** The command you'd type to stash part of a file, where git asks about each hunk. */
+export function stashPatchAction(paths: string[]): GitAction {
+    const gitArguments = ['stash', 'push', '--patch', ...(paths.length > 0 ? ['--', ...paths] : [])]
+    return { typedArguments: gitArguments, gitArguments }
 }
 
 export function storeStashAction(hash: string, message: string): GitAction {

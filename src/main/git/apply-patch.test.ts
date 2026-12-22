@@ -1,7 +1,7 @@
 import { readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import type { PatchOperation } from '../../shared/git-actions'
+import type { ApplyOperation } from '../../shared/git-actions'
 import type { DiffHunk, FileChange } from '../../shared/repository-types'
 import { applyPatch } from './apply-patch'
 import { readFileDiff } from './file-diff'
@@ -47,7 +47,7 @@ describe('applyPatch', () => {
     // Applies hunk `hunkIndex` of the file's diff, or the lines whose text is in `pickedTexts`.
     async function apply(
         path: string,
-        operation: PatchOperation,
+        operation: ApplyOperation,
         hunkIndex: number,
         pickedTexts: string[] | null = null
     ): Promise<void> {

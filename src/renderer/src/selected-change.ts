@@ -54,6 +54,6 @@ export function resolveCheckboxSelection(
  */
 export function patchOperationsOf(selected: SelectedChange): PatchOperation[] {
     if (selected.change.status === 'U') return []
-    if (selected.staged) return ['unstage']
-    return selected.change.status === '?' ? ['stage'] : ['stage', 'restore']
+    if (selected.staged) return ['unstage', 'stash-staged']
+    return selected.change.status === '?' ? ['stage'] : ['stage', 'stash', 'restore']
 }

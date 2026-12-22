@@ -69,7 +69,10 @@ export function ChangesView({
 
     // Memoized so the diff isn't drawn again when nothing it shows changed.
     const hunkActions = useMemo<HunkActions | null>(() => {
-        const operations = selected === null ? [] : patchOperationsOf(selected)
+        // A stash needs a commit to start from.
+        const operations = (selected === null ? [] : patchOperationsOf(selected)).filter(
+            (operation) => status.hasCommits || (operation !== 'stash' && operation !== 'stash-staged')
+        )
         if (selected === null || operations.length === 0) return null
         return {
             operations,
@@ -79,7 +82,7 @@ export function ChangesView({
                 else void runCommand(() => window.api.applyPatch(request))
             }
         }
-    }, [selected, runCommand])
+    }, [selected, runCommand, status.hasCommits])
 
     return (
         <StagingContext value={stagingState.staging}>
