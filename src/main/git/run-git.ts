@@ -21,7 +21,7 @@ export type GitRepository = Git & { repositoryPath: string }
 export interface GitCommand extends Git {
     repositoryPath?: string
     gitArguments: string[]
-    stdin?: string
+    stdin?: string | Uint8Array
     /** Git's time limit. It defaults to 30 seconds, and 0 means no limit. */
     timeoutMilliseconds?: number
     signal?: AbortSignal

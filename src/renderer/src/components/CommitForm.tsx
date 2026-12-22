@@ -27,6 +27,7 @@ import { FixupStrip } from './FixupStrip'
 import { Hint } from './Hint'
 import { ReplaceMessageDialog } from './ReplaceMessageDialog'
 import { TextTooltip } from './TextTooltip'
+import { isPlainEnter, isSubmitShortcut } from '../submit-shortcut'
 
 // The checkbox list has no Staged list, so the button says how many files go in.
 function commitButtonLabel(branchName: string | null, fileCount: number): string {
@@ -176,8 +177,7 @@ export function CommitForm({
 
     // Enter moves to the description. Shift+Enter adds a summary line.
     function moveToDescriptionOnEnter(event: KeyboardEvent<HTMLTextAreaElement>): void {
-        if (event.key !== 'Enter' || event.nativeEvent.isComposing) return
-        if (event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) return
+        if (!isPlainEnter(event)) return
         event.preventDefault()
         descriptionField.current?.focus()
     }
@@ -199,7 +199,7 @@ export function CommitForm({
     function commitOnShortcut(event: KeyboardEvent): void {
         // Key presses in the Option menu popup bubble here through the React tree, though the popup is rendered outside the form.
         if (!event.currentTarget.contains(event.target as Node)) return
-        if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+        if (isSubmitShortcut(event)) {
             event.preventDefault()
             void commit()
         }

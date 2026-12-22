@@ -71,6 +71,7 @@ import { stashBeforeJoinAction, stashBeforeSwitchAction } from '../shared/stash-
 import type { CommandRecord } from '../shared/command-record'
 import { pathsText } from '../shared/count-text'
 import { shortHashOf } from '../shared/short-hash'
+import type { RewriteBlocks, RewriteDetails, RewordRequest, RewordResult } from '../shared/rewrite-types'
 import type { UndoDirection, UndoOutcome, UndoState } from '../shared/undo'
 import type {
     BranchDeletion,
@@ -146,6 +147,8 @@ import { readAuthors } from './git/authors'
 import { readCommitTemplate } from './git/commit-template'
 import { readLastCommit } from './git/last-commit'
 import { readRemoteOnlyCommits } from './git/remote-only-commits'
+import { rewordCommit } from './git/reword-commit'
+import { readRewriteBlocks, readRewriteDetails } from './git/rewrite-details'
 import { readUpstreamTarget } from './git/upstream-target'
 import { readGitDate } from './git/read-date'
 import { findGitPath } from './git/find-git'
@@ -1373,6 +1376,21 @@ export class RepositorySession {
         )
         if (record.exitCode === 0) return { record, isStopped: false, hasConflicts: false }
         return { record, ...(await readStop(repository)) }
+    }
+
+    async readRewriteBlocks(commitHash: string): Promise<RewriteBlocks> {
+        return readRewriteBlocks(this.requireRepository(), commitHash)
+    }
+
+    async readRewriteDetails(commitHash: string): Promise<RewriteDetails> {
+        return readRewriteDetails(this.requireRepository(), commitHash)
+    }
+
+    async rewordCommit(request: RewordRequest): Promise<RewordResult> {
+        const label = `reword ${shortHashOf(request.commitHash)}`
+        return this.recorded({ label, scope: BRANCH_SCOPE }, (repository) =>
+            rewordCommit(repository, request)
+        )
     }
 
     async resetBranch(request: ResetRequest): Promise<CommandRecord> {

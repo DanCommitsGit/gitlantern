@@ -224,7 +224,12 @@ export function ReflogView({
     // Without its parents, a stash's commit shows the stashed changes and not a merge.
     if (filter === 'old-stashes') shownCommit = selectedStash && { ...selectedStash, parentHashes: [] }
     const detail = shownCommit && (
-        <CommitDetail key={shownCommit.hash} commit={shownCommit} place={commitDetailPlace} />
+        <CommitDetail
+            key={shownCommit.hash}
+            commit={shownCommit}
+            place={commitDetailPlace}
+            canReword={filter !== 'old-stashes'}
+        />
     )
 
     return commitDetailPlace === 'under' ? (

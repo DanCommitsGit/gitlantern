@@ -1,13 +1,29 @@
 import type { Commit } from '../../../shared/history-types'
 import { shortHashOf } from '../../../shared/short-hash'
 import { commitDateText } from '../date-text'
+import { RewordButton } from './RewordButton'
 import { TextTooltip } from './TextTooltip'
 
-export function CommitSummary({ commit }: { commit: Commit }): React.JSX.Element {
+interface CommitSummaryProps {
+    commit: Commit
+    // False for a stash.
+    canReword: boolean
+}
+
+export function CommitSummary({ commit, canReword }: CommitSummaryProps): React.JSX.Element {
     return (
         <div className="flex max-h-40 flex-none flex-col gap-1.5 overflow-auto border-b border-line p-3">
-            <h2 className="text-head">{commit.subject}</h2>
-            {commit.body !== '' && <p className="text-small whitespace-pre-wrap text-ink-2">{commit.body}</p>}
+            <div className="flex items-start gap-2">
+                <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                    <h2 className="text-head wrap-anywhere">{commit.subject}</h2>
+                    {commit.body !== '' && (
+                        <p className="text-small wrap-anywhere whitespace-pre-wrap text-ink-2">
+                            {commit.body}
+                        </p>
+                    )}
+                </div>
+                {canReword && <RewordButton commitHash={commit.hash} />}
+            </div>
             <p className="text-small wrap-anywhere text-ink-2">
                 <TextTooltip text={commit.authorEmail}>
                     <span className="cursor-help" tabIndex={0}>

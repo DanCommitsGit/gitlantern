@@ -31,6 +31,7 @@ describe('moveTitle', () => {
         ['commit: Add login', 'Committed “Add login”'],
         ['commit (initial): Add readme', 'Made the first commit “Add readme”'],
         ['commit (amend): Add the login form', 'Amended “Add the login form”'],
+        ['reword: Fix login', 'Reworded “Fix login”'],
         ['commit (merge): Merge branch fix', 'Committed “Merge branch fix”'],
         ['cherry-pick: Fix login', 'Cherry-picked “Fix login”'],
         ['revert: Revert "Fix login"', 'Reverted “Fix login”'],

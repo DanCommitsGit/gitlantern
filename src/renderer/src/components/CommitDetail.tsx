@@ -21,13 +21,15 @@ interface CommitDetailProps {
     preferredPath?: string
     // Set when `commit` is a stash, to list the untracked files too and offer to restore each file.
     onRestoreFromStash?(file: FileChange): void
+    canReword?: boolean
 }
 
 export function CommitDetail({
     commit,
     place,
     preferredPath,
-    onRestoreFromStash
+    onRestoreFromStash,
+    canReword = true
 }: CommitDetailProps): React.JSX.Element {
     const commitFiles = useCommitFiles(commit.hash, preferredPath, onRestoreFromStash !== undefined)
     const { files, selectedFile } = commitFiles
@@ -69,7 +71,7 @@ export function CommitDetail({
     return (
         <DetailPanes
             place={place}
-            summary={<CommitSummary commit={commit} />}
+            summary={<CommitSummary commit={commit} canReword={canReword} />}
             files={(className) => (
                 <ChangedFileList
                     files={files}

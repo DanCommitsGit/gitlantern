@@ -52,6 +52,7 @@ import type {
     FileSource,
     StashReference
 } from '../shared/repository-types'
+import type { RewordRequest } from '../shared/rewrite-types'
 
 const FILE_STATUSES = new Set<FileStatus>(['M', 'A', 'D', 'R', 'C', 'T', 'U', '?'])
 const DIFF_LINE_KINDS = new Set<DiffLine['kind']>(['context', 'added', 'removed', 'no-newline'])
@@ -375,6 +376,16 @@ export function requireCommitMessage(value: unknown): CommitMessage {
     const message = value as Partial<CommitMessage> | null
     if (message === null || typeof message !== 'object') throw new TypeError('Expected a commit message')
     return { summary: requireString(message.summary), description: requireString(message.description) }
+}
+
+export function requireRewordRequest(value: unknown): RewordRequest {
+    const request = value as Partial<RewordRequest> | null
+    if (request === null || typeof request !== 'object') throw new TypeError('Expected a reword request')
+    return {
+        commitHash: requireCommitHash(request.commitHash),
+        headHash: requireCommitHash(request.headHash),
+        message: requireCommitMessage(request.message)
+    }
 }
 
 export function requireCommitRequest(value: unknown): CommitRequest {

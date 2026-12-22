@@ -15,7 +15,7 @@ GitLantern is a free, open source git client for Windows, macOS and Linux. It ai
 - Browse the History view's commit graph, and compare your branch with any other branch.
 - Get back commits lost by a reset, a deleted branch or a force push, and stashes you dropped or popped, from the reflog.
 - Create, switch, rename, merge, rebase and delete branches, and manage tags, stashes and remotes from the sidebar.
-- Cherry-pick and revert commits, amend the last commit, and squash a branch into another.
+- Cherry-pick and revert commits, amend the last commit, reword any commit on the current branch, and squash a branch into another.
 - Resolve merge conflicts by choosing a side for each conflicting block.
 - Clone from a URL, and fetch, pull and push from the toolbar. With several remotes, the arrows beside Fetch, Pull and Push choose which one to use once, and a branch's right-click menu chooses the remotes it pulls from and pushes to.
 - Open a repository you recently opened in VS Code, Visual Studio, Android Studio, IntelliJ IDEA or GitHub Desktop without finding its folder again.

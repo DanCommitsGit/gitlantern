@@ -86,6 +86,7 @@ export function ReflogRow({
 
     return (
         <ContextMenu
+            onOpen={() => commitActions.reword.readBlock(hash)}
             items={[
                 ...menuItemsOf(listed, commitActions, resetBlockedReason, resetLabel),
                 deleteItemOf(listed, source, () => onDelete(listed))

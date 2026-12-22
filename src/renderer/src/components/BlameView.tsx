@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { BlameCommit, BlameLine, FileBlame } from '../../../shared/history-types'
 import { shortHashOf } from '../../../shared/short-hash'
 import { formatDateTime } from '../date-text'
@@ -12,6 +12,7 @@ import { FilePath } from './FilePath'
 import { ContextMenu } from './ContextMenu'
 import type { PopupMenuItem } from '../popup-menu-item'
 import { TextTooltip } from './TextTooltip'
+import { RewordContext } from '../reword-actions'
 
 const LARGE_BLAME_LINE_COUNT = 5000
 
@@ -56,6 +57,7 @@ interface BlameLabelProps {
 }
 
 function BlameLabel({ commitHash, commit, now, menuItems, onPick }: BlameLabelProps): React.JSX.Element {
+    const { readBlock } = useContext(RewordContext)
     const label = (
         <button
             className="flex min-w-0 cursor-pointer items-center gap-2 rounded-sm px-2 text-left text-small text-ink-2 hover:bg-hover"
@@ -78,7 +80,12 @@ function BlameLabel({ commitHash, commit, now, menuItems, onPick }: BlameLabelPr
         </button>
     )
     const withTooltip = <TextTooltip text={tooltipOf(commit)}>{label}</TextTooltip>
-    return menuItems.length === 0 ? withTooltip : <ContextMenu items={menuItems}>{withTooltip}</ContextMenu>
+    if (menuItems.length === 0) return withTooltip
+    return (
+        <ContextMenu items={menuItems} onOpen={() => commitHash !== null && readBlock(commitHash)}>
+            {withTooltip}
+        </ContextMenu>
+    )
 }
 
 function CodeLine({ text, tokens }: { text: string; tokens: CodeToken[] | undefined }): React.JSX.Element {

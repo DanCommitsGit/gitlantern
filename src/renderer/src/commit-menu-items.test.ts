@@ -28,6 +28,7 @@ function actionsWith(overrides: Partial<CommitMenuActions> = {}): CommitMenuActi
         copyText: vi.fn(),
         useMessage: vi.fn(),
         startFixup: vi.fn(),
+        reword: { blockedReason: () => null, readBlock: vi.fn(), open: vi.fn() },
         ...overrides
     }
 }
@@ -54,6 +55,7 @@ describe('commitMenuItems', () => {
             'Revert',
             'Fixup commit for aaaaaaa…',
             'Squash commit for aaaaaaa…',
+            'Reword…',
             'Reset branch to here…',
             'Copy hash',
             'Copy message',
@@ -67,6 +69,7 @@ describe('commitMenuItems', () => {
             false,
             false,
             false,
+            true,
             true,
             true,
             false,
@@ -115,6 +118,24 @@ describe('commitMenuItems', () => {
         expect(disabledOf(commit, commit.hash)).toEqual([true, false])
         expect(disabledOf(commit, 'd'.repeat(40))).toEqual([false, false])
         expect(disabledOf(merge, 'd'.repeat(40))).toEqual([true, true])
+    })
+
+    it('opens the reword dialog, or greys out Reword… with the reason', () => {
+        const open = vi.fn()
+        const rewordItem = (reason: string | null): PopupMenuItem =>
+            itemLabeled(
+                commitMenuItems(
+                    commit,
+                    actionsWith({ reword: { blockedReason: () => reason, readBlock: vi.fn(), open } })
+                ),
+                'Reword…'
+            )
+
+        rewordItem(null).onSelect?.()
+
+        expect(open).toHaveBeenCalledWith(commit.hash)
+        expect(rewordItem(null)).toMatchObject({ disabled: false, tooltip: "Changes this commit's message" })
+        expect(rewordItem('Not on main')).toMatchObject({ disabled: true, tooltip: 'Not on main' })
     })
 
     it('greys out Reset branch to here… on the commit HEAD points to', () => {

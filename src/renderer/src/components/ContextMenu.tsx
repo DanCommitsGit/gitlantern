@@ -8,13 +8,14 @@ interface ContextMenuProps {
     items: PopupMenuItem[]
     // The element that opens the menu when right-clicked, or when the menu key is pressed with it focused.
     children: ReactElement
+    onOpen?(): void
 }
 
-export function ContextMenu({ items, children }: ContextMenuProps): React.JSX.Element {
+export function ContextMenu({ items, children, onOpen }: ContextMenuProps): React.JSX.Element {
     if (items.length === 0) return children
 
     return (
-        <BaseContextMenu.Root>
+        <BaseContextMenu.Root onOpenChange={(open) => open && onOpen?.()}>
             <BaseContextMenu.Trigger render={children} />
             <BaseContextMenu.Portal>
                 <BaseContextMenu.Positioner>

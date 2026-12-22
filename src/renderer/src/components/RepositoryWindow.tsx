@@ -26,6 +26,8 @@ import type { GitSettingRequest } from '../git-settings/git-setting-request'
 import { useMenuCommand } from '../use-menu-command'
 import { useUndo } from '../use-undo'
 import { useRemoteActions } from '../use-remote-actions'
+import { useReword } from '../use-reword'
+import { RewordContext } from '../reword-actions'
 import { useRepositoryState } from '../use-repository-state'
 import { useStashActions } from '../use-stash-actions'
 import { useTagActions } from '../use-tag-actions'
@@ -56,6 +58,7 @@ import { RepositorySidebar } from './RepositorySidebar'
 import { ResizableSplit } from './ResizableSplit'
 import { RepositorySwitcher } from './RepositorySwitcher'
 import { ResetBranchDialog } from './ResetBranchDialog'
+import { RewordDialog } from './RewordDialog'
 import { SoftResetPushedDialog } from './SoftResetPushedDialog'
 import { StashDialog } from './StashDialog'
 import { StashDuringOperationDialog } from './StashDuringOperationDialog'
@@ -111,6 +114,7 @@ export function RepositoryWindow({
     const [hasOpenedHistory, setHasOpenedHistory] = useState(false)
     const { status } = state
     const branchSwitching = useBranchSwitching(state.runCommand, onRecord)
+    const reword = useReword(status)
     const tagActions = useTagActions(state.runCommand, onRecord)
     const remoteActions = useRemoteActions(state.runCommand, onRecord)
     const branchActions = useBranchActions(state.runCommand, onRecord)
@@ -260,7 +264,8 @@ export function RepositoryWindow({
         startFixup: (target) => {
             setCommitFormRequest({ kind: 'fixup', target })
             showView('changes')
-        }
+        },
+        reword: reword.actions
     }
 
     const { stashToBranch } = stashActions
@@ -431,64 +436,67 @@ export function RepositoryWindow({
                         }
                         second={
                             <OpenFileHistoryContext value={openFileHistory}>
-                                {/* Both views stay mounted, so a half-written commit message survives a look at History. */}
-                                <div className={viewClassName(view === 'changes')}>
-                                    <ChangesView
-                                        repositoryPath={repository.path}
-                                        status={status}
-                                        state={state}
-                                        identity={identity}
-                                        commitFormRequest={commitFormRequest}
-                                        onSaveIdentity={(name, email) => void saveIdentity(name, email)}
-                                        commitMessage={commitMessage}
-                                        onCommitMessageChange={setCommitMessage}
-                                        onStash={stashActions.openNew}
-                                    />
-                                </div>
-                                {hasOpenedHistory && (
-                                    <div className={viewClassName(view === 'history')}>
-                                        <HistoryView
-                                            isShown={view === 'history'}
+                                <RewordContext value={reword.actions}>
+                                    {/* Both views stay mounted, so a half-written commit message survives a look at History. */}
+                                    <div className={viewClassName(view === 'changes')}>
+                                        <ChangesView
+                                            repositoryPath={repository.path}
                                             status={status}
-                                            refreshCount={state.refreshCount}
-                                            commitToShow={commitToShow}
-                                            stashToShow={stashToShow}
-                                            stashes={state.stashes}
-                                            comparedBranch={comparedBranch}
-                                            fileHistory={fileHistory}
-                                            branchMenu={branchMenu}
-                                            commitActions={historyActions}
-                                            reflogActions={{
-                                                ...historyActions,
-                                                createBranch: (hash) =>
-                                                    commitActions.openCreateBranch(hash, true),
-                                                reset: (hash) => commitActions.openReset(hash, true)
-                                            }}
-                                            isReflogOpen={isReflogOpen}
-                                            branches={state.branches}
-                                            remotes={state.remotes}
-                                            stashActions={stashActions}
-                                            onOpenReflog={openReflog}
-                                            onCloseReflog={() => setIsReflogOpen(false)}
-                                            onRecord={onRecord}
-                                            runCommand={state.runCommand}
-                                            onOpenChanges={(selection) => {
-                                                if (selection !== null) state.select(selection)
-                                                showView('changes')
-                                            }}
-                                            onCompare={(button) =>
-                                                setSwitcherPlacement({
-                                                    anchor: button,
-                                                    align: 'start',
-                                                    purpose: 'compare'
-                                                })
-                                            }
-                                            onCloseComparison={() => setComparedBranch(null)}
-                                            onCloseFileHistory={() => setFileHistory(null)}
-                                            onShowCommit={showCommit}
+                                            state={state}
+                                            identity={identity}
+                                            commitFormRequest={commitFormRequest}
+                                            onSaveIdentity={(name, email) => void saveIdentity(name, email)}
+                                            commitMessage={commitMessage}
+                                            onCommitMessageChange={setCommitMessage}
+                                            onStash={stashActions.openNew}
                                         />
                                     </div>
-                                )}
+                                    {hasOpenedHistory && (
+                                        <div className={viewClassName(view === 'history')}>
+                                            <HistoryView
+                                                isShown={view === 'history'}
+                                                status={status}
+                                                refreshCount={state.refreshCount}
+                                                commitToShow={commitToShow}
+                                                newHashes={reword.newHashes}
+                                                stashToShow={stashToShow}
+                                                stashes={state.stashes}
+                                                comparedBranch={comparedBranch}
+                                                fileHistory={fileHistory}
+                                                branchMenu={branchMenu}
+                                                commitActions={historyActions}
+                                                reflogActions={{
+                                                    ...historyActions,
+                                                    createBranch: (hash) =>
+                                                        commitActions.openCreateBranch(hash, true),
+                                                    reset: (hash) => commitActions.openReset(hash, true)
+                                                }}
+                                                isReflogOpen={isReflogOpen}
+                                                branches={state.branches}
+                                                remotes={state.remotes}
+                                                stashActions={stashActions}
+                                                onOpenReflog={openReflog}
+                                                onCloseReflog={() => setIsReflogOpen(false)}
+                                                onRecord={onRecord}
+                                                runCommand={state.runCommand}
+                                                onOpenChanges={(selection) => {
+                                                    if (selection !== null) state.select(selection)
+                                                    showView('changes')
+                                                }}
+                                                onCompare={(button) =>
+                                                    setSwitcherPlacement({
+                                                        anchor: button,
+                                                        align: 'start',
+                                                        purpose: 'compare'
+                                                    })
+                                                }
+                                                onCloseComparison={() => setComparedBranch(null)}
+                                                onCloseFileHistory={() => setFileHistory(null)}
+                                                onShowCommit={showCommit}
+                                            />
+                                        </div>
+                                    )}
+                                </RewordContext>
                             </OpenFileHistoryContext>
                         }
                     />
@@ -603,6 +611,14 @@ export function RepositoryWindow({
                             commitActions.closeStoppedReplay()
                             showView('changes')
                         }}
+                    />
+                )}
+                {reword.dialogCommitHash !== null && (
+                    <RewordDialog
+                        commitHash={reword.dialogCommitHash}
+                        runCommand={state.runCommand}
+                        onReworded={reword.finish}
+                        onCancel={reword.close}
                     />
                 )}
                 <BranchDialogs actions={branchActions} branches={state.branches} />

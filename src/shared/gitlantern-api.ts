@@ -47,6 +47,7 @@ import type {
 import type { SettingKey, Settings } from './settings'
 import type { PushPopupContent } from './push-outcome'
 import type { UpdateStatus } from './update-types'
+import type { RewriteBlocks, RewriteDetails, RewordRequest, RewordResult } from './rewrite-types'
 
 export type GitCheck =
     | { state: 'ok'; version: string; path: string }
@@ -421,6 +422,11 @@ export interface GitlanternApi {
     replayCommit(replay: CommitReplay, commitHash: string): Promise<CommitReplayResult>
     /** Moves the current branch to the commit. Soft keeps everything staged, mixed unstages everything, and hard discards all changes to tracked files. */
     resetBranch(request: ResetRequest): Promise<CommandRecord>
+    /** Why the commit can't be rewritten. */
+    readRewriteBlocks(commitHash: string): Promise<RewriteBlocks>
+    readRewriteDetails(commitHash: string): Promise<RewriteDetails>
+    /** Changes a commit's message, giving it and every later commit new hashes. */
+    rewordCommit(request: RewordRequest): Promise<RewordResult>
     /** Undoes the last commit and keeps its changes staged. Fails when the last commit is the first commit. */
     softResetLastCommit(): Promise<CommandRecord>
     /** The newest action Undo would take back and the newest Redo would do again. */
@@ -609,6 +615,9 @@ export const IPC_CHANNELS = {
     createBranchAt: 'repository:create-branch-at',
     replayCommit: 'repository:replay-commit',
     resetBranch: 'repository:reset-branch',
+    readRewriteBlocks: 'repository:rewrite-blocks',
+    readRewriteDetails: 'repository:rewrite-details',
+    rewordCommit: 'repository:reword-commit',
     softResetLastCommit: 'repository:soft-reset-last-commit',
     readUndoState: 'repository:read-undo-state',
     undo: 'repository:undo',

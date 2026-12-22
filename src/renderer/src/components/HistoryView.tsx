@@ -6,6 +6,7 @@ import type { Branch, Remote, RepositoryStatus, Stash } from '../../../shared/re
 import type { BranchMenu } from '../branch-menu-items'
 import { currentBranchLabel } from '../branch-join-text'
 import { uncommittedCountsOf } from '../changed-files'
+import type { NewHashes } from '../../../shared/rewrite-types'
 import type { CommitMenuActions } from '../commit-menu-items'
 import type { FileHistoryRequest } from '../file-history'
 import { graphColorRefsOf } from '../graph-color-refs'
@@ -54,6 +55,8 @@ interface HistoryViewProps {
     /** History reads the log again each time this changes. */
     refreshCount: number
     commitToShow: CommitToShow | null
+    // The hashes the last rewrite changed, so a selected commit that was rewritten stays selected.
+    newHashes: NewHashes | null
     stashToShow: StashToShow | null
     // The repository's current stashes. A shown stash missing from this list stops being shown.
     stashes: Stash[]
@@ -90,6 +93,7 @@ type CommitHistoryProps = Pick<
     | 'status'
     | 'refreshCount'
     | 'commitToShow'
+    | 'newHashes'
     | 'stashToShow'
     | 'stashes'
     | 'stashActions'
@@ -107,6 +111,7 @@ function CommitHistory({
     status,
     refreshCount,
     commitToShow,
+    newHashes,
     stashToShow,
     stashes,
     stashActions,
@@ -123,6 +128,8 @@ function CommitHistory({
     const [selectedHash, setSelectedHash] = useState<string | null>(null)
     // The last commitToShow acted on.
     const [shownRequest, setShownRequest] = useState<CommitToShow | null>(null)
+    // The last newHashes acted on.
+    const [followedHashes, setFollowedHashes] = useState<NewHashes | null>(null)
     // The last stashToShow acted on.
     const [shownStashRequest, setShownStashRequest] = useState<StashToShow | null>(null)
     // Whether the detail shows the stash in shownStashRequest instead of the selected commit.
@@ -147,6 +154,10 @@ function CommitHistory({
             setSelectedHash(commitToShow.hash)
             setIsStashShown(false)
         }
+    }
+    if (newHashes !== followedHashes) {
+        setFollowedHashes(newHashes)
+        if (selectedHash !== null) setSelectedHash(newHashes?.[selectedHash] ?? selectedHash)
     }
     if (stashToShow !== shownStashRequest) {
         setShownStashRequest(stashToShow)
@@ -221,6 +232,7 @@ function CommitHistory({
                 commit={detailCommit}
                 place={commitDetailPlace}
                 onRestoreFromStash={shownStash && ((file) => stashActions.openRestoreFile(shownStash, file))}
+                canReword={shownStash === undefined}
             />
         )
     )
