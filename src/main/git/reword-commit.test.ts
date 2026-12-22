@@ -38,7 +38,8 @@ describe('rewording a commit', () => {
         return rewordCommit(inRepository(), {
             commitHash: hashOf(revision),
             headHash: hashOf('HEAD'),
-            message: { summary, description }
+            message: { summary, description },
+            movesOtherBranches: false
         })
     }
 
@@ -291,7 +292,8 @@ describe('rewording a commit', () => {
         const request = {
             commitHash: hashOf('HEAD~2'),
             headHash,
-            message: { summary: 'Second, reworded', description: '' }
+            message: { summary: 'Second, reworded', description: '' },
+            movesOtherBranches: false
         }
 
         await expect(rewordCommit(inRepository(), request)).rejects.toThrow('The current branch moved')

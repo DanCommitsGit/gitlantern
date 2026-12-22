@@ -1,9 +1,10 @@
 import { oneLineSummary, splitCommitMessage, type CommitMessage } from '../../shared/commit-message'
-import { rewriteAction, rewriteTypedArguments } from '../../shared/rewrite-actions'
+import { moveHeadAction, rewriteTypedArguments } from '../../shared/rewrite-actions'
 import type { RewriteRequest, RewriteResult } from '../../shared/rewrite-types'
 import { finishRewrite } from './after-rewrite'
 import { checkCommitMessage } from './commit-message-hook'
 import { isAncestor } from './is-ancestor'
+import { readMovableBranches } from './movable-branches'
 import { readStop } from './operation'
 import type { RawCommit } from './raw-commit'
 import { rewriteCommits, type CommitReplacement } from './rewrite-commits'
@@ -35,6 +36,7 @@ interface CommitRewrite {
     // Commits that become part of the replacement, and so get its new hash.
     foldedHashes: string[]
     message: CommitMessage
+    movesOtherBranches: boolean
     // The word the reflog message starts with.
     reflogWord: 'reword' | 'squash'
 }
@@ -42,9 +44,12 @@ interface CommitRewrite {
 /** Checks the message, makes the commits again and moves HEAD to them. No file changes. */
 export async function replaceCommit(
     repository: GitRepository,
-    { headHash, commits, replacement, foldedHashes, message, reflogWord }: CommitRewrite
+    { headHash, commits, replacement, foldedHashes, message, movesOtherBranches, reflogWord }: CommitRewrite
 ): Promise<RewriteResult> {
+    const rewrittenHashes = new Set([...foldedHashes, ...commits.map((commit) => commit.hash)])
+    const movableBranches = await readMovableBranches(repository, rewrittenHashes)
     const shape = {
+        movesOtherBranches: movableBranches.length === 0 ? null : movesOtherBranches,
         parentHash: replacement.parentHashes[0] ?? null,
         hasMerge:
             replacement.parentHashes.length > 1 ||
@@ -69,11 +74,16 @@ export async function replaceCommit(
     const subject = oneLineSummary(splitCommitMessage(checked.message).summary)
     const record = await runAction(
         repository,
-        rewriteAction({
-            ...shape,
+        moveHeadAction({
+            typedArguments: rewriteTypedArguments(shape),
             reflogMessage: `${reflogWord}: ${subject}`,
             oldHeadHash: headHash,
-            newHeadHash: rebuilt.get(headHash)!
+            newHeadHash: rebuilt.get(headHash)!,
+            branchMoves: (movesOtherBranches ? movableBranches : []).map(({ name, tipHash }) => ({
+                name,
+                oldHash: tipHash,
+                newHash: newHashes.get(tipHash)!
+            }))
         })
     )
     if (record.exitCode !== 0) return { record, newHashes: null }

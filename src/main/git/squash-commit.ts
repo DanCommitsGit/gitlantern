@@ -28,6 +28,7 @@ export async function squashCommit(
         replacement: { parentHashes: previous.parentHashes, authorCommit: previous },
         foldedHashes: [previousHash],
         message: request.message,
+        movesOtherBranches: request.movesOtherBranches,
         reflogWord: 'squash'
     })
 }

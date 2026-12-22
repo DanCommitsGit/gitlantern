@@ -17,6 +17,7 @@ export async function rewordCommit(
         replacement: { parentHashes: target.parentHashes, authorCommit: target },
         foldedHashes: [],
         message: request.message,
+        movesOtherBranches: request.movesOtherBranches,
         reflogWord: 'reword'
     })
 }

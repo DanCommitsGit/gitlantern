@@ -4,7 +4,7 @@ import { REWRITE_BLOCK_REASONS, type RewriteBlock } from '../../shared/rewrite-b
 export const REWORD_EXPLANATION = "Changes this commit's message"
 export const SQUASH_EXPLANATION = 'Combines this commit with the one before it'
 
-const NAMED_KEEPERS = 2
+const MOST_NAMES_LISTED = 2
 
 /** Why a commit can't be rewritten, or null when it can. */
 export function rewriteBlockedReason(
@@ -18,12 +18,23 @@ export function rewriteBlockedReason(
     return branchName === null ? 'Not part of HEAD' : `Not on ${branchName}`
 }
 
+// Such as "fix", "fix and v1.2" or "fix, v1.2 and 14 more".
+function listedNames(names: string[]): string {
+    if (names.length <= MOST_NAMES_LISTED) return names.join(' and ')
+    return `${names.slice(0, MOST_NAMES_LISTED).join(', ')} and ${names.length - MOST_NAMES_LISTED} more`
+}
+
 /** Which branches and tags still have what was rewritten, such as "fix and v1.2 keep the old commit." */
 export function keptByText(names: string[], kept: 'commit' | 'commits'): string {
-    if (names.length === 1) return `${names[0]} keeps the old ${kept}.`
-    const listed =
-        names.length === NAMED_KEEPERS
-            ? names.join(' and ')
-            : `${names.slice(0, NAMED_KEEPERS).join(', ')} and ${names.length - NAMED_KEEPERS} more`
-    return `${listed} keep the old ${kept}.`
+    return `${listedNames(names)} ${names.length === 1 ? 'keeps' : 'keep'} the old ${kept}.`
+}
+
+/** The label of the checkbox that moves other branches along. */
+export function moveBranchesText(names: string[]): string {
+    return `Also move ${listedNames(names)} to the new ${names.length === 1 ? 'commit' : 'commits'}`
+}
+
+/** Every branch name, when the checkbox label leaves some out; otherwise null. */
+export function unlistedBranchesText(names: string[]): string | null {
+    return names.length > MOST_NAMES_LISTED ? names.join(', ') : null
 }

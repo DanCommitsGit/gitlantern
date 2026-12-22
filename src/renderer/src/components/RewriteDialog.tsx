@@ -9,6 +9,7 @@ import { errorMessage } from '../error-message'
 import { isPlainEnter, isSubmitShortcut } from '../submit-shortcut'
 import { CommandButton } from './CommandButton'
 import { DimWindowControls } from './DimWindowControls'
+import { RewriteNotices } from './RewriteNotices'
 
 /** What the dialogs that rewrite a commit have in common. */
 export interface RewriteDialogProps {
@@ -52,6 +53,7 @@ export function RewriteDialog<Details extends RewriteDetails>({
     // null until the commit has been read.
     const [details, setDetails] = useState<Details | null>(null)
     const [message, setMessage] = useState<CommitMessage>({ summary: '', description: '' })
+    const [movesBranches, setMovesBranches] = useState(false)
     const [failure, setFailure] = useState<string | null>(null)
     const [isRunning, setIsRunning] = useState(false)
     const descriptionField = useRef<HTMLTextAreaElement>(null)
@@ -63,6 +65,7 @@ export function RewriteDialog<Details extends RewriteDetails>({
                 if (!isCurrent) return
                 setDetails(read)
                 setMessage(read.message)
+                setMovesBranches(read.movesBranchesByDefault)
             },
             (error: unknown) => isCurrent && setFailure(errorMessage(error))
         )
@@ -78,7 +81,14 @@ export function RewriteDialog<Details extends RewriteDetails>({
         (canSubmitUnchanged || !isUnchanged) &&
         message.summary.trim() !== '' &&
         !isRunning
-    const typedCommand = formatCommand(details === null ? ['rebase', '-i'] : rewriteTypedArguments(details))
+    const typedCommand = formatCommand(
+        details === null
+            ? ['rebase', '-i']
+            : rewriteTypedArguments({
+                  ...details,
+                  movesOtherBranches: details.movableBranches.length === 0 ? null : movesBranches
+              })
+    )
 
     async function run(): Promise<void> {
         if (!canSubmit) return
@@ -87,7 +97,12 @@ export function RewriteDialog<Details extends RewriteDetails>({
         let result: RewriteResult | null = null
         await runCommand(async () => {
             try {
-                result = await rewrite({ commitHash, headHash: details.headHash, message })
+                result = await rewrite({
+                    commitHash,
+                    headHash: details.headHash,
+                    message,
+                    movesOtherBranches: movesBranches
+                })
                 return result.record
             } catch (error) {
                 setFailure(errorMessage(error))
@@ -133,15 +148,18 @@ export function RewriteDialog<Details extends RewriteDetails>({
                         <AlertDialog.Title className="text-title">{title(details)}</AlertDialog.Title>
                         <div className="flex min-h-0 flex-col gap-3.5 overflow-auto p-0.5">
                             {details !== null && header?.(details)}
-                            {details !== null && details.pushedTo !== null && (
-                                <div className="banner banner-warning flex-none">
-                                    {pushedWarning(details, details.pushedTo)}
-                                </div>
-                            )}
-                            {details !== null && details.keptBy.length > 0 && (
-                                <p className="flex-none text-small wrap-anywhere text-ink-2">
-                                    {keptText(details.keptBy)}
-                                </p>
+                            {details !== null && (
+                                <RewriteNotices
+                                    pushedWarning={
+                                        details.pushedTo === null
+                                            ? null
+                                            : pushedWarning(details, details.pushedTo)
+                                    }
+                                    movableBranches={details.movableBranches}
+                                    movesBranches={movesBranches}
+                                    onMovesBranchesChange={setMovesBranches}
+                                    keptText={details.keptBy.length === 0 ? null : keptText(details.keptBy)}
+                                />
                             )}
                             <div className="flex flex-none flex-col gap-1">
                                 <label className="text-label text-ink-2" htmlFor="rewrite-summary">

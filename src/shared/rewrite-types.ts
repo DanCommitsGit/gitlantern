@@ -14,8 +14,12 @@ export interface RewriteDetails {
     hasMerge: boolean
     // The remote of the current branch's upstream or push branch that has the commit, or null.
     pushedTo: string | null
-    // The other local branches and the tags that keep the old commit.
+    // The other local branches and the tags that keep the old commit, leaving out movableBranches.
     keptBy: string[]
+    // The local branches that can be moved along with the commits they point at.
+    movableBranches: string[]
+    // What the "move other branches" checkbox starts as.
+    movesBranchesByDefault: boolean
 }
 
 /**
@@ -33,6 +37,7 @@ export interface RewriteRequest {
     // The commit HEAD pointed to when the dialog opened.
     headHash: string
     message: CommitMessage
+    movesOtherBranches: boolean
 }
 
 export interface RewriteResult {

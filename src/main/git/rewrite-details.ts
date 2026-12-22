@@ -6,8 +6,10 @@ import {
 } from '../../shared/commit-message'
 import { REWRITE_BLOCK_REASONS, type RewriteBlock, type RewriteKind } from '../../shared/rewrite-blocks'
 import type { RewriteDetails, SquashDetails } from '../../shared/rewrite-types'
+import { readGitSwitch } from './git-switch'
 import { isAncestor } from './is-ancestor'
 import { remoteHolding } from './last-commit'
+import { readHeadRef, readMovableBranches } from './movable-branches'
 import { readGitOutput, runGit, type GitRepository } from './run-git'
 import { readParentHashes, readSquashBlock } from './squash-block'
 
@@ -35,12 +37,6 @@ async function readMessage(repository: GitRepository, commitHash: string): Promi
     return splitCommitMessage(message)
 }
 
-// The current branch's ref, or null when no branch is checked out.
-async function readHeadRef(repository: GitRepository): Promise<string | null> {
-    const result = await runGit({ ...repository, gitArguments: ['symbolic-ref', '-q', 'HEAD'] })
-    return result.stdout.toString().trim() || null
-}
-
 // The remote of the current branch's upstream or push branch, when either has the commit.
 async function readPushedTo(
     repository: GitRepository,
@@ -66,10 +62,10 @@ async function readPushedTo(
     return null
 }
 
-// The other local branches and the tags that have the commit.
+// The local branches and the tags that have the commit, leaving out `movingRefs`.
 async function readKeptBy(
     repository: GitRepository,
-    headRef: string | null,
+    movingRefs: (string | null)[],
     commitHash: string
 ): Promise<string[]> {
     const output = await readGitOutput(repository, [
@@ -81,7 +77,7 @@ async function readKeptBy(
     ])
     return output
         .split('\n')
-        .filter((ref) => ref !== '' && ref !== headRef)
+        .filter((ref) => ref !== '' && !movingRefs.includes(ref))
         .map((ref) => ref.replace(/^refs\/(heads|tags)\//, ''))
 }
 
@@ -89,25 +85,47 @@ export async function readRewriteDetails(
     repository: GitRepository,
     commitHash: string
 ): Promise<RewriteDetails> {
-    const parentHashes = await readParentHashes(repository, commitHash)
-    const headHash = (await readGitOutput(repository, ['rev-parse', 'HEAD'])).trim()
-    const laterMerges = await readGitOutput(repository, [
-        'rev-list',
-        '--max-count=1',
-        '--merges',
-        '--ancestry-path',
-        '--end-of-options',
-        `${commitHash}..HEAD`
+    const [parentHashes, headHash, laterMerges, laterHashes, headRef, message, movesBranchesByDefault] =
+        await Promise.all([
+            readParentHashes(repository, commitHash),
+            readGitOutput(repository, ['rev-parse', 'HEAD']),
+            readGitOutput(repository, [
+                'rev-list',
+                '--max-count=1',
+                '--merges',
+                '--ancestry-path',
+                '--end-of-options',
+                `${commitHash}..HEAD`
+            ]),
+            readGitOutput(repository, [
+                'rev-list',
+                '--ancestry-path',
+                '--end-of-options',
+                `${commitHash}..HEAD`
+            ]),
+            readHeadRef(repository),
+            readMessage(repository, commitHash),
+            readGitSwitch(repository, 'rebase.updateRefs', false)
+        ])
+    const [movable, pushedTo] = await Promise.all([
+        readMovableBranches(repository, new Set([commitHash, ...laterHashes.split('\n')])),
+        headRef === null ? null : readPushedTo(repository, headRef, commitHash)
     ])
-    const headRef = await readHeadRef(repository)
+    const movableBranches = movable.map((branch) => branch.name)
 
     return {
-        message: await readMessage(repository, commitHash),
-        headHash,
+        message,
+        headHash: headHash.trim(),
         parentHash: parentHashes[0] ?? null,
         hasMerge: parentHashes.length > 1 || laterMerges !== '',
-        pushedTo: headRef === null ? null : await readPushedTo(repository, headRef, commitHash),
-        keptBy: await readKeptBy(repository, headRef, commitHash)
+        pushedTo,
+        keptBy: await readKeptBy(
+            repository,
+            [headRef, ...movableBranches.map((name) => `refs/heads/${name}`)],
+            commitHash
+        ),
+        movableBranches,
+        movesBranchesByDefault
     }
 }
 
@@ -118,9 +136,11 @@ export async function readSquashDetails(
 ): Promise<SquashDetails> {
     const [previousHash] = await readParentHashes(repository, commitHash)
     if (previousHash === undefined) throw new Error(REWRITE_BLOCK_REASONS['first-commit'])
-    // The previous commit is the oldest one that changes.
-    const previous = await readRewriteDetails(repository, previousHash)
-    const message = await readMessage(repository, commitHash)
+    const [previous, message] = await Promise.all([
+        // The previous commit is the oldest one that changes.
+        readRewriteDetails(repository, previousHash),
+        readMessage(repository, commitHash)
+    ])
     return {
         ...previous,
         message: squashedMessage(previous.message, message),

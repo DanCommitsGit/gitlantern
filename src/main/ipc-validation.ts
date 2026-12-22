@@ -390,7 +390,8 @@ export function requireRewriteRequest(value: unknown): RewriteRequest {
     return {
         commitHash: requireCommitHash(request.commitHash),
         headHash: requireCommitHash(request.headHash),
-        message: requireCommitMessage(request.message)
+        message: requireCommitMessage(request.message),
+        movesOtherBranches: requireBoolean(request.movesOtherBranches)
     }
 }
 

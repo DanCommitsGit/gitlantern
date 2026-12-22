@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { keptByText, rewriteBlockedReason } from './rewrite-text'
+import { keptByText, moveBranchesText, rewriteBlockedReason, unlistedBranchesText } from './rewrite-text'
 
 describe('keptByText', () => {
     it.each([
@@ -9,6 +9,17 @@ describe('keptByText', () => {
     ])('names at most two of %j', (names, text) => {
         expect(keptByText(names, 'commit')).toBe(text)
         expect(keptByText(names, 'commits')).toBe(text.replace('commit.', 'commits.'))
+    })
+})
+
+describe('moveBranchesText', () => {
+    it('names at most two branches, and keeps the whole list for hovering', () => {
+        expect(moveBranchesText(['fix'])).toBe('Also move fix to the new commit')
+        expect(moveBranchesText(['tag-index', 'search', 'one', 'two'])).toBe(
+            'Also move tag-index, search and 2 more to the new commits'
+        )
+        expect(unlistedBranchesText(['fix', 'search'])).toBeNull()
+        expect(unlistedBranchesText(['fix', 'search', 'one'])).toBe('fix, search, one')
     })
 })
 

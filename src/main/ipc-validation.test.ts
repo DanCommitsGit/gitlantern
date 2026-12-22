@@ -6,6 +6,7 @@ import {
     requireCommitMessage,
     requireCommitReplay,
     requireRewriteKind,
+    requireRewriteRequest,
     requireResetRequest,
     requireCommitHash,
     requireCount,
@@ -144,6 +145,16 @@ describe('IPC validation', () => {
         ['a commit message without a description', () => requireCommitMessage({ summary: 'Fix' })],
         ['an unknown commit replay', () => requireCommitReplay('rebase')],
         ['an unknown rewrite kind', () => requireRewriteKind('drop')],
+        [
+            'a rewrite request without a yes or no for moving branches',
+            () =>
+                requireRewriteRequest({
+                    commitHash: 'a'.repeat(40),
+                    headHash: 'b'.repeat(40),
+                    message: { summary: 'Fix', description: '' },
+                    movesOtherBranches: 'yes'
+                })
+        ],
         ['an unknown log scope', () => requireLogScope('everything')],
         ['an unknown severity', () => requireSeverity('info')],
         ['an empty string as a non-empty string', () => requireNonEmptyString('')],

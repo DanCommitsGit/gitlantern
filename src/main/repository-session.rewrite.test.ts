@@ -24,7 +24,8 @@ describe('rewriting a commit in a session', () => {
         const result = await session.rewordCommit({
             commitHash: hashOf('HEAD~1'),
             headHash: hashOf('HEAD'),
-            message: { summary: 'Second, reworded', description: '' }
+            message: { summary: 'Second, reworded', description: '' },
+            movesOtherBranches: false
         })
         expect(result.record.exitCode).toBe(0)
     }
@@ -75,6 +76,33 @@ describe('rewriting a commit in a session', () => {
         expect(readFileSync(join(repository.path, 'scratch.txt'), 'utf8')).toBe('scratch\n')
     })
 
+    it('moves other branches back and forth with Undo and Redo', async () => {
+        repository.git('branch', 'fix', 'HEAD~1')
+        const oldHash = hashOf('fix')
+        await session.rewordCommit({
+            commitHash: hashOf('HEAD~1'),
+            headHash: hashOf('HEAD'),
+            message: { summary: 'Second, reworded', description: '' },
+            movesOtherBranches: true
+        })
+        const newHash = hashOf('fix')
+        expect(newHash).toBe(hashOf('HEAD~1'))
+
+        await session.undo('undo')
+        expect(hashOf('fix')).toBe(oldHash)
+
+        await session.undo('redo')
+        expect(hashOf('fix')).toBe(newHash)
+    })
+
+    it("starts the checkbox from git's rebase.updateRefs", async () => {
+        expect((await session.readRewriteDetails(hashOf('HEAD'))).movesBranchesByDefault).toBe(false)
+
+        repository.git('config', 'rebase.updateRefs', 'true')
+
+        expect((await session.readRewriteDetails(hashOf('HEAD'))).movesBranchesByDefault).toBe(true)
+    })
+
     it('lets Push replace the old commits with a force push', async () => {
         await rewordFirstPushedCommit()
 
@@ -94,7 +122,8 @@ describe('rewriting a commit in a session', () => {
         const result = await session.squashCommit({
             commitHash: hashOf('HEAD'),
             headHash: hashOf('HEAD'),
-            message: { summary: 'Second and third', description: '' }
+            message: { summary: 'Second and third', description: '' },
+            movesOtherBranches: false
         })
         expect(result.record.exitCode).toBe(0)
     }

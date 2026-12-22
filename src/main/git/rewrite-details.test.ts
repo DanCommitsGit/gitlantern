@@ -46,7 +46,9 @@ describe('reading about a commit before rewriting it', () => {
             parentHash: null,
             hasMerge: false,
             pushedTo: 'origin',
-            keptBy: []
+            keptBy: [],
+            movableBranches: [],
+            movesBranchesByDefault: false
         })
     })
 
@@ -66,6 +68,9 @@ describe('reading about a commit before rewriting it', () => {
 
     it('names the other branches and tags that keep the commit', async () => {
         repository.git('branch', 'fix')
+        repository.git('switch', '-q', 'fix')
+        repository.git('commit', '-q', '--allow-empty', '-m', 'On top')
+        repository.git('switch', '-q', 'main')
         repository.git('tag', '-a', '-m', 'Release', 'v1.2')
 
         expect((await readRewriteDetails(inRepository(), headHash())).keptBy).toEqual(['fix', 'v1.2'])

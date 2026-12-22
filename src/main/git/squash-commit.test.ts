@@ -37,7 +37,8 @@ describe('squashing a commit into the one before it', () => {
         return squashCommit(inRepository(), {
             commitHash: hashOf(revision),
             headHash: hashOf('HEAD'),
-            message: { summary, description }
+            message: { summary, description },
+            movesOtherBranches: false
         })
     }
 
@@ -242,7 +243,8 @@ describe('squashing a commit into the one before it', () => {
             previousSummary: 'Third',
             commitSummary: 'Fourth',
             parentHash: hashOf('HEAD~2'),
-            keptBy: ['holds-third-only']
+            keptBy: [],
+            movableBranches: ['holds-third-only']
         })
     })
 })
