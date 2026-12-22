@@ -147,7 +147,11 @@ export async function readRepositoryStatus(repository: GitRepository): Promise<R
     return {
         ...status,
         ...parsePushRemotes(pushRemoteConfig, status.branchName),
-        operation: await readOperation(repository, status.branchName),
+        operation: await readOperation(
+            repository,
+            status.branchName,
+            status.unstaged.some((change) => change.status === 'U')
+        ),
         remotes
     }
 }

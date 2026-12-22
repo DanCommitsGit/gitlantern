@@ -10,6 +10,8 @@ import { changesFileMenuItems } from '../file-menu-items'
 import { patchOperationsOf } from '../selected-change'
 import { useSettings } from '../settings/settings-context'
 import type { CommitMessage } from '../use-amend'
+import type { OperationSteps } from '../use-operation-steps'
+import { hasUnstagedTrackedChanges } from '../changed-files'
 import type { RepositoryState } from '../use-repository-state'
 import { StagingContext, useStagingState } from '../use-staging'
 import type { StashDialogState } from '../use-stash-actions'
@@ -34,9 +36,11 @@ interface ChangesViewProps {
     identity: Identity
     commitFormRequest: CommitFormRequest | null
     commitMessage: CommitMessage
+    operationSteps: OperationSteps
     onSaveIdentity(name: string, email: string): void
     onCommitMessageChange(message: CommitMessage): void
     onStash(state: StashDialogState): void
+    onTypedMessageChange(message: CommitMessage): void
 }
 
 export function ChangesView({
@@ -46,9 +50,11 @@ export function ChangesView({
     identity,
     commitFormRequest,
     commitMessage,
+    operationSteps,
     onSaveIdentity,
     onCommitMessageChange,
-    onStash
+    onStash,
+    onTypedMessageChange
 }: ChangesViewProps): React.JSX.Element {
     const FileList = useSettings().settings.fileListStyle === 'checkboxes' ? FileChecklist : FileLists
     const { selected } = state
@@ -115,7 +121,9 @@ export function ChangesView({
                             <CommitForm
                                 repositoryPath={repositoryPath}
                                 branchName={status.branchName}
+                                headHash={status.headHash}
                                 stagedCount={status.staged.length}
+                                hasUnstagedTrackedChanges={hasUnstagedTrackedChanges(status.unstaged)}
                                 hasCommits={status.hasCommits}
                                 identity={identity}
                                 formRequest={commitFormRequest}
@@ -123,6 +131,8 @@ export function ChangesView({
                                 onMessageChange={onCommitMessageChange}
                                 operation={status.operation}
                                 conflictCount={conflicts.length}
+                                steps={operationSteps}
+                                onTypedMessageChange={onTypedMessageChange}
                                 runCommand={state.runCommand}
                             />
                         )}

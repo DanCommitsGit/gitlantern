@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { Operation } from '../../shared/repository-types'
+import type { Operation, Pause } from '../../shared/repository-types'
 import {
     abortLossText,
     operationBannerText,
@@ -15,7 +15,8 @@ const rebase: Operation = {
     stoppedAt: { shortHash: 'a1b2c3d', summary: 'Add login form' },
     message: { summary: 'Add login form', description: '' },
     changedSinceStopCount: 0,
-    canSkip: false
+    canSkip: false,
+    hasEarlierWork: false
 }
 
 describe('operationBannerText', () => {
@@ -58,6 +59,12 @@ describe('abortLossText', () => {
             'Files you changed since git stopped go back to how they were before the rebase.'
         )
     })
+
+    it('says commits are lost when some work came before', () => {
+        expect(abortLossText({ ...rebase, hasEarlierWork: true })).toBe(
+            'What you changed since the rebase started will be lost, commits included.'
+        )
+    })
 })
 
 describe('stashLossText', () => {
@@ -87,5 +94,27 @@ describe('skipLossText', () => {
         expect(skipLossText(2)).toBe('What you changed in 2 files since git stopped will be lost.')
         expect(skipLossText(1)).toBe('What you changed in 1 file since git stopped will be lost.')
         expect(skipLossText(null)).toBe('What you changed since git stopped will be lost.')
+    })
+})
+
+describe('operationBannerText at a pause', () => {
+    const paused = { commitsLeft: 2, isUntouched: true, headMessage: { summary: '', description: '' } }
+    const commit = { shortHash: '723c017', summary: 'Parse #tags' }
+    const details = (pause: Pause): string[] | undefined =>
+        operationBannerText({ ...rebase, stoppedAt: commit, pause }, 0)?.details
+
+    it('says why git paused and how many commits are left', () => {
+        expect(details({ ...paused, why: 'edit' })).toEqual(['editing 723c017 Parse #tags', '2 commits left'])
+        expect(details({ ...paused, why: 'command-failed', command: 'npm test' })).toEqual([
+            'npm test failed',
+            '2 commits left'
+        ])
+        expect(details({ ...paused, why: 'before-commit', commit, commitsLeft: 1 })).toEqual([
+            'stopped before 723c017 Parse #tags',
+            '1 commit left'
+        ])
+        expect(details({ ...paused, why: 'after-commit', commit, commitsLeft: 0 })).toEqual([
+            'stopped after 723c017 Parse #tags'
+        ])
     })
 })

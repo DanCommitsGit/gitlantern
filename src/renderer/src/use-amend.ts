@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import type { CommitMessage } from '../../shared/commit-message'
 import type { LastCommit } from '../../shared/commit-options'
 
@@ -10,6 +10,8 @@ export interface AmendState {
     lastCommit: LastCommit | null
     // True while the form still shows the last commit's message unchanged.
     keepsMessage: boolean
+    // What was in the form before Amend was ticked, or null.
+    typedMessage: CommitMessage | null
     setAmend(amend: boolean): Promise<void>
     clear(): void
 }
@@ -19,8 +21,11 @@ export function useAmend(message: CommitMessage, setMessage: (message: CommitMes
     const [amend, setAmendState] = useState(false)
     const [lastCommit, setLastCommit] = useState<LastCommit | null>(null)
     const [typedMessage, setTypedMessage] = useState<CommitMessage | null>(null)
+    // Goes up each time Amend is ticked or unticked, so a last commit read before that doesn't fill the form.
+    const changeCount = useRef(0)
 
     async function setAmend(nextAmend: boolean): Promise<void> {
+        const change = ++changeCount.current
         setAmendState(nextAmend)
         if (nextAmend) {
             let commit: LastCommit
@@ -30,6 +35,7 @@ export function useAmend(message: CommitMessage, setMessage: (message: CommitMes
                 setAmendState(false)
                 throw error
             }
+            if (change !== changeCount.current) return
             setLastCommit(commit)
             setTypedMessage(message)
             setMessage({ summary: commit.summary, description: commit.description })
@@ -48,8 +54,10 @@ export function useAmend(message: CommitMessage, setMessage: (message: CommitMes
             lastCommit !== null &&
             message.summary === lastCommit.summary &&
             message.description.trim() === lastCommit.description.trim(),
+        typedMessage,
         setAmend,
         clear: () => {
+            changeCount.current++
             setAmendState(false)
             setLastCommit(null)
             setTypedMessage(null)

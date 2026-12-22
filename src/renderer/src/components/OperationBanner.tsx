@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import type { CommandRecord } from '../../../shared/command-record'
 import {
     abortOperationAction,
@@ -8,7 +8,8 @@ import {
 import type { RepositoryStatus } from '../../../shared/repository-types'
 import { previewAction } from '../command-preview'
 import { GLOSSARY } from '../glossary'
-import { abortOperation, continueOperation, skipOperation } from '../operation-actions'
+import { canContinue } from '../can-continue'
+import { abortOperation } from '../operation-actions'
 import {
     abortLossText,
     keepGoingLabel,
@@ -17,14 +18,17 @@ import {
     skipLossText
 } from '../operation-text'
 import type { CommitMessage } from '../use-amend'
+import type { OperationSteps } from '../use-operation-steps'
 import { CommandButton } from './CommandButton'
 import { ConfirmOperationDialog } from './ConfirmOperationDialog'
 import { Hint } from './Hint'
+import { RunningLabel } from './RunningLabel'
 
 interface OperationBannerProps {
     status: RepositoryStatus
     // The commit form's message, which Continue commits with.
     message: CommitMessage
+    steps: OperationSteps
     runCommand(command: () => Promise<CommandRecord>): Promise<CommandRecord | null>
 }
 
@@ -32,25 +36,18 @@ interface OperationBannerProps {
 export function OperationBanner({
     status,
     message,
+    steps,
     runCommand
 }: OperationBannerProps): React.JSX.Element | null {
     const [isConfirmingAbort, setIsConfirmingAbort] = useState(false)
     // The short hash of the commit the skip question is about, so the question closes when git moves on to another.
     const [confirmingSkipOf, setConfirmingSkipOf] = useState<string | null>(null)
-    const isSkipping = useRef(false)
     const conflictCount = status.unstaged.filter((change) => change.status === 'U').length
     const { operation } = status
     const text = operationBannerText(operation, conflictCount)
     if (text === null) return null
     const skippedHash = operation?.canSkip ? operation.stoppedAt?.shortHash : undefined
-
-    // A second click while git runs would also skip the commit git stops at next.
-    async function skip(): Promise<void> {
-        if (isSkipping.current) return
-        isSkipping.current = true
-        await skipOperation(runCommand)
-        isSkipping.current = false
-    }
+    const isRunning = steps.runningStep !== null
 
     return (
         <div className="banner banner-warning flex flex-none items-center gap-3 rounded-none">
@@ -67,13 +64,16 @@ export function OperationBanner({
             {operation && (
                 <>
                     <CommandButton
-                        className="button"
+                        className="button flex-none"
+                        disabled={isRunning}
                         preview={previewAction(
                             abortOperationAction(operation.kind),
                             `Stops the ${operation.kind} and puts everything back as it was before`
                         )}
                         onClick={() => {
-                            if (operation.changedSinceStopCount === 0) void abortOperation(runCommand)
+                            const losesNothing =
+                                operation.changedSinceStopCount === 0 && !operation.hasEarlierWork
+                            if (losesNothing) void abortOperation(runCommand)
                             else setIsConfirmingAbort(true)
                         }}
                     >
@@ -81,29 +81,38 @@ export function OperationBanner({
                     </CommandButton>
                     {skippedHash !== undefined && (
                         <CommandButton
-                            className="button"
+                            className="button flex-none disabled:data-running:cursor-progress disabled:data-running:opacity-100"
+                            data-running={steps.runningStep === 'skip' || undefined}
+                            disabled={isRunning}
                             preview={previewAction(
                                 skipOperationAction(),
                                 skipHoverText(skippedHash, operation.mergedName)
                             )}
                             onClick={() => {
-                                if (operation.changedSinceStopCount === 0) void skip()
+                                if (operation.changedSinceStopCount === 0) void steps.skipOperation()
                                 else setConfirmingSkipOf(skippedHash)
                             }}
                         >
-                            Skip commit
+                            {steps.runningStep === 'skip' ? (
+                                <RunningLabel label="Skipping…" />
+                            ) : (
+                                'Skip commit'
+                            )}
                         </CommandButton>
                     )}
                     <CommandButton
-                        className="button"
-                        disabled={conflictCount > 0 || message.summary.trim() === ''}
+                        className="button flex-none disabled:data-running:cursor-progress disabled:data-running:opacity-100"
+                        data-running={steps.runningStep === 'continue' || undefined}
+                        disabled={isRunning || !canContinue(status, message)}
                         preview={previewAction(
                             continueOperationAction(operation.kind),
-                            `Commits with the message in the commit form and continues the ${operation.kind}`
+                            operation.pause === undefined
+                                ? `Commits with the message in the commit form and continues the ${operation.kind}`
+                                : `Continues the ${operation.kind}`
                         )}
-                        onClick={() => void continueOperation(runCommand, message)}
+                        onClick={() => void steps.continueOperation(message)}
                     >
-                        Continue
+                        {steps.runningStep === 'continue' ? <RunningLabel label="Continuing…" /> : 'Continue'}
                     </CommandButton>
                 </>
             )}
@@ -131,7 +140,7 @@ export function OperationBanner({
                     onKeepGoing={() => setConfirmingSkipOf(null)}
                     onConfirm={() => {
                         setConfirmingSkipOf(null)
-                        void skip()
+                        void steps.skipOperation()
                     }}
                 />
             )}

@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, LoaderCircle, RefreshCw } from 'lucide-react'
+import { ArrowDown, ArrowUp, RefreshCw } from 'lucide-react'
 import { useState } from 'react'
 import type { CommandRecord } from '../../../shared/command-record'
 import type { PullMode } from '../../../shared/git-actions'
@@ -7,6 +7,7 @@ import type { Branch, RemoteOnlyCommits, RepositoryStatus } from '../../../share
 import { NOTIFICATION_SOURCES } from '../../../shared/notifications'
 import { raiseNotification, resolveNotifications } from '../notifications/raise-notification'
 import { errorMessage } from '../error-message'
+import { RunningLabel } from './RunningLabel'
 import { pushRemoteMenuItems } from '../branch-sync-menu'
 import {
     fetchFromRemotePreview,
@@ -329,13 +330,7 @@ export function SyncButtons({
                     onContextMenu={(event) => openMenuOnRightClick(event, 'push', canPush)}
                 >
                     {isPushing ? (
-                        <>
-                            <LoaderCircle
-                                className="size-4 animate-spin motion-reduce:animate-none"
-                                aria-hidden="true"
-                            />
-                            <span className="centered-label">Pushing…</span>
-                        </>
+                        <RunningLabel label="Pushing…" />
                     ) : (
                         <>
                             <ArrowUp className="size-4" aria-hidden="true" />

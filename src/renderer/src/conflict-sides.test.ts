@@ -13,6 +13,7 @@ describe('conflict sides in a rebase onto the branch', () => {
             message: { summary: 'Filter results', description: '' },
             changedSinceStopCount: 0,
             canSkip: false,
+            hasEarlierWork: false,
             inPlace: { branchName: 'main' }
         }
     } as RepositoryStatus

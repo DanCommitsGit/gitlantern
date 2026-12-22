@@ -1,0 +1,364 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import type { CommitRequest } from '../shared/commit-options'
+import type { Operation } from '../shared/repository-types'
+import { createMemoryAppDataStore } from './app-data-store'
+import {
+    commitRequest,
+    createTestRepository,
+    isolateGitEnvironment,
+    type TestRepository
+} from './git/test-repository'
+import { RepositorySession } from './repository-session'
+import { createMemorySettingsStore } from './test-settings-store'
+
+describe('a paused rebase in a session', () => {
+    let repository: TestRepository
+    let session: RepositorySession
+
+    function hashOf(revision: string): string {
+        return repository.git('rev-parse', revision).trim()
+    }
+
+    function shortHashOf(revision: string): string {
+        return repository.git('rev-parse', '--short', revision).trim()
+    }
+
+    function commitFile(path: string, contents: string, summary: string): void {
+        repository.writeFile(path, contents)
+        repository.git('add', path)
+        repository.git('commit', '-qm', summary)
+    }
+
+    function stageFile(path: string, contents: string): void {
+        repository.writeFile(path, contents)
+        repository.git('add', path)
+    }
+
+    function subjects(): string {
+        return repository.git('log', '--topo-order', '--format=%s')
+    }
+
+    function changes(): string {
+        return repository.git('status', '--porcelain')
+    }
+
+    async function readOperation(): Promise<Operation | null> {
+        return (await session.readStatus()).operation
+    }
+
+    // Runs `git rebase -i`, editing the list with a sed script. A rebase that stops can fail.
+    function rebase(todoScript: string, ...rebaseArguments: string[]): void {
+        process.env['GIT_SEQUENCE_EDITOR'] = `sed -i '${todoScript}'`
+        try {
+            repository.git('-c', 'core.editor=true', 'rebase', '-i', ...rebaseArguments)
+        } catch {
+            // Stopped partway.
+        } finally {
+            delete process.env['GIT_SEQUENCE_EDITOR']
+        }
+    }
+
+    function refuseMessages(): void {
+        repository.writeExecutable('.git/hooks/commit-msg', '#!/bin/sh\necho refused\nexit 1\n')
+    }
+
+    function amendRequest(summary: string, keepMessage = false): CommitRequest {
+        return { ...commitRequest(summary, ''), amend: true, keepMessage }
+    }
+
+    beforeAll(() => {
+        isolateGitEnvironment()
+    })
+
+    beforeEach(async () => {
+        repository = createTestRepository()
+        commitFile('a.txt', 'a\n', 'First')
+        commitFile('b.txt', 'b\n', 'Second')
+        commitFile('c.txt', 'c\n', 'Third')
+        commitFile('d.txt', 'd\n', 'Fourth')
+
+        session = new RepositorySession(
+            createMemoryAppDataStore(),
+            createMemorySettingsStore({ gitSource: 'installed' })
+        )
+        await session.checkGit()
+        await session.open(repository.path)
+    })
+
+    afterEach(() => {
+        repository.remove()
+    })
+
+    it('reads an edit line, with the commits left', async () => {
+        const second = shortHashOf('HEAD~2')
+        rebase('1s/^pick/edit/', 'HEAD~3')
+
+        expect(await readOperation()).toMatchObject({
+            kind: 'rebase',
+            stoppedAt: { shortHash: second, summary: 'Second' },
+            message: { summary: '', description: '' },
+            changedSinceStopCount: 0,
+            hasEarlierWork: false,
+            canSkip: false,
+            pause: {
+                why: 'edit',
+                commitsLeft: 2,
+                isUntouched: true,
+                headMessage: { summary: 'Second', description: '' }
+            }
+        })
+    })
+
+    it('counts changed tracked files until something is committed', async () => {
+        rebase('1s/^pick/edit/', 'HEAD~3')
+        repository.writeFile('a.txt', 'changed\n')
+        repository.writeFile('untracked.txt', 'u\n')
+        expect((await readOperation())?.changedSinceStopCount).toBe(1)
+
+        repository.git('commit', '-qam', 'Extra')
+        expect(await readOperation()).toMatchObject({
+            changedSinceStopCount: 0,
+            hasEarlierWork: true,
+            pause: { why: 'edit', isUntouched: false, headMessage: { summary: 'Extra' } }
+        })
+    })
+
+    it('reads a reword that a hook refused as an edit', async () => {
+        refuseMessages()
+        rebase('1s/^pick/reword/', 'HEAD~3')
+
+        expect((await readOperation())?.pause).toMatchObject({ why: 'edit', isUntouched: true })
+    })
+
+    it('reads a break line', async () => {
+        const second = shortHashOf('HEAD~2')
+        rebase('1a break', 'HEAD~3')
+
+        expect((await readOperation())?.pause).toMatchObject({
+            why: 'after-commit',
+            commit: { shortHash: second, summary: 'Second' },
+            commitsLeft: 2,
+            isUntouched: true
+        })
+    })
+
+    it.each([[[]], [['--reschedule-failed-exec']]])('reads a failed exec %j', async (extra) => {
+        rebase('1a exec false', ...extra, 'HEAD~3')
+
+        expect((await readOperation())?.pause).toMatchObject({
+            why: 'command-failed',
+            command: 'false',
+            commitsLeft: 2
+        })
+    })
+
+    it('reads a commit that an untracked file keeps from starting', async () => {
+        const second = shortHashOf('HEAD~2')
+        rebase('1i break', 'HEAD~3')
+        repository.writeFile('b.txt', 'in the way\n')
+        expect(() => repository.git('rebase', '--continue')).toThrow()
+
+        expect((await readOperation())?.pause).toMatchObject({
+            why: 'before-commit',
+            commit: { shortHash: second, summary: 'Second' },
+            commitsLeft: 3
+        })
+    })
+
+    it('reads a conflict committed by hand', async () => {
+        commitFile('a.txt', 'x\n', 'X')
+        commitFile('a.txt', 'y\n', 'Y')
+        rebase('1s/^pick/drop/', 'HEAD~2')
+        repository.writeFile('a.txt', 'resolved\n')
+        repository.git('commit', '-qam', 'Resolved')
+
+        expect((await readOperation())?.pause).toMatchObject({
+            why: 'after-commit',
+            commit: { summary: 'Resolved' },
+            commitsLeft: 0,
+            isUntouched: false
+        })
+    })
+
+    it('amends the staged changes with a new message and continues', async () => {
+        rebase('1s/^pick/edit/', 'HEAD~3')
+        stageFile('extra.txt', 'extra\n')
+
+        const result = await session.amendAndContinue(amendRequest('Second, amended'))
+
+        expect(result).toMatchObject({
+            isAmended: true,
+            record: { exitCode: 0 },
+            amendRecord: { exitCode: 0 }
+        })
+        expect(subjects()).toBe('Fourth\nThird\nSecond, amended\nFirst\n')
+        expect(repository.git('show', '--name-only', '--format=', 'HEAD~2')).toContain('extra.txt')
+        expect(await readOperation()).toBeNull()
+    })
+
+    it('only continues when the amend would change nothing', async () => {
+        const headHash = hashOf('HEAD')
+        rebase('1s/^pick/edit/', 'HEAD~3')
+        const editedHash = hashOf('HEAD')
+
+        const result = await session.amendAndContinue(amendRequest('Second', true))
+
+        expect(result).toMatchObject({ isAmended: true, amendRecord: null, record: { exitCode: 0 } })
+        expect(hashOf('HEAD~2')).toBe(editedHash)
+        expect(hashOf('HEAD')).toBe(headHash)
+    })
+
+    it("doesn't continue when a hook refuses the amend", async () => {
+        rebase('1s/^pick/edit/', 'HEAD~3')
+        refuseMessages()
+
+        const result = await session.amendAndContinue(amendRequest('Refused'))
+
+        expect(result).toMatchObject({ isAmended: false, amendRecord: null })
+        expect(result.record.output).toContain('refused')
+        expect((await readOperation())?.pause).toMatchObject({ why: 'edit' })
+        expect(subjects()).toBe('Second\nFirst\n')
+    })
+
+    it('refuses to amend and continue outside a pause', async () => {
+        await expect(session.amendAndContinue(amendRequest('No'))).rejects.toThrow()
+        expect(subjects()).toBe('Fourth\nThird\nSecond\nFirst\n')
+    })
+
+    it('keeps an extra commit and continues without a message', async () => {
+        rebase('1a break', 'HEAD~3')
+        stageFile('extra.txt', 'extra\n')
+        await session.commit(commitRequest('Extra', ''))
+
+        const result = await session.continueOperation('', '')
+
+        expect(result.record.exitCode).toBe(0)
+        expect(subjects()).toBe('Fourth\nThird\nExtra\nSecond\nFirst\n')
+    })
+
+    it('splits a commit in two', async () => {
+        stageFile('one.txt', '1\n')
+        stageFile('two.txt', '2\n')
+        repository.git('commit', '-qm', 'Both')
+        commitFile('a.txt', 'later\n', 'Later')
+        rebase('1s/^pick/edit/', 'HEAD~2')
+        repository.git('reset', '-q', 'HEAD^')
+        repository.git('add', 'one.txt')
+        await session.commit(commitRequest('One', ''))
+        repository.git('add', 'two.txt')
+        await session.commit(commitRequest('Two', ''))
+
+        await session.continueOperation('', '')
+
+        expect(subjects()).toBe('Later\nTwo\nOne\nFourth\nThird\nSecond\nFirst\n')
+        expect(await readOperation()).toBeNull()
+    })
+
+    it('stops at each of two edit lines', async () => {
+        const third = shortHashOf('HEAD~1')
+        rebase('1,2s/^pick/edit/', 'HEAD~3')
+
+        await session.amendAndContinue(amendRequest('Second, amended'))
+
+        expect(await readOperation()).toMatchObject({
+            stoppedAt: { shortHash: third },
+            pause: { why: 'edit', commitsLeft: 1, isUntouched: true, headMessage: { summary: 'Third' } }
+        })
+    })
+
+    it('knows at the second stop that a commit was amended at the first', async () => {
+        rebase('1,2s/^pick/edit/', 'HEAD~3')
+        await session.amendAndContinue(amendRequest('Second', true))
+        expect(await readOperation()).toMatchObject({ hasEarlierWork: false })
+        repository.git('rebase', '--abort')
+
+        rebase('1,2s/^pick/edit/', 'HEAD~3')
+        await session.amendAndContinue(amendRequest('Second, amended'))
+        expect(await readOperation()).toMatchObject({ hasEarlierWork: true, pause: { isUntouched: true } })
+    })
+
+    it('knows at a conflict that an earlier conflict was resolved', async () => {
+        for (const text of ['x', 'y', 'z']) commitFile('a.txt', `${text}\n`, text)
+        rebase('1d', 'HEAD~3')
+        expect(await readOperation()).toMatchObject({ hasEarlierWork: false, canSkip: true })
+        stageFile('a.txt', 'resolved\n')
+
+        await session.continueOperation('y', '')
+
+        expect(await readOperation()).toMatchObject({ hasEarlierWork: true, stoppedAt: { summary: 'z' } })
+    })
+
+    it('counts the steps of a pull as the rebase itself', async () => {
+        // `git pull --rebase=interactive` runs its rebase with this set.
+        process.env['GIT_REFLOG_ACTION'] = 'pull -q --rebase=interactive'
+        try {
+            rebase('1s/^pick/edit/', 'HEAD~3')
+        } finally {
+            delete process.env['GIT_REFLOG_ACTION']
+        }
+
+        expect(await readOperation()).toMatchObject({ hasEarlierWork: false, pause: { isUntouched: true } })
+    })
+
+    it('pauses in a rebase onto another branch', async () => {
+        repository.git('switch', '-qc', 'side', 'HEAD~2')
+        commitFile('side.txt', 'side\n', 'Side')
+        repository.git('switch', '-q', 'main')
+        rebase('1s/^pick/edit/', 'side')
+
+        const operation = await readOperation()
+        expect(operation).toMatchObject({ oursName: 'side', theirsName: 'main', pause: { why: 'edit' } })
+        expect(operation?.inPlace).toBeUndefined()
+        await session.continueOperation('', '')
+        expect(subjects()).toBe('Fourth\nThird\nSide\nSecond\nFirst\n')
+    })
+
+    it('adds no Undo step for a reset at a pause', async () => {
+        rebase('1s/^pick/edit/', 'HEAD~3')
+
+        await session.softResetLastCommit()
+        await session.resetBranch({ commitHash: hashOf('HEAD'), mode: 'mixed' })
+
+        expect((await session.readUndoState()).undo).toBeNull()
+    })
+
+    it('adds no Undo step for a commit at a pause', async () => {
+        rebase('1a break', 'HEAD~3')
+        stageFile('extra.txt', 'extra\n')
+
+        await session.commit(commitRequest('Extra', ''))
+
+        expect((await session.readUndoState()).undo).toBeNull()
+    })
+
+    it('stages changes from before the rebase again at the end', async () => {
+        stageFile('a.txt', 'staged\n')
+        rebase('1s/^pick/edit/', '--autostash', 'HEAD~3')
+
+        await session.continueOperation('', '')
+
+        expect(changes()).toBe('M  a.txt\n')
+    })
+
+    it('undoes a whole drop after its conflict and one more commit were committed by hand', async () => {
+        commitFile('a.txt', 'x\n', 'X')
+        commitFile('a.txt', 'y\n', 'Y')
+        const headHash = hashOf('HEAD')
+        await session.dropCommit({ commitHash: hashOf('HEAD~1'), headHash, movesOtherBranches: false })
+        repository.writeFile('a.txt', 'resolved\n')
+        repository.git('commit', '-qam', 'Resolved')
+        stageFile('extra.txt', 'extra\n')
+
+        await session.commit(commitRequest('Extra', ''))
+        await session.continueOperation('', '')
+
+        expect(await session.undo('undo')).toMatchObject({
+            kind: 'done',
+            label: expect.stringMatching(/^drop /)
+        })
+        expect(hashOf('HEAD')).toBe(headHash)
+        expect(readFileSync(join(repository.path, 'a.txt'), 'utf8').trim()).toBe('y')
+    })
+})

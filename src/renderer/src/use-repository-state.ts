@@ -80,6 +80,8 @@ export function useRepositoryState(onRecord: (record: CommandRecord) => void): R
 
     useEffect(() => {
         function refreshOnFocus(): void {
+            // A running command's changes are read once it finishes.
+            if (runningCommandCount.current > 0) return
             const hasWaitingChange = hasChangeWhileUnfocused.current && refreshTrigger === 'repository-change'
             hasChangeWhileUnfocused.current = false
             if (refreshTrigger === 'focus' || hasWaitingChange) void refresh()

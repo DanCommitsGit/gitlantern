@@ -1,4 +1,5 @@
 import type { CommandRecord } from '../../shared/command-record'
+import type { CommitRequest } from '../../shared/commit-options'
 import type { ContinueResult } from '../../shared/gitlantern-api'
 import { NOTIFICATION_SOURCES } from '../../shared/notifications'
 import { raiseNotification, resolveNotifications } from './notifications/raise-notification'
@@ -9,7 +10,7 @@ export function warnAboutStashConflict(): void {
     raiseNotification('warning', STASH_CONFLICT_WARNING, NOTIFICATION_SOURCES.commitActions)
 }
 
-type RunCommand = (command: () => Promise<CommandRecord>) => Promise<CommandRecord | null>
+export type RunCommand = (command: () => Promise<CommandRecord>) => Promise<CommandRecord | null>
 
 function reportOutcome(record: CommandRecord | null, hasNewConflicts: boolean): void {
     if (record === null) return
@@ -39,6 +40,38 @@ export async function continueOperation(runCommand: RunCommand, message: CommitM
     await resumeOperation(runCommand, () =>
         window.api.continueOperation(message.summary.trim(), message.description)
     )
+}
+
+export interface AmendOutcome {
+    // Git's message when the amend failed, or null.
+    failureMessage: string | null
+}
+
+/** Resolves with null when an error stopped the step, which runCommand has reported. */
+export async function amendAndContinue(
+    runCommand: RunCommand,
+    onRecord: (record: CommandRecord) => void,
+    request: CommitRequest
+): Promise<AmendOutcome | null> {
+    let failureMessage: string | null = null
+    let hasNewConflicts = false
+    let hasStashConflict = false
+    let isAmended = false
+    const record = await runCommand(async () => {
+        const result = await window.api.amendAndContinue(request)
+        isAmended = result.isAmended
+        if (!result.isAmended) failureMessage = result.record.output
+        hasNewConflicts = result.hasNewConflicts
+        hasStashConflict = result.hasStashConflict
+        // runCommand adds only the record it gets back to the command history.
+        if (result.amendRecord !== null) onRecord(result.amendRecord)
+        return result.record
+    })
+    if (record === null) return null
+    // A failed amend is shown in the commit form, as a failed commit is.
+    if (isAmended) reportOutcome(record, hasNewConflicts)
+    if (hasStashConflict) warnAboutStashConflict()
+    return { failureMessage }
 }
 
 export async function skipOperation(runCommand: RunCommand): Promise<void> {

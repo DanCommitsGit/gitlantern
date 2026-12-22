@@ -45,10 +45,33 @@ export interface Operation {
     changedSinceStopCount: number | null
     // Whether `git rebase --skip` would leave out the commit git stopped at.
     canSkip: boolean
+    // Whether anything was committed, amended, reset or resolved since the rebase started, which aborting undoes.
+    hasEarlierWork: boolean
     // Set for a rebase onto the branch's own history. branchName is null with no branch checked out.
     inPlace?: { branchName: string | null }
     // The branch or commit being merged, set when a rebase stopped on a merge.
     mergedName?: string
+    // Set when a rebase stopped with no commit waiting and no conflict, so the commit form makes new commits.
+    pause?: Pause
+}
+
+export type PauseReason =
+    // An `edit` line, or a `reword` whose message a hook refused.
+    | { why: 'edit' }
+    // The shell command of an `exec` line failed.
+    | { why: 'command-failed'; command: string }
+    // `commit` couldn't start, as when an untracked file is in the way.
+    | { why: 'before-commit'; commit: ShortCommit }
+    // `commit` is HEAD, as after a `break` line or a conflict committed in a terminal.
+    | { why: 'after-commit'; commit: ShortCommit }
+
+export type Pause = PauseReason & {
+    // How many lines of the rebase's list still make or change a commit.
+    commitsLeft: number
+    // Whether nothing was committed, amended or reset since git stopped.
+    isUntouched: boolean
+    // The message of HEAD.
+    headMessage: { summary: string; description: string }
 }
 
 export interface ShortCommit {

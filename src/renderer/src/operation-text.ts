@@ -1,5 +1,5 @@
 import type { CommitReplay } from '../../shared/git-actions'
-import type { Operation, OperationKind } from '../../shared/repository-types'
+import type { Operation, OperationKind, Pause } from '../../shared/repository-types'
 import { shortHashOf } from '../../shared/short-hash'
 
 const OPERATION_VERBS: Record<OperationKind, string> = {
@@ -35,6 +35,29 @@ function fileCountText(count: number): string {
     return `${count} ${count === 1 ? 'file' : 'files'}`
 }
 
+function pauseDetails(operation: Operation, pause: Pause): string[] {
+    const { commitsLeft } = pause
+    const reason = pauseText(operation, pause)
+    return [
+        ...(reason === null ? [] : [reason]),
+        ...(commitsLeft === 0 ? [] : [`${commitsLeft} ${commitsLeft === 1 ? 'commit' : 'commits'} left`])
+    ]
+}
+
+// Null when git's files don't name the commit being edited, as while git is still writing them.
+function pauseText({ stoppedAt }: Operation, pause: Pause): string | null {
+    switch (pause.why) {
+        case 'edit':
+            return stoppedAt === null ? null : `editing ${stoppedAt.shortHash} ${stoppedAt.summary}`
+        case 'command-failed':
+            return `${pause.command} failed`
+        case 'before-commit':
+            return `stopped before ${pause.commit.shortHash} ${pause.commit.summary}`
+        case 'after-commit':
+            return `stopped after ${pause.commit.shortHash} ${pause.commit.summary}`
+    }
+}
+
 /** The banner's title and the details after it, such as "stopped at a1b2c3d Add login form" and "1 file left". */
 export function operationBannerText(
     operation: Operation | null,
@@ -45,7 +68,8 @@ export function operationBannerText(
             ? null
             : { title: `Conflicts in ${fileCountText(conflictCount)}`, details: [] }
     }
-    const { stoppedAt } = operation
+    const { stoppedAt, pause } = operation
+    if (pause !== undefined) return { title: titleOf(operation), details: pauseDetails(operation, pause) }
     return {
         title: titleOf(operation),
         details: [
@@ -74,8 +98,11 @@ export function stashLossText(kind: OperationKind): { title: string; body: strin
     }
 }
 
-/** What aborting throws away, for a count of changed files that is unknown (null) or more than 0. */
+/** What aborting throws away. Without earlier work, the count of changed files is unknown (null) or more than 0. */
 export function abortLossText(operation: Operation): string {
+    if (operation.hasEarlierWork) {
+        return `What you changed since the ${operation.kind} started will be lost, commits included.`
+    }
     const count = operation.changedSinceStopCount
     const before = `before the ${operation.kind}`
     if (count === null) return `Files you changed since git stopped go back to how they were ${before}.`

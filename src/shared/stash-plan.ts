@@ -1,5 +1,5 @@
 import { stashAction, type GitAction } from './git-actions'
-import type { FileChange, OperationKind, RepositoryStatus } from './repository-types'
+import type { FileChange, Operation, RepositoryStatus } from './repository-types'
 
 export interface StashRequest {
     message: string
@@ -94,15 +94,17 @@ export function planStash(
 
 /**
  * Whether making this stash changes what git does next in a stopped operation. A stash without paths ends a merge,
- * cherry-pick or revert. A rebase stays stopped, and skips its commit when the stash took every staged change.
+ * cherry-pick or revert. A rebase stays stopped, and skips its commit when the stash took every staged change. At a pause
+ * no commit is waiting, so there is none to skip.
  */
 export function stashAffectsOperation(
-    operation: OperationKind,
+    operation: Pick<Operation, 'kind' | 'pause'>,
     plan: StashPlan,
     { files }: StashRequest,
     status: Pick<RepositoryStatus, 'staged'>
 ): boolean {
+    if (operation.pause) return false
     if (plan.kind !== 'picked' || files === 'staged') return true
-    if (operation !== 'rebase' || status.staged.length === 0) return false
+    if (operation.kind !== 'rebase' || status.staged.length === 0) return false
     return status.staged.every((change) => files.includes(change.path))
 }

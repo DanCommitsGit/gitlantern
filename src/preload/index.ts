@@ -88,6 +88,7 @@ const api: GitlanternApi = {
     removeFiles: (paths) => ipcRenderer.invoke(IPC_CHANNELS.removeFiles, paths),
     continueOperation: (summary, description) =>
         ipcRenderer.invoke(IPC_CHANNELS.continueOperation, summary, description),
+    amendAndContinue: (request) => ipcRenderer.invoke(IPC_CHANNELS.amendAndContinue, request),
     skipOperation: () => ipcRenderer.invoke(IPC_CHANNELS.skipOperation),
     abortOperation: () => ipcRenderer.invoke(IPC_CHANNELS.abortOperation),
     unstageFiles: (paths) => ipcRenderer.invoke(IPC_CHANNELS.unstageFiles, paths),

@@ -61,3 +61,7 @@ export function uncommittedCountsOf(status: RepositoryStatus): UncommittedCount[
         ...(status.staged.length > 0 ? [{ text: `${status.staged.length} staged`, isConflict: false }] : [])
     ]
 }
+
+export function hasUnstagedTrackedChanges(unstaged: FileChange[]): boolean {
+    return unstaged.some((change) => change.status !== '?')
+}

@@ -15,6 +15,7 @@ import {
     editRemoteActions,
     commitMessageText,
     continueOperationAction,
+    isAmendNeeded,
     skipOperationAction,
     applyStashAction,
     branchFromStashAction,
@@ -88,6 +89,7 @@ import type {
     BranchJoinResult,
     CloneResult,
     CommitReplayResult,
+    AmendAndContinueResult,
     ContinueResult,
     GitCheck,
     Identity,
@@ -162,6 +164,7 @@ import { rewordCommit } from './git/reword-commit'
 import { dropCommit } from './git/drop-commit'
 import { readDropPreview } from './git/drop-preview'
 import { runRebaseStep } from './git/rebase-step'
+import { hasExecLeft } from './git/rebase-todo'
 import { readAutostashedChanges, type StagedChanges } from './git/staged-changes'
 import { readRewriteBlock, readRewriteDetails, readSquashDetails } from './git/rewrite-details'
 import { squashCommit } from './git/squash-commit'
@@ -1002,9 +1005,35 @@ export class RepositorySession {
         const repository = this.requireRepository()
         const operation = await this.requireOperation()
         const { kind } = operation
-        const [gitFolder] = await readGitFolders(repository)
-        await writeFile(join(gitFolder, messageFileOf(kind)), commitMessageText(summary, description))
+        // At a pause there is no commit waiting for a message.
+        if (operation.pause === undefined) {
+            const [gitFolder] = await readGitFolders(repository)
+            await writeFile(join(gitFolder, messageFileOf(kind)), commitMessageText(summary, description))
+        }
         return this.resumeOperation(operation, continueOperationAction(kind))
+    }
+
+    async amendAndContinue(request: CommitRequest): Promise<AmendAndContinueResult> {
+        const operation = await this.requireOperation()
+        if (operation.pause === undefined) throw new Error('No rebase is paused')
+        if (!request.amend || request.fixup !== undefined) throw new Error('Expected an amend')
+
+        const { staged } = await this.readStatus()
+        let amendRecord: CommandRecord | null = null
+        if (isAmendNeeded(request, staged.length)) {
+            amendRecord = await this.commit(request)
+            if (amendRecord.exitCode !== 0) {
+                return {
+                    record: amendRecord,
+                    hasNewConflicts: false,
+                    hasStashConflict: false,
+                    isAmended: false,
+                    amendRecord: null
+                }
+            }
+        }
+        const result = await this.resumeOperation(operation, continueOperationAction(operation.kind))
+        return { ...result, isAmended: true, amendRecord }
     }
 
     async skipOperation(): Promise<ContinueResult> {
@@ -1015,7 +1044,10 @@ export class RepositorySession {
 
     private async resumeOperation(operation: Operation, action: GitAction): Promise<ContinueResult> {
         const repository = this.requireRepository()
-        const run = (): Promise<CommandRecord> => runAction(repository, action)
+        // An `exec` line in the rebase's list can take any length of time.
+        const options =
+            operation.kind === 'rebase' && (await hasExecLeft(repository)) ? { timeoutMilliseconds: 0 } : {}
+        const run = (): Promise<CommandRecord> => runAction(repository, action, options)
         const staged = await this.stagedInRebase(operation)
         const { record, hasStashConflict } = await this.undoHistory.recordContinuation(
             repository,
@@ -1122,6 +1154,15 @@ export class RepositorySession {
         )
     }
 
+    // While git is stopped, a commit or reset is part of the stopped operation and gets no Undo step of its own.
+    private async recordedHeadMove(options: RecordOptions, action: GitAction): Promise<CommandRecord> {
+        const repository = this.requireRepository()
+        const run = (): Promise<CommandRecord> => runAction(repository, action)
+        return (await this.isStopped())
+            ? this.undoHistory.recordContinuation(repository, this.isStopped, run)
+            : this.recorded(options, run)
+    }
+
     async commit(request: CommitRequest): Promise<CommandRecord> {
         const options: RecordOptions = request.amend
             ? { label: 'amend the last commit', scope: BRANCH_SCOPE }
@@ -1130,7 +1171,7 @@ export class RepositorySession {
                   scope: BRANCH_SCOPE,
                   commitMessage: { summary: request.summary, description: request.description }
               }
-        return this.recorded(options, (repository) => runAction(repository, commitAction(request)))
+        return this.recordedHeadMove(options, commitAction(request))
     }
 
     async readLastCommit(): Promise<LastCommit> {
@@ -1463,12 +1504,13 @@ export class RepositorySession {
         const branchName = (await this.readStatus()).branchName ?? 'HEAD'
         const label = `reset ${branchName} to ${shortHashOf(request.commitHash)}`
         const scope = request.mode === 'soft' ? BRANCH_SCOPE : everythingScope()
-        return this.recorded({ label, scope }, (repository) => runAction(repository, resetAction(request)))
+        return this.recordedHeadMove({ label, scope }, resetAction(request))
     }
 
     async softResetLastCommit(): Promise<CommandRecord> {
-        return this.recorded({ label: 'soft reset last commit', scope: BRANCH_SCOPE }, (repository) =>
-            runAction(repository, softResetLastCommitAction())
+        return this.recordedHeadMove(
+            { label: 'soft reset last commit', scope: BRANCH_SCOPE },
+            softResetLastCommitAction()
         )
     }
 

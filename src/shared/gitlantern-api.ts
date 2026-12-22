@@ -178,6 +178,13 @@ export interface ContinueResult {
     hasStashConflict: boolean
 }
 
+export interface AmendAndContinueResult extends ContinueResult {
+    // False when the amend failed. `record` is then the amend's, and the rebase didn't continue.
+    isAmended: boolean
+    // The amend's record when `record` is the continue's. Null when nothing needed amending or the amend failed.
+    amendRecord: CommandRecord | null
+}
+
 export type StageResult =
     | { kind: 'staged'; record: CommandRecord }
     // Nothing was staged, because these files still have conflict markers.
@@ -366,6 +373,8 @@ export interface GitlanternApi {
     removeFiles(paths: string[]): Promise<CommandRecord>
     /** Commits the resolved files with this message and continues the operation git stopped in. */
     continueOperation(summary: string, description: string): Promise<ContinueResult>
+    /** Amends HEAD as `commit` would, then continues the paused rebase. Fails unless the operation has a pause. */
+    amendAndContinue(request: CommitRequest): Promise<AmendAndContinueResult>
     /** Leaves out the commit a rebase stopped at and continues. Fails unless the operation's canSkip is true. */
     skipOperation(): Promise<ContinueResult>
     abortOperation(): Promise<CommandRecord>
@@ -605,6 +614,7 @@ export const IPC_CHANNELS = {
     checkoutConflictSide: 'repository:checkout-conflict-side',
     removeFiles: 'repository:remove-files',
     continueOperation: 'repository:continue-operation',
+    amendAndContinue: 'repository:amend-and-continue',
     skipOperation: 'repository:skip-operation',
     abortOperation: 'repository:abort-operation',
     unstageFiles: 'repository:unstage-files',

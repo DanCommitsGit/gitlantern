@@ -24,6 +24,7 @@ import { useCommitActions } from '../use-commit-actions'
 import { useBranchSwitching } from '../use-branch-switching'
 import { useCommitMessage } from '../use-commit-message'
 import type { GitSettingRequest } from '../git-settings/git-setting-request'
+import { useOperationSteps } from '../use-operation-steps'
 import { useMenuCommand } from '../use-menu-command'
 import { useUndo } from '../use-undo'
 import { useRemoteActions } from '../use-remote-actions'
@@ -146,10 +147,11 @@ export function RepositoryWindow({
     const toolbarRef = useRef<HTMLDivElement>(null)
     const { commandBar } = useSettings().settings
     // The commit form and the banner's Continue both use this message.
-    const [commitMessage, setCommitMessage] = useCommitMessage(
+    const [commitMessage, setCommitMessage, setTypedCommitMessage] = useCommitMessage(
         status?.operation ?? null,
         repository.commitDraft
     )
+    const operationSteps = useOperationSteps(state.runCommand, onRecord)
     const undo = useUndo({
         refreshCount: state.refreshCount,
         isBlocked: status?.operation != null,
@@ -377,7 +379,12 @@ export function RepositoryWindow({
                     )}
                 </div>
                 {status && (
-                    <OperationBanner status={status} message={commitMessage} runCommand={state.runCommand} />
+                    <OperationBanner
+                        status={status}
+                        message={commitMessage}
+                        steps={operationSteps}
+                        runCommand={state.runCommand}
+                    />
                 )}
                 <NotificationBanner />
                 {status && branchMenu && historyActions && (
@@ -453,6 +460,8 @@ export function RepositoryWindow({
                                             commitMessage={commitMessage}
                                             onCommitMessageChange={setCommitMessage}
                                             onStash={stashActions.openNew}
+                                            onTypedMessageChange={setTypedCommitMessage}
+                                            operationSteps={operationSteps}
                                         />
                                     </div>
                                     {hasOpenedHistory && (

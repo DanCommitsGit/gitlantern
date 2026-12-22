@@ -60,6 +60,16 @@ export function continueOperationAction(kind: OperationKind): GitAction {
     }
 }
 
+// An amend that would only remake the same commit is left out.
+export function isAmendNeeded(request: CommitRequest, stagedCount: number): boolean {
+    return stagedCount > 0 || !request.keepMessage || request.options.length > 0
+}
+
+export function amendAndContinueActions(request: CommitRequest, stagedCount: number): GitAction[] {
+    const amend = isAmendNeeded(request, stagedCount) ? [commitAction(request)] : []
+    return [...amend, continueOperationAction('rebase')]
+}
+
 export function skipOperationAction(): GitAction {
     return {
         typedArguments: ['rebase', '--skip'],

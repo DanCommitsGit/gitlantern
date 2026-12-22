@@ -1,20 +1,15 @@
 import { existsSync } from 'node:fs'
-import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import type { Operation, OperationKind, ShortCommit } from '../../shared/repository-types'
+import type { Operation, OperationKind } from '../../shared/repository-types'
 import { shortHashOf } from '../../shared/short-hash'
 import { readGitFolders } from './git-folders'
 import { isAncestor } from './is-ancestor'
 import { splitCommitMessage } from '../../shared/commit-message'
+import { readGitFile } from './read-git-file'
+import { readShortCommit } from './read-short-commit'
+import { readPause } from './rebase-pause'
+import { readRebaseReflog } from './rebase-reflog'
 import { readGitOutput, type GitRepository } from './run-git'
-
-async function readGitFile(gitFolder: string, name: string): Promise<string | null> {
-    try {
-        return (await readFile(join(gitFolder, name), 'utf8')).trim()
-    } catch {
-        return null
-    }
-}
 
 // A branch at the commit, local ones first, or else the commit's short hash.
 async function nameOfCommit(repository: GitRepository, commitHash: string): Promise<string> {
@@ -35,21 +30,6 @@ async function nameOfMergedCommit(repository: GitRepository, mergeHash: string):
     return mergedHash ? nameOfCommit(repository, mergedHash) : undefined
 }
 
-async function readShortCommit(repository: GitRepository, commitHash: string): Promise<ShortCommit> {
-    const [shortHash, summary] = (
-        await readGitOutput(repository, [
-            '--no-optional-locks',
-            'show',
-            '-s',
-            '--format=%h%x00%s',
-            commitHash
-        ])
-    )
-        .trim()
-        .split('\0')
-    return { shortHash, summary }
-}
-
 /** The file in the git folder holding the message `--continue` commits with. */
 export function messageFileOf(kind: OperationKind): string {
     return kind === 'rebase' ? join('rebase-merge', 'message') : 'MERGE_MSG'
@@ -66,21 +46,25 @@ async function readMessage(gitFolder: string, kind: OperationKind): Promise<Oper
     )
 }
 
+async function countChangedFiles(repository: GitRepository, tree: string): Promise<number> {
+    const output = await readGitOutput(repository, [
+        '--no-optional-locks',
+        'diff',
+        '--name-only',
+        '-z',
+        tree,
+        '--'
+    ])
+    return output.split('\0').filter((path) => path !== '').length
+}
+
 // AUTO_MERGE is the tree git wrote when it stopped, conflict markers included.
 async function readChangedSinceStopCount(
     repository: GitRepository,
     gitFolder: string
 ): Promise<number | null> {
     if ((await readGitFile(gitFolder, 'AUTO_MERGE')) === null) return null
-    const output = await readGitOutput(repository, [
-        '--no-optional-locks',
-        'diff',
-        '--name-only',
-        '-z',
-        'AUTO_MERGE',
-        '--'
-    ])
-    return output.split('\0').filter((path) => path !== '').length
+    return countChangedFiles(repository, 'AUTO_MERGE')
 }
 
 /**
@@ -89,7 +73,8 @@ async function readChangedSinceStopCount(
  */
 export async function readOperation(
     repository: GitRepository,
-    branchName: string | null
+    branchName: string | null,
+    hasConflicts: boolean
 ): Promise<Operation | null> {
     const [gitFolder] = await readGitFolders(repository)
     const currentName = async (): Promise<string> =>
@@ -104,7 +89,8 @@ export async function readOperation(
         stoppedAt: stoppedHash === null ? null : await readShortCommit(repository, stoppedHash),
         message: await readMessage(gitFolder, kind),
         changedSinceStopCount: await readChangedSinceStopCount(repository, gitFolder),
-        canSkip: false
+        canSkip: false,
+        hasEarlierWork: false
     })
 
     const rebasedBranch = await readGitFile(gitFolder, join('rebase-merge', 'head-name'))
@@ -128,16 +114,27 @@ export async function readOperation(
             stoppedHash
         )
         const isMerging = (await readGitFile(gitFolder, 'MERGE_HEAD')) !== null
+        const reflog = await readRebaseReflog(repository)
         const operation = {
             ...stopped,
             // MERGE_MSG is there while the changes of the commit git stopped at are waiting to be committed.
             canSkip: stoppedHash !== null && existsSync(join(gitFolder, 'MERGE_MSG')),
+            hasEarlierWork: reflog.hasWork,
             mergedName:
                 isMerging && stoppedHash !== null
                     ? await nameOfMergedCommit(repository, stoppedHash)
                     : undefined
         }
-        return isInPlace ? { ...operation, inPlace: { branchName: branch } } : operation
+        const rebase = isInPlace ? { ...operation, inPlace: { branchName: branch } } : operation
+        // With no commit waiting and no conflict, git has paused between commits.
+        if (hasConflicts || existsSync(join(gitFolder, 'MERGE_MSG'))) return rebase
+        const pause = await readPause(repository, gitFolder, reflog.isUntouchedSinceStop)
+        return {
+            ...rebase,
+            message: { summary: '', description: '' },
+            changedSinceStopCount: await countChangedFiles(repository, 'HEAD'),
+            pause
+        }
     }
 
     const mergeHead = await readGitFile(gitFolder, 'MERGE_HEAD')
