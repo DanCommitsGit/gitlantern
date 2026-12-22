@@ -3,6 +3,13 @@ import type { BranchComparison, ComparedCommits, ComparisonSummary } from './bra
 import type { CommandRecord } from './command-record'
 import type { CommitMessage } from './commit-message'
 import type { EditorRecents } from './editor-recents'
+import type {
+    ConfigFileScope,
+    DocumentedConfigKey,
+    GitConfigChange,
+    GitConfigSaveResult,
+    GitConfigSnapshot
+} from './git-config'
 import type { UndoDirection, UndoOutcome, UndoState } from './undo'
 import type { CommitRequest, LastCommit } from './commit-options'
 import type {
@@ -19,7 +26,6 @@ import type {
 } from './git-actions'
 import type { CommitLogPage, CommitRef, FileBlame, FileLog, LogScope } from './history-types'
 import type { Notification, Severity } from './notifications'
-import type { PushRemoteChanges } from './push-remote'
 import type { OldStashes, Reflog, ReflogEntryReference, ReflogSource } from './reflog-types'
 import type { OpenSourceNotice } from './open-source-notices'
 import type {
@@ -356,11 +362,10 @@ export interface GitlanternApi {
      */
     push(remote?: string): Promise<CommandRecord>
     /**
-     * Sets, or with null removes, the remote a plain push goes to: for `branchName` alone, for all branches, or both.
-     * `branchName` is null when only the setting for all branches changes. Returns the commands that ran, and none for
-     * a setting that already has the value.
+     * Makes a plain push of `branchName` go to `remote`. Returns null, without running anything, when the branch's own
+     * setting already names that remote.
      */
-    setPushRemotes(changes: PushRemoteChanges, branchName: string | null): Promise<CommandRecord[]>
+    setBranchPushRemote(branchName: string, remote: string): Promise<CommandRecord | null>
     /** Makes `branchName` pull from `upstream`, such as origin/main, without changing which branch is checked out. */
     setBranchUpstream(branchName: string, upstream: string): Promise<CommandRecord>
     /** Pulls, then pushes if the pull worked. Returns the commands that ran. */
@@ -401,6 +406,18 @@ export interface GitlanternApi {
     /** Up to 50 people to suggest as author or co-author, as "Name <email>", best suggestion first. */
     readAuthors(): Promise<string[]>
     saveIdentity(name: string, email: string): Promise<{ identity: Identity; records: CommandRecord[] }>
+    /** Every setting in the system, global, local and worktree config files. Without an open repository, only the system and global files. */
+    readGitConfig(): Promise<GitConfigSnapshot>
+    /** The keys `git help --config` lists, with what changing each one does. */
+    readGitConfigKeys(): Promise<DocumentedConfigKey[]>
+    /** The description of a key, or null when git's documentation has none. A key with a placeholder, such as `remote.<name>.url`, describes its instances. */
+    readGitConfigDescription(key: string): Promise<string | null>
+    /** Runs `git config` for one change. The command fails with a nonzero exit code when git refuses it, such as for a file that can't be written. */
+    changeGitConfig(change: GitConfigChange): Promise<CommandRecord>
+    /** Saves changes to system settings, asking for an administrator's approval once if the files need it. */
+    saveSystemGitConfig(changes: GitConfigChange[]): Promise<GitConfigSaveResult>
+    /** Opens the config file of a scope in its default app, or in the text editor on macOS, creating an empty one if there is none. */
+    openGitConfigFile(scope: ConfigFileScope): Promise<void>
     copyText(text: string): Promise<void>
     /** Copies the full path of a file in the repository and returns that path. */
     copyFullPath(path: string): Promise<string>
@@ -546,7 +563,7 @@ export const IPC_CHANNELS = {
     stashAndJoinBranch: 'repository:stash-and-join-branch',
     abortBranchJoin: 'repository:abort-branch-join',
     push: 'repository:push',
-    setPushRemotes: 'repository:set-push-remotes',
+    setBranchPushRemote: 'repository:set-branch-push-remote',
     setBranchUpstream: 'repository:set-branch-upstream',
     pullThenPush: 'repository:pull-then-push',
     switchBranch: 'repository:switch-branch',
@@ -567,6 +584,12 @@ export const IPC_CHANNELS = {
     readRemoteOnlyCommits: 'repository:remote-only-commits',
     readAuthors: 'repository:authors',
     saveIdentity: 'git:save-identity',
+    readGitConfig: 'git:read-config',
+    readGitConfigKeys: 'git:read-config-keys',
+    readGitConfigDescription: 'git:read-config-description',
+    changeGitConfig: 'git:change-config',
+    saveSystemGitConfig: 'git:save-system-config',
+    openGitConfigFile: 'git:open-config-file',
     copyText: 'clipboard:copy-text',
     copyFullPath: 'clipboard:copy-full-path',
     openFile: 'repository:open-file',

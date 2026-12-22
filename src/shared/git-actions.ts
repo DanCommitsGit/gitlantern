@@ -363,7 +363,7 @@ export function pushToRemoteAction(target: PublishTarget): GitAction {
     }
 }
 
-// Writes one value to the repository's config, such as branch.<name>.pushRemote or remote.pushDefault.
+// Writes one value to the repository's config, such as branch.<name>.pushRemote.
 export function setConfigAction(settingName: string, value: string): GitAction {
     return {
         typedArguments: ['config', settingName, value],
@@ -667,7 +667,7 @@ export function saveIdentityActions(name: string, email: string): GitAction[] {
     ]
 }
 
-function quoteForDisplay(argument: string): string {
+export function quoteForDisplay(argument: string): string {
     return /^[\w@%+=:,./-][\w@%+=:,./~-]*$/.test(argument)
         ? argument
         : `"${argument.replace(/(["\\$`])/g, '\\$1')}"`

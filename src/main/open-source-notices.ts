@@ -3,20 +3,35 @@ import { join } from 'node:path'
 import gitlanternLicense from '../../LICENSE?raw'
 import electronLicense from '../../node_modules/electron/LICENSE?raw'
 import type { OpenSourceNotice } from '../shared/open-source-notices'
+import type { GitConfigDocs } from './git-config-descriptions'
 import gitLicense from './git-license.txt?raw'
 import gitSourceOffer from './git-source-offer.txt?raw'
 
 /**
- * The GitLantern, Git and Electron notices first, then each package version found in the JSON files that the build
+ * The GitLantern, Git, Git documentation (when `versions.configDocs` isn't null) and Electron notices first, then each package version found in the JSON files that the build
  * writes to `noticesFolder`, sorted by name.
  */
 export function readOpenSourceNotices(
     noticesFolder: string,
-    versions: { app: string; electron: string }
+    versions: {
+        app: string
+        electron: string
+        configDocs: Pick<GitConfigDocs, 'gitVersion' | 'source'> | null
+    }
 ): OpenSourceNotice[] {
     const fixedNotices: OpenSourceNotice[] = [
         { name: 'GitLantern', version: versions.app, license: 'MIT', text: gitlanternLicense },
         { name: 'Git', version: null, license: 'GPL-2.0-only', text: `${gitSourceOffer}\n${gitLicense}` },
+        ...(versions.configDocs === null
+            ? []
+            : [
+                  {
+                      name: 'Git documentation',
+                      version: versions.configDocs.gitVersion,
+                      license: 'GPL-2.0-only',
+                      text: `The setting descriptions in Git settings come from Git's documentation at v${versions.configDocs.gitVersion}. The source is at ${versions.configDocs.source}\n\n${gitLicense}`
+                  }
+              ]),
         {
             name: 'Electron',
             version: versions.electron,

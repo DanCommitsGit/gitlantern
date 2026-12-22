@@ -105,8 +105,8 @@ const api: GitlanternApi = {
         ipcRenderer.invoke(IPC_CHANNELS.stashAndJoinBranch, request, overwrittenPaths),
     abortBranchJoin: (join) => ipcRenderer.invoke(IPC_CHANNELS.abortBranchJoin, join),
     push: (remote) => ipcRenderer.invoke(IPC_CHANNELS.push, remote),
-    setPushRemotes: (changes, branchName) =>
-        ipcRenderer.invoke(IPC_CHANNELS.setPushRemotes, changes, branchName),
+    setBranchPushRemote: (branchName, remote) =>
+        ipcRenderer.invoke(IPC_CHANNELS.setBranchPushRemote, branchName, remote),
     setBranchUpstream: (branchName, upstream) =>
         ipcRenderer.invoke(IPC_CHANNELS.setBranchUpstream, branchName, upstream),
     pullThenPush: (mode) => ipcRenderer.invoke(IPC_CHANNELS.pullThenPush, mode),
@@ -157,6 +157,12 @@ const api: GitlanternApi = {
     deleteTag: (tagName, alsoFromRemote) =>
         ipcRenderer.invoke(IPC_CHANNELS.deleteTag, tagName, alsoFromRemote),
     saveIdentity: (name, email) => ipcRenderer.invoke(IPC_CHANNELS.saveIdentity, name, email),
+    readGitConfig: () => ipcRenderer.invoke(IPC_CHANNELS.readGitConfig),
+    readGitConfigKeys: () => ipcRenderer.invoke(IPC_CHANNELS.readGitConfigKeys),
+    readGitConfigDescription: (key) => ipcRenderer.invoke(IPC_CHANNELS.readGitConfigDescription, key),
+    changeGitConfig: (change) => ipcRenderer.invoke(IPC_CHANNELS.changeGitConfig, change),
+    saveSystemGitConfig: (changes) => ipcRenderer.invoke(IPC_CHANNELS.saveSystemGitConfig, changes),
+    openGitConfigFile: (scope) => ipcRenderer.invoke(IPC_CHANNELS.openGitConfigFile, scope),
     copyText: (text) => ipcRenderer.invoke(IPC_CHANNELS.copyText, text),
     copyFullPath: (path) => ipcRenderer.invoke(IPC_CHANNELS.copyFullPath, path),
     openFile: (path) => ipcRenderer.invoke(IPC_CHANNELS.openFile, path),

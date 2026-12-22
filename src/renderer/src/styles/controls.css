@@ -103,6 +103,13 @@
         border-color: transparent;
     }
 
+    /* A field or dropdown whose new value waits for Save. */
+    .input.pending-field,
+    .button.pending-field {
+        border-color: var(--color-lamp);
+        background-color: var(--color-lamp-tint);
+    }
+
     .segmented {
         display: inline-flex;
         flex: none;

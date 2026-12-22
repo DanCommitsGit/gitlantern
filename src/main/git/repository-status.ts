@@ -120,10 +120,10 @@ async function readRemotesAndPushRemoteConfig(
 /** The push remote settings of `branchName`, which can be any local branch, with the remotes that exist. */
 export async function readPushRemoteSettings(
     repository: GitRepository,
-    branchName: string | null
+    branchName: string
 ): Promise<PushRemoteSettings> {
     const { remotes, pushRemoteConfig } = await readRemotesAndPushRemoteConfig(repository)
-    return { branchName, remotes, ...parsePushRemotes(pushRemoteConfig, branchName) }
+    return { remotes, ...parsePushRemotes(pushRemoteConfig, branchName) }
 }
 
 export async function readRepositoryStatus(repository: GitRepository): Promise<RepositoryStatus> {

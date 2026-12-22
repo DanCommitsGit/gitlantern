@@ -3,9 +3,10 @@ import type { ReactElement } from 'react'
 import { commandAccelerator, MENU_COMMANDS, type MenuCommand } from '../../../shared/app-menus'
 import { shortcutText } from '../shortcut-text'
 
-/** The key that runs `command`, written the way this platform shows shortcuts. */
+/** The key that runs `command`, written the way this platform shows shortcuts, or an empty text for a command with no key. */
 function commandShortcut(command: MenuCommand): string {
-    return shortcutText(commandAccelerator(command, window.api.platform), window.api.platform)
+    const accelerator = commandAccelerator(command, window.api.platform)
+    return accelerator === undefined ? '' : shortcutText(accelerator, window.api.platform)
 }
 
 /** The shortcut, in the style menus show it, for use beside a label. */

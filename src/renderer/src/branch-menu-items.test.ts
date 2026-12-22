@@ -36,7 +36,8 @@ const menu: BranchMenu = {
     ],
     remotes: [],
     onSetUpstream: () => {},
-    onSetPushRemote: () => {}
+    onSetPushRemote: () => {},
+    onOpenGitSetting: () => {}
 }
 
 function summaryOf(branchName: string, branchMenu: BranchMenu): [string, string | null, boolean][] {

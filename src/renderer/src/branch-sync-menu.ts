@@ -10,6 +10,8 @@ export interface BranchSyncMenu {
     onSetUpstream(branchName: string, upstream: string): void
     // Makes a plain push of the branch go to the remote.
     onSetPushRemote(branchName: string, remote: string): void
+    // Opens Git settings at the setting with this key.
+    onOpenGitSetting(key: string): void
 }
 
 // One item per remote, with a tick on the one a plain push of the branch goes to. Choosing the ticked one does nothing.
@@ -68,6 +70,16 @@ export function branchSyncMenuItems(branchName: string, menu: BranchSyncMenu): P
         branch.pushRemote,
         menu.onSetPushRemote
     )
+    // Git settings shows remote.pushDefault on the Common page only with two or more remotes.
+    if (menu.remotes.length >= 2) {
+        pushItems.push({
+            label: 'Push remote for all branches…',
+            preview: null,
+            isChecked: false,
+            startsGroup: true,
+            onSelect: () => menu.onOpenGitSetting('remote.pushDefault')
+        })
+    }
     return [
         {
             label: 'Pull from',

@@ -1,13 +1,31 @@
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
+import type { GitSettingRequest } from '../git-settings/git-setting-request'
+import { GitSettingsDialog } from '../git-settings/GitSettingsDialog'
+import type { RunCommand } from '../git-settings/use-git-config'
 import { SettingsDialog } from '../settings/SettingsDialog'
+import { useMenuCommand } from '../use-menu-command'
 import { AppMenubar } from './AppMenubar'
 import { AppName } from './AppName'
 import { CommandSearch } from './CommandSearch'
 import { LogoMark } from './LogoMark'
 import { NotificationButton } from './NotificationButton'
 
-export function TitleBar(): React.JSX.Element {
+interface TitleBarProps {
+    /** Runs a change to the open repository. Absent when no repository is open. */
+    runCommand?: RunCommand
+    gitSettingRequest?: GitSettingRequest
+}
+
+export function TitleBar({ runCommand, gitSettingRequest }: TitleBarProps): React.JSX.Element {
     const titleBarRef = useRef<HTMLElement>(null)
+    // Null while Git settings is closed. `key` is the setting it opened at, if any.
+    const [gitSettings, setGitSettings] = useState<{ key?: string } | null>(null)
+    const [handledRequest, setHandledRequest] = useState(gitSettingRequest)
+    if (gitSettingRequest !== handledRequest) {
+        setHandledRequest(gitSettingRequest)
+        setGitSettings(gitSettingRequest ?? null)
+    }
+    useMenuCommand('gitSettings', runCommand === undefined ? null : () => setGitSettings({}))
     return (
         <header ref={titleBarRef} className="title-bar">
             {/* macOS shows the menus in its own menu bar. */}
@@ -21,7 +39,14 @@ export function TitleBar(): React.JSX.Element {
             )}
             <span className="min-w-0 flex-1" />
             <NotificationButton />
-            <SettingsDialog />
+            <SettingsDialog onOpenGitSettings={() => setGitSettings({})} />
+            {gitSettings !== null && (
+                <GitSettingsDialog
+                    runCommand={runCommand}
+                    initialKey={gitSettings.key}
+                    onClose={() => setGitSettings(null)}
+                />
+            )}
             <CommandSearch anchor={titleBarRef} />
         </header>
     )

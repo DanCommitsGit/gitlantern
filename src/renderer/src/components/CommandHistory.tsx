@@ -50,6 +50,9 @@ function HistoryEntry({ record }: { record: CommandRecord }): React.JSX.Element 
                         <span className="text-small text-ink-2">Exact</span>
                         <span className="font-mono text-small text-ink-2">{record.exactCommand}</span>
                     </div>
+                    {record.ranAsAdministrator && (
+                        <span className="text-small text-ink-2">Ran as administrator</span>
+                    )}
                     {record.output !== '' && <div className="output bg-canvas">{record.output}</div>}
                     <div>
                         <button

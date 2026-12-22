@@ -339,9 +339,8 @@ describe('undo and redo', () => {
             })
 
             it('takes back changing where a branch other than the current one pushes', async () => {
-                const records = await session.setPushRemotes({ branch: 'backup' }, 'other')
-                expect(records).toHaveLength(1)
-                expect(records[0]).toMatchObject({
+                const record = await session.setBranchPushRemote('other', 'backup')
+                expect(record).toMatchObject({
                     exitCode: 0,
                     typedCommand: 'git config branch.other.pushRemote backup'
                 })
@@ -353,22 +352,8 @@ describe('undo and redo', () => {
                 expect(remoteSettings('other')).toEqual(['', '', 'backup', ''])
             })
 
-            it('takes back changing where all branches push, and sets it again', async () => {
-                await session.setPushRemotes({ allBranches: 'backup' }, null)
-                expect((await session.readUndoState()).undo?.label).toBe('change where all branches push')
-                expect(remoteSettings('main')[3]).toBe('backup')
-
-                await session.setPushRemotes({ allBranches: null }, null)
-                expect(remoteSettings('main')[3]).toBe('')
-
-                await expectDone(session.undo('undo'))
-                expect(remoteSettings('main')[3]).toBe('backup')
-                await expectDone(session.undo('undo'))
-                expect(remoteSettings('main')[3]).toBe('')
-            })
-
             it('refuses when the setting was changed afterward', async () => {
-                await session.setPushRemotes({ branch: 'backup' }, 'other')
+                await session.setBranchPushRemote('other', 'backup')
                 await untilRecorded()
                 repository.git('config', 'branch.other.pushRemote', 'origin')
 

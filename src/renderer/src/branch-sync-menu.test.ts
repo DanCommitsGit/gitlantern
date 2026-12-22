@@ -83,7 +83,8 @@ describe('branchSyncMenuItems', () => {
         branches: [branch],
         remotes: [remote('origin', ['main']), remote('forgejo', [])],
         onSetUpstream: () => {},
-        onSetPushRemote: () => {}
+        onSetPushRemote: () => {},
+        onOpenGitSetting: () => {}
     }
 
     it('has a Pull from and a Push to submenu, built from the branch', () => {
@@ -92,8 +93,25 @@ describe('branchSyncMenuItems', () => {
         expect(pullFrom.submenu?.map((item) => item.label)).toEqual(['origin/main'])
         expect(pushTo.submenu?.map((item) => [item.label, item.isChecked])).toEqual([
             ['origin', false],
-            ['forgejo', true]
+            ['forgejo', true],
+            ['Push remote for all branches…', false]
         ])
+    })
+
+    it('opens the setting for all branches from the last item of Push to', () => {
+        const onOpenGitSetting = vi.fn()
+        const [, pushTo] = branchSyncMenuItems('main', { ...menu, onOpenGitSetting })
+        const last = pushTo.submenu?.at(-1)
+
+        expect(last).toMatchObject({ label: 'Push remote for all branches…', startsGroup: true })
+        last?.onSelect?.()
+        expect(onOpenGitSetting).toHaveBeenCalledWith('remote.pushDefault')
+    })
+
+    it('leaves that item out with one remote', () => {
+        const [, pushTo] = branchSyncMenuItems('main', { ...menu, remotes: [remote('origin', ['main'])] })
+
+        expect(pushTo.submenu?.map((item) => item.label)).toEqual(['origin'])
     })
 
     it('greys out Pull from when no remote has a branch of that name', () => {

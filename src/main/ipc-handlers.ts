@@ -12,6 +12,7 @@ import {
 import { existsSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
+import { execa } from 'execa'
 import { isIgnoreLine } from '../shared/gitignore-lines'
 import { IPC_CHANNELS } from '../shared/gitlantern-api'
 import { isOpenableFile } from '../shared/openable-files'
@@ -21,6 +22,9 @@ import { openNotificationSettings, showTestNotification } from './background-pus
 import { editorRecentsOf, findInstalledEditors } from './editor-recents/editor-recents'
 import {
     requireBoolean,
+    requireGitConfigChange,
+    requireGitConfigChanges,
+    requireConfigFileScope,
     requireUndoDirection,
     requireBranchComparison,
     requireBranchJoin,
@@ -50,7 +54,6 @@ import {
     requireReflogSource,
     requireResetRequest,
     requireSwitchTarget,
-    requirePushRemoteChanges,
     requireRemoteName,
     requireRemoteUrl,
     requireTagName,
@@ -59,6 +62,7 @@ import {
 import { logError, logInfo, showLogFile } from './log'
 import { setDialogOpen } from './main-window'
 import type { Notifications } from './notifications'
+import { describeGitConfigKey, readGitConfigDocs } from './git-config-descriptions'
 import { readOpenSourceNotices } from './open-source-notices'
 import type { RepositorySession } from './repository-session'
 import { readSettings, saveSetting, type SettingsStore } from './settings'
@@ -95,6 +99,16 @@ async function openPath(fullPath: string, path: string): Promise<void> {
     if (failure !== '') throw new Error(`Couldn't open ${path}: ${failure}`)
 }
 
+async function openInTextEditor(path: string): Promise<void> {
+    // macOS has no default app for a file without an extension, and -t picks the text editor.
+    if (process.platform === 'darwin') {
+        await execa('/usr/bin/open', ['-t', path])
+        return
+    }
+    const failure = await shell.openPath(path)
+    if (failure !== '') throw new Error(`Couldn't open ${path}: ${failure}`)
+}
+
 async function openFolder(folder: string): Promise<void> {
     const failure = await shell.openPath(folder)
     if (failure !== '') throw new Error(`Couldn't open ${folder}: ${failure}`)
@@ -110,6 +124,11 @@ function notificationWindowId(source: string | undefined, windowId: number): num
     return source !== undefined && APP_WIDE_NOTIFICATION_SOURCES.includes(source) ? null : windowId
 }
 
+// The descriptions are a data file next to the app's other resources, which the app reads when one is asked for.
+function configDocsPath(): string {
+    return join(app.getAppPath(), 'resources', 'git-config-docs.json')
+}
+
 export function registerIpcHandlers(
     windows: AppWindows,
     settingsStore: SettingsStore,
@@ -119,6 +138,7 @@ export function registerIpcHandlers(
     rendererUrl: string
 ): void {
     const { sessions, pushes } = windows
+    let describeConfigKey: ((key: string) => string | null) | undefined
 
     function handle(
         channel: string,
@@ -385,11 +405,8 @@ export function registerIpcHandlers(
     handle(IPC_CHANNELS.readLastCommit, ({ session }) => session.readLastCommit())
     handle(IPC_CHANNELS.readCommitTemplate, ({ session }) => session.readCommitTemplate())
     handle(IPC_CHANNELS.readDate, ({ session }, text) => session.readDate(requireNonEmptyString(text)))
-    handle(IPC_CHANNELS.setPushRemotes, ({ session }, changes, branchName) =>
-        session.setPushRemotes(
-            requirePushRemoteChanges(changes),
-            branchName === null ? null : requireBranchName(branchName)
-        )
+    handle(IPC_CHANNELS.setBranchPushRemote, ({ session }, branchName, remote) =>
+        session.setBranchPushRemote(requireBranchName(branchName), requireRemoteName(remote))
     )
     handle(IPC_CHANNELS.setBranchUpstream, ({ session }, branchName, upstream) =>
         session.setBranchUpstream(requireBranchName(branchName), requireBranchName(upstream))
@@ -481,6 +498,22 @@ export function registerIpcHandlers(
     handle(IPC_CHANNELS.saveIdentity, ({ session }, name, email) =>
         session.saveIdentity(requireString(name), requireString(email))
     )
+    handle(IPC_CHANNELS.readGitConfig, ({ session }) => session.readGitConfig())
+    handle(IPC_CHANNELS.readGitConfigKeys, ({ session }) => session.readGitConfigKeys())
+    handle(IPC_CHANNELS.readGitConfigDescription, (_sender, key) => {
+        describeConfigKey ??= describeGitConfigKey(readGitConfigDocs(configDocsPath()))
+        return describeConfigKey(requireNonEmptyString(key))
+    })
+    handle(IPC_CHANNELS.changeGitConfig, ({ session }, change) =>
+        session.changeGitConfig(requireGitConfigChange(change))
+    )
+    handle(IPC_CHANNELS.saveSystemGitConfig, ({ session }, changes) =>
+        session.saveSystemGitConfig(requireGitConfigChanges(changes))
+    )
+    handle(IPC_CHANNELS.openGitConfigFile, async ({ session }, scope) => {
+        const path = await session.gitConfigFileToOpen(requireConfigFileScope(scope))
+        await openInTextEditor(path)
+    })
     handle(IPC_CHANNELS.copyText, (_sender, text) => clipboard.writeText(requireString(text)))
     handle(IPC_CHANNELS.copyFullPath, ({ session }, path) => {
         const fullPath = session.fullPathOf(requireNonEmptyString(path))
@@ -525,7 +558,8 @@ export function registerIpcHandlers(
         // The build writes the lists to out/notices, next to the bundled out/main folder that holds this code.
         readOpenSourceNotices(join(__dirname, '../notices'), {
             app: app.getVersion(),
-            electron: process.versions.electron
+            electron: process.versions.electron,
+            configDocs: readGitConfigDocs(configDocsPath())
         })
     )
     handle(IPC_CHANNELS.readSettings, () => readSettings(settingsStore))

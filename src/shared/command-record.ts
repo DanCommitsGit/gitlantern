@@ -7,4 +7,6 @@ export interface CommandRecord {
     exitCode: number
     output: string
     finishedAt: number
+    /** Set on Windows for a command that ran after the administrator prompt. */
+    ranAsAdministrator?: true
 }

@@ -22,6 +22,7 @@ import { useBranchJoining } from '../use-branch-joining'
 import { useCommitActions } from '../use-commit-actions'
 import { useBranchSwitching } from '../use-branch-switching'
 import { useCommitMessage } from '../use-commit-message'
+import type { GitSettingRequest } from '../git-settings/git-setting-request'
 import { useMenuCommand } from '../use-menu-command'
 import { useUndo } from '../use-undo'
 import { useRemoteActions } from '../use-remote-actions'
@@ -121,6 +122,7 @@ export function RepositoryWindow({
     const [commitToShow, setCommitToShow] = useState<CommitToShow | null>(null)
     const [comparedBranch, setComparedBranch] = useState<SwitchTarget | null>(null)
     const [fileHistory, setFileHistory] = useState<FileHistoryRequest | null>(null)
+    const [gitSettingRequest, setGitSettingRequest] = useState<GitSettingRequest>()
     const [isReflogOpen, setIsReflogOpen] = useState(false)
     const stashActions = useStashActions(state.runCommand)
     const [stashToShow, setStashToShow] = useState<StashToShow | null>(null)
@@ -223,6 +225,7 @@ export function RepositoryWindow({
         remotes: state.remotes,
         onSetUpstream: branchActions.setUpstream,
         onSetPushRemote: branchActions.setPushRemote,
+        onOpenGitSetting: (key) => setGitSettingRequest({ key }),
         onSwitch: branchSwitching.switchTo,
         onCreateFrom: (branchName) => branchActions.openDialog({ kind: 'create-from', branchName }),
         onRename: (branchName) => branchActions.openDialog({ kind: 'rename', branchName }),
@@ -285,7 +288,7 @@ export function RepositoryWindow({
     return (
         <SetCommandPreviewContext value={setPreview}>
             <div className="window">
-                <TitleBar />
+                <TitleBar runCommand={state.runCommand} gitSettingRequest={gitSettingRequest} />
                 <div
                     ref={toolbarRef}
                     className="flex min-h-11 flex-none items-center gap-2 border-b border-line bg-canvas px-3"
@@ -380,11 +383,9 @@ export function RepositoryWindow({
                                         remotes={state.remotes}
                                         initialIsCollapsed={repository.isRemoteListCollapsed}
                                         isRunning={remoteActions.isRunning}
-                                        pushDefaultRemoteName={status.allBranchesPushRemote}
                                         fetchingRemoteName={remoteActions.fetchingRemoteName}
                                         onAdd={remoteActions.openAdd}
                                         onFetch={remoteActions.fetch}
-                                        onSetPushDefault={remoteActions.setPushDefault}
                                         onEdit={remoteActions.openEdit}
                                         onRemove={remoteActions.openRemove}
                                     />

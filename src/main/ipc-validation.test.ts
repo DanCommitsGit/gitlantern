@@ -9,6 +9,8 @@ import {
     requireCount,
     requireFileChange,
     requireFileSource,
+    requireGitConfigChange,
+    requireGitConfigChanges,
     requireLogScope,
     requireNonEmptyStrings,
     requireNonEmptyString,
@@ -219,5 +221,109 @@ describe('IPC validation', () => {
         expect(() => requireFileSource({ kind: 'object', path: 'a.txt' })).toThrow(TypeError)
         expect(() => requireFileSource({ kind: 'file', path: 'a.txt' })).toThrow(TypeError)
         expect(() => requireFileSource(null)).toThrow(TypeError)
+    })
+})
+
+describe('requireGitConfigChange', () => {
+    const target = { kind: 'local' }
+
+    it('accepts each kind of change and drops other fields', () => {
+        expect(
+            requireGitConfigChange({
+                target,
+                name: 'user.name',
+                operation: { kind: 'set', value: 'Ann', extra: 1 },
+                extra: 1
+            })
+        ).toEqual({ target, name: 'user.name', operation: { kind: 'set', value: 'Ann' } })
+        expect(
+            requireGitConfigChange({
+                target: { kind: 'file', path: 'C:/x/included.config' },
+                name: 'remote.origin.fetch',
+                operation: { kind: 'replace', previousValue: 'a', value: 'b' }
+            })
+        ).toEqual({
+            target: { kind: 'file', path: 'C:/x/included.config' },
+            name: 'remote.origin.fetch',
+            operation: { kind: 'replace', previousValue: 'a', value: 'b' }
+        })
+        for (const kind of ['add', 'remove-value'] as const) {
+            expect(
+                requireGitConfigChange({ target, name: 'a.b', operation: { kind, value: '' } }).operation
+            ).toEqual({
+                kind,
+                value: ''
+            })
+        }
+        expect(
+            requireGitConfigChange({ target, name: 'a.b', operation: { kind: 'unset' } }).operation
+        ).toEqual({
+            kind: 'unset'
+        })
+    })
+
+    it('accepts each of the four config files as a target', () => {
+        for (const kind of ['system', 'global', 'local', 'worktree']) {
+            expect(
+                requireGitConfigChange({ target: { kind }, name: 'a.b', operation: { kind: 'unset' } }).target
+            ).toEqual({ kind })
+        }
+    })
+
+    it('rejects a target that is not a config file', () => {
+        const operation = { kind: 'unset' }
+        expect(() =>
+            requireGitConfigChange({ target: { kind: 'command' }, name: 'a.b', operation })
+        ).toThrow()
+        expect(() => requireGitConfigChange({ target: { kind: 'file' }, name: 'a.b', operation })).toThrow()
+        expect(() =>
+            requireGitConfigChange({ target: { kind: 'file', path: '' }, name: 'a.b', operation })
+        ).toThrow()
+        expect(() => requireGitConfigChange({ target: null, name: 'a.b', operation })).toThrow()
+        expect(() => requireGitConfigChange({ name: 'a.b', operation })).toThrow()
+    })
+
+    it('rejects a name that is not a config key', () => {
+        for (const name of ['', 'nosection', '-c.x', 'a.b\nc', 'a\0.b', 'a.1', 5]) {
+            expect(() => requireGitConfigChange({ target, name, operation: { kind: 'unset' } })).toThrow()
+        }
+    })
+
+    it('rejects a value that is not a string or holds a NUL', () => {
+        for (const operation of [
+            { kind: 'set', value: 'a\0b' },
+            { kind: 'set', value: 1 },
+            { kind: 'set' },
+            { kind: 'add', value: null },
+            { kind: 'replace', previousValue: 'a', value: 'b\0' },
+            { kind: 'replace', value: 'b' },
+            { kind: 'remove-value', value: 'a\0' },
+            { kind: 'other' },
+            { value: 'a' },
+            null
+        ]) {
+            expect(() => requireGitConfigChange({ target, name: 'a.b', operation })).toThrow()
+        }
+    })
+
+    it('accepts a value with line breaks', () => {
+        expect(
+            requireGitConfigChange({ target, name: 'a.b', operation: { kind: 'set', value: 'a\nb' } })
+                .operation
+        ).toEqual({
+            kind: 'set',
+            value: 'a\nb'
+        })
+    })
+})
+
+describe('requireGitConfigChanges', () => {
+    it('takes a list with at least one change', () => {
+        const change = { target: { kind: 'system' }, name: 'core.editor', operation: { kind: 'unset' } }
+
+        expect(requireGitConfigChanges([change])).toEqual([change])
+        expect(() => requireGitConfigChanges([])).toThrow()
+        expect(() => requireGitConfigChanges(change)).toThrow()
+        expect(() => requireGitConfigChanges([change, {}])).toThrow()
     })
 })

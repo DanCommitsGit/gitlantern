@@ -1,6 +1,7 @@
 import { app, BrowserWindow, dialog, shell, webContents } from 'electron'
 import { IPC_CHANNELS } from '../shared/gitlantern-api'
 import { NOTIFICATION_SOURCES } from '../shared/notifications'
+import { runAsAdministrator } from './administrator/run-as-administrator'
 import { createBackgroundPushes } from './background-push/background-pushes'
 import { showNotification } from './background-push/push-notifications'
 import { createPushPopups } from './background-push/push-popups'
@@ -168,7 +169,8 @@ export function createAppWindows(
             },
             (path) => shell.trashItem(path),
             gitInUse,
-            withSavedPushFailures(sessions.linkFor(windowId, showWindow), windowId)
+            withSavedPushFailures(sessions.linkFor(windowId, showWindow), windowId),
+            runAsAdministrator
         )
         sessions.add(windowId, session, startupRepository)
 

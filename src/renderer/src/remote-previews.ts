@@ -1,10 +1,4 @@
-import {
-    editRemoteActions,
-    fetchRemoteAction,
-    removeRemoteAction,
-    setConfigAction,
-    unsetConfigAction
-} from '../../shared/git-actions'
+import { editRemoteActions, fetchRemoteAction, removeRemoteAction } from '../../shared/git-actions'
 import type { Remote } from '../../shared/repository-types'
 import { previewAction, previewActions, type CommandPreview } from './command-preview'
 
@@ -28,17 +22,4 @@ export function editRemotePreview(remote: Remote): CommandPreview {
         editRemoteActions(remote, '<new-name>', '<new-url>'),
         `Changes the name or URL of ${remote.name}`
     )
-}
-
-// For the item that makes every branch without its own setting push to the remote, or removes that setting.
-export function pushAllBranchesPreview(remoteName: string, isChecked: boolean): CommandPreview {
-    return isChecked
-        ? previewAction(
-              unsetConfigAction('remote.pushDefault'),
-              `Removes the setting that makes a plain push of every branch without its own setting go to ${remoteName}`
-          )
-        : previewAction(
-              setConfigAction('remote.pushDefault', remoteName),
-              `Makes a plain push of every branch without its own setting go to ${remoteName}`
-          )
 }

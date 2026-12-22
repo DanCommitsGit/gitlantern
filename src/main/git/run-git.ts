@@ -12,6 +12,8 @@ const MAX_OUTPUT_BYTES = 64 * 1024 * 1024
 export interface Git {
     gitPath: string
     gitEnvironment?: NodeJS.ProcessEnv
+    /** For the included git, the system settings file of the installed git, which may not exist yet. */
+    installedSystemFile?: string | null
 }
 
 export type GitRepository = Git & { repositoryPath: string }
@@ -27,6 +29,8 @@ export interface GitCommand extends Git {
     environment?: NodeJS.ProcessEnv
     /** Called with each piece of stderr as it arrives, before the command finishes. */
     onStderr?: (chunk: string) => void
+    /** What the log says instead of the command and git's output, for commands that hold secrets. */
+    logDescription?: string
 }
 
 export interface GitResult {
@@ -89,10 +93,13 @@ export async function runGit(command: GitCommand): Promise<GitResult> {
         // Git didn't start, hit a limit, or was ended by a signal.
         if (result.timedOut || result.isMaxBuffer || result.exitCode === undefined) {
             reportGitWarning(
-                withoutUrlCredentials(
-                    result.shortMessage ?? `git ${fullArguments.join(' ')} was stopped or did not run`
-                )
+                command.logDescription === undefined
+                    ? withoutUrlCredentials(
+                          result.shortMessage ?? `git ${fullArguments.join(' ')} was stopped or did not run`
+                      )
+                    : `${command.logDescription} was stopped or did not run`
             )
+            if (command.logDescription !== undefined) throw new Error("Git couldn't run")
             throw result
         }
     }

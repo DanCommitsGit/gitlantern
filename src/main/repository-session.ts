@@ -64,7 +64,7 @@ import { tagRemoteOf } from '../shared/remote-choice'
 import type { CommitRequest, LastCommit } from '../shared/commit-options'
 import { defaultPushRemoteOf, pushActionOf } from '../shared/publish-target'
 import { pullActionOf } from '../shared/pull-target'
-import { pushRemoteActionsOf, type PushRemoteChanges } from '../shared/push-remote'
+import { branchPushRemoteActionOf } from '../shared/push-remote'
 import type { PushTarget } from '../shared/push-outcome'
 import { stashBeforeJoinAction, stashBeforeSwitchAction } from '../shared/stash-before-switch'
 import type { CommandRecord } from '../shared/command-record'
@@ -86,6 +86,13 @@ import type {
     StageResult,
     SwitchResult
 } from '../shared/gitlantern-api'
+import type {
+    ConfigFileScope,
+    DocumentedConfigKey,
+    GitConfigChange,
+    GitConfigSaveResult,
+    GitConfigSnapshot
+} from '../shared/git-config'
 import type { CommitLogPage, CommitRef, FileBlame, FileLog, LogScope } from '../shared/history-types'
 import type {
     Branch,
@@ -131,6 +138,8 @@ import { isSupportedGitVersion } from './git/git-version'
 import { reportGitInfo } from './git/git-reports'
 import { overwrittenPaths } from './git/overwritten-paths'
 import { findRepositoryPrograms, type RepositoryProgram } from './git/repository-trust'
+import type { AdministratorResult, RunAsAdministrator } from './administrator/administrator'
+import { GitConfigEditor } from './git-config-editor'
 import { readBranchBase } from './git/branch-base'
 import { readPushRemoteSettings, readRepositoryStatus } from './git/repository-status'
 import { applyPatch } from './git/apply-patch'
@@ -271,6 +280,10 @@ async function refuseToTrash(): Promise<void> {
     throw new Error('Moving files to the trash is not available')
 }
 
+async function refuseToRunAsAdministrator(): Promise<AdministratorResult> {
+    throw new Error('Running as administrator is not available')
+}
+
 export class RepositorySession {
     private repositoryPath: string | null = null
     private pendingTrust: { path: string; programs: RepositoryProgram[] } | null = null
@@ -286,6 +299,16 @@ export class RepositorySession {
     private readonly undoHistory = new UndoHistory()
     // readBranchBase's answer for each branch, emptied when the repository closes.
     private readonly branchBases = new Map<string, Promise<CommitRef | null>>()
+    private readonly gitConfig = new GitConfigEditor({
+        git: () => this.requireGit(),
+        repositoryPath: () => this.repositoryPath,
+        beforeRepositoryConfigWrite: () => this.trustProgramsAfterConfigWrite(),
+        installedGitPath: () => this.installedGitPath(),
+        runAsAdministrator: (commands) => this.runAsAdministrator(commands),
+        systemFileCreated: async () => {
+            await this.checkGit()
+        }
+    })
 
     /** Without `changeListener`, the open repository is never watched. */
     constructor(
@@ -294,7 +317,8 @@ export class RepositorySession {
         private readonly changeListener?: RepositoryChangeListener,
         private readonly moveToTrash: MoveToTrash = refuseToTrash,
         private readonly gitInUse: GitInUse = { git: null },
-        private readonly windowLink?: WindowLink
+        private readonly windowLink?: WindowLink,
+        private readonly runAsAdministrator: RunAsAdministrator = refuseToRunAsAdministrator
     ) {}
 
     openRepositoryPath(): string | null {
@@ -1145,23 +1169,16 @@ export class RepositorySession {
         return this.readRemoteTagsAfter(await runAction(this.requireRepository(), action))
     }
 
-    /** Stops after the first command that fails. `branchName` is the branch `changes.branch` is for. */
-    async setPushRemotes(changes: PushRemoteChanges, branchName: string | null): Promise<CommandRecord[]> {
-        const repository = this.requireRepository()
-        const label =
-            changes.branch === undefined
-                ? 'change where all branches push'
-                : `change where ${branchName} pushes`
-        return this.recorded({ label, scope: REMOTE_SETTINGS_SCOPE }, async () => {
-            const records: CommandRecord[] = []
-            const settings = await readPushRemoteSettings(repository, branchName)
-            for (const action of pushRemoteActionsOf(settings, changes)) {
-                const record = await runAction(repository, action)
-                records.push(record)
-                if (record.exitCode !== 0) break
+    /** Makes a plain push of `branchName` go to `remote`. Returns null when its own setting already names it. */
+    async setBranchPushRemote(branchName: string, remote: string): Promise<CommandRecord | null> {
+        return this.recorded(
+            { label: `change where ${branchName} pushes`, scope: REMOTE_SETTINGS_SCOPE },
+            async (repository) => {
+                const settings = await readPushRemoteSettings(repository, branchName)
+                const action = branchPushRemoteActionOf(branchName, settings, remote)
+                return action && runAction(repository, action)
             }
-            return records
-        })
+        )
     }
 
     /** Makes `branchName` pull from `upstream`, such as origin/main. */
@@ -1355,6 +1372,41 @@ export class RepositorySession {
             records.push(await runAction(repository, action))
         }
         return { identity: await this.readIdentity(repository), records }
+    }
+
+    readGitConfig(): Promise<GitConfigSnapshot> {
+        return this.gitConfig.read()
+    }
+
+    readGitConfigKeys(): Promise<DocumentedConfigKey[]> {
+        return this.gitConfig.readKeys()
+    }
+
+    /** Config changes are not recorded for Undo. */
+    changeGitConfig(change: GitConfigChange): Promise<CommandRecord> {
+        return this.gitConfig.change(change)
+    }
+
+    saveSystemGitConfig(changes: GitConfigChange[]): Promise<GitConfigSaveResult> {
+        return this.gitConfig.saveSystem(changes)
+    }
+
+    gitConfigFileToOpen(scope: ConfigFileScope): Promise<string> {
+        return this.gitConfig.fileToOpen(scope)
+    }
+
+    // After the user changes the repository's own config, the repository stays trusted if it was trusted before the
+    // change. Programs that were untrusted before the change don't become trusted.
+    private async trustProgramsAfterConfigWrite(): Promise<() => Promise<void>> {
+        const repository = this.requireRepository()
+        const wasTrusted = this.isTrusted(repository.repositoryPath, await findRepositoryPrograms(repository))
+        return async () => {
+            if (!wasTrusted) return
+            this.store.set('trustedPrograms', {
+                ...this.store.get('trustedPrograms'),
+                [repository.repositoryPath]: fingerprint(await findRepositoryPrograms(repository))
+            })
+        }
     }
 
     /** Runs `action` and records what it changed, so Undo can take it back. */

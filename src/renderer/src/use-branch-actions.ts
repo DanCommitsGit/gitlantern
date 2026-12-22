@@ -41,7 +41,7 @@ export function useBranchActions(
 ): BranchActions {
     const [dialog, setDialog] = useState<BranchDialog | null>(null)
 
-    async function runOne(command: () => Promise<CommandRecord>): Promise<void> {
+    async function runOne(command: () => Promise<CommandRecord | null>): Promise<void> {
         setDialog(null)
         const record = await runCommand(command)
         if (record !== null) reportOutcome([record])
@@ -63,17 +63,6 @@ export function useBranchActions(
         if (records.length > 0) reportOutcome(records)
     }
 
-    // Passes every record but the last to onRecord; runCommand passes the last.
-    async function setPushRemote(branchName: string, remote: string): Promise<void> {
-        let records: CommandRecord[] = []
-        await runCommand(async () => {
-            records = await window.api.setPushRemotes({ branch: remote }, branchName)
-            records.slice(0, -1).forEach(onRecord)
-            return records[records.length - 1] ?? null
-        })
-        if (records.length > 0) reportOutcome(records)
-    }
-
     return {
         dialog,
         openDialog: setDialog,
@@ -86,6 +75,7 @@ export function useBranchActions(
             void deleteBranch(branchName, force, alsoDeleteRemoteBranch),
         setUpstream: (branchName, upstream) =>
             void runOne(() => window.api.setBranchUpstream(branchName, upstream)),
-        setPushRemote: (branchName, remote) => void setPushRemote(branchName, remote)
+        setPushRemote: (branchName, remote) =>
+            void runOne(() => window.api.setBranchPushRemote(branchName, remote))
     }
 }

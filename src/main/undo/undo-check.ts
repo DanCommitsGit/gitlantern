@@ -25,7 +25,6 @@ function refChangeReason(ref: string): string {
 // What a key read by readRemoteSettings sets, such as "where main pushes". git config lowercases the variable name but
 // keeps the branch name's case, and a branch name can hold dots.
 function settingDescription(name: string): string {
-    if (name === 'remote.pushdefault') return 'where all branches push'
     const branchName = name.slice('branch.'.length, name.lastIndexOf('.'))
     return name.endsWith('.pushremote') ? `where ${branchName} pushes` : `where ${branchName} pulls from`
 }

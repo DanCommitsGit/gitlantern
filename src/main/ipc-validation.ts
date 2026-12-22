@@ -1,4 +1,3 @@
-import type { PushRemoteChanges } from '../shared/push-remote'
 import type { ReflogEntryReference, ReflogSource } from '../shared/reflog-types'
 import { MENU_COMMAND_NAMES, type MenuCommand } from '../shared/app-menus'
 import { COMPARED_COMMITS, type BranchComparison, type ComparedCommits } from '../shared/branch-comparison'
@@ -31,6 +30,14 @@ import {
     type TagRequest
 } from '../shared/git-actions'
 import type { CommitMessage } from '../shared/commit-message'
+import {
+    CONFIG_FILE_SCOPES,
+    type ConfigFileScope,
+    type GitConfigChange,
+    type GitConfigOperation,
+    type GitConfigTarget
+} from '../shared/git-config'
+import { isValidConfigKey } from '../shared/git-config-keys'
 import { LOG_SCOPES, type LogScope } from '../shared/history-types'
 import { SEVERITIES, type Severity } from '../shared/notifications'
 import { UNDO_DIRECTIONS, type UndoDirection } from '../shared/undo'
@@ -120,17 +127,6 @@ export function requireRemoteName(value: unknown): string {
         throw new TypeError('Expected a remote name')
     }
     return value
-}
-
-export function requirePushRemoteChanges(value: unknown): PushRemoteChanges {
-    const changes = value as PushRemoteChanges | null
-    if (changes === null || typeof changes !== 'object') throw new TypeError('Expected push remote changes')
-    const optionalRemote = (remote: unknown): string | null | undefined =>
-        remote === undefined || remote === null ? remote : requireRemoteName(remote)
-    return {
-        ...(changes.branch === undefined ? {} : { branch: optionalRemote(changes.branch) }),
-        ...(changes.allBranches === undefined ? {} : { allBranches: optionalRemote(changes.allBranches) })
-    }
 }
 
 // A URL starting with "-" could be read as an option, and a line break would end the config value.
@@ -388,4 +384,64 @@ function requireCommitFixup(value: unknown): CommitFixup {
     if (fixup === null || typeof fixup !== 'object') throw new TypeError('Expected a fixup')
     if (!FIXUP_KINDS.includes(fixup.kind as FixupKind)) throw new TypeError('Unknown fixup kind')
     return { kind: fixup.kind as FixupKind, commitHash: requireCommitHash(fixup.commitHash) }
+}
+
+// A NUL would end the value early in the arguments git receives.
+function requireConfigValue(value: unknown): string {
+    if (typeof value !== 'string' || value.includes('\0')) throw new TypeError('Expected a config value')
+    return value
+}
+
+export function requireConfigKey(value: unknown): string {
+    if (typeof value !== 'string' || !isValidConfigKey(value)) throw new TypeError('Expected a config key')
+    return value
+}
+
+export function requireConfigFileScope(value: unknown): ConfigFileScope {
+    if (!CONFIG_FILE_SCOPES.includes(value as ConfigFileScope)) throw new TypeError('Unknown config file')
+    return value as ConfigFileScope
+}
+
+function requireConfigTarget(value: unknown): GitConfigTarget {
+    const target = value as Partial<GitConfigTarget> | null
+    if (target === null || typeof target !== 'object') throw new TypeError('Expected a config file')
+    if (target.kind === 'file') return { kind: 'file', path: requireNonEmptyString(target.path) }
+    return { kind: requireConfigFileScope(target.kind) }
+}
+
+function requireConfigOperation(value: unknown): GitConfigOperation {
+    const operation = value as Record<string, unknown> | null
+    if (operation === null || typeof operation !== 'object') throw new TypeError('Expected a config change')
+    switch (operation.kind) {
+        case 'set':
+        case 'add':
+        case 'remove-value':
+            return { kind: operation.kind, value: requireConfigValue(operation.value) }
+        case 'replace':
+            return {
+                kind: 'replace',
+                previousValue: requireConfigValue(operation.previousValue),
+                value: requireConfigValue(operation.value)
+            }
+        case 'unset':
+            return { kind: 'unset' }
+        default:
+            throw new TypeError('Unknown config change')
+    }
+}
+
+/** A change to one config key. The caller checks that an include file is one the last read found. */
+export function requireGitConfigChange(value: unknown): GitConfigChange {
+    const change = value as Partial<GitConfigChange> | null
+    if (change === null || typeof change !== 'object') throw new TypeError('Expected a config change')
+    return {
+        target: requireConfigTarget(change.target),
+        name: requireConfigKey(change.name),
+        operation: requireConfigOperation(change.operation)
+    }
+}
+
+export function requireGitConfigChanges(value: unknown): GitConfigChange[] {
+    if (!Array.isArray(value) || value.length === 0) throw new TypeError('Expected config changes')
+    return value.map(requireGitConfigChange)
 }

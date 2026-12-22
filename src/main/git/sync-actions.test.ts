@@ -4,7 +4,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { fetchAction, pullAction, pushAction, type GitAction, type PullMode } from '../../shared/git-actions'
 import { defaultPushRemoteOf, publishTargetOf, pushActionOf } from '../../shared/publish-target'
 import { pullActionOf } from '../../shared/pull-target'
-import { pushRemoteActionsOf, type PushRemoteChanges } from '../../shared/push-remote'
+import { branchPushRemoteActionOf } from '../../shared/push-remote'
 import type { RepositoryStatus } from '../../shared/repository-types'
 import { isSignInFailure } from '../../shared/sign-in-failure'
 import { readBranches } from './branches'
@@ -138,10 +138,10 @@ describe('fetch, pull and push', () => {
             return readRepositoryStatus({ gitPath, repositoryPath: local.path })
         }
 
-        async function setPushRemotes(changes: PushRemoteChanges): Promise<void> {
-            for (const action of pushRemoteActionsOf(await statusNow(), changes)) {
-                expect((await runIn(local, action)).exitCode).toBe(0)
-            }
+        async function setBranchPushRemote(remoteName: string): Promise<void> {
+            const status = await statusNow()
+            const action = branchPushRemoteActionOf(status.branchName!, status, remoteName)
+            expect((await runIn(local, action!)).exitCode).toBe(0)
         }
 
         function remoteHead(remoteName: string): string {
@@ -157,7 +157,7 @@ describe('fetch, pull and push', () => {
         afterEach(() => backup.remove())
 
         it('sends a plain push to that remote and keeps the upstream', async () => {
-            await setPushRemotes({ branch: 'backup' })
+            await setBranchPushRemote('backup')
             const status = await statusNow()
 
             const record = await runIn(local, pushActionOf(status))
@@ -171,7 +171,7 @@ describe('fetch, pull and push', () => {
         })
 
         it('still pushes once to the upstream remote when it is chosen', async () => {
-            await setPushRemotes({ branch: 'backup' })
+            await setBranchPushRemote('backup')
 
             const record = await runIn(local, pushActionOf(await statusNow(), 'origin'))
 
@@ -181,31 +181,20 @@ describe('fetch, pull and push', () => {
         })
 
         it('follows the setting for all branches until the branch has its own', async () => {
-            await setPushRemotes({ allBranches: 'backup' })
+            local.git('config', 'remote.pushDefault', 'backup')
             expect(defaultPushRemoteOf(await statusNow())).toBe('backup')
 
-            await setPushRemotes({ branch: 'origin' })
+            await setBranchPushRemote('origin')
             const status = await statusNow()
 
             expect(status).toMatchObject({ branchPushRemote: 'origin', allBranchesPushRemote: 'backup' })
             expect(defaultPushRemoteOf(status)).toBe('origin')
         })
 
-        it('removes a setting and ignores one that is already gone', async () => {
-            await setPushRemotes({ branch: 'backup', allBranches: 'backup' })
-
-            await setPushRemotes({ branch: null, allBranches: null })
-            await setPushRemotes({ branch: null })
-            const status = await statusNow()
-
-            expect(status).toMatchObject({ branchPushRemote: null, allBranchesPushRemote: null })
-            expect(defaultPushRemoteOf(status)).toBe('origin')
-        })
-
         it('reads the setting of a branch whose name holds dots and capitals', async () => {
             local.git('switch', '-q', '-c', 'Release.v2')
 
-            await setPushRemotes({ branch: 'backup' })
+            await setBranchPushRemote('backup')
             const status = await statusNow()
             const record = await runIn(local, pushActionOf(status))
 

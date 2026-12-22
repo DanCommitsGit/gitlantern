@@ -1,8 +1,9 @@
 {
   "extends": "@electron-toolkit/tsconfig/tsconfig.node.json",
-  "include": ["electron.vite.config.*", "vitest.config.*", "scripts/**/*", "src/main/**/*", "src/preload/**/*", "src/shared/**/*"],
+  "include": ["electron.vite.config.*", "vitest.config.*", "scripts/**/*", "src/main/**/*", "src/preload/**/*", "src/shared/**/*", "src/renderer/src/git-settings/common-settings.ts", "src/renderer/src/git-settings/plain-setting-name.ts", "src/renderer/src/git-settings/setting-names.ts"],
   "compilerOptions": {
     "composite": true,
+    "allowImportingTsExtensions": true,
     "types": ["electron-vite/node"]
   }
 }

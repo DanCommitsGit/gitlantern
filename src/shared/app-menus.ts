@@ -17,9 +17,10 @@ export const MENU_COMMANDS = {
     newBranch: { label: 'New branch…', accelerator: 'CommandOrControl+Shift+B' },
     newTag: { label: 'New tag…', accelerator: 'CommandOrControl+Shift+T' },
     openFolder: { label: 'Open folder', accelerator: 'CommandOrControl+Shift+O' },
+    gitSettings: { label: 'Git settings…' },
     undo: { label: 'Undo', accelerator: 'CommandOrControl+Z' },
     redo: { label: 'Redo', accelerator: 'Shift+CommandOrControl+Z' }
-} as const satisfies Record<string, { label: string; accelerator: string }>
+} as const satisfies Record<string, { label: string; accelerator?: string }>
 
 export type MenuCommand = keyof typeof MENU_COMMANDS
 
@@ -31,9 +32,11 @@ export const MENU_COMMAND_NAMES = Object.keys(MENU_COMMANDS) as MenuCommand[]
  */
 export const TEXT_EDIT_COMMANDS: readonly MenuCommand[] = ['undo', 'redo']
 
-/** The key that runs `command` on `platform`. Redo is Ctrl+Y on Windows, as in other Windows apps. */
-export function commandAccelerator(command: MenuCommand, platform: string): string {
-    return command === 'redo' && platform === 'win32' ? 'Control+Y' : MENU_COMMANDS[command].accelerator
+/** The key that runs `command` on `platform`, or undefined for a command with no key. Redo is Ctrl+Y on Windows, as in other Windows apps. */
+export function commandAccelerator(command: MenuCommand, platform: string): string | undefined {
+    return command === 'redo' && platform === 'win32'
+        ? 'Control+Y'
+        : (MENU_COMMANDS[command] as { accelerator?: string }).accelerator
 }
 
 /** The keys of a key press that `undoCommandOfKey` reads. */
@@ -220,7 +223,15 @@ export function appMenus(platform: string, isDevelopment: boolean): AppMenu[] {
     }
     const repositoryMenu: AppMenu = {
         label: 'Repository',
-        entries: [command('fetch'), command('pull'), command('push'), SEPARATOR, command('openFolder')]
+        entries: [
+            command('fetch'),
+            command('pull'),
+            command('push'),
+            SEPARATOR,
+            command('openFolder'),
+            SEPARATOR,
+            command('gitSettings')
+        ]
     }
     const branchMenu: AppMenu = {
         label: 'Branch',
@@ -280,7 +291,8 @@ export function menuEntryText(entry: MenuEntry): { label: string; accelerator: s
     if (entry.kind === 'command')
         return {
             label: MENU_COMMANDS[entry.command].label,
-            accelerator: entry.accelerator ?? MENU_COMMANDS[entry.command].accelerator
+            accelerator:
+                entry.accelerator ?? (MENU_COMMANDS[entry.command] as { accelerator?: string }).accelerator
         }
     if (entry.kind === 'separator') return { label: '', accelerator: undefined }
     return { label: entry.label, accelerator: entry.accelerator }

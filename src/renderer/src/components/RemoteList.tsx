@@ -10,14 +10,10 @@ interface RemoteListProps {
     remotes: Remote[]
     initialIsCollapsed: boolean
     isRunning: boolean
-    // The remote named by remote.pushDefault, or null when it is not set.
-    pushDefaultRemoteName: string | null
     // The remote being fetched from, or null.
     fetchingRemoteName: string | null
     onAdd(): void
     onFetch(remoteName: string): void
-    // Makes a plain push of every branch without its own setting go to the remote, or with null stops doing that.
-    onSetPushDefault(remoteName: string | null): void
     onEdit(remote: Remote): void
     onRemove(remote: Remote): void
 }
@@ -26,11 +22,9 @@ export function RemoteList({
     remotes,
     initialIsCollapsed,
     isRunning,
-    pushDefaultRemoteName,
     fetchingRemoteName,
     onAdd,
     onFetch,
-    onSetPushDefault,
     onEdit,
     onRemove
 }: RemoteListProps): React.JSX.Element {
@@ -75,12 +69,8 @@ export function RemoteList({
                     isExpanded={expandedRemoteNames.includes(remote.name)}
                     isFetching={fetchingRemoteName === remote.name}
                     isRunning={isRunning}
-                    isPushDefault={remote.name === pushDefaultRemoteName}
                     onToggle={() => toggleRemote(remote.name)}
                     onFetch={() => onFetch(remote.name)}
-                    onTogglePushDefault={() =>
-                        onSetPushDefault(remote.name === pushDefaultRemoteName ? null : remote.name)
-                    }
                     onEdit={() => onEdit(remote)}
                     onRemove={() => onRemove(remote)}
                 />

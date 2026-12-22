@@ -18,6 +18,10 @@ export interface RunActionOptions {
     onProgress?: (line: string) => void
     /** How long git may run before it is stopped. Defaults to ACTION_TIMEOUT_MILLISECONDS; 0 means no limit. */
     timeoutMilliseconds?: number
+    /** Variables for git that aren't shown as part of the command. */
+    environment?: NodeJS.ProcessEnv
+    /** What the log says instead of the command and git's output, for commands that hold secrets. */
+    logDescription?: string
 }
 
 export async function runAction(
@@ -31,11 +35,13 @@ export async function runAction(
         stdin: action.stdin,
         timeoutMilliseconds: options.timeoutMilliseconds ?? ACTION_TIMEOUT_MILLISECONDS,
         signal: options.signal,
+        logDescription: options.logDescription,
         onStderr: options.onProgress === undefined ? undefined : createProgressLines(options.onProgress),
         // With no terminal to type into, git fails instead of waiting for a password.
         environment: {
             ...(action.contactsRemote ? { GIT_TERMINAL_PROMPT: '0' } : {}),
-            ...action.environment
+            ...action.environment,
+            ...options.environment
         }
     })
 
@@ -46,7 +52,9 @@ export async function runAction(
     )
     if (result.exitCode !== 0) {
         reportGitWarning(
-            `${exactCommand} exited with ${result.exitCode}: ${shortenForLog(output, MAX_LOGGED_OUTPUT_LENGTH)}`
+            options.logDescription === undefined
+                ? `${exactCommand} exited with ${result.exitCode}: ${shortenForLog(output, MAX_LOGGED_OUTPUT_LENGTH)}`
+                : `${options.logDescription} exited with ${result.exitCode}`
         )
     }
 
