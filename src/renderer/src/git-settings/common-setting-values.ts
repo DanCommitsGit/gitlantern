@@ -1,3 +1,4 @@
+import { readGitBoolean } from '../../../shared/git-boolean'
 import type { GitConfigEntry } from '../../../shared/git-config'
 import type { CommonSetting, SettingChoice } from './common-settings'
 
@@ -6,20 +7,14 @@ export type ChoiceSetting = CommonSetting & { choices: readonly SettingChoice[] 
 
 type StoredValue = Pick<GitConfigEntry, 'name' | 'value' | 'hasNoValue'>
 
-// Git reads a key with no value as true and an empty value as false. A number is true unless it is zero.
-function readBoolean({ value, hasNoValue }: StoredValue): 'true' | 'false' | null {
-    if (hasNoValue) return 'true'
-    const text = value.toLowerCase()
-    if (['true', 'yes', 'on'].includes(text)) return 'true'
-    if (['false', 'no', 'off', ''].includes(text)) return 'false'
-    if (/^[+-]?\d+$/.test(text)) return Number(text) === 0 ? 'false' : 'true'
-    return null
-}
-
 function readValue(valueKind: CommonSetting['valueKind'], stored: StoredValue): string | null {
-    if (valueKind === 'boolean') return readBoolean(stored)
+    if (valueKind === 'boolean') return readGitBoolean(stored)
+    if (valueKind === 'pull-rebase') {
+        return ['merges', 'm'].includes(stored.value) ? 'merges' : readGitBoolean(stored)
+    }
+    if (valueKind === 'fast-forward') return stored.value === 'only' ? 'only' : readGitBoolean(stored)
     if (valueKind === 'autocrlf') {
-        return stored.value.toLowerCase() === 'input' ? 'input' : readBoolean(stored)
+        return stored.value.toLowerCase() === 'input' ? 'input' : readGitBoolean(stored)
     }
     if (stored.hasNoValue) return null
     return valueKind === 'push-default' && stored.value === 'tracking' ? 'upstream' : stored.value

@@ -18,7 +18,7 @@ describe('branchJoinMenuItems', () => {
         expect(items.map((item) => [item.label, item.preview?.typedCommand ?? null, item.disabled])).toEqual([
             ['Merge into main…', null, false],
             ['Rebase main onto fix', 'git rebase fix', false],
-            ['Squash into main', 'git merge --squash fix', false],
+            ['Squash into main', 'git merge --squash --ff fix', false],
             ['Compare with main', null, false]
         ])
     })

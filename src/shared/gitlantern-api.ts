@@ -20,6 +20,7 @@ import type {
     ConflictSide,
     PatchRequest,
     PullMode,
+    FastForwardMode,
     ResetRequest,
     SwitchTarget,
     TagRequest
@@ -95,6 +96,20 @@ export interface SwitchResult {
     otherWorktree: string | null
 }
 
+/** A pull git refused because both sides have changes. */
+export interface DivergedPull {
+    /** The branch that was pulled, such as origin/main. */
+    remoteBranch: string
+    ahead: number
+    behind: number
+}
+
+export interface PullResult {
+    record: CommandRecord
+    /** null unless git refused because both sides have changes. */
+    diverged: DivergedPull | null
+}
+
 export interface MergePreview {
     // The message git would write for the merge commit.
     message: string
@@ -102,6 +117,8 @@ export interface MergePreview {
     isMerged: boolean
     // The current branch has no commits the merged branch lacks, so a merge can just move it forward.
     canFastForward: boolean
+    /** What git's merge.ff setting says. */
+    fastForward: FastForwardMode
     // The files git expects to conflict; null when git can't tell.
     conflictingPaths: string[] | null
 }
@@ -342,7 +359,7 @@ export interface GitlanternApi {
     readDate(text: string): Promise<number | null>
     fetch(): Promise<CommandRecord>
     /** Pulls the upstream. With `remote`, pulls that remote's branch of the same name once and keeps the upstream. */
-    pull(mode: PullMode, remote?: string): Promise<CommandRecord>
+    pull(mode: PullMode | null, remote?: string): Promise<PullResult>
     /** What merging the local branch into the current one would do, without changing any files. */
     readMergePreview(branchName: string): Promise<MergePreview>
     /** Merges or squashes a local branch into the current one, or rebases the current one onto it. */

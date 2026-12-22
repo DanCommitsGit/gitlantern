@@ -220,10 +220,10 @@ describe('fetch, pull and push', () => {
             }
             const status = await readRepositoryStatus({ gitPath, repositoryPath: local.path })
 
-            const record = await runIn(local, pullActionOf(status, 'fast-forward-only', 'backup'))
+            const record = await runIn(local, pullActionOf(status, null, 'backup'))
 
             expect(record.exitCode).toBe(0)
-            expect(record.typedCommand).toBe('git pull --ff-only backup main')
+            expect(record.typedCommand).toBe('git pull backup main')
             expect(local.git('log', '-1', '--format=%s').trim()).toBe('Add from-backup.txt')
             expect((await readRepositoryStatus({ gitPath, repositoryPath: local.path })).upstream).toBe(
                 'origin/main'
@@ -240,7 +240,7 @@ describe('fetch, pull and push', () => {
             const head = local.git('rev-parse', 'HEAD').trim()
             const status = await readRepositoryStatus({ gitPath, repositoryPath: local.path })
 
-            const record = await runIn(local, pullActionOf(status, 'fast-forward-only', 'backup'))
+            const record = await runIn(local, pullActionOf(status, null, 'backup'))
 
             expect(record.exitCode).not.toBe(0)
             expect(local.git('rev-parse', 'HEAD').trim()).toBe(head)
@@ -269,28 +269,6 @@ describe('fetch, pull and push', () => {
         expect(record.exitCode).toBe(0)
         const [main] = await readBranches({ gitPath, repositoryPath: local.path })
         expect(main).toMatchObject({ name: 'main', ahead: 0, behind: 1 })
-    })
-
-    it('pulls new commits by fast-forward', async () => {
-        commitFile(colleague, 'theirs.txt')
-        await runIn(colleague, pushAction(null))
-
-        const record = await runIn(local, pullAction('fast-forward-only'))
-
-        expect(record.exitCode).toBe(0)
-        expect(local.git('log', '-1', '--format=%s').trim()).toBe('Add theirs.txt')
-    })
-
-    it('refuses a fast-forward pull of diverged branches and changes nothing', async () => {
-        commitFile(colleague, 'theirs.txt')
-        await runIn(colleague, pushAction(null))
-        commitFile(local, 'mine.txt')
-        const headBefore = local.git('rev-parse', 'HEAD')
-
-        const record = await runIn(local, pullAction('fast-forward-only'))
-
-        expect(record.exitCode).not.toBe(0)
-        expect(local.git('rev-parse', 'HEAD')).toBe(headBefore)
     })
 
     it.each<[PullMode, number]>([

@@ -72,7 +72,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
         name: 'Sync',
         group: 'Git',
         icon: RefreshCw,
-        settings: ['pullBehavior', 'autoFetchInterval', 'refreshTrigger', 'pushSuccessAlert']
+        settings: ['autoFetchInterval', 'refreshTrigger', 'pushSuccessAlert']
     },
     {
         id: 'remotes',
@@ -86,7 +86,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
         name: 'Git',
         group: 'Git',
         icon: GitBranch,
-        settings: ['gitSource', 'fastForwardMerges', 'squashMessage']
+        settings: ['gitSource', 'squashMessage']
     }
 ]
 

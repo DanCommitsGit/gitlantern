@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { pullActionOf } from './pull-target'
+import { pulledBranchOf, pullActionOf } from './pull-target'
 import type { RepositoryStatus } from './repository-types'
 
 function status(overrides: Partial<RepositoryStatus> = {}): RepositoryStatus {
@@ -20,8 +20,12 @@ function status(overrides: Partial<RepositoryStatus> = {}): RepositoryStatus {
 
 describe('pullActionOf', () => {
     it('pulls the upstream when no remote is chosen, or the upstream remote is', () => {
-        expect(pullActionOf(status(), 'merge').typedArguments).toEqual(['pull', '--no-rebase'])
-        expect(pullActionOf(status(), 'merge', 'origin').typedArguments).toEqual(['pull', '--no-rebase'])
+        expect(pullActionOf(status(), null).typedArguments).toEqual(['pull'])
+        expect(pullActionOf(status(), 'merge', 'origin').typedArguments).toEqual([
+            'pull',
+            '--no-rebase',
+            '--ff'
+        ])
     })
 
     it('pulls the branch of the same name from another remote, without changing the upstream', () => {
@@ -29,6 +33,12 @@ describe('pullActionOf', () => {
 
         expect(action.typedArguments).toEqual(['pull', '--rebase', 'backup', 'main'])
         expect(action.gitArguments).toEqual(['pull', '--rebase', '--', 'backup', 'main'])
+    })
+
+    it('names the remote branch the pull brings in', () => {
+        expect(pulledBranchOf(status())).toBe('origin/main')
+        expect(pulledBranchOf(status(), 'origin')).toBe('origin/main')
+        expect(pulledBranchOf(status(), 'backup')).toBe('backup/main')
     })
 
     it('refuses a remote that does not exist, and a pull when on no branch', () => {

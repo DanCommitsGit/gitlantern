@@ -36,4 +36,21 @@ describe('matchingChoice', () => {
         expect(matched('push.default', 'tracking')).toBe('upstream')
         expect(matched('push.default', 'Simple')).toBeNull()
     })
+
+    it('reads a boolean, merges or m for pull.rebase', () => {
+        expect(matched('pull.rebase', 'yes')).toBe('true')
+        expect(matched('pull.rebase', '0')).toBe('false')
+        expect(matched('pull.rebase', 'merges')).toBe('merges')
+        expect(matched('pull.rebase', 'm')).toBe('merges')
+        expect(matched('pull.rebase', 'interactive')).toBeNull()
+    })
+
+    it('reads a boolean or only for the fast-forward keys', () => {
+        for (const key of ['pull.ff', 'merge.ff']) {
+            expect(matched(key, 'only')).toBe('only')
+            expect(matched(key, '', true)).toBe('true')
+            expect(matched(key, '')).toBe('false')
+            expect(matched(key, 'Only')).toBeNull()
+        }
+    })
 })

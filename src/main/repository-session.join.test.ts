@@ -61,6 +61,7 @@ describe('merging, squashing and rebasing branches', () => {
                 message: "Merge branch 'feature'",
                 isMerged: false,
                 canFastForward: true,
+                fastForward: 'allowed',
                 conflictingPaths: []
             })
         })
@@ -88,6 +89,18 @@ describe('merging, squashing and rebasing branches', () => {
             })
         })
 
+        it.each([
+            ['true', 'allowed'],
+            ['false', 'never'],
+            ['0', 'never'],
+            ['only', 'only'],
+            ['sometimes', 'allowed']
+        ])('reads merge.ff=%s as %s', async (value, fastForward) => {
+            repository.git('config', 'merge.ff', value)
+
+            expect((await session.readMergePreview('feature')).fastForward).toBe(fastForward)
+        })
+
         it('names the current branch in the message when git does', async () => {
             repository.git('switch', '-qc', 'release')
 
@@ -101,7 +114,7 @@ describe('merging, squashing and rebasing branches', () => {
         const result = await session.joinBranch({
             join: 'merge',
             branchName: 'feature',
-            fastForward: true,
+            fastForward: 'allowed',
             message: null
         })
 
@@ -115,7 +128,7 @@ describe('merging, squashing and rebasing branches', () => {
         const result = await session.joinBranch({
             join: 'merge',
             branchName: 'feature',
-            fastForward: false,
+            fastForward: 'never',
             message
         })
 
@@ -134,7 +147,7 @@ describe('merging, squashing and rebasing branches', () => {
     it('squashes the branch into staged changes, with its commit subjects as the message', async () => {
         const result = await session.joinBranch({ join: 'squash', branchName: 'feature' })
 
-        expect(result.record).toMatchObject({ typedCommand: 'git merge --squash feature', exitCode: 0 })
+        expect(result.record).toMatchObject({ typedCommand: 'git merge --squash --ff feature', exitCode: 0 })
         expect(result.squashMessage).toEqual({ summary: 'feature', description: '- Add one\n- Add two' })
         expect(repository.git('diff', '--cached', '--name-only').trim().split('\n')).toEqual([
             'one.txt',
@@ -150,6 +163,19 @@ describe('merging, squashing and rebasing branches', () => {
 
         expect(result.squashMessage?.summary).toBe('Squashed commit of the following:')
         expect(result.squashMessage?.description).toContain('    Add one')
+    })
+
+    it.each(['false', 'only'])('squashes a diverged branch when merge.ff is %s', async (value) => {
+        repository.git('config', 'merge.ff', value)
+        commitFile('main.txt', 'main\n', 'Add main')
+
+        const result = await session.joinBranch({ join: 'squash', branchName: 'feature' })
+
+        expect(result.record.exitCode).toBe(0)
+        expect(repository.git('diff', '--cached', '--name-only').trim().split('\n')).toEqual([
+            'one.txt',
+            'two.txt'
+        ])
     })
 
     it('rebases the current branch onto the branch', async () => {
@@ -170,7 +196,7 @@ describe('merging, squashing and rebasing branches', () => {
             const result = await session.joinBranch({
                 join: 'merge',
                 branchName: 'feature',
-                fastForward: true,
+                fastForward: 'allowed',
                 message: "Merge branch 'feature'"
             })
 
@@ -214,7 +240,7 @@ describe('merging, squashing and rebasing branches', () => {
             const request = {
                 join: 'merge',
                 branchName: 'feature',
-                fastForward: true,
+                fastForward: 'allowed',
                 message: null
             } as const
 
@@ -252,7 +278,7 @@ describe('merging, squashing and rebasing branches', () => {
             const request = {
                 join: 'merge',
                 branchName: 'feature',
-                fastForward: true,
+                fastForward: 'allowed',
                 message: null
             } as const
 

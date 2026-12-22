@@ -2,6 +2,7 @@ import { ArrowDown, ArrowUp, LoaderCircle, RefreshCw } from 'lucide-react'
 import { useState } from 'react'
 import type { CommandRecord } from '../../../shared/command-record'
 import type { PullMode } from '../../../shared/git-actions'
+import type { DivergedPull } from '../../../shared/gitlantern-api'
 import type { Branch, RemoteOnlyCommits, RepositoryStatus } from '../../../shared/repository-types'
 import { NOTIFICATION_SOURCES } from '../../../shared/notifications'
 import { raiseNotification, resolveNotifications } from '../notifications/raise-notification'
@@ -15,7 +16,6 @@ import {
     pushPreview,
     pushToRemotePreview
 } from '../sync-previews'
-import { useSettings } from '../settings/settings-context'
 import { syncStateOf } from '../sync-state'
 import { useAutoFetch } from '../use-auto-fetch'
 import { useMenuCommand } from '../use-menu-command'
@@ -86,8 +86,9 @@ export function SyncButtons({
     const [openMenu, setOpenMenu] = useState<'fetch' | 'pull' | 'push' | null>(null)
     // What the upstream has that this branch doesn't, read when Push is clicked on a diverged branch.
     const [remoteOnly, setRemoteOnly] = useState<RemoteOnlyCommits | null>(null)
+    // The last pull git refused because both sides have changes, and the remote that pull named.
+    const [refusedPull, setRefusedPull] = useState<{ diverged: DivergedPull; remote?: string } | null>(null)
     const sync = syncStateOf(status, branches)
-    const { pullBehavior } = useSettings().settings
     const canFetch = !isRunning && sync.hasRemote
     const autoFetch = useAutoFetch({
         repositoryPath,
@@ -107,14 +108,16 @@ export function SyncButtons({
 
     async function run(
         kind: 'fetch' | 'pull' | 'push',
-        command: () => Promise<CommandRecord>
+        command: () => Promise<CommandRecord>,
+        // Called when the command has finished. Returns true when a failure needs no error notification.
+        handleFailure: () => boolean = () => false
     ): Promise<void> {
         setOpenDialog(null)
         setRunningCommand(kind)
         const record = await runCommand(command)
         setRunningCommand(null)
         if (record === null) return
-        if (record.exitCode === 0) {
+        if (handleFailure() || record.exitCode === 0) {
             resolveNotifications(NOTIFICATION_SOURCES.sync)
             autoFetch.resume()
         } else {
@@ -126,10 +129,22 @@ export function SyncButtons({
         }
     }
 
-    function pull(): void {
-        if (pullBehavior !== 'fast-forward-or-ask') void run('pull', () => window.api.pull(pullBehavior))
-        else if (sync.isDiverged) setOpenDialog('diverged')
-        else void run('pull', () => window.api.pull('fast-forward-only'))
+    function pull(mode: PullMode | null = null, remote?: string): void {
+        let refusal = null as DivergedPull | null
+        void run(
+            'pull',
+            async () => {
+                const { record, diverged } = await window.api.pull(mode, remote)
+                refusal = diverged
+                return record
+            },
+            () => {
+                if (refusal === null) return false
+                setRefusedPull({ diverged: refusal, remote })
+                setOpenDialog('diverged')
+                return true
+            }
+        )
     }
 
     async function push(): Promise<void> {
@@ -179,14 +194,8 @@ export function SyncButtons({
         void run('fetch', () => window.api.fetchRemote(remote))
     }
 
-    // A pull from a remote that isn't the upstream's goes ahead without the dialog about diverged branches, which
-    // compares with the upstream. With the pullBehavior value 'fast-forward-or-ask', it only fast-forwards.
-    const oneOffPullMode: PullMode =
-        pullBehavior === 'fast-forward-or-ask' ? 'fast-forward-only' : pullBehavior
-
     function pullFrom(remote: string): void {
-        if (remote === sync.pullRemote) pull()
-        else void run('pull', () => window.api.pull(oneOffPullMode, remote))
+        pull(null, remote === sync.pullRemote ? undefined : remote)
     }
 
     function setMenuOpen(menu: 'fetch' | 'pull' | 'push', isOpen: boolean): void {
@@ -196,7 +205,7 @@ export function SyncButtons({
     const canPull = !isRunning && sync.canPull
     const canPush = !isRunning && sync.canPush
     useMenuCommand('fetch', canFetch ? fetch : null)
-    useMenuCommand('pull', canPull ? pull : null)
+    useMenuCommand('pull', canPull ? () => pull() : null)
     useMenuCommand('push', canPush ? () => void push() : null)
 
     const hasRemoteChoice = status.remotes.length >= 2
@@ -224,10 +233,7 @@ export function SyncButtons({
     ]
     const pullRows: SyncMenuRow[] = status.remotes.map((remote) => ({
         label: remote,
-        preview:
-            remote === sync.pullRemote
-                ? pullPreview(sync.isDiverged, pullBehavior)
-                : pullFromRemotePreview(status, oneOffPullMode, remote),
+        preview: remote === sync.pullRemote ? pullPreview() : pullFromRemotePreview(status, remote),
         onSelect: () => pullFrom(remote)
     }))
     const syncSummary = [
@@ -273,14 +279,14 @@ export function SyncButtons({
                     className="button rounded-none border-l-0 focus-visible:z-10"
                     disabled={!canPull}
                     title={pullHint}
-                    preview={pullPreview(sync.isDiverged, pullBehavior)}
+                    preview={pullPreview()}
                     menuCommand="pull"
                     label={
                         hasRemoteChoice && sync.pullRemote !== null
                             ? `Pull ${status.branchName ?? ''} from ${sync.pullRemote}`
                             : undefined
                     }
-                    onClick={pull}
+                    onClick={() => pull()}
                     onContextMenu={(event) => openMenuOnRightClick(event, 'pull', canPull)}
                 >
                     <ArrowDown className="size-4" aria-hidden="true" />
@@ -380,16 +386,19 @@ export function SyncButtons({
                     onCancel={() => setOpenDialog(null)}
                 />
             )}
-            {openDialog === 'diverged' && status.branchName !== null && status.upstream !== null && (
-                <DivergedPullDialog
-                    branchName={status.branchName}
-                    upstream={status.upstream}
-                    ahead={sync.ahead}
-                    behind={sync.behind}
-                    onChoose={(mode: PullMode) => void run('pull', () => window.api.pull(mode))}
-                    onCancel={() => setOpenDialog(null)}
-                />
-            )}
+            {openDialog === 'diverged' &&
+                status.branchName !== null &&
+                refusedPull !== null &&
+                (refusedPull.remote === undefined || status.remotes.includes(refusedPull.remote)) && (
+                    <DivergedPullDialog
+                        branchName={status.branchName}
+                        status={status}
+                        remote={refusedPull.remote}
+                        diverged={refusedPull.diverged}
+                        onChoose={(mode: PullMode) => pull(mode, refusedPull.remote)}
+                        onCancel={() => setOpenDialog(null)}
+                    />
+                )}
             {openDialog === 'push-diverged' && status.branchName !== null && status.upstream !== null && (
                 <DivergedPushDialog
                     branchName={status.branchName}

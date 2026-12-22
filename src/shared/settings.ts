@@ -74,10 +74,6 @@ export const SUMMARY_LIMITS = ['off', '50', '72'] as const
 
 export type SummaryLimit = (typeof SUMMARY_LIMITS)[number]
 
-export const PULL_BEHAVIORS = ['fast-forward-or-ask', 'merge', 'rebase'] as const
-
-export type PullBehavior = (typeof PULL_BEHAVIORS)[number]
-
 /** In minutes. */
 export const AUTO_FETCH_INTERVALS = ['never', '2', '5', '15', '30', '60'] as const
 
@@ -135,12 +131,10 @@ export interface Settings {
     comparedCommitsStyle: ComparedCommitsStyle
     branchListStyle: BranchListStyle
     branchOrder: BranchOrder
-    fastForwardMerges: boolean
     squashMessage: SquashMessage
     stashListStyle: StashListStyle
     remoteUrlStyle: RemoteUrlStyle
     remoteUrlRules: RemoteUrlRule[]
-    pullBehavior: PullBehavior
     autoFetchInterval: AutoFetchInterval
     autoFetchOnlyWhenFocused: boolean
     refreshTrigger: RefreshTrigger
@@ -181,12 +175,10 @@ export const DEFAULT_SETTINGS: Settings = {
     comparedCommitsStyle: 'two-tabs',
     branchListStyle: 'one-list',
     branchOrder: 'current-first',
-    fastForwardMerges: true,
     squashMessage: 'commit-subjects',
     stashListStyle: 'one-list',
     remoteUrlStyle: 'short',
     remoteUrlRules: [],
-    pullBehavior: 'fast-forward-or-ask',
     autoFetchInterval: '15',
     autoFetchOnlyWhenFocused: true,
     refreshTrigger: 'repository-change',

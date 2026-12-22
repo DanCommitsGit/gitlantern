@@ -265,26 +265,31 @@ export function editRemoteActions(
     ]
 }
 
-export const PULL_MODES = ['fast-forward-only', 'merge', 'rebase'] as const
+export const PULL_MODES = ['merge', 'rebase'] as const
 
 export type PullMode = (typeof PULL_MODES)[number]
 
-const PULL_OPTIONS: Record<PullMode, string> = {
-    'fast-forward-only': '--ff-only',
-    merge: '--no-rebase',
-    rebase: '--rebase'
+// --ff lets a merge go ahead when pull.ff or merge.ff is "only".
+const PULL_OPTIONS: Record<PullMode, string[]> = {
+    merge: ['--no-rebase', '--ff'],
+    rebase: ['--rebase']
 }
 
-export function pullAction(mode: PullMode): GitAction {
-    const gitArguments = ['pull', PULL_OPTIONS[mode]]
+function pullOptions(mode: PullMode | null): string[] {
+    return mode === null ? [] : PULL_OPTIONS[mode]
+}
+
+// A null mode is a plain pull, which git's own settings decide.
+export function pullAction(mode: PullMode | null): GitAction {
+    const gitArguments = ['pull', ...pullOptions(mode)]
     return { typedArguments: gitArguments, gitArguments, contactsRemote: true }
 }
 
 // Pulls the branch of the same name from one remote and leaves the branch's upstream as it is.
-export function pullFromRemoteAction(mode: PullMode, target: PublishTarget): GitAction {
+export function pullFromRemoteAction(mode: PullMode | null, target: PublishTarget): GitAction {
     return {
-        typedArguments: ['pull', PULL_OPTIONS[mode], target.remote, target.branchName],
-        gitArguments: ['pull', PULL_OPTIONS[mode], '--', target.remote, target.branchName],
+        typedArguments: ['pull', ...pullOptions(mode), target.remote, target.branchName],
+        gitArguments: ['pull', ...pullOptions(mode), '--', target.remote, target.branchName],
         contactsRemote: true
     }
 }
@@ -294,23 +299,34 @@ export const BRANCH_JOINS = ['merge', 'squash', 'rebase'] as const
 
 export type BranchJoin = (typeof BRANCH_JOINS)[number]
 
+// Whether a merge may fast-forward, must not, or has to: --ff, --no-ff and --ff-only.
+export const FAST_FORWARD_MODES = ['allowed', 'never', 'only'] as const
+
+export type FastForwardMode = (typeof FAST_FORWARD_MODES)[number]
+
+const FAST_FORWARD_OPTIONS: Record<FastForwardMode, string> = {
+    allowed: '--ff',
+    never: '--no-ff',
+    only: '--ff-only'
+}
+
 export type BranchJoinRequest =
     // message is null when the merge will fast-forward, which makes no merge commit.
-    | { join: 'merge'; branchName: string; fastForward: boolean; message: string | null }
+    | { join: 'merge'; branchName: string; fastForward: FastForwardMode; message: string | null }
     | { join: 'squash'; branchName: string }
     | { join: 'rebase'; branchName: string }
 
-// -m keeps git from opening an editor; git merge has no way to read the message from stdin. --ff is always passed
-// so a merge.ff config can't override the fast-forward choice.
+// -m keeps git from opening an editor; git merge has no way to read the message from stdin. A fast-forward option is
+// always passed so a merge.ff config can't override the choice, or make git refuse --squash.
 export function branchJoinAction(request: BranchJoinRequest): GitAction {
     const options =
         request.join === 'merge'
             ? [
-                  request.fastForward ? '--ff' : '--no-ff',
+                  FAST_FORWARD_OPTIONS[request.fastForward],
                   ...(request.message === null ? [] : ['-m', request.message])
               ]
             : request.join === 'squash'
-              ? ['--squash']
+              ? ['--squash', '--ff']
               : []
     const command = request.join === 'rebase' ? 'rebase' : 'merge'
     return {

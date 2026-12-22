@@ -56,7 +56,7 @@ describe('branchMenuItems', () => {
             ['Switch to fix', 'git switch fix', false],
             ['Merge into main…', null, false],
             ['Rebase main onto fix', 'git rebase fix', false],
-            ['Squash into main', 'git merge --squash fix', false],
+            ['Squash into main', 'git merge --squash --ff fix', false],
             ['Compare with main', null, false],
             ['Create branch from fix…', null, false],
             ['Rename…', null, false],

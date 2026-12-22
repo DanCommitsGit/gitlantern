@@ -63,7 +63,7 @@ import {
 import { tagRemoteOf } from '../shared/remote-choice'
 import type { CommitRequest, LastCommit } from '../shared/commit-options'
 import { defaultPushRemoteOf, pushActionOf } from '../shared/publish-target'
-import { pullActionOf } from '../shared/pull-target'
+import { pullActionOf, pulledBranchOf } from '../shared/pull-target'
 import { branchPushRemoteActionOf } from '../shared/push-remote'
 import type { PushTarget } from '../shared/push-outcome'
 import { stashBeforeJoinAction, stashBeforeSwitchAction } from '../shared/stash-before-switch'
@@ -80,6 +80,7 @@ import type {
     GitCheck,
     Identity,
     MergePreview,
+    PullResult,
     OpenResult,
     RecentRepository,
     RecentRepositoryStatus,
@@ -110,6 +111,7 @@ import type {
 } from '../shared/repository-types'
 import { readBranchDeletion, readWorktreeOf } from './git/branch-deletion'
 import { readMergePreview, readSquashMessage } from './git/branch-joins'
+import { runPull } from './git/pull'
 import { readComparisonSummary } from './git/branch-comparison'
 import { isValidBranchName, readBranches, readRemoteBranches, readUpstream } from './git/branches'
 import { readStashes, readStashHashAt, readStashUntrackedPaths } from './git/stashes'
@@ -1046,11 +1048,12 @@ export class RepositorySession {
     }
 
     // See pullActionOf for where the pull comes from.
-    async pull(mode: PullMode, remote?: string): Promise<CommandRecord> {
-        const action = pullActionOf(await this.readStatus(), mode, remote)
+    async pull(mode: PullMode | null, remote?: string): Promise<PullResult> {
+        const status = await this.readStatus()
+        const action = pullActionOf(status, mode, remote)
         return this.recorded(
             { label: 'pull', scope: everythingScope(), isStopped: this.isStopped },
-            (repository) => runAction(repository, action)
+            (repository) => runPull(repository, action, pulledBranchOf(status, remote))
         )
     }
 
@@ -1158,7 +1161,7 @@ export class RepositorySession {
 
     /** Pulls, then pushes if the pull worked. Returns the commands that ran. */
     async pullThenPush(mode: PullMode): Promise<CommandRecord[]> {
-        const pullRecord = await this.pull(mode)
+        const { record: pullRecord } = await this.pull(mode)
         if (pullRecord.exitCode !== 0) return [pullRecord]
         return [pullRecord, await this.push()]
     }

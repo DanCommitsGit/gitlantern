@@ -146,11 +146,6 @@ export const SETTING_TEXT = {
             { value: 'newest-commit', label: 'Newest commit first' }
         ]
     },
-    fastForwardMerges: {
-        label: 'Fast-forward merges when possible',
-        description:
-            'Starts the Merge dialog with Fast-forward if possible ticked, so a merge that can fast-forward makes no merge commit.'
-    },
     squashMessage: {
         label: 'Message after a squash',
         choices: [
@@ -176,14 +171,6 @@ export const SETTING_TEXT = {
         label: 'URL rules',
         description:
             'Teach GitLantern to read URLs from other sites. Rules are tried in order, before the sites GitLantern already knows.'
-    },
-    pullBehavior: {
-        label: 'Pull',
-        choices: [
-            { value: 'fast-forward-or-ask', label: 'Fast-forward, and ask when both sides have changes' },
-            { value: 'merge', label: 'Merge' },
-            { value: 'rebase', label: 'Rebase' }
-        ]
     },
     autoFetchInterval: {
         label: 'Fetch automatically',

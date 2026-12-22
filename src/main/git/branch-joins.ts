@@ -1,7 +1,10 @@
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { readGitBoolean } from '../../shared/git-boolean'
+import type { FastForwardMode } from '../../shared/git-actions'
 import type { MergePreview } from '../../shared/gitlantern-api'
 import type { SquashMessage } from '../../shared/settings'
+import { readConfigList, type ConfigListEntry } from './config-list'
 import { readGitFolders } from './git-folders'
 import { splitCommitMessage } from '../../shared/commit-message'
 import { readGitOutput, runGit, type GitRepository } from './run-git'
@@ -53,6 +56,14 @@ async function readMergeMessage(repository: GitRepository, branchName: string): 
     return result.stdout.toString().trimEnd()
 }
 
+/** What the merge.ff setting says. Git counts a value it doesn't recognize as allowing a fast-forward. */
+export function fastForwardModeOf(entries: readonly ConfigListEntry[]): FastForwardMode {
+    const setting = entries.findLast(({ name }) => name === 'merge.ff')
+    if (setting === undefined) return 'allowed'
+    if (setting.value === 'only') return 'only'
+    return readGitBoolean(setting) === 'false' ? 'never' : 'allowed'
+}
+
 export async function readMergePreview(repository: GitRepository, branchName: string): Promise<MergePreview> {
     const ref = branchRef(branchName)
     const isMerged = await isAncestor(repository, ref, 'HEAD')
@@ -60,6 +71,7 @@ export async function readMergePreview(repository: GitRepository, branchName: st
         message: await readMergeMessage(repository, branchName),
         isMerged,
         canFastForward: !isMerged && (await isAncestor(repository, 'HEAD', ref)),
+        fastForward: fastForwardModeOf(await readConfigList(repository, repository.repositoryPath)),
         conflictingPaths: isMerged ? [] : await readConflictingPaths(repository, branchName)
     }
 }

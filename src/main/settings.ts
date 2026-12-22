@@ -14,7 +14,6 @@ import {
     GRAPH_SPACINGS,
     LOG_STYLES,
     PANEL_WIDTH_LIMITS,
-    PULL_BEHAVIORS,
     PUSH_FAILURE_ALERTS,
     PUSH_SUCCESS_ALERTS,
     AUTO_FETCH_INTERVALS,
@@ -35,7 +34,6 @@ import {
     type GraphLineShape,
     type GraphSpacing,
     type LogStyle,
-    type PullBehavior,
     type PushFailureAlert,
     type PushSuccessAlert,
     type RefreshTrigger,
@@ -114,12 +112,10 @@ export const SETTING_CHECKS: { [Key in SettingKey]: (value: unknown) => value is
     branchListStyle: (value): value is BranchListStyle =>
         BRANCH_LIST_STYLES.includes(value as BranchListStyle),
     branchOrder: (value): value is BranchOrder => BRANCH_ORDERS.includes(value as BranchOrder),
-    fastForwardMerges: (value): value is boolean => typeof value === 'boolean',
     squashMessage: (value): value is SquashMessage => SQUASH_MESSAGES.includes(value as SquashMessage),
     stashListStyle: (value): value is StashListStyle => STASH_LIST_STYLES.includes(value as StashListStyle),
     remoteUrlStyle: (value): value is RemoteUrlStyle => REMOTE_URL_STYLES.includes(value as RemoteUrlStyle),
     remoteUrlRules: isRemoteUrlRules,
-    pullBehavior: (value): value is PullBehavior => PULL_BEHAVIORS.includes(value as PullBehavior),
     autoFetchInterval: (value): value is AutoFetchInterval =>
         AUTO_FETCH_INTERVALS.includes(value as AutoFetchInterval),
     autoFetchOnlyWhenFocused: (value): value is boolean => typeof value === 'boolean',

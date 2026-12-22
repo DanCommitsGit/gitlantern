@@ -67,6 +67,22 @@ describe('createSettingsStore', () => {
         })
     })
 
+    it('reads a file that holds the removed pull and fast-forward settings without repairing it', async () => {
+        const contents = JSON.stringify({
+            ...SAVED_DEFAULTS,
+            commandCard: true,
+            pullBehavior: 'rebase',
+            fastForwardMerges: false
+        })
+        await writeFile(settingsFile, contents)
+
+        expect(readSettings(createSettingsStore(folder))).toMatchObject({ commandCard: true })
+        expect(await readFile(settingsFile, 'utf8')).toBe(contents)
+        expect(await readBackups(folder, 'settings.json')).toEqual([])
+        expect(logWarning).not.toHaveBeenCalled()
+        expect(logError).not.toHaveBeenCalled()
+    })
+
     it('starts a new file at the current format', async () => {
         readSettings(createSettingsStore(folder))
 

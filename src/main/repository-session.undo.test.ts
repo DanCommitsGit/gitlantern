@@ -231,7 +231,7 @@ describe('undo and redo', () => {
                 session.joinBranch({
                     join: 'merge',
                     branchName: 'fix',
-                    fastForward: true,
+                    fastForward: 'allowed',
                     message: 'Merge fix'
                 }),
             'merge fix into main'
@@ -283,7 +283,24 @@ describe('undo and redo', () => {
             repository.git('push', '-q', 'origin', 'other:main')
             repository.git('switch', '-q', 'main')
             repository.git('branch', '-qD', 'other')
-            await expectRoundTrip(() => session.pull('fast-forward-only'), 'pull')
+            await expectRoundTrip(() => session.pull(null), 'pull')
+        })
+
+        it('records nothing for a pull git refuses, even one that fetched a tag', async () => {
+            repository.git('switch', '-qc', 'other')
+            commitFile('other.txt', 'other\n', 'Other')
+            repository.git('tag', '-am', 'Release', 'release')
+            repository.git('push', '-q', 'origin', 'other:main', 'release')
+            repository.git('switch', '-q', 'main')
+            repository.git('branch', '-qD', 'other')
+            repository.git('tag', '-d', 'release')
+            commitFile('main.txt', 'main\n', 'Main')
+
+            const { diverged } = await session.pull(null)
+
+            expect(diverged).toEqual({ remoteBranch: 'origin/main', ahead: 1, behind: 1 })
+            expect(repository.git('tag', '--list').trim()).toBe('release')
+            expect((await session.readUndoState()).undo).toBeNull()
         })
 
         describe('with a second remote', () => {
@@ -487,7 +504,7 @@ describe('undo and redo', () => {
             await session.joinBranch({
                 join: 'merge',
                 branchName: 'fix',
-                fastForward: true,
+                fastForward: 'allowed',
                 message: 'Merge fix'
             })
 
@@ -509,7 +526,7 @@ describe('undo and redo', () => {
         await session.joinBranch({
             join: 'merge',
             branchName: 'fix',
-            fastForward: true,
+            fastForward: 'allowed',
             message: 'Merge fix'
         })
         repository.writeFile('notes.txt', 'both\n')

@@ -22,7 +22,6 @@ const SWITCH_SETTINGS: readonly SettingsRowKey[] = [
     'wordExplanations',
     'commandCard',
     'commandBar',
-    'fastForwardMerges',
     'autoUpdate',
     'editorRecents'
 ]

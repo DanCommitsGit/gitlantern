@@ -19,6 +19,8 @@ import {
     type BranchAtRequest,
     type BranchJoin,
     type BranchJoinRequest,
+    FAST_FORWARD_MODES,
+    type FastForwardMode,
     type CommitReplay,
     type ConflictSide,
     type PatchOperation,
@@ -234,7 +236,14 @@ export function requireBranchJoinRequest(value: unknown): BranchJoinRequest {
     if (request.message !== null && typeof request.message !== 'string') {
         throw new TypeError('Expected a merge message, or null for a fast-forward')
     }
-    return { join, branchName, fastForward: requireBoolean(request.fastForward), message: request.message }
+    const fastForward = requireFastForwardMode(request.fastForward)
+    return { join, branchName, fastForward, message: request.message }
+}
+
+function requireFastForwardMode(value: unknown): FastForwardMode {
+    if (!FAST_FORWARD_MODES.includes(value as FastForwardMode))
+        throw new TypeError('Unknown fast-forward mode')
+    return value as FastForwardMode
 }
 
 export function requireConflictSide(value: unknown): ConflictSide {

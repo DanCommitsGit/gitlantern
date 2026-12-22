@@ -5,7 +5,6 @@ import { formatCommand, branchJoinAction, type BranchJoinRequest } from '../../.
 import type { MergePreview } from '../../../shared/gitlantern-api'
 import { mergePreview } from '../branch-join-previews'
 import { errorMessage } from '../error-message'
-import { useSettings } from '../settings/settings-context'
 import { CommandButton } from './CommandButton'
 import { DimWindowControls } from './DimWindowControls'
 
@@ -42,7 +41,8 @@ export function MergeDialog({
 }: MergeDialogProps): React.JSX.Element {
     const [preview, setPreview] = useState<MergePreview | null>(null)
     const [previewError, setPreviewError] = useState<string | null>(null)
-    const [fastForward, setFastForward] = useState(useSettings().settings.fastForwardMerges)
+    // null until the checkbox is clicked. Until then, it shows what git's merge.ff setting says.
+    const [tickedByUser, setTickedByUser] = useState<boolean | null>(null)
     // null until the preview gives git's message.
     const [message, setMessage] = useState<string | null>(null)
 
@@ -61,14 +61,20 @@ export function MergeDialog({
         }
     }, [branchName])
 
-    const willFastForward = fastForward && preview?.canFastForward === true
+    const setting = preview?.fastForward ?? 'allowed'
+    const isTicked = tickedByUser ?? setting !== 'never'
+    const fastForward = !isTicked ? 'never' : setting === 'only' ? 'only' : 'allowed'
+    const willFastForward = isTicked && preview?.canFastForward === true
+    const isRefused =
+        fastForward === 'only' && preview !== null && !preview.canFastForward && !preview.isMerged
     const request: Extract<BranchJoinRequest, { join: 'merge' }> = {
         join: 'merge',
         branchName,
         fastForward,
-        message: willFastForward ? null : (message ?? '')
+        message: willFastForward || fastForward === 'only' ? null : (message ?? '')
     }
-    const canMerge = preview !== null && !preview.isMerged && (willFastForward || message?.trim() !== '')
+    const canMerge =
+        preview !== null && !preview.isMerged && !isRefused && (willFastForward || message?.trim() !== '')
 
     function merge(event: FormEvent): void {
         event.preventDefault()
@@ -97,11 +103,24 @@ export function MergeDialog({
                         <label className="flex items-center gap-2 text-ink-2">
                             <input
                                 type="checkbox"
-                                checked={fastForward}
-                                onChange={(event) => setFastForward(event.target.checked)}
+                                ref={(checkbox) => {
+                                    if (checkbox !== null) checkbox.indeterminate = preview === null
+                                }}
+                                checked={isTicked}
+                                disabled={preview === null}
+                                onChange={(event) => setTickedByUser(event.target.checked)}
                             />
-                            Fast-forward if possible
+                            {setting === 'only' ? 'Only fast-forward' : 'Fast-forward if possible'}
                         </label>
+                        {isRefused && (
+                            <div className="banner banner-warning flex items-start gap-2">
+                                <TriangleAlert className="size-4 flex-none" />
+                                <div className="min-w-0">
+                                    Git settings only allow fast-forward merges. Untick Only fast-forward to
+                                    make a merge commit.
+                                </div>
+                            </div>
+                        )}
                         <div className="flex flex-col gap-1">
                             <label className="text-label text-ink-2" htmlFor="merge-message">
                                 Message
@@ -114,7 +133,7 @@ export function MergeDialog({
                                 placeholder={
                                     willFastForward ? 'A fast-forward makes no merge commit' : undefined
                                 }
-                                disabled={willFastForward || message === null}
+                                disabled={willFastForward || isRefused || message === null}
                                 onChange={(event) => setMessage(event.target.value)}
                             />
                         </div>

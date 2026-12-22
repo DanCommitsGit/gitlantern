@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
     requireBoolean,
+    requireBranchJoinRequest,
     requireBranchAtRequest,
     requireCommitMessage,
     requireCommitReplay,
@@ -221,6 +222,18 @@ describe('IPC validation', () => {
         expect(() => requireFileSource({ kind: 'object', path: 'a.txt' })).toThrow(TypeError)
         expect(() => requireFileSource({ kind: 'file', path: 'a.txt' })).toThrow(TypeError)
         expect(() => requireFileSource(null)).toThrow(TypeError)
+    })
+})
+
+describe('requireBranchJoinRequest', () => {
+    const request = { join: 'merge', branchName: 'fix', message: null }
+
+    it('accepts a fast-forward mode and rejects anything else', () => {
+        expect(requireBranchJoinRequest({ ...request, fastForward: 'only' })).toEqual({
+            ...request,
+            fastForward: 'only'
+        })
+        expect(() => requireBranchJoinRequest({ ...request, fastForward: true })).toThrow(TypeError)
     })
 })
 

@@ -16,7 +16,7 @@ export interface CommonSetting {
     /** The fixed values to pick from. A setting with neither this nor `choosesRemote` is free text. */
     choices?: readonly SettingChoice[]
     /** How git reads a stored value. Without it, the value must be spelled exactly as a choice is. */
-    valueKind?: 'boolean' | 'autocrlf' | 'push-default'
+    valueKind?: 'boolean' | 'autocrlf' | 'push-default' | 'pull-rebase' | 'fast-forward'
     isWindowsOnly?: boolean
     /** True when the choices are the names of the repository's remotes. */
     choosesRemote?: boolean
@@ -25,6 +25,12 @@ export interface CommonSetting {
 const ON_OFF: readonly SettingChoice[] = [
     { value: 'true', label: 'On' },
     { value: 'false', label: 'Off' }
+]
+
+const FAST_FORWARD: readonly SettingChoice[] = [
+    { value: 'true', label: 'When possible' },
+    { value: 'false', label: 'Never, always make a merge commit' },
+    { value: 'only', label: 'Only, stop if both sides have changes' }
 ]
 
 /** The settings on the Common page of Git settings, in the order shown. */
@@ -75,6 +81,31 @@ export const COMMON_SETTINGS: readonly CommonSetting[] = [
         isWindowsOnly: true
     },
     { group: 'Branches', label: 'First branch in a new repository', key: 'init.defaultBranch' },
+    {
+        group: 'Branches',
+        label: 'Pull when both sides have changes',
+        key: 'pull.rebase',
+        choices: [
+            { value: 'false', label: 'Merge' },
+            { value: 'true', label: 'Rebase' },
+            { value: 'merges', label: 'Rebase and keep merge commits' }
+        ],
+        valueKind: 'pull-rebase'
+    },
+    {
+        group: 'Branches',
+        label: 'Fast-forward when pulling',
+        key: 'pull.ff',
+        choices: FAST_FORWARD,
+        valueKind: 'fast-forward'
+    },
+    {
+        group: 'Branches',
+        label: 'Fast-forward when merging',
+        key: 'merge.ff',
+        choices: FAST_FORWARD,
+        valueKind: 'fast-forward'
+    },
     {
         group: 'Remotes',
         label: 'Remove deleted remote branches when fetching',
