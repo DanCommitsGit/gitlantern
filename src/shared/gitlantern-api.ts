@@ -366,6 +366,8 @@ export interface GitlanternApi {
     removeFiles(paths: string[]): Promise<CommandRecord>
     /** Commits the resolved files with this message and continues the operation git stopped in. */
     continueOperation(summary: string, description: string): Promise<ContinueResult>
+    /** Leaves out the commit a rebase stopped at and continues. Fails unless the operation's canSkip is true. */
+    skipOperation(): Promise<ContinueResult>
     abortOperation(): Promise<CommandRecord>
     unstageFiles(paths: string[]): Promise<CommandRecord>
     unstageAll(): Promise<CommandRecord>
@@ -603,6 +605,7 @@ export const IPC_CHANNELS = {
     checkoutConflictSide: 'repository:checkout-conflict-side',
     removeFiles: 'repository:remove-files',
     continueOperation: 'repository:continue-operation',
+    skipOperation: 'repository:skip-operation',
     abortOperation: 'repository:abort-operation',
     unstageFiles: 'repository:unstage-files',
     unstageAll: 'repository:unstage-all',

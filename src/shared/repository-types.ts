@@ -43,9 +43,12 @@ export interface Operation {
     message: { summary: string; description: string }
     // How many files differ from what git left when it stopped; null if unknown.
     changedSinceStopCount: number | null
+    // Whether `git rebase --skip` would leave out the commit git stopped at.
+    canSkip: boolean
     // Set for a rebase onto the branch's own history. branchName is null with no branch checked out.
-    // mergedName is the branch or commit being merged when git stopped on a merge.
-    inPlace?: { branchName: string | null; mergedName?: string }
+    inPlace?: { branchName: string | null }
+    // The branch or commit being merged, set when a rebase stopped on a merge.
+    mergedName?: string
 }
 
 export interface ShortCommit {

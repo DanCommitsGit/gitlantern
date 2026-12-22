@@ -110,7 +110,12 @@ export function ConflictResolver(props: ConflictResolverProps): React.JSX.Elemen
     return (
         <section className="pane min-w-0 flex-1">
             {conflict.kind === 'text' ? (
-                <TextConflictResolver key={path} {...props} conflict={conflict} />
+                // A rebase can stop again on the same file, where edits to the earlier conflict don't belong.
+                <TextConflictResolver
+                    key={JSON.stringify([path, conflict.ours, conflict.theirs])}
+                    {...props}
+                    conflict={conflict}
+                />
             ) : (
                 <>
                     <div className="pane-head">

@@ -396,7 +396,8 @@ describe('dropping a commit in a session', () => {
 
         expect((await session.readStatus()).operation).toMatchObject({
             stoppedAt: { summary: 'Merge side' },
-            inPlace: { branchName: 'main', mergedName: 'side' }
+            inPlace: { branchName: 'main' },
+            mergedName: 'side'
         })
         expect(repository.git('show', ':3:notes.txt')).toBe(lines({ 1: 'side', 5: 'same line' }))
     })

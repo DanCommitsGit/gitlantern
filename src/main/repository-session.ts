@@ -15,6 +15,7 @@ import {
     editRemoteActions,
     commitMessageText,
     continueOperationAction,
+    skipOperationAction,
     applyStashAction,
     branchFromStashAction,
     createBranchAction,
@@ -57,6 +58,7 @@ import {
     type SwitchTarget,
     type BranchAtRequest,
     type CommitReplay,
+    type GitAction,
     switchTargetLabel,
     type ResetRequest,
     type TagRequest
@@ -1002,19 +1004,33 @@ export class RepositorySession {
         const { kind } = operation
         const [gitFolder] = await readGitFolders(repository)
         await writeFile(join(gitFolder, messageFileOf(kind)), commitMessageText(summary, description))
-        const run = (): Promise<CommandRecord> => runAction(repository, continueOperationAction(kind))
+        return this.resumeOperation(operation, continueOperationAction(kind))
+    }
+
+    async skipOperation(): Promise<ContinueResult> {
+        const operation = await this.requireOperation()
+        if (!operation.canSkip) throw new Error('There is no commit to skip')
+        return this.resumeOperation(operation, skipOperationAction())
+    }
+
+    private async resumeOperation(operation: Operation, action: GitAction): Promise<ContinueResult> {
+        const repository = this.requireRepository()
+        const run = (): Promise<CommandRecord> => runAction(repository, action)
         const staged = await this.stagedInRebase(operation)
         const { record, hasStashConflict } = await this.undoHistory.recordContinuation(
             repository,
             this.isStopped,
             async () => {
-                if (kind !== 'rebase') return { record: await run(), hasStashConflict: false }
+                if (operation.kind !== 'rebase') return { record: await run(), hasStashConflict: false }
                 return runRebaseStep(repository, run, staged)
             }
         )
+        // A command that fails without moving on leaves the old conflicts, not new ones.
+        const after = record.exitCode === 0 ? null : await this.readStatus()
         const hasNewConflicts =
-            record.exitCode !== 0 &&
-            (await this.readStatus()).unstaged.some((change) => change.status === 'U')
+            after !== null &&
+            after.operation?.stoppedAt?.shortHash !== operation.stoppedAt?.shortHash &&
+            after.unstaged.some((change) => change.status === 'U')
         return { record, hasNewConflicts, hasStashConflict }
     }
 

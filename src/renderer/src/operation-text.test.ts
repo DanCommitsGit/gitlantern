@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import type { Operation } from '../../shared/repository-types'
-import { abortLossText, operationBannerText, stashLossText } from './operation-text'
+import {
+    abortLossText,
+    operationBannerText,
+    skipHoverText,
+    skipLossText,
+    stashLossText
+} from './operation-text'
 
 const rebase: Operation = {
     kind: 'rebase',
@@ -8,7 +14,8 @@ const rebase: Operation = {
     theirsName: 'feature/login',
     stoppedAt: { shortHash: 'a1b2c3d', summary: 'Add login form' },
     message: { summary: 'Add login form', description: '' },
-    changedSinceStopCount: 0
+    changedSinceStopCount: 0,
+    canSkip: false
 }
 
 describe('operationBannerText', () => {
@@ -63,5 +70,22 @@ describe('stashLossText', () => {
 
     it('says continuing a rebase would skip a commit', () => {
         expect(stashLossText('rebase').body).toContain('skip the commit git stopped at')
+    })
+})
+
+describe('skipHoverText', () => {
+    it('names the commit left out, and the merged branch on a merge', () => {
+        expect(skipHoverText('034eac8', undefined)).toBe('Leaves out 034eac8 and continues the rebase')
+        expect(skipHoverText('034eac8', 'side')).toBe(
+            'Leaves out 034eac8, so nothing from side is merged, and continues the rebase'
+        )
+    })
+})
+
+describe('skipLossText', () => {
+    it('counts the changed files when git recorded where it stopped', () => {
+        expect(skipLossText(2)).toBe('What you changed in 2 files since git stopped will be lost.')
+        expect(skipLossText(1)).toBe('What you changed in 1 file since git stopped will be lost.')
+        expect(skipLossText(null)).toBe('What you changed since git stopped will be lost.')
     })
 })

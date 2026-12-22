@@ -55,7 +55,7 @@ export function operationBannerText(
     }
 }
 
-/** "Keep merging", the button that closes the Abort dialog. */
+/** "Keep merging", the button that closes the Abort or Skip question. */
 export function keepGoingLabel(kind: OperationKind): string {
     return `Keep ${OPERATION_VERBS[kind]}`
 }
@@ -81,4 +81,15 @@ export function abortLossText(operation: Operation): string {
     if (count === null) return `Files you changed since git stopped go back to how they were ${before}.`
     if (count === 1) return `The file you changed since git stopped goes back to how it was ${before}.`
     return `The ${count} files you changed since git stopped go back to how they were ${before}.`
+}
+
+export function skipHoverText(shortHash: string, mergedName: string | undefined): string {
+    const merge = mergedName === undefined ? '' : `, so nothing from ${mergedName} is merged,`
+    return `Leaves out ${shortHash}${merge} and continues the rebase`
+}
+
+/** What skipping throws away, for a count of changed files that is unknown (null) or more than 0. */
+export function skipLossText(changedCount: number | null): string {
+    const files = changedCount === null ? '' : ` in ${fileCountText(changedCount)}`
+    return `What you changed${files} since git stopped will be lost.`
 }

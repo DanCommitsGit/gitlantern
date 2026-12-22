@@ -60,6 +60,14 @@ export function continueOperationAction(kind: OperationKind): GitAction {
     }
 }
 
+export function skipOperationAction(): GitAction {
+    return {
+        typedArguments: ['rebase', '--skip'],
+        gitArguments: ['rebase', '--skip'],
+        environment: { GIT_EDITOR: 'true' }
+    }
+}
+
 export function abortOperationAction(kind: OperationKind): GitAction {
     return { typedArguments: [kind, '--abort'], gitArguments: [kind, '--abort'] }
 }

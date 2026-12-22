@@ -103,7 +103,8 @@ export async function readOperation(
         ...sides,
         stoppedAt: stoppedHash === null ? null : await readShortCommit(repository, stoppedHash),
         message: await readMessage(gitFolder, kind),
-        changedSinceStopCount: await readChangedSinceStopCount(repository, gitFolder)
+        changedSinceStopCount: await readChangedSinceStopCount(repository, gitFolder),
+        canSkip: false
     })
 
     const rebasedBranch = await readGitFile(gitFolder, join('rebase-merge', 'head-name'))
@@ -118,7 +119,7 @@ export async function readOperation(
             (await readGitFile(gitFolder, join('rebase-merge', 'squash-onto'))) !== null ||
             (onto !== null && origHead !== null && (await isAncestor(repository, onto, origHead)))
         const stoppedHash = await readGitFile(gitFolder, join('rebase-merge', 'stopped-sha'))
-        const operation = await operationOf(
+        const stopped = await operationOf(
             'rebase',
             {
                 oursName: onto === null ? 'HEAD' : await nameOfCommit(repository, onto),
@@ -126,11 +127,17 @@ export async function readOperation(
             },
             stoppedHash
         )
-        if (!isInPlace) return operation
         const isMerging = (await readGitFile(gitFolder, 'MERGE_HEAD')) !== null
-        const mergedName =
-            isMerging && stoppedHash !== null ? await nameOfMergedCommit(repository, stoppedHash) : undefined
-        return { ...operation, inPlace: { branchName: branch, mergedName } }
+        const operation = {
+            ...stopped,
+            // MERGE_MSG is there while the changes of the commit git stopped at are waiting to be committed.
+            canSkip: stoppedHash !== null && existsSync(join(gitFolder, 'MERGE_MSG')),
+            mergedName:
+                isMerging && stoppedHash !== null
+                    ? await nameOfMergedCommit(repository, stoppedHash)
+                    : undefined
+        }
+        return isInPlace ? { ...operation, inPlace: { branchName: branch } } : operation
     }
 
     const mergeHead = await readGitFile(gitFolder, 'MERGE_HEAD')

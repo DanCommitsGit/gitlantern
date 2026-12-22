@@ -20,7 +20,7 @@ export function conflictSidesOf(status: RepositoryStatus): ConflictSides {
     const isRebase = operation.kind === 'rebase'
     const { stoppedAt } = operation
     if (operation.inPlace !== undefined && stoppedAt !== null) {
-        const { mergedName } = operation.inPlace
+        const { mergedName } = operation
         return {
             ours: `commits before ${stoppedAt.shortHash}`,
             theirs: mergedName ?? stoppedAt.shortHash,

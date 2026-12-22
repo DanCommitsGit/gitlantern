@@ -12,6 +12,7 @@ describe('conflict sides in a rebase onto the branch', () => {
             stoppedAt: { shortHash: '034eac8', summary: 'Filter results' },
             message: { summary: 'Filter results', description: '' },
             changedSinceStopCount: 0,
+            canSkip: false,
             inPlace: { branchName: 'main' }
         }
     } as RepositoryStatus
