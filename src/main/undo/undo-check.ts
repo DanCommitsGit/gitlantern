@@ -4,7 +4,7 @@ import { countOf, pathsText } from '../../shared/count-text'
 import { runGit, type GitRepository } from '../git/run-git'
 import type { Checkpoint } from './checkpoint'
 import { changedPaths, isSameHead, type CheckpointDifference } from './checkpoint-difference'
-import { shortRefName, type Restore } from './undo-plan'
+import { gainedNameOnlyPaths, shortRefName, type Restore } from './undo-plan'
 
 async function changedSince(
     repository: GitRepository,
@@ -103,7 +103,14 @@ export async function refusalReason(
             (checkpoint.stashes ?? []).map((stash) => stash.hash).join()
         if (hashesOf(now) !== hashesOf(from)) return 'the stashes changed afterward'
     }
-    const changedFiles = await changedSince(repository, now.fileTree, from.fileTree, restore.files.keys())
+    // Git can't put the name of a missing file in the index. Files that Undo or Redo writes needn't exist yet.
+    const missingFiles = gainedNameOnlyPaths(restore).filter(
+        (path) => !restore.files.has(path) && !existsSync(resolve(repository.repositoryPath, path))
+    )
+    const changedFiles = [
+        ...(await changedSince(repository, now.fileTree, from.fileTree, restore.files.keys())),
+        ...missingFiles
+    ]
     if (changedFiles.length > 0)
         return `${pathsText(changedFiles)} ${changedFiles.length === 1 ? 'was' : 'were'} changed afterward`
     const changedStaged = await changedSince(repository, now.indexTree, from.indexTree, difference.indexPaths)

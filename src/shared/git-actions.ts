@@ -594,6 +594,15 @@ export function softResetLastCommitAction(): GitAction {
     return { typedArguments: gitArguments, gitArguments }
 }
 
+/** Puts the names of these files in the index without their contents. --force also adds files .gitignore matches. */
+export function trackNamesAction(paths: string[]): GitAction {
+    return {
+        typedArguments: ['add', '--intent-to-add', '--force', '--', ...paths],
+        gitArguments: [LITERAL_PATHS, 'add', '--intent-to-add', '--force', ...PATHS_FROM_STDIN],
+        stdin: paths.map((path) => `${path}\0`).join('')
+    }
+}
+
 export const RESET_MODES = ['keep', 'soft', 'mixed', 'hard'] as const
 
 export type ResetMode = (typeof RESET_MODES)[number]

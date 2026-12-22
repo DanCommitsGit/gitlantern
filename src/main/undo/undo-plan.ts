@@ -6,6 +6,7 @@ import {
     setConfigAction,
     setUpstreamAction,
     storeStashAction,
+    trackNamesAction,
     unsetConfigAction,
     type GitAction
 } from '../../shared/git-actions'
@@ -72,6 +73,11 @@ function headNameOf({ head }: Checkpoint): string | null {
     if (head === null) return null
     if ('branch' in head) return shortRefName(head.branch)
     return 'commit' in head ? shortHashOf(head.commit) : null
+}
+
+/** The files with only their name in the index in `to`, but not in `from`. */
+export function gainedNameOnlyPaths({ from, to }: Pick<Restore, 'from' | 'to'>): string[] {
+    return to.nameOnlyPaths.filter((path) => !from.nameOnlyPaths.includes(path))
 }
 
 function fileActions({ to, files, untrackedInFrom }: Restore): GitAction[] {
@@ -191,11 +197,19 @@ export function planRestore(
 ): GitAction[] {
     const restore = restoreOf(change, direction)
     const { difference } = change
+    const { from, to } = restore
+    const gainedNames = gainedNameOnlyPaths(restore)
+    const lostNames = gainedNameOnlyPaths({ from: to, to: from })
     return [
-        ...fileActions(restore),
-        ...(difference.indexPaths.length > 0 && restore.to.indexTree !== null
-            ? [restoreStagedFromAction(restore.to.indexTree, difference.indexPaths)]
+        // Taken out of the index before the files are deleted, since git clean keeps a file the index names.
+        ...(lostNames.length > 0 && to.indexTree !== null
+            ? [restoreStagedFromAction(to.indexTree, lostNames)]
             : []),
+        ...fileActions(restore),
+        ...(difference.indexPaths.length > 0 && to.indexTree !== null
+            ? [restoreStagedFromAction(to.indexTree, difference.indexPaths)]
+            : []),
+        ...(gainedNames.length > 0 ? [trackNamesAction(gainedNames)] : []),
         ...(difference.stashes ? stashActions(restore) : []),
         ...refActions(restore, direction, difference, missingUpstreams),
         ...settingActions(restore, difference)

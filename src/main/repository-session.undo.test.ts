@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync, rmSync } from 'node:fs'
+import { readdirSync, readFileSync, renameSync, rmSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { UndoOutcome } from '../shared/undo'
@@ -174,6 +174,38 @@ describe('undo and redo', () => {
         repository.writeFile('notes.txt', 'thrown away\n')
         repository.writeFile('folder/new.txt', 'new\n')
         await expectRoundTrip(() => session.restoreFiles(['notes.txt', 'folder/new.txt']), 'restore 2 files')
+    })
+
+    it('brings back a restored file with only its name in the index', async () => {
+        repository.writeFile('new.txt', 'new\n')
+        repository.git('add', '--intent-to-add', '--', 'new.txt')
+        await expectRoundTrip(() => session.restoreFiles(['new.txt']), 'restore new.txt')
+    })
+
+    it('takes back staging a file with only its name in the index', async () => {
+        repository.writeFile('new.txt', 'new\n')
+        repository.git('add', '--intent-to-add', '--', 'new.txt')
+        await expectRoundTrip(() => session.stageFiles(['new.txt'], false), 'stage new.txt')
+    })
+
+    it('refuses to take back staging a file that was deleted afterward', async () => {
+        repository.writeFile('new.txt', 'new\n')
+        repository.git('add', '--intent-to-add', '--', 'new.txt')
+        await session.stageFiles(['new.txt'], false)
+        await untilRecorded()
+        rmSync(join(repository.path, 'new.txt'))
+
+        expect(await session.undo('undo')).toMatchObject({
+            kind: 'refused',
+            reason: 'new.txt was changed afterward'
+        })
+        expect(repository.git('status', '--porcelain')).toBe('AD new.txt\n')
+    })
+
+    it('takes back restoring a renamed file that is not staged', async () => {
+        renameSync(join(repository.path, 'notes.txt'), join(repository.path, 'renamed.txt'))
+        repository.git('add', '--intent-to-add', '--', 'renamed.txt')
+        await expectRoundTrip(() => session.restoreFiles(['renamed.txt']), 'restore renamed.txt')
     })
 
     it('brings back a restored hunk', async () => {

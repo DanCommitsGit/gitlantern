@@ -1097,8 +1097,12 @@ export class RepositorySession {
 
     async restoreFiles(paths: string[]): Promise<CommandRecord | null> {
         const status = await this.readStatus()
+        // Restoring a renamed file brings back the file at the old path.
+        const oldPaths = status.unstaged.flatMap(({ path, originalPath }) =>
+            originalPath !== undefined && paths.includes(path) ? [originalPath] : []
+        )
         return this.recorded(
-            { label: `restore ${pathsText(paths)}`, scope: filesScope(paths) },
+            { label: `restore ${pathsText(paths)}`, scope: filesScope([...paths, ...oldPaths]) },
             (repository) => restoreFiles(repository, status, paths, this.moveToTrash)
         )
     }

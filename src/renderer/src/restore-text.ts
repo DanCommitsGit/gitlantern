@@ -1,3 +1,4 @@
+import { isNewUnstagedFile } from '../../shared/file-status'
 import type { FileChange } from '../../shared/repository-types'
 import { countOf } from '../../shared/count-text'
 
@@ -10,8 +11,12 @@ export interface RestoreText {
 }
 
 export function restoreTextOf(changes: FileChange[], trashName: string): RestoreText {
-    const trackedPaths = changes.filter((change) => change.status !== '?').map((change) => change.path)
-    const newCount = changes.length - trackedPaths.length
+    const newCount = changes.filter((change) => isNewUnstagedFile(change.status)).length
+    // A renamed file's new path is a new file, and git restores the old path.
+    const trackedPaths = changes.flatMap((change) => {
+        if (!isNewUnstagedFile(change.status)) return [change.path]
+        return change.status === 'R' && change.originalPath !== undefined ? [change.originalPath] : []
+    })
 
     if (changes.length === 1) {
         // A single new file has nothing to restore, so the dialog offers Discard.
@@ -19,7 +24,10 @@ export function restoreTextOf(changes: FileChange[], trashName: string): Restore
             ? {
                   title: `Discard ${changes[0].path}?`,
                   buttonLabel: 'Discard',
-                  description: `This new file will be moved to the ${trashName}.`,
+                  description: [
+                      `This new file will be moved to the ${trashName}.`,
+                      ...trackedPaths.map((path) => `${path} will be restored.`)
+                  ].join(' '),
                   trackedPaths
               }
             : {
