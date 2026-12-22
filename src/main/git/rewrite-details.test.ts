@@ -1,5 +1,6 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { readRewriteBlocks, readRewriteDetails } from './rewrite-details'
+import { REWRITE_KINDS } from '../../shared/rewrite-blocks'
+import { readRewriteBlock, readRewriteDetails } from './rewrite-details'
 import type { GitRepository } from './run-git'
 import {
     createBareRemote,
@@ -76,9 +77,20 @@ describe('reading about a commit before rewriting it', () => {
         const sideHash = headHash()
         repository.git('switch', '-q', 'main')
 
-        expect(await readRewriteBlocks(inRepository(), sideHash)).toEqual({
-            reword: 'not-on-current-branch'
-        })
-        expect(await readRewriteBlocks(inRepository(), headHash())).toEqual({ reword: null })
+        for (const kind of REWRITE_KINDS) {
+            expect(await readRewriteBlock(inRepository(), kind, sideHash)).toBe('not-on-current-branch')
+        }
+        expect(await readRewriteBlock(inRepository(), 'reword', headHash())).toBeNull()
+        expect(await readRewriteBlock(inRepository(), 'squash', headHash())).toBe('first-commit')
+    })
+
+    it('lets a commit be reworded when it can not be squashed', async () => {
+        repository.git('switch', '-q', '-c', 'side')
+        repository.git('commit', '-q', '--allow-empty', '-m', 'Side')
+        repository.git('switch', '-q', 'main')
+        repository.git('merge', '-q', '--no-ff', '-m', 'Merge side', 'side')
+
+        expect(await readRewriteBlock(inRepository(), 'reword', headHash())).toBeNull()
+        expect(await readRewriteBlock(inRepository(), 'squash', headHash())).toBe('merge-commit')
     })
 })

@@ -124,9 +124,12 @@ const api: GitlanternApi = {
     createBranchAt: (request) => ipcRenderer.invoke(IPC_CHANNELS.createBranchAt, request),
     replayCommit: (replay, commitHash) => ipcRenderer.invoke(IPC_CHANNELS.replayCommit, replay, commitHash),
     resetBranch: (request) => ipcRenderer.invoke(IPC_CHANNELS.resetBranch, request),
-    readRewriteBlocks: (commitHash) => ipcRenderer.invoke(IPC_CHANNELS.readRewriteBlocks, commitHash),
+    readRewriteBlock: (kind, commitHash) =>
+        ipcRenderer.invoke(IPC_CHANNELS.readRewriteBlock, kind, commitHash),
     readRewriteDetails: (commitHash) => ipcRenderer.invoke(IPC_CHANNELS.readRewriteDetails, commitHash),
     rewordCommit: (request) => ipcRenderer.invoke(IPC_CHANNELS.rewordCommit, request),
+    readSquashDetails: (commitHash) => ipcRenderer.invoke(IPC_CHANNELS.readSquashDetails, commitHash),
+    squashCommit: (request) => ipcRenderer.invoke(IPC_CHANNELS.squashCommit, request),
     softResetLastCommit: () => ipcRenderer.invoke(IPC_CHANNELS.softResetLastCommit),
     readUndoState: () => ipcRenderer.invoke(IPC_CHANNELS.readUndoState),
     undo: (direction) => ipcRenderer.invoke(IPC_CHANNELS.undo, direction),

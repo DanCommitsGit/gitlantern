@@ -1,16 +1,38 @@
-import { splitCommitMessage } from '../../shared/commit-message'
-import type { RewriteBlocks, RewriteDetails } from '../../shared/rewrite-types'
+import {
+    oneLineSummary,
+    splitCommitMessage,
+    squashedMessage,
+    type CommitMessage
+} from '../../shared/commit-message'
+import { REWRITE_BLOCK_REASONS, type RewriteBlock, type RewriteKind } from '../../shared/rewrite-blocks'
+import type { RewriteDetails, SquashDetails } from '../../shared/rewrite-types'
 import { isAncestor } from './is-ancestor'
 import { remoteHolding } from './last-commit'
 import { readGitOutput, runGit, type GitRepository } from './run-git'
+import { readParentHashes, readSquashBlock } from './squash-block'
 
-export async function readRewriteBlocks(
+/** Why the commit can't be rewritten that way, or null when it can. */
+export async function readRewriteBlock(
     repository: GitRepository,
+    kind: RewriteKind,
     commitHash: string
-): Promise<RewriteBlocks> {
-    return {
-        reword: (await isAncestor(repository, commitHash, 'HEAD')) ? null : 'not-on-current-branch'
-    }
+): Promise<RewriteBlock | null> {
+    // Only squashing reads the later commits.
+    if (kind === 'squash') return readSquashBlock(repository, commitHash, 'HEAD')
+    return (await isAncestor(repository, commitHash, 'HEAD')) ? null : 'not-on-current-branch'
+}
+
+async function readMessage(repository: GitRepository, commitHash: string): Promise<CommitMessage> {
+    const message = await readGitOutput(repository, [
+        'log',
+        '-1',
+        '--no-show-signature',
+        '--encoding=UTF-8',
+        '--format=%B',
+        '--end-of-options',
+        commitHash
+    ])
+    return splitCommitMessage(message)
 }
 
 // The current branch's ref, or null when no branch is checked out.
@@ -67,17 +89,7 @@ export async function readRewriteDetails(
     repository: GitRepository,
     commitHash: string
 ): Promise<RewriteDetails> {
-    const [parents, message] = (
-        await readGitOutput(repository, [
-            'log',
-            '-1',
-            '--no-show-signature',
-            '--encoding=UTF-8',
-            '--format=%P%x00%B',
-            '--end-of-options',
-            commitHash
-        ])
-    ).split('\0')
+    const parentHashes = await readParentHashes(repository, commitHash)
     const headHash = (await readGitOutput(repository, ['rev-parse', 'HEAD'])).trim()
     const laterMerges = await readGitOutput(repository, [
         'rev-list',
@@ -87,15 +99,33 @@ export async function readRewriteDetails(
         '--end-of-options',
         `${commitHash}..HEAD`
     ])
-    const parentHashes = parents === '' ? [] : parents.split(' ')
     const headRef = await readHeadRef(repository)
 
     return {
-        message: splitCommitMessage(message),
+        message: await readMessage(repository, commitHash),
         headHash,
         parentHash: parentHashes[0] ?? null,
         hasMerge: parentHashes.length > 1 || laterMerges !== '',
         pushedTo: headRef === null ? null : await readPushedTo(repository, headRef, commitHash),
         keptBy: await readKeptBy(repository, headRef, commitHash)
+    }
+}
+
+/** What there is to know before squashing a commit into the one before it. Throws on the first commit. */
+export async function readSquashDetails(
+    repository: GitRepository,
+    commitHash: string
+): Promise<SquashDetails> {
+    const [previousHash] = await readParentHashes(repository, commitHash)
+    if (previousHash === undefined) throw new Error(REWRITE_BLOCK_REASONS['first-commit'])
+    // The previous commit is the oldest one that changes.
+    const previous = await readRewriteDetails(repository, previousHash)
+    const message = await readMessage(repository, commitHash)
+    return {
+        ...previous,
+        message: squashedMessage(previous.message, message),
+        previousHash,
+        previousSummary: oneLineSummary(previous.message.summary),
+        commitSummary: oneLineSummary(message.summary)
     }
 }

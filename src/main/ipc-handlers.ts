@@ -51,10 +51,11 @@ import {
     requireStrings,
     requireBranchAtRequest,
     requireCommitReplay,
+    requireRewriteKind,
     requireReflogEntries,
     requireReflogSource,
     requireResetRequest,
-    requireRewordRequest,
+    requireRewriteRequest,
     requireSwitchTarget,
     requireRemoteName,
     requireRemoteUrl,
@@ -492,14 +493,20 @@ export function registerIpcHandlers(
     handle(IPC_CHANNELS.resetBranch, ({ session }, request) =>
         session.resetBranch(requireResetRequest(request))
     )
-    handle(IPC_CHANNELS.readRewriteBlocks, ({ session }, commitHash) =>
-        session.readRewriteBlocks(requireCommitHash(commitHash))
+    handle(IPC_CHANNELS.readRewriteBlock, ({ session }, kind, commitHash) =>
+        session.readRewriteBlock(requireRewriteKind(kind), requireCommitHash(commitHash))
     )
     handle(IPC_CHANNELS.readRewriteDetails, ({ session }, commitHash) =>
         session.readRewriteDetails(requireCommitHash(commitHash))
     )
     handle(IPC_CHANNELS.rewordCommit, ({ session }, request) =>
-        session.rewordCommit(requireRewordRequest(request))
+        session.rewordCommit(requireRewriteRequest(request))
+    )
+    handle(IPC_CHANNELS.readSquashDetails, ({ session }, commitHash) =>
+        session.readSquashDetails(requireCommitHash(commitHash))
+    )
+    handle(IPC_CHANNELS.squashCommit, ({ session }, request) =>
+        session.squashCommit(requireRewriteRequest(request))
     )
     handle(IPC_CHANNELS.softResetLastCommit, ({ session }) => session.softResetLastCommit())
     handle(IPC_CHANNELS.readUndoState, ({ session }) => session.readUndoState())

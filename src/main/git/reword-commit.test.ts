@@ -1,7 +1,7 @@
 import { readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import type { RewordResult } from '../../shared/rewrite-types'
+import type { RewriteResult } from '../../shared/rewrite-types'
 import { readRawCommits } from './raw-commit'
 import { rewordCommit } from './reword-commit'
 import type { GitRepository } from './run-git'
@@ -34,7 +34,7 @@ describe('rewording a commit', () => {
         return repository.git('log', '-1', '--format=%B', revision).trimEnd()
     }
 
-    function reword(revision: string, summary: string, description = ''): Promise<RewordResult> {
+    function reword(revision: string, summary: string, description = ''): Promise<RewriteResult> {
         return rewordCommit(inRepository(), {
             commitHash: hashOf(revision),
             headHash: hashOf('HEAD'),

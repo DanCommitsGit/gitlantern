@@ -12,7 +12,7 @@ import { FilePath } from './FilePath'
 import { ContextMenu } from './ContextMenu'
 import type { PopupMenuItem } from '../popup-menu-item'
 import { TextTooltip } from './TextTooltip'
-import { RewordContext } from '../reword-actions'
+import { readMenuBlocks, RewriteContext } from '../rewrite-actions'
 
 const LARGE_BLAME_LINE_COUNT = 5000
 
@@ -57,7 +57,7 @@ interface BlameLabelProps {
 }
 
 function BlameLabel({ commitHash, commit, now, menuItems, onPick }: BlameLabelProps): React.JSX.Element {
-    const { readBlock } = useContext(RewordContext)
+    const rewriteActions = useContext(RewriteContext)
     const label = (
         <button
             className="flex min-w-0 cursor-pointer items-center gap-2 rounded-sm px-2 text-left text-small text-ink-2 hover:bg-hover"
@@ -82,7 +82,10 @@ function BlameLabel({ commitHash, commit, now, menuItems, onPick }: BlameLabelPr
     const withTooltip = <TextTooltip text={tooltipOf(commit)}>{label}</TextTooltip>
     if (menuItems.length === 0) return withTooltip
     return (
-        <ContextMenu items={menuItems} onOpen={() => commitHash !== null && readBlock(commitHash)}>
+        <ContextMenu
+            items={menuItems}
+            onOpen={() => commitHash !== null && readMenuBlocks(rewriteActions, commitHash)}
+        >
             {withTooltip}
         </ContextMenu>
     )

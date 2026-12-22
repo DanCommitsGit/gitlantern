@@ -3,6 +3,7 @@ import {
     Cherry,
     Combine,
     Copy,
+    FoldVertical,
     GitBranchPlus,
     MessageSquareText,
     Pencil,
@@ -18,9 +19,9 @@ import type { CommitReplay, SwitchTarget } from '../../shared/git-actions'
 import type { Commit } from '../../shared/history-types'
 import { shortHashOf } from '../../shared/short-hash'
 import type { FixupTarget } from './commit-form-request'
-import type { RewordActions } from './reword-actions'
+import type { RewriteActions } from './rewrite-actions'
 import type { PopupMenuItem } from './popup-menu-item'
-import { REWORD_EXPLANATION } from './rewrite-text'
+import { REWORD_EXPLANATION, SQUASH_EXPLANATION } from './rewrite-text'
 import { commitReplayPreview, softResetLastCommitPreview, switchToCommitPreview } from './commit-previews'
 
 export interface CommitMenuActions {
@@ -38,7 +39,7 @@ export interface CommitMenuActions {
     useMessage(message: CommitMessage, name: string): void
     // Opens the commit form to make a fixup or squash commit for target.
     startFixup(target: FixupTarget): void
-    reword: RewordActions
+    rewrite: RewriteActions
 }
 
 function commitMessageOf(commit: Commit): string {
@@ -60,7 +61,8 @@ export function commitMenuItems(commit: Commit, actions: CommitMenuActions): Pop
     const isHead = commit.hash === actions.headHash
     // Replaying a merge needs the parent to compare with, which the menu doesn't offer.
     const isMerge = commit.parentHashes.length > 1
-    const rewordBlockedReason = actions.reword.blockedReason(commit.hash)
+    const rewordBlockedReason = actions.rewrite.blockedReason('reword', commit.hash)
+    const squashBlockedReason = actions.rewrite.blockedReason('squash', commit.hash)
     return withGroupBreaks([
         isHead
             ? [
@@ -128,7 +130,15 @@ export function commitMenuItems(commit: Commit, actions: CommitMenuActions): Pop
                 preview: null,
                 disabled: rewordBlockedReason !== null,
                 tooltip: rewordBlockedReason ?? REWORD_EXPLANATION,
-                onSelect: () => actions.reword.open(commit.hash)
+                onSelect: () => actions.rewrite.open('reword', commit.hash)
+            },
+            {
+                label: 'Squash into previous commit…',
+                icon: FoldVertical,
+                preview: null,
+                disabled: squashBlockedReason !== null,
+                tooltip: squashBlockedReason ?? SQUASH_EXPLANATION,
+                onSelect: () => actions.rewrite.open('squash', commit.hash)
             }
         ],
         [

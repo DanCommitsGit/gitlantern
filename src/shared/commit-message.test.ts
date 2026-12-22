@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { oneLineSummary, pasteIntoSummary, splitCommitMessage } from './commit-message'
+import { oneLineSummary, squashedMessage, pasteIntoSummary, splitCommitMessage } from './commit-message'
 
 describe('splitCommitMessage', () => {
     it('splits a message without a description', () => {
@@ -64,5 +64,19 @@ describe('pasteIntoSummary', () => {
             summary: 'Fix',
             description: 'Pasted\n\nWritten'
         })
+    })
+})
+
+describe('squashedMessage', () => {
+    it('keeps the earlier summary, and lists the later message after the earlier description', () => {
+        const previous = { summary: 'Add store', description: 'For tags.' }
+
+        expect(squashedMessage(previous, { summary: 'Fix store', description: 'It lost tags.' })).toEqual({
+            summary: 'Add store',
+            description: 'For tags.\n\nFix store\n\nIt lost tags.'
+        })
+        expect(
+            squashedMessage({ summary: 'Add store', description: '' }, { summary: 'Fix', description: '' })
+        ).toEqual({ summary: 'Add store', description: 'Fix' })
     })
 })

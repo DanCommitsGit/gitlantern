@@ -11,6 +11,7 @@ import { RelativeTime } from './RelativeTime'
 import { ContextMenu } from './ContextMenu'
 import type { PopupMenuItem } from '../popup-menu-item'
 import { TextTooltip } from './TextTooltip'
+import { readMenuBlocks } from '../rewrite-actions'
 
 interface ReflogRowProps {
     listed: ListedMove
@@ -86,7 +87,7 @@ export function ReflogRow({
 
     return (
         <ContextMenu
-            onOpen={() => commitActions.reword.readBlock(hash)}
+            onOpen={() => readMenuBlocks(commitActions.rewrite, hash)}
             items={[
                 ...menuItemsOf(listed, commitActions, resetBlockedReason, resetLabel),
                 deleteItemOf(listed, source, () => onDelete(listed))

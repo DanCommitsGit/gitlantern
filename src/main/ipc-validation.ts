@@ -52,7 +52,8 @@ import type {
     FileSource,
     StashReference
 } from '../shared/repository-types'
-import type { RewordRequest } from '../shared/rewrite-types'
+import type { RewriteRequest } from '../shared/rewrite-types'
+import { REWRITE_KINDS, type RewriteKind } from '../shared/rewrite-blocks'
 
 const FILE_STATUSES = new Set<FileStatus>(['M', 'A', 'D', 'R', 'C', 'T', 'U', '?'])
 const DIFF_LINE_KINDS = new Set<DiffLine['kind']>(['context', 'added', 'removed', 'no-newline'])
@@ -85,6 +86,11 @@ export function requireCommitHash(value: unknown): string {
 export function requireCommitReplay(value: unknown): CommitReplay {
     if (!COMMIT_REPLAYS.includes(value as CommitReplay)) throw new TypeError('Unknown commit replay')
     return value as CommitReplay
+}
+
+export function requireRewriteKind(value: unknown): RewriteKind {
+    if (!REWRITE_KINDS.includes(value as RewriteKind)) throw new TypeError('Unknown rewrite kind')
+    return value as RewriteKind
 }
 
 export function requireResetRequest(value: unknown): ResetRequest {
@@ -378,9 +384,9 @@ export function requireCommitMessage(value: unknown): CommitMessage {
     return { summary: requireString(message.summary), description: requireString(message.description) }
 }
 
-export function requireRewordRequest(value: unknown): RewordRequest {
-    const request = value as Partial<RewordRequest> | null
-    if (request === null || typeof request !== 'object') throw new TypeError('Expected a reword request')
+export function requireRewriteRequest(value: unknown): RewriteRequest {
+    const request = value as Partial<RewriteRequest> | null
+    if (request === null || typeof request !== 'object') throw new TypeError('Expected a rewrite request')
     return {
         commitHash: requireCommitHash(request.commitHash),
         headHash: requireCommitHash(request.headHash),

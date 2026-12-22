@@ -26,8 +26,8 @@ import type { GitSettingRequest } from '../git-settings/git-setting-request'
 import { useMenuCommand } from '../use-menu-command'
 import { useUndo } from '../use-undo'
 import { useRemoteActions } from '../use-remote-actions'
-import { useReword } from '../use-reword'
-import { RewordContext } from '../reword-actions'
+import { useRewrite } from '../use-rewrite'
+import { RewriteContext } from '../rewrite-actions'
 import { useRepositoryState } from '../use-repository-state'
 import { useStashActions } from '../use-stash-actions'
 import { useTagActions } from '../use-tag-actions'
@@ -59,6 +59,7 @@ import { ResizableSplit } from './ResizableSplit'
 import { RepositorySwitcher } from './RepositorySwitcher'
 import { ResetBranchDialog } from './ResetBranchDialog'
 import { RewordDialog } from './RewordDialog'
+import { SquashDialog } from './SquashDialog'
 import { SoftResetPushedDialog } from './SoftResetPushedDialog'
 import { StashDialog } from './StashDialog'
 import { StashDuringOperationDialog } from './StashDuringOperationDialog'
@@ -114,7 +115,7 @@ export function RepositoryWindow({
     const [hasOpenedHistory, setHasOpenedHistory] = useState(false)
     const { status } = state
     const branchSwitching = useBranchSwitching(state.runCommand, onRecord)
-    const reword = useReword(status)
+    const rewrite = useRewrite(status)
     const tagActions = useTagActions(state.runCommand, onRecord)
     const remoteActions = useRemoteActions(state.runCommand, onRecord)
     const branchActions = useBranchActions(state.runCommand, onRecord)
@@ -265,7 +266,7 @@ export function RepositoryWindow({
             setCommitFormRequest({ kind: 'fixup', target })
             showView('changes')
         },
-        reword: reword.actions
+        rewrite: rewrite.actions
     }
 
     const { stashToBranch } = stashActions
@@ -436,7 +437,7 @@ export function RepositoryWindow({
                         }
                         second={
                             <OpenFileHistoryContext value={openFileHistory}>
-                                <RewordContext value={reword.actions}>
+                                <RewriteContext value={rewrite.actions}>
                                     {/* Both views stay mounted, so a half-written commit message survives a look at History. */}
                                     <div className={viewClassName(view === 'changes')}>
                                         <ChangesView
@@ -458,7 +459,7 @@ export function RepositoryWindow({
                                                 status={status}
                                                 refreshCount={state.refreshCount}
                                                 commitToShow={commitToShow}
-                                                newHashes={reword.newHashes}
+                                                newHashes={rewrite.newHashes}
                                                 stashToShow={stashToShow}
                                                 stashes={state.stashes}
                                                 comparedBranch={comparedBranch}
@@ -496,7 +497,7 @@ export function RepositoryWindow({
                                             />
                                         </div>
                                     )}
-                                </RewordContext>
+                                </RewriteContext>
                             </OpenFileHistoryContext>
                         }
                     />
@@ -613,12 +614,20 @@ export function RepositoryWindow({
                         }}
                     />
                 )}
-                {reword.dialogCommitHash !== null && (
+                {rewrite.dialog?.kind === 'reword' && (
                     <RewordDialog
-                        commitHash={reword.dialogCommitHash}
+                        commitHash={rewrite.dialog.commitHash}
                         runCommand={state.runCommand}
-                        onReworded={reword.finish}
-                        onCancel={reword.close}
+                        onRewritten={rewrite.finish}
+                        onCancel={rewrite.close}
+                    />
+                )}
+                {rewrite.dialog?.kind === 'squash' && (
+                    <SquashDialog
+                        commitHash={rewrite.dialog.commitHash}
+                        runCommand={state.runCommand}
+                        onRewritten={rewrite.finish}
+                        onCancel={rewrite.close}
                     />
                 )}
                 <BranchDialogs actions={branchActions} branches={state.branches} />

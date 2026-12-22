@@ -11,7 +11,7 @@ import {
 import { RepositorySession } from './repository-session'
 import { createMemorySettingsStore } from './test-settings-store'
 
-describe('rewording a commit in a session', () => {
+describe('rewriting a commit in a session', () => {
     let remote: ReturnType<typeof createBareRemote>
     let repository: TestRepository
     let session: RepositorySession
@@ -88,5 +88,47 @@ describe('rewording a commit in a session', () => {
         const reflog = await session.readReflog({ kind: 'head' }, null)
 
         expect(reflog.moves.filter((move) => move.isLost)).toEqual([])
+    })
+
+    async function squashLastPushedCommit(): Promise<void> {
+        const result = await session.squashCommit({
+            commitHash: hashOf('HEAD'),
+            headHash: hashOf('HEAD'),
+            message: { summary: 'Second and third', description: '' }
+        })
+        expect(result.record.exitCode).toBe(0)
+    }
+
+    it('can undo a squash, restoring both commits and leaving the changes as they were', async () => {
+        const headHash = hashOf('HEAD')
+        await squashLastPushedCommit()
+
+        const outcome = await session.undo('undo')
+
+        expect(outcome).toMatchObject({ kind: 'done', label: expect.stringMatching(/^squash .* into /) })
+        expect(hashOf('HEAD')).toBe(headHash)
+        expect(repository.git('show', ':notes.txt')).toBe('staged\n')
+        expect(readFileSync(join(repository.path, 'notes.txt'), 'utf8')).toBe('unstaged\n')
+    })
+
+    it('lets Push replace squashed commits with a force push', async () => {
+        await squashLastPushedCommit()
+
+        expect((await session.readRemoteOnlyCommits()).replacedHere).toBe(true)
+    })
+
+    it('marks only the later of two squashed commits as lost', async () => {
+        // Commits made in the same second share an author date, which is how a copy is recognized.
+        repository.git('reset', '-q', '--soft', 'HEAD~1')
+        repository.git('commit', '-q', '-m', 'Third', '--date=2026-03-03T00:00:00Z', '--', 'notes.txt')
+        repository.git('remote', 'remove', 'origin')
+        const thirdHash = hashOf('HEAD')
+        await squashLastPushedCommit()
+
+        const reflog = await session.readReflog({ kind: 'head' }, null)
+
+        const lost = reflog.moves.filter((move) => move.isLost).map((move) => move.commit.hash)
+        expect(lost).toContain(thirdHash)
+        expect(lost).not.toContain(hashOf('HEAD@{1}~1'))
     })
 })

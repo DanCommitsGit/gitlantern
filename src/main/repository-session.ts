@@ -71,7 +71,7 @@ import { stashBeforeJoinAction, stashBeforeSwitchAction } from '../shared/stash-
 import type { CommandRecord } from '../shared/command-record'
 import { pathsText } from '../shared/count-text'
 import { shortHashOf } from '../shared/short-hash'
-import type { RewriteBlocks, RewriteDetails, RewordRequest, RewordResult } from '../shared/rewrite-types'
+import type { RewriteDetails, RewriteRequest, RewriteResult, SquashDetails } from '../shared/rewrite-types'
 import type { UndoDirection, UndoOutcome, UndoState } from '../shared/undo'
 import type {
     BranchDeletion,
@@ -148,7 +148,9 @@ import { readCommitTemplate } from './git/commit-template'
 import { readLastCommit } from './git/last-commit'
 import { readRemoteOnlyCommits } from './git/remote-only-commits'
 import { rewordCommit } from './git/reword-commit'
-import { readRewriteBlocks, readRewriteDetails } from './git/rewrite-details'
+import { readRewriteBlock, readRewriteDetails, readSquashDetails } from './git/rewrite-details'
+import { squashCommit } from './git/squash-commit'
+import { readParentHashes } from './git/squash-block'
 import { readUpstreamTarget } from './git/upstream-target'
 import { readGitDate } from './git/read-date'
 import { findGitPath } from './git/find-git'
@@ -182,6 +184,7 @@ import {
     TAG_SCOPE
 } from './undo/undo-scopes'
 import type { SettingsStore } from './settings'
+import type { RewriteBlock, RewriteKind } from '../shared/rewrite-blocks'
 
 const MAX_RECENT_REPOSITORIES = 20
 
@@ -1378,18 +1381,30 @@ export class RepositorySession {
         return { record, ...(await readStop(repository)) }
     }
 
-    async readRewriteBlocks(commitHash: string): Promise<RewriteBlocks> {
-        return readRewriteBlocks(this.requireRepository(), commitHash)
+    async readRewriteBlock(kind: RewriteKind, commitHash: string): Promise<RewriteBlock | null> {
+        return readRewriteBlock(this.requireRepository(), kind, commitHash)
     }
 
     async readRewriteDetails(commitHash: string): Promise<RewriteDetails> {
         return readRewriteDetails(this.requireRepository(), commitHash)
     }
 
-    async rewordCommit(request: RewordRequest): Promise<RewordResult> {
+    async rewordCommit(request: RewriteRequest): Promise<RewriteResult> {
         const label = `reword ${shortHashOf(request.commitHash)}`
         return this.recorded({ label, scope: BRANCH_SCOPE }, (repository) =>
             rewordCommit(repository, request)
+        )
+    }
+
+    async readSquashDetails(commitHash: string): Promise<SquashDetails> {
+        return readSquashDetails(this.requireRepository(), commitHash)
+    }
+
+    async squashCommit(request: RewriteRequest): Promise<RewriteResult> {
+        const [previousHash = ''] = await readParentHashes(this.requireRepository(), request.commitHash)
+        const label = `squash ${shortHashOf(request.commitHash)} into ${shortHashOf(previousHash)}`
+        return this.recorded({ label, scope: BRANCH_SCOPE }, (repository) =>
+            squashCommit(repository, request)
         )
     }
 

@@ -1,33 +1,35 @@
 import { useCallback, useState } from 'react'
 import { NOTIFICATION_SOURCES } from '../../shared/notifications'
 import type { RepositoryStatus } from '../../shared/repository-types'
-import type { NewHashes, RewriteBlock } from '../../shared/rewrite-types'
+import type { RewriteBlock, RewriteKind } from '../../shared/rewrite-blocks'
+import type { NewHashes } from '../../shared/rewrite-types'
 import { errorMessage } from './error-message'
 import { raiseNotification } from './notifications/raise-notification'
-import type { RewordActions } from './reword-actions'
+import type { RewriteActions } from './rewrite-actions'
 import { rewriteBlockedReason } from './rewrite-text'
 
-export interface Reword {
-    actions: RewordActions
-    // The commit the Reword dialog is open for, or null when it's closed.
-    dialogCommitHash: string | null
+export interface Rewrite {
+    actions: RewriteActions
+    // The open Reword or Squash dialog, or null when both are closed.
+    dialog: { kind: RewriteKind; commitHash: string } | null
     close(): void
-    // The hashes the last reword changed. Each reword makes a new object.
+    // The hashes the last rewrite changed. Each rewrite makes a new object.
     newHashes: NewHashes | null
     finish(newHashes: NewHashes): void
 }
 
-export function useReword(status: RepositoryStatus | null): Reword {
-    const [dialogCommitHash, setDialogCommitHash] = useState<string | null>(null)
+export function useRewrite(status: RepositoryStatus | null): Rewrite {
+    const [dialog, setDialog] = useState<Rewrite['dialog']>(null)
     const [newHashes, setNewHashes] = useState<NewHashes | null>(null)
-    // Keyed by the commit and HEAD, so an answer read before HEAD moved is no longer used.
+    // Keyed by the kind, commit and HEAD, so an answer read before HEAD moved is no longer used.
     const [blocks, setBlocks] = useState<ReadonlyMap<string, RewriteBlock | null>>(new Map())
     const headHash = status?.headHash ?? null
 
     const readBlock = useCallback(
-        (commitHash: string) => {
-            window.api.readRewriteBlocks(commitHash).then(
-                ({ reword }) => setBlocks((known) => new Map(known).set(`${commitHash} ${headHash}`, reword)),
+        (kind: RewriteKind, commitHash: string) => {
+            window.api.readRewriteBlock(kind, commitHash).then(
+                (block) =>
+                    setBlocks((known) => new Map(known).set(`${kind} ${commitHash} ${headHash}`, block)),
                 (error: unknown) =>
                     raiseNotification('error', errorMessage(error), NOTIFICATION_SOURCES.commitActions)
             )
@@ -37,21 +39,21 @@ export function useReword(status: RepositoryStatus | null): Reword {
 
     return {
         actions: {
-            blockedReason: (commitHash) =>
+            blockedReason: (kind, commitHash) =>
                 rewriteBlockedReason(
-                    blocks.get(`${commitHash} ${headHash}`) ?? null,
+                    blocks.get(`${kind} ${commitHash} ${headHash}`) ?? null,
                     status?.operation?.kind ?? null,
                     status?.branchName ?? null
                 ),
             readBlock,
-            open: setDialogCommitHash
+            open: (kind, commitHash) => setDialog({ kind, commitHash })
         },
-        dialogCommitHash,
-        close: () => setDialogCommitHash(null),
+        dialog,
+        close: () => setDialog(null),
         newHashes,
         finish: (changedHashes) => {
             setNewHashes(changedHashes)
-            setDialogCommitHash(null)
+            setDialog(null)
         }
     }
 }

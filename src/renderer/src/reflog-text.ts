@@ -32,6 +32,7 @@ const RULES: Rule[] = [
     [/^commit \(initial\): (.*)$/, (match) => `Made the first commit ${quoted(match[1])}`],
     [/^commit \(amend\): (.*)$/, (match) => `Amended ${quoted(match[1])}`],
     [/^reword: (.*)$/, (match) => `Reworded ${quoted(match[1])}`],
+    [/^squash: (.*)$/, (match) => `Squashed into ${quoted(match[1])}`],
     [/^(?:cherry-pick|commit \(cherry-pick\)): (.*)$/, (match) => `Cherry-picked ${quoted(match[1])}`],
     [/^revert: Revert "(.*)"$/, (match) => `Reverted ${quoted(match[1])}`],
     [/^(?:commit(?: \(merge\))?|revert): (.*)$/, (match) => `Committed ${quoted(match[1])}`],
