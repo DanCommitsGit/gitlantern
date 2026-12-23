@@ -1,8 +1,18 @@
-import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync, appendFileSync } from 'node:fs'
+import { spawn } from 'node:child_process'
+import {
+    appendFileSync,
+    existsSync,
+    mkdtempSync,
+    readFileSync,
+    realpathSync,
+    rmSync,
+    writeFileSync
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { commandProblem } from '../../shared/rebase-command'
+import { whileGroupingCommands } from './command-groups'
 import { includedGit } from './included-git'
 import {
     commandEnvironment,
@@ -41,19 +51,22 @@ function rebase(
     git: Git,
     commands: string[],
     path = repository.path,
-    settings: string[] = []
+    settings: string[] = [],
+    { isGrouping = true } = {}
 ): { result: ReturnType<typeof runGit>; doneFile: string } {
     const gitFolder = repository.git('-C', path, 'rev-parse', '--absolute-git-dir').trim()
     const doneFile = join(gitFolder, 'rebase-merge', 'done')
     const list = join(folder, 'list').replaceAll('\\', '/')
     const lines = commands.map((command) => `exec ${commandLine(command)}`)
     writeFileSync(list, [`pick ${repository.git('rev-parse', 'HEAD').trim()}`, ...lines, ''].join('\n'))
-    const result = runGit({
-        ...git,
-        repositoryPath: path,
-        gitArguments: [...settings, 'rebase', '-i', 'HEAD~1'],
-        environment: { GIT_SEQUENCE_EDITOR: `cp "${list}"`, ...commandEnvironment(folder, doneFile) }
-    })
+    const run = (): ReturnType<typeof runGit> =>
+        runGit({
+            ...git,
+            repositoryPath: path,
+            gitArguments: [...settings, 'rebase', '-i', 'HEAD~1'],
+            environment: { GIT_SEQUENCE_EDITOR: `cp "${list}"`, ...commandEnvironment(folder, doneFile) }
+        })
+    const result = isGrouping ? whileGroupingCommands(folder, run) : run()
     return { result, doneFile }
 }
 
@@ -67,6 +80,30 @@ function sizeOf(filePath: string): number {
     } catch {
         return 0
     }
+}
+
+/**
+ * Writes `name.js` in the repository, a script that runs `more` and then adds to a file until it ends. Returns that
+ * file's path.
+ */
+function writeBeatingScript(name: string, more = ''): string {
+    const beats = join(repository.path, `${name}.beats`).replaceAll('\\', '/')
+    repository.writeFile(
+        `${name}.js`,
+        `${more}\nsetInterval(() => require('fs').appendFileSync('${beats}', '.'), 50)\nsetTimeout(() => process.exit(), 20000)`
+    )
+    return beats
+}
+
+/** JavaScript that starts `name.js`. */
+function starting(name: string, { detached = false } = {}): string {
+    return `require('child_process').spawn(process.execPath, ['${name}.js'], { stdio: 'ignore', detached: ${detached} })`
+}
+
+async function expectNoMoreBeats(beatFiles: string[]): Promise<void> {
+    const sizes = beatFiles.map(sizeOf)
+    await new Promise((resolve) => setTimeout(resolve, 500))
+    expect(beatFiles.map(sizeOf)).toEqual(sizes)
 }
 
 describe('withShownCommands', () => {
@@ -228,5 +265,85 @@ describe.each([
         await new Promise((resolve) => setTimeout(resolve, 500))
         expect(sizeOf(beats)).toBe(beatsAtStop)
         expect(await readCommandRun(folder, doneFile)).toMatchObject({ exitCode: null, wasStopped: true })
+    })
+
+    it.runIf(process.platform === 'win32')(
+        'stops detached programs and ones whose starter has ended, and no program the command did not start',
+        async () => {
+            setUp()
+            const detached = writeBeatingScript('detached')
+            const orphan = writeBeatingScript('orphan')
+            repository.writeFile('starter.js', `${starting('orphan', { detached: true })}.unref()`)
+            const starterEnded = join(repository.path, 'starter-ended').replaceAll('\\', '/')
+            const child = writeBeatingScript(
+                'child',
+                `${starting('detached', { detached: true })}\n${starting('starter')}.on('exit', () => require('fs').writeFileSync('${starterEnded}', ''))`
+            )
+            const unrelated = writeBeatingScript('unrelated')
+            const git = await findGit()
+            const unrelatedProcess = spawn(process.execPath, ['unrelated.js'], { cwd: repository.path })
+            try {
+                const { result, doneFile } = rebase(git, ['node child.js'])
+                const started = [child, detached, orphan]
+                await waitFor(
+                    () =>
+                        existsSync(starterEnded) &&
+                        [...started, unrelated].every((beats) => sizeOf(beats) > 0)
+                )
+
+                expect(await stopCommand(git, folder, doneFile)).toBe(true)
+
+                expect((await result).exitCode).not.toBe(0)
+                await expectNoMoreBeats(started)
+                const unrelatedSize = sizeOf(unrelated)
+                await waitFor(() => sizeOf(unrelated) > unrelatedSize)
+                expect(await readCommandRun(folder, doneFile)).toMatchObject({ wasStopped: true })
+            } finally {
+                const ended = new Promise((resolve) => unrelatedProcess.once('exit', resolve))
+                if (unrelatedProcess.kill()) await ended
+            }
+        }
+    )
+
+    it.each(['exec node child.js', 'exec sh -c "node child.js; true"'])('stops `%s`', async (command) => {
+        setUp()
+        const child = writeBeatingScript('child')
+        const git = await findGit()
+        const { result, doneFile } = rebase(git, [command])
+        await waitFor(() => sizeOf(child) > 0)
+
+        expect(await stopCommand(git, folder, doneFile)).toBe(true)
+
+        expect((await result).exitCode).not.toBe(0)
+        await expectNoMoreBeats([child])
+    })
+
+    it('stops a command that has no job', async () => {
+        setUp()
+        const child = writeBeatingScript('child')
+        const git = await findGit()
+        const { result, doneFile } = rebase(git, ['node child.js'], repository.path, [], {
+            isGrouping: false
+        })
+        await waitFor(() => sizeOf(child) > 0)
+
+        expect(await stopCommand(git, folder, doneFile)).toBe(true)
+
+        expect((await result).exitCode).not.toBe(0)
+        await expectNoMoreBeats([child])
+    })
+
+    it.runIf(process.platform === 'win32')('runs the command when no job is ever made', async () => {
+        setUp()
+        const groupingFile = join(folder, 'command-grouping')
+        writeFileSync(groupingFile, '')
+        const git = await findGit()
+        const { result, doneFile } = rebase(git, ['echo ran'], repository.path, [], { isGrouping: false })
+
+        const { exitCode, stderr } = await result
+        expect(exitCode).toBe(0)
+        expect(stderr.toString()).not.toMatch(/command-grouped|sleep/)
+        expect((await readCommandRun(folder, doneFile))?.output).toBe('ran\n')
+        expect(existsSync(groupingFile)).toBe(false)
     })
 })

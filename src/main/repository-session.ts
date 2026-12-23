@@ -184,6 +184,7 @@ import {
 import { readRebasePreview, runRebaseList } from './git/run-rebase-list'
 import { runRebaseStep } from './git/rebase-step'
 import { hasExecLeft, readTodo } from './git/rebase-todo'
+import { whileGroupingCommands } from './git/command-groups'
 import { commandEnvironment, stopCommand, withShownCommands } from './git/rebase-command'
 import { doneFileOf, readLastCommand } from './git/running-command'
 import { watchCommands } from './git/command-watcher'
@@ -1219,17 +1220,19 @@ export class RepositorySession {
                       { ...options, environment }
                   )
                 : runAction(repository, action, options)
+        const resumeWithCommands = (): Promise<CommandRecord> =>
+            folder !== null && hasCommandsLeft ? whileGroupingCommands(folder, resume) : resume()
         const run = async (): Promise<CommandRecord> => {
             // At a pause, git would drop the new message it failed to commit.
             const unapplied =
                 operation.pause === undefined ? null : await findUnappliedMessage(repository, gitFolder)
-            if (unapplied === null) return resume()
+            if (unapplied === null) return resumeWithCommands()
             const amended = await runAction(repository, {
                 typedArguments: ['commit', '--amend'],
                 gitArguments: [...MESSAGE_SETTINGS, 'commit', '--amend', '--allow-empty', '-F', unapplied],
                 differsFromTyped: true
             })
-            return amended.exitCode === 0 ? resume() : amended
+            return amended.exitCode === 0 ? resumeWithCommands() : amended
         }
         const staged = await this.stagedInRebase(operation)
         const doneBefore = await readGitFile(gitFolder, join('rebase-merge', 'done'))

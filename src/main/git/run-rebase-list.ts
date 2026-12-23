@@ -24,6 +24,7 @@ import { movesWith, readKeepsMergesSetting, readMovedHashes } from './listed-ran
 import { moveToCommit, needsStash } from './move-to-commit'
 import { readHeadRef, readMovableBranches, type MovableBranch } from './movable-branches'
 import { decodeCommitText } from './raw-commit'
+import { whileGroupingCommands } from './command-groups'
 import { commandEnvironment, withShownCommands } from './rebase-command'
 import { doneFileOf, readLastCommand } from './running-command'
 import { hasMergeToMake, writeRebaseScript, type RebaseScript } from './rebase-list-todo'
@@ -205,41 +206,43 @@ async function startRebase(
         request.lines.filter((line) => line.kind === 'commit'),
         todo
     )
-    return runAction(
-        repository,
-        {
-            typedArguments,
-            gitArguments: [
-                '-c',
-                'core.abbrev=no',
-                '-c',
-                'rebase.abbreviateCommands=false',
-                '-c',
-                'rebase.missingCommitsCheck=ignore',
-                ...MESSAGE_SETTINGS,
-                'rebase',
-                '-i',
-                '--autostash',
-                '--empty=drop',
-                '--no-autosquash',
-                hasMerge ? '--rebase-merges=no-rebase-cousins' : '--no-rebase-merges',
-                movedBranches.length > 0 ? '--update-refs' : '--no-update-refs',
-                ...(request.onto === null ? [] : ['--onto', request.onto.commitHash]),
-                request.baseHash ?? '--root'
-            ],
-            differsFromTyped: true
-        },
-        {
-            environment: {
-                GIT_EDITOR: MESSAGE_EDITOR,
-                GIT_SEQUENCE_EDITOR: SEQUENCE_EDITOR,
-                GITLANTERN_REBASE_ID: id,
-                ...commandEnvironment(folder, doneFileOf(gitFolder))
+    const start = (): Promise<CommandRecord> =>
+        runAction(
+            repository,
+            {
+                typedArguments,
+                gitArguments: [
+                    '-c',
+                    'core.abbrev=no',
+                    '-c',
+                    'rebase.abbreviateCommands=false',
+                    '-c',
+                    'rebase.missingCommitsCheck=ignore',
+                    ...MESSAGE_SETTINGS,
+                    'rebase',
+                    '-i',
+                    '--autostash',
+                    '--empty=drop',
+                    '--no-autosquash',
+                    hasMerge ? '--rebase-merges=no-rebase-cousins' : '--no-rebase-merges',
+                    movedBranches.length > 0 ? '--update-refs' : '--no-update-refs',
+                    ...(request.onto === null ? [] : ['--onto', request.onto.commitHash]),
+                    request.baseHash ?? '--root'
+                ],
+                differsFromTyped: true
             },
-            // A command can take any length of time.
-            ...(hasCommands(request.commands) ? { timeoutMilliseconds: 0 } : {})
-        }
-    )
+            {
+                environment: {
+                    GIT_EDITOR: MESSAGE_EDITOR,
+                    GIT_SEQUENCE_EDITOR: SEQUENCE_EDITOR,
+                    GITLANTERN_REBASE_ID: id,
+                    ...commandEnvironment(folder, doneFileOf(gitFolder))
+                },
+                // A command can take any length of time.
+                ...(hasCommands(request.commands) ? { timeoutMilliseconds: 0 } : {})
+            }
+        )
+    return hasCommands(request.commands) ? whileGroupingCommands(folder, start) : start()
 }
 
 async function isStoppedAtEdit(step: RebaseStep, gitFolder: string): Promise<boolean> {

@@ -5,8 +5,10 @@ import { existsSync } from 'node:fs'
 import { open, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { promisify, stripVTControlCharacters } from 'node:util'
+import { commandGroupName } from './command-groups'
 import { withoutOverwrittenText } from './progress-lines'
 import { runGit, type Git } from './run-git'
+import { loadWindowsJobs } from './windows-jobs'
 
 const runProgram = promisify(execFile)
 
@@ -18,11 +20,22 @@ const MAX_SHOWN_OUTPUT_BYTES = 256 * 1024
 const SETUP = [
     'gitlantern_folder=$GITLANTERN_COMMAND_FOLDER',
     'rm -f "$gitlantern_folder/command-exit" "$gitlantern_folder/command-stop" "$gitlantern_folder/command-pid"',
+    'rm -f "$gitlantern_folder/command-winpid" "$gitlantern_folder/command-grouped"',
     'cat "$GITLANTERN_COMMAND_DONE" >"$gitlantern_folder/command-done"',
     'echo $$ >"$gitlantern_folder/command-pid"',
     // Empty outside Windows.
     'cat /proc/$$/winpid >"$gitlantern_folder/command-winpid" 2>/dev/null',
     'trap \'echo $? >"$gitlantern_folder/command-exit"\' EXIT',
+    // Waits, for about 3 seconds at most, until GitLantern has tried to put the shell in a job (see command-groups.ts).
+    'if [ -f "$gitlantern_folder/command-grouping" ]; then',
+    'read -r gitlantern_id 2>/dev/null <"$gitlantern_folder/command-winpid"',
+    'gitlantern_deadline=$((SECONDS + 3))',
+    'until read -r gitlantern_grouped 2>/dev/null <"$gitlantern_folder/command-grouped" &&',
+    '[ "$gitlantern_grouped" = "$gitlantern_id" ]; do',
+    'if [ $SECONDS -gt $gitlantern_deadline ]; then rm -f "$gitlantern_folder/command-grouping"; break; fi',
+    'sleep 0.02',
+    'done',
+    'fi',
     // The command gets none of the settings GitLantern runs the rebase with, can't wait for an editor or a password,
     // and finds its repository from the folder it is in, without the GIT_DIR git sets in a linked worktree.
     'unset GIT_DIR GIT_WORK_TREE GIT_CONFIG_PARAMETERS GITLANTERN_REBASE_ID',
@@ -154,6 +167,45 @@ async function unixProcesses(shellId: string): Promise<string[]> {
     return found
 }
 
+async function markStopped(folder: string): Promise<void> {
+    await writeFile(join(folder, 'command-stop'), '')
+}
+
+async function stopWindowsCommand(git: Git, folder: string, shellId: string): Promise<boolean> {
+    const jobs = await loadWindowsJobs()
+    const windowsId = (await readText(join(folder, 'command-winpid')))?.trim()
+    if (jobs !== null && windowsId !== undefined) {
+        const groupName = commandGroupName(folder, windowsId)
+        if (jobs.has(groupName)) {
+            await markStopped(folder)
+            if (jobs.end(groupName)) return true
+        }
+    }
+    // Without a job, only the processes git's shell lists are ended. `/T` would also end the ones Windows lists under
+    // them by parent id, and Windows reuses those ids.
+    const ids = await windowsProcesses(git, shellId)
+    if (ids.length === 0) return false
+    await markStopped(folder)
+    const taskkill = join(process.env['SystemRoot'] ?? 'C:\\Windows', 'System32', 'taskkill.exe')
+    // taskkill fails when one of the processes has already ended, after ending the others.
+    await runProgram(taskkill, ['/F', ...ids.flatMap((id) => ['/PID', id])]).catch(() => undefined)
+    return true
+}
+
+async function stopUnixCommand(folder: string, shellId: string): Promise<boolean> {
+    const ids = await unixProcesses(shellId)
+    if (ids.length === 0) return false
+    await markStopped(folder)
+    for (const id of ids) {
+        try {
+            process.kill(Number(id), 'SIGKILL')
+        } catch {
+            // The process has already ended.
+        }
+    }
+    return true
+}
+
 /**
  * Ends the command that is running and everything it started, so git sees a failed command and stops the rebase.
  * `git` must be the one running the rebase. Returns false when no command is running.
@@ -165,24 +217,7 @@ export async function stopCommand(git: Git, folder: string, doneFile: string): P
     if (existsSync(join(folder, 'command-exit'))) return false
     const shellId = (await readText(join(folder, 'command-pid')))?.trim()
     if (shellId === undefined || !/^\d+$/.test(shellId)) return false
-    const ids =
-        process.platform === 'win32' ? await windowsProcesses(git, shellId) : await unixProcesses(shellId)
-    if (ids.length === 0) return false
-    await writeFile(join(folder, 'command-stop'), '')
-
-    if (process.platform !== 'win32') {
-        for (const id of ids) {
-            try {
-                process.kill(Number(id), 'SIGKILL')
-            } catch {
-                // The process has already ended.
-            }
-        }
-        return true
-    }
-
-    const taskkill = join(process.env['SystemRoot'] ?? 'C:\\Windows', 'System32', 'taskkill.exe')
-    // taskkill fails when one of the processes has already ended, after ending the others.
-    await runProgram(taskkill, ['/T', '/F', ...ids.flatMap((id) => ['/PID', id])]).catch(() => undefined)
-    return true
+    return process.platform === 'win32'
+        ? stopWindowsCommand(git, folder, shellId)
+        : stopUnixCommand(folder, shellId)
 }
