@@ -219,7 +219,8 @@ export function SyncButtons({
         event.preventDefault()
         setMenuOpen(menu, true)
     }
-    const pushRows: SyncMenuRow[] = status.remotes.map((remote) => ({
+    // A detached HEAD has no branch to push or pull into.
+    const pushRows: SyncMenuRow[] = (status.branchName === null ? [] : status.remotes).map((remote) => ({
         label: remote,
         preview: pushToRemotePreview(status, remote),
         onSelect: () => pushTo(remote)
@@ -232,7 +233,7 @@ export function SyncButtons({
             onSelect: () => fetchFrom(remote)
         }))
     ]
-    const pullRows: SyncMenuRow[] = status.remotes.map((remote) => ({
+    const pullRows: SyncMenuRow[] = (status.branchName === null ? [] : status.remotes).map((remote) => ({
         label: remote,
         preview: remote === sync.pullRemote ? pullPreview() : pullFromRemotePreview(status, remote),
         onSelect: () => pullFrom(remote)
