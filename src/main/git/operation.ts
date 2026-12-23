@@ -11,7 +11,7 @@ import { readHandChangeLines } from './hand-changes'
 import { readPause } from './rebase-pause'
 import { readPickedName, readStoppedMessage } from './rebase-messages'
 import { readRebaseReflog } from './rebase-reflog'
-import { readTodo } from './rebase-todo'
+import { commitLineCount, namesCommit, readTodo } from './rebase-todo'
 import { readGitOutput, type GitRepository } from './run-git'
 
 // A branch at the commit, local ones first, or else the commit's short hash.
@@ -118,6 +118,7 @@ export async function readOperation(
         const lastHash = done.at(-1)?.commitHash
         const merge = lastHash && handChanges.get(lastHash)
         if (merge && stoppedHash !== null && lastHash.startsWith(stoppedHash)) stoppedHash = merge
+        const listed = left.filter((line) => !handChanges.has(line.commitHash ?? ''))
         const stopped = await operationOf(
             'rebase',
             {
@@ -133,6 +134,9 @@ export async function readOperation(
             // MERGE_MSG is there while the changes of the commit git stopped at are waiting to be committed.
             canSkip: stoppedHash !== null && existsSync(join(gitFolder, 'MERGE_MSG')),
             hasEarlierWork: reflog.hasWork,
+            commitsLeft: commitLineCount(listed),
+            hasRemainingCommits: listed.some(namesCommit),
+            stepsDone: done.length,
             mergedName:
                 isMerging && stoppedHash !== null
                     ? await nameOfMergedCommit(repository, stoppedHash)

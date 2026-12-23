@@ -10,9 +10,12 @@ import { readGitOutput, type GitRepository } from './run-git'
 // - "todo" is the list that replaces git's own.
 // - A file named by a commit's hash is the new message for when git asks for one at that commit.
 // - "onto" is the name of the place picked to rebase onto, and is missing when none was picked.
+// - "lines" is what was chosen for each commit, as `saved-lines` writes it.
+// - "adopted" is there when the rebase wasn't started from GitLantern's list.
 // The file rebase-merge/gitlantern holds the id, and git deletes it when the rebase ends.
-const FOLDER = 'gitlantern-rebase'
-const MARKER = 'gitlantern'
+export const FOLDER = 'gitlantern-rebase'
+export const MARKER = 'gitlantern'
+export const ADOPTED_FILE = 'adopted'
 
 /**
  * Settings that keep a message as it is written, lines starting with "#" included, without git's notes. Needed when the
@@ -30,12 +33,20 @@ export const MESSAGE_SETTINGS = [
 // Git runs these with its shell as `sh -c '<script> "$@"' <script> <file>`. Only shell builtins, because the shell
 // that comes with git may have no other programs on PATH. The git folder comes from the file's path.
 
-export const SEQUENCE_EDITOR = `put_todo() {
-    git_folder=\${1%/rebase-merge/*}
+const COPY_TODO = `git_folder=\${1%/rebase-merge/*}
     while IFS= read -r line || [ -n "$line" ]; do
         printf '%s\\n' "$line"
-    done < "$git_folder/${FOLDER}/$GITLANTERN_REBASE_ID/todo" > "$1" &&
+    done < "$git_folder/${FOLDER}/$GITLANTERN_REBASE_ID/todo" > "$1"`
+
+export const SEQUENCE_EDITOR = `put_todo() {
+    ${COPY_TODO} &&
         printf '%s\\n' "$GITLANTERN_REBASE_ID" > "\${1%/*}/${MARKER}"
+}
+put_todo`
+
+// Replaces the list and leaves the rebase without GitLantern's messages.
+export const TODO_COPY_EDITOR = `put_todo() {
+    ${COPY_TODO}
 }
 put_todo`
 
@@ -63,6 +74,10 @@ export const MESSAGE_EDITOR = `put_message() {
 }
 put_message`
 
+export function rebaseFolderPath(gitFolder: string, id: string): string {
+    return join(gitFolder, FOLDER, id)
+}
+
 /** Deletes the files of earlier rebases, unless a rebase is under way. */
 export async function removeRebaseFiles(gitFolder: string): Promise<void> {
     if (existsSync(join(gitFolder, 'rebase-merge'))) return
@@ -78,7 +93,7 @@ export async function writeRebaseFiles(
 ): Promise<string> {
     await removeRebaseFiles(gitFolder)
     const id = randomBytes(8).toString('hex')
-    const folder = join(gitFolder, FOLDER, id)
+    const folder = rebaseFolderPath(gitFolder, id)
     await mkdir(folder, { recursive: true })
     await writeFile(join(folder, 'todo'), todo)
     if (pickedName !== null) await writeFile(join(folder, 'onto'), pickedName)
@@ -90,7 +105,7 @@ export async function writeRebaseFiles(
 export async function readRebaseFolder(gitFolder: string): Promise<string | null> {
     const id = await readGitFile(gitFolder, join('rebase-merge', MARKER))
     if (id === null || !/^[0-9a-f]+$/.test(id)) return null
-    const folder = join(gitFolder, FOLDER, id)
+    const folder = rebaseFolderPath(gitFolder, id)
     return existsSync(folder) ? folder : null
 }
 
@@ -107,7 +122,9 @@ async function readStoppedRun(gitFolder: string): Promise<{ stopped: TodoLine; r
     const done = (await readTodo(gitFolder, 'done')).filter((line) => line.command !== 'drop')
     const stopped = done.at(-1)
     if (stopped === undefined) return null
-    const left = (await readTodo(gitFolder, 'git-rebase-todo')).filter((line) => line.command !== 'drop')
+    const left = (await readTodo(gitFolder, 'git-rebase-todo')).filter(
+        (line) => !['drop', 'exec', 'break'].includes(line.command)
+    )
     // A commit that couldn't start is in both lists.
     if (left[0]?.commitHash === stopped.commitHash) left.shift()
     const targetIndex = done.findLastIndex((line) => !FOLDING.includes(line.command))
@@ -134,7 +151,8 @@ export async function readStoppedMessage(
     const stop = folder === null ? null : await readStoppedRun(gitFolder)
     if (folder === null || stop === null) return null
     const { stopped, run } = stop
-    for (const { commitHash } of [stopped, ...[...run].reverse()]) {
+    // The message under the latest commit of the run includes what every commit up to that one squashes in.
+    for (const { commitHash } of [...run].reverse()) {
         if (commitHash === null) continue
         const message = await readFile(join(folder, commitHash), 'utf8').catch(() => null)
         if (message !== null) return message

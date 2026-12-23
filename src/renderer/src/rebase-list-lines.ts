@@ -8,12 +8,36 @@ import {
 
 // The lines of the list on screen, oldest first, and how they carry over to the same branch listed again.
 
-/** A line of the list, or a merge that is shown but isn't made again, which the other rows can pass. */
-export type ListLine = RebaseLine | { kind: 'left-out'; commitHash: string }
+// Where a line sits in a list of remaining commits. The lines of a list not yet started have neither property.
+export interface StretchPlace {
+    // Rows move only among the lines that have their number.
+    stretch?: number
+    // The first commit of this line's stretch has nothing to be squashed into.
+    noEarlierCommit?: true
+}
 
-/** The lines that are run. */
-export function appliedLines(lines: readonly ListLine[]): RebaseLine[] {
-    return lines.filter((line) => line.kind !== 'left-out')
+// `commitHash` names the line. For a command, which is no commit, it holds the command's id.
+export type ListLine = (
+    | RebaseLine
+    // A merge that is shown but isn't made again, which the other rows can pass.
+    | { kind: 'left-out'; commitHash: string }
+    // A line of git's list that isn't a commit, such as `exec` or `break`. It isn't moved itself, and the other rows can pass it.
+    | { kind: 'command'; commitHash: string; text: string }
+    // The commit git stopped at, which rows can be squashed into.
+    | { kind: 'stopped'; commitHash: string }
+) &
+    StretchPlace
+
+export type AppliedLine = RebaseLine & StretchPlace
+
+/** The commit and merge lines, dropped ones included, with the stopped commit as one that is picked. */
+export function appliedLines(lines: readonly ListLine[]): AppliedLine[] {
+    return lines.flatMap((line): AppliedLine[] => {
+        if (line.kind === 'left-out' || line.kind === 'command') return []
+        if (line.kind !== 'stopped') return [line]
+        const { commitHash, stretch } = line
+        return [{ kind: 'commit', action: 'pick', commitHash, message: null, stretch }]
+    })
 }
 
 // Adds each of `source` that `items` lacks after the nearest item that comes before it in `source`.
@@ -48,7 +72,7 @@ export function openingLinesOf(list: RebaseList): ListLine[] {
         return { kind: 'commit', action, commitHash: row.hash, message: null }
     })
     if (!list.placesFixups) return inHistory
-    const placed: ListLine[] = placeFixups(rows).map((line) =>
+    const placed = placeFixups(rows).map((line): ListLine =>
         line.kind === 'merge' ? line : { ...line, message: null }
     )
     return insertMissing(placed, inHistory, hashOf)

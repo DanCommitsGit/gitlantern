@@ -104,9 +104,9 @@ describe('a paused rebase in a session', () => {
             changedSinceStopCount: 0,
             hasEarlierWork: false,
             canSkip: false,
+            commitsLeft: 2,
             pause: {
                 why: 'edit',
-                commitsLeft: 2,
                 isUntouched: true,
                 canSplit: true,
                 headMessage: { summary: 'Second', description: '' }
@@ -139,21 +139,25 @@ describe('a paused rebase in a session', () => {
         const second = shortHashOf('HEAD~2')
         rebase('1a break', 'HEAD~3')
 
-        expect((await readOperation())?.pause).toMatchObject({
-            why: 'after-commit',
-            commit: { shortHash: second, summary: 'Second' },
+        expect(await readOperation()).toMatchObject({
             commitsLeft: 2,
-            isUntouched: true
+            pause: {
+                why: 'after-commit',
+                commit: { shortHash: second, summary: 'Second' },
+                isUntouched: true
+            }
         })
     })
 
     it.each([[[]], [['--reschedule-failed-exec']]])('reads a failed exec %j', async (extra) => {
         rebase('1a exec false', ...extra, 'HEAD~3')
 
-        expect((await readOperation())?.pause).toMatchObject({
-            why: 'command-failed',
-            command: 'false',
-            commitsLeft: 2
+        expect(await readOperation()).toMatchObject({
+            commitsLeft: 2,
+            pause: {
+                why: 'command-failed',
+                command: 'false'
+            }
         })
     })
 
@@ -163,10 +167,12 @@ describe('a paused rebase in a session', () => {
         repository.writeFile('b.txt', 'in the way\n')
         expect(() => repository.git('rebase', '--continue')).toThrow()
 
-        expect((await readOperation())?.pause).toMatchObject({
-            why: 'before-commit',
-            commit: { shortHash: second, summary: 'Second' },
-            commitsLeft: 3
+        expect(await readOperation()).toMatchObject({
+            commitsLeft: 3,
+            pause: {
+                why: 'before-commit',
+                commit: { shortHash: second, summary: 'Second' }
+            }
         })
     })
 
@@ -177,11 +183,13 @@ describe('a paused rebase in a session', () => {
         repository.writeFile('a.txt', 'resolved\n')
         repository.git('commit', '-qam', 'Resolved')
 
-        expect((await readOperation())?.pause).toMatchObject({
-            why: 'after-commit',
-            commit: { summary: 'Resolved' },
+        expect(await readOperation()).toMatchObject({
             commitsLeft: 0,
-            isUntouched: false
+            pause: {
+                why: 'after-commit',
+                commit: { summary: 'Resolved' },
+                isUntouched: false
+            }
         })
     })
 
@@ -419,7 +427,8 @@ describe('a paused rebase in a session', () => {
 
         expect(await readOperation()).toMatchObject({
             stoppedAt: { shortHash: third },
-            pause: { why: 'edit', commitsLeft: 1, isUntouched: true, headMessage: { summary: 'Third' } }
+            commitsLeft: 1,
+            pause: { why: 'edit', isUntouched: true, headMessage: { summary: 'Third' } }
         })
     })
 

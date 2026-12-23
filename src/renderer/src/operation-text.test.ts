@@ -99,14 +99,13 @@ describe('skipLossText', () => {
 
 describe('operationBannerText at a pause', () => {
     const paused = {
-        commitsLeft: 2,
         isUntouched: true,
         canSplit: false,
         headMessage: { summary: '', description: '' }
     }
     const commit = { shortHash: '723c017', summary: 'Parse #tags' }
-    const details = (pause: Pause): string[] | undefined =>
-        operationBannerText({ ...rebase, stoppedAt: commit, pause }, 0)?.details
+    const details = (pause: Pause, commitsLeft = 2): string[] | undefined =>
+        operationBannerText({ ...rebase, stoppedAt: commit, pause, commitsLeft }, 0)?.details
 
     it('says why git paused and how many commits are left', () => {
         expect(details({ ...paused, why: 'edit' })).toEqual(['editing 723c017 Parse #tags', '2 commits left'])
@@ -114,12 +113,21 @@ describe('operationBannerText at a pause', () => {
             'npm test failed',
             '2 commits left'
         ])
-        expect(details({ ...paused, why: 'before-commit', commit, commitsLeft: 1 })).toEqual([
+        expect(details({ ...paused, why: 'before-commit', commit }, 1)).toEqual([
             'stopped before 723c017 Parse #tags',
             '1 commit left'
         ])
-        expect(details({ ...paused, why: 'after-commit', commit, commitsLeft: 0 })).toEqual([
+        expect(details({ ...paused, why: 'after-commit', commit }, 0)).toEqual([
             'stopped after 723c017 Parse #tags'
+        ])
+    })
+
+    it('counts the commits left at a conflict too', () => {
+        const stopped = { ...rebase, stoppedAt: commit, commitsLeft: 3 }
+        expect(operationBannerText(stopped, 1)?.details).toEqual([
+            'stopped at 723c017 Parse #tags',
+            '1 file left',
+            '3 commits left'
         ])
     })
 })

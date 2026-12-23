@@ -30,8 +30,8 @@ beforeEach(() => {
 
 it('asks nothing for a window with no changed list or clone', async () => {
     const window = createWindow()
-    setRebaseListChanged(window, true)
-    setRebaseListChanged(window, false)
+    setRebaseListChanged(window, 'rebase')
+    setRebaseListChanged(window, null)
 
     expect(hasCloseQuestion(window, false)).toBe(false)
     expect(await askBeforeClosing(window, false)).toBe(true)
@@ -40,7 +40,7 @@ it('asks nothing for a window with no changed list or clone', async () => {
 
 it('lets a window with a changed list close only on Discard', async () => {
     const window = createWindow(true)
-    setRebaseListChanged(window, true)
+    setRebaseListChanged(window, 'rebase')
 
     answer(1, 0)
     expect(await askBeforeClosing(window, false)).toBe(false)
@@ -51,7 +51,7 @@ it('lets a window with a changed list close only on Discard', async () => {
 
 it('asks about a clone before the list, and stops when the window is to stay', async () => {
     const window = createWindow()
-    setRebaseListChanged(window, true)
+    setRebaseListChanged(window, 'rebase')
 
     answer(1)
     expect(await askBeforeClosing(window, true)).toBe(false)
@@ -60,4 +60,13 @@ it('asks about a clone before the list, and stops when the window is to stay', a
     answer(0, 0)
     expect(await askBeforeClosing(window, true)).toBe(true)
     expect(asked()).toEqual([CLONE, CLONE, DISCARD])
+})
+
+it("asks about the remaining commits' list by its own name", async () => {
+    const window = createWindow()
+    setRebaseListChanged(window, 'remaining')
+
+    answer(0)
+    expect(await askBeforeClosing(window, false)).toBe(true)
+    expect(asked()).toEqual(['Discard your changes to the remaining commits?'])
 })

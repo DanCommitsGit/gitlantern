@@ -1,31 +1,34 @@
 import type { ReactNode } from 'react'
-import { GLOSSARY } from '../glossary'
-import { REBASE_LIST_EXPLANATION } from '../rebase-list-text'
 import { CommandControl } from './CommandControl'
-import { Hint } from './Hint'
 import { RunningLabel } from './RunningLabel'
 
 interface RebaseListBarProps {
-    // null when no branch is checked out.
-    branchName: string | null
+    title: ReactNode
+    // The command and explanation of the primary button.
     typedCommand: string
-    // Why the list can't start, shown on hover, or null.
+    explanation: string
+    actionLabel: string
+    runningLabel: string
+    // Why the primary button can't be used, shown on hover, or null.
     blockedReason: string | null
     isReady: boolean
     isRunning: boolean
-    onStart(): void
+    onAction(): void
     onCancel(): void
-    // Where the list is rebased onto, and the options that go with it.
-    children: ReactNode
+    // Options that go beside the title.
+    children?: ReactNode
 }
 
 export function RebaseListBar({
-    branchName,
+    title,
     typedCommand,
+    explanation,
+    actionLabel,
+    runningLabel,
     blockedReason,
     isReady,
     isRunning,
-    onStart,
+    onAction,
     onCancel,
     children
 }: RebaseListBarProps): React.JSX.Element {
@@ -33,11 +36,7 @@ export function RebaseListBar({
     return (
         <div className="flex flex-none flex-wrap items-center justify-end gap-2 border-b border-line p-3">
             <div className="flex min-w-0 flex-1 basis-48 flex-wrap items-center gap-x-3 gap-y-2">
-                <h2 className="min-w-0 font-semibold wrap-anywhere">
-                    <Hint entry={GLOSSARY.interactiveRebase}>
-                        {branchName === null ? 'Interactive rebase' : `Interactive rebase of ${branchName}`}
-                    </Hint>
-                </h2>
+                <h2 className="min-w-0 font-semibold wrap-anywhere">{title}</h2>
                 {children}
             </div>
             {/* Kept together, so a narrow list wraps the buttons as one. */}
@@ -46,7 +45,7 @@ export function RebaseListBar({
                     Cancel
                 </button>
                 <CommandControl
-                    preview={{ typedCommand, explanation: REBASE_LIST_EXPLANATION }}
+                    preview={{ typedCommand, explanation }}
                     note={blockedReason ?? undefined}
                     render={
                         // aria-disabled rather than disabled, so hover and focus still show the reason.
@@ -55,9 +54,9 @@ export function RebaseListBar({
                             type="button"
                             aria-disabled={isDisabled}
                             data-running={isRunning || undefined}
-                            onClick={() => !isDisabled && onStart()}
+                            onClick={() => !isDisabled && onAction()}
                         >
-                            {isRunning ? <RunningLabel label="Rebasing…" /> : 'Start rebase'}
+                            {isRunning ? <RunningLabel label={runningLabel} /> : actionLabel}
                         </button>
                     }
                 />

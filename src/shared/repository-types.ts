@@ -53,6 +53,12 @@ export interface Operation {
     mergedName?: string
     // Set when a rebase stopped with no commit waiting and no conflict, so the commit form makes new commits.
     pause?: Pause
+    // How many lines of a rebase's list still make or change a commit. Missing for a rebase with no list.
+    commitsLeft?: number
+    // Whether a rebase's list still names a commit or merge, dropped ones included, so it can still be changed.
+    hasRemainingCommits?: boolean
+    // How many lines of the list git has run. Saving the remaining commits doesn't change it.
+    stepsDone?: number
 }
 
 export type PauseReason =
@@ -66,8 +72,6 @@ export type PauseReason =
     | { why: 'after-commit'; commit: ShortCommit }
 
 export type Pause = PauseReason & {
-    // How many lines of the rebase's list still make or change a commit.
-    commitsLeft: number
     // Whether nothing was committed, amended or reset since git stopped.
     isUntouched: boolean
     // Whether git stopped to edit a one-parent commit that can still be taken apart.

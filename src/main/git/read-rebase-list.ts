@@ -28,7 +28,7 @@ async function readLines(
         .filter((line) => line !== '')
 }
 
-async function logRows(
+export async function logRows(
     repository: GitRepository,
     revisionArguments: string[],
     stdin?: string

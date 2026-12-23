@@ -1,13 +1,13 @@
 import { dialog, type BrowserWindow } from 'electron'
-import { DISCARD_REBASE_QUESTION } from '../shared/rebase-list'
+import { DISCARD_REBASE_QUESTION, DISCARD_REMAINING_QUESTION, type ChangedList } from '../shared/rebase-list'
 
 // What is asked before a window closes and loses something.
 
-const windowsWithChangedList = new WeakSet<BrowserWindow>()
+const windowsWithChangedList = new WeakMap<BrowserWindow, ChangedList>()
 
-export function setRebaseListChanged(window: BrowserWindow, isChanged: boolean): void {
-    if (isChanged) windowsWithChangedList.add(window)
-    else windowsWithChangedList.delete(window)
+export function setRebaseListChanged(window: BrowserWindow, changedList: ChangedList | null): void {
+    if (changedList === null) windowsWithChangedList.delete(window)
+    else windowsWithChangedList.set(window, changedList)
 }
 
 export function hasCloseQuestion(window: BrowserWindow, isCloning: boolean): boolean {
@@ -50,7 +50,8 @@ export async function askBeforeClosing(window: BrowserWindow, isCloning: boolean
     ) {
         return false
     }
-    if (!windowsWithChangedList.has(window)) return true
-    const { title, detail } = DISCARD_REBASE_QUESTION
+    const changedList = windowsWithChangedList.get(window)
+    if (changedList === undefined) return true
+    const { title, detail } = changedList === 'rebase' ? DISCARD_REBASE_QUESTION : DISCARD_REMAINING_QUESTION
     return confirmWarning(window, title, detail, ['Discard', 'Keep editing'])
 }

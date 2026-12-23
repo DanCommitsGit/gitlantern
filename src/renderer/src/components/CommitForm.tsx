@@ -1,5 +1,5 @@
 import { FileText, TriangleAlert } from 'lucide-react'
-import { useEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent } from 'react'
+import { useEffect, useEffectEvent, useRef, useState, type ClipboardEvent, type KeyboardEvent } from 'react'
 import type { CommandRecord } from '../../../shared/command-record'
 import { pasteIntoSummary } from '../../../shared/commit-message'
 import { hasCommitOption, isDryRun, type CommitRequest } from '../../../shared/commit-options'
@@ -50,6 +50,11 @@ interface CommitFormProps {
     conflictCount: number
     formRequest: CommitFormRequest | null
     steps: OperationSteps
+    // Why the button can't be used while git is stopped in a rebase, or null.
+    stepBlockedReason: string | null
+    // The form is about to commit, continue or split.
+    onStep(): void
+    onAmendingChange(isAmending: boolean): void
     onMessageChange(message: CommitMessage): void
     // Replaces the message that comes back once git is done.
     onTypedMessageChange(message: CommitMessage): void
@@ -71,6 +76,9 @@ export function CommitForm({
     conflictCount,
     formRequest,
     steps,
+    stepBlockedReason,
+    onStep,
+    onAmendingChange,
     onMessageChange: setMessage,
     onTypedMessageChange: keepTypedMessage,
     onMessageRestored,
@@ -102,6 +110,8 @@ export function CommitForm({
         activeFixup === null ? message.summary : `${activeFixup.kind}! ${activeFixup.subject}`
     const count = summaryCount(shownSummary, summaryLimit)
     const { amend, lastCommit } = amendState
+    const reportAmending = useEffectEvent((amending: boolean) => onAmendingChange(amending))
+    useEffect(() => reportAmending(amend), [amend])
     // No saving while amending or while git is stopped in an operation, because the form then shows another message.
     // The saved draft stays as it was.
     useCommitDraft(repositoryPath, message, operation === null && !amend)
@@ -147,7 +157,9 @@ export function CommitForm({
         button.kind !== 'commit'
 
     async function commit(): Promise<void> {
-        if (button.isDisabled || isRunning) return
+        if (button.isDisabled || isRunning || stepBlockedReason !== null) return
+        // A dry run leaves git where it is.
+        if (button.kind === 'continue' || !isDryRun(request)) onStep()
         if (button.kind === 'continue') {
             await steps.continueOperation(message)
             return
@@ -180,6 +192,7 @@ export function CommitForm({
         // Read before the reset, which moves HEAD and so unticks Amend.
         const hasText = message.summary.trim() !== '' || message.description.trim() !== ''
         const keptMessage = lastCommit !== null || hasText ? message : operation?.pause?.headMessage
+        onStep()
         const record = await steps.splitCommit()
         if (record === null) return
         setFailureMessage(record.exitCode === 0 ? null : record.output)
@@ -325,6 +338,7 @@ export function CommitForm({
                     <SplitCommitButton
                         hasStagedFiles={stagedCount > 0}
                         isStepRunning={isRunning}
+                        stepBlockedReason={stepBlockedReason}
                         onSplit={() => void splitCommit()}
                     />
                 )}
@@ -351,7 +365,10 @@ export function CommitForm({
             <CommandButton
                 className="button button-primary min-h-8.5 px-3.5 disabled:data-running:cursor-progress disabled:data-running:opacity-100"
                 data-running={isRunningThis || undefined}
-                disabled={button.isDisabled || isRunning}
+                // A disabled button shows no hover note, so a blocked one is aria-disabled only.
+                disabled={stepBlockedReason === null && (button.isDisabled || isRunning)}
+                aria-disabled={stepBlockedReason !== null || undefined}
+                note={stepBlockedReason ?? undefined}
                 preview={button.preview}
                 onClick={() => void commit()}
             >

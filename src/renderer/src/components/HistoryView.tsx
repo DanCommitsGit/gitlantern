@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import type { CommitMessage } from '../../../shared/commit-message'
 import type { CommandRecord } from '../../../shared/command-record'
 import type { SwitchTarget } from '../../../shared/git-actions'
 import type { Commit } from '../../../shared/history-types'
@@ -11,6 +12,7 @@ import type { CommitMenuActions } from '../commit-menu-items'
 import type { FileHistoryRequest } from '../file-history'
 import { graphColorRefsOf } from '../graph-color-refs'
 import type { FileSelection } from '../selected-change'
+import type { FormMessage } from '../remaining-commits-state'
 import type { StashActions } from '../use-stash-actions'
 import type { RebaseListPlace } from '../use-rebase-list-place'
 import type { RebaseListOptions } from '../use-rebase-list'
@@ -23,6 +25,7 @@ import { CommitLog } from './CommitLog'
 import { DiffMessage } from './DiffMessage'
 import { FileHistoryView } from './FileHistoryView'
 import { RebaseListView } from './RebaseListView'
+import { RemainingCommitsView } from './RemainingCommitsView'
 import { ReflogView } from './ReflogView'
 import { ResizableSplit } from './ResizableSplit'
 import { UncommittedDetail } from './UncommittedDetail'
@@ -73,8 +76,13 @@ interface HistoryViewProps {
     tags: Tag[]
     remotes: Remote[]
     stashActions: StashActions
-    // Which interactive rebase list shows in place of the log, if any.
+    // Which list of commits to rebase shows in place of the log, if any.
     rebaseList: RebaseListPlace
+    // Cancel or Escape in the list of remaining commits, and a save of it.
+    onRemainingClose(): void
+    onRemainingSaved(stoppedMessage: CommitMessage | null): void
+    // The commit form's message for the stopped commit, when it was edited.
+    stoppedFormMessage: FormMessage | null
     onRebaseStopped: RebaseListOptions['onStopped']
     onRebaseFinished: RebaseListOptions['onFinished']
     // A commit to select in the log without changing what the log lists.
@@ -294,6 +302,9 @@ export function HistoryView({
     rebaseList,
     onRebaseStopped,
     onRebaseFinished,
+    onRemainingClose,
+    onRemainingSaved,
+    stoppedFormMessage,
     ...historyProps
 }: HistoryViewProps): React.JSX.Element {
     if (!historyProps.status.hasCommits) {
@@ -318,7 +329,23 @@ export function HistoryView({
                     isShown={historyProps.isShown && isLogShown}
                 />
             </div>
-            {rebaseList.openList !== null && (
+            {rebaseList.openList?.kind === 'remaining' && (
+                <RemainingCommitsView
+                    key={rebaseList.openList.openingNumber}
+                    isShown={historyProps.isShown}
+                    status={historyProps.status}
+                    branchMenu={historyProps.branchMenu}
+                    refreshCount={historyProps.refreshCount}
+                    runCommand={historyProps.runCommand}
+                    formMessage={stoppedFormMessage}
+                    onClose={onRemainingClose}
+                    onEditedChange={rebaseList.setEdited}
+                    onRunningChange={rebaseList.setRunning}
+                    onSaved={onRemainingSaved}
+                    onOver={rebaseList.close}
+                />
+            )}
+            {rebaseList.openList?.kind === 'rebase' && (
                 <RebaseListView
                     key={rebaseList.openList.openingNumber}
                     from={rebaseList.openList.from}

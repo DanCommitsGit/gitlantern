@@ -1,5 +1,6 @@
 import { groupRebaseLines, type RebaseLine, type RebaseRun } from '../../shared/rebase-list'
 import { sideCommitsFor, type ListedCommits } from './listed-commits'
+import { planRun } from './rebase-run-plan'
 import type { RawCommit } from './raw-commit'
 
 export interface RebaseScript {
@@ -100,13 +101,10 @@ class Script {
         const commit = this.input.listed.commits.get(target.commitHash)!
         const message = this.input.messages.get(commit.hash)
         const isMerge = commit.parentHashes.length > 1
-        const isEdit = target.kind === 'commit' && target.action === 'edit'
-        const kept = folded.filter((line) => !this.input.redundantHashes.has(line.commitHash))
-        // git asks for the message at the commit itself. For an edit, or a merge with commits folded in, it asks at the
-        // last of those commits.
-        // shortcut: an "edit" commit whose folded commits all change nothing keeps its message, until git has a way to ask.
-        const rewords = message !== undefined && !isEdit && (!isMerge || kept.length === 0)
-        const squashedHash = message !== undefined && !rewords ? kept.at(-1)?.commitHash : undefined
+        const { command, rewords, squashedHash, folds } = planRun(
+            { target, folded },
+            { hasMessage: message !== undefined, isMerge, redundantHashes: this.input.redundantHashes }
+        )
 
         if (isMerge) {
             this.addSides(commit.parentHashes.slice(1))
@@ -114,16 +112,13 @@ class Script {
             this.addMerge(commit, rewords ? '-c' : '-C')
         } else {
             this.reset(this.tip)
-            this.todo.push(`${isEdit ? 'edit' : rewords ? 'reword' : 'pick'} ${commit.hash}`)
+            this.todo.push(`${command} ${commit.hash}`)
         }
         const inPlaceOfMerge = this.input.skippedMerges.has(commit.hash)
             ? this.input.handChanges.get(commit.hash)
             : undefined
-        if (rewords) this.messages.set(inPlaceOfMerge ?? commit.hash, message)
-        for (const { commitHash } of folded) {
-            if (this.input.redundantHashes.has(commitHash)) this.todo.push(`drop ${commitHash}`)
-            else this.todo.push(`${commitHash === squashedHash ? 'squash' : 'fixup'} ${commitHash}`)
-        }
+        if (rewords) this.messages.set(inPlaceOfMerge ?? commit.hash, message!)
+        for (const fold of folds) this.todo.push(`${fold.command} ${fold.commitHash}`)
         if (squashedHash !== undefined) this.messages.set(squashedHash, message!)
         this.head = ''
         this.finishCommits([commit.hash, ...folded.map((line) => line.commitHash)])

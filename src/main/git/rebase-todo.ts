@@ -12,7 +12,7 @@ export interface TodoLine {
     commitHash: string | null
 }
 
-const SHORT_COMMANDS: Record<string, string> = {
+export const SHORT_COMMANDS: Record<string, string> = {
     p: 'pick',
     r: 'reword',
     e: 'edit',
@@ -20,7 +20,11 @@ const SHORT_COMMANDS: Record<string, string> = {
     f: 'fixup',
     x: 'exec',
     b: 'break',
-    m: 'merge'
+    m: 'merge',
+    d: 'drop',
+    l: 'label',
+    t: 'reset',
+    u: 'update-ref'
 }
 
 const COMMIT_COMMANDS = ['pick', 'reword', 'edit', 'squash', 'fixup', 'merge']
@@ -45,6 +49,12 @@ export async function readTodo(gitFolder: string, name: 'done' | 'git-rebase-tod
 
 export function commitLineCount(lines: TodoLine[]): number {
     return lines.filter((line) => COMMIT_COMMANDS.includes(line.command)).length
+}
+
+/** Whether a line of git's list names a commit or merge, one it drops included. */
+export function namesCommit({ command, argument }: TodoLine): boolean {
+    if (command === 'merge') return /^-[Cc] /.test(argument)
+    return command === 'drop' || COMMIT_COMMANDS.includes(command)
 }
 
 /** Whether a stopped rebase still has a shell command to run, which can take any length of time. */

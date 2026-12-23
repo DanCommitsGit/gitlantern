@@ -10,7 +10,8 @@ import {
     type RebaseLine,
     type RebaseRun
 } from '../../shared/rebase-list'
-import { appliedLines, type ListLine } from './rebase-list-lines'
+import type { ListEditState } from './list-edit-state'
+import { appliedLines, type AppliedLine, type ListLine } from './rebase-list-lines'
 import type { RebaseListState } from './rebase-list-state'
 
 // What the list's state means for the request that runs it and for what the screen says about it.
@@ -19,26 +20,42 @@ export function isSameMessage(first: CommitMessage, second: CommitMessage): bool
     return first.summary === second.summary && first.description === second.description
 }
 
-function originalMessage(state: RebaseListState, commitHash: string): CommitMessage {
+function originalMessage(state: ListEditState, commitHash: string): CommitMessage {
     return state.knownRows.get(commitHash)!.message
 }
 
 /** The message typed for a commit, or else the one it has. */
-export function messageOf(state: RebaseListState, commitHash: string): CommitMessage {
+export function messageOf(state: ListEditState, commitHash: string): CommitMessage {
     return state.messages.get(commitHash) ?? originalMessage(state, commitHash)
 }
 
-// The message typed for a commit, when it differs from the one the commit has.
-function changedMessage(state: RebaseListState, commitHash: string): CommitMessage | null {
+/** The message typed for a commit, when it differs from the one the commit has. */
+export function changedMessage(state: ListEditState, commitHash: string): CommitMessage | null {
     const typed = state.messages.get(commitHash)
     return typed === undefined || isSameMessage(typed, originalMessage(state, commitHash)) ? null : typed
 }
 
+// Splits the lines where a squash or fixup can't go into the commit before it.
+function foldSegments(lines: readonly AppliedLine[]): AppliedLine[][] {
+    const segments: AppliedLine[][] = [[]]
+    lines.forEach((line, index) => {
+        const previous = lines[index - 1]
+        const startsAfresh =
+            line.noEarlierCommit === true &&
+            line.kind !== 'merge' &&
+            (previous === undefined || previous.kind === 'merge' || previous.stretch !== line.stretch)
+        if (startsAfresh) segments.push([])
+        segments.at(-1)!.push(line)
+    })
+    return segments
+}
+
 /** The runs of the list, leaving out any squash or fixup that has no commit to go into. */
 export function runsOf(listLines: readonly ListLine[]): RebaseRun[] {
-    const lines = appliedLines(listLines)
-    const firstKept = lines.findIndex((line) => !isDrop(line) && !isFold(line))
-    return groupRebaseLines(firstKept < 0 ? [] : lines.slice(firstKept)).runs
+    return foldSegments(appliedLines(listLines)).flatMap((lines) => {
+        const firstKept = lines.findIndex((line) => !isDrop(line) && !isFold(line))
+        return groupRebaseLines(firstKept < 0 ? [] : lines.slice(firstKept)).runs
+    })
 }
 
 /** For each squash and fixup row that has one, the commit the row goes into. */
@@ -51,8 +68,9 @@ export function foldTargets(lines: readonly ListLine[]): Map<string, string> {
 }
 
 // The `amend!` commits the list opened as fixups, whose message replaces their target's while they stay fixups.
-function isPlacedAmend(state: RebaseListState, line: RebaseCommitLine): boolean {
+function isPlacedAmend(state: ListEditState, line: RebaseCommitLine): boolean {
     return (
+        state.placesFixups &&
         line.action === 'fixup' &&
         originalMessage(state, line.commitHash).summary.startsWith('amend! ') &&
         state.openingLines.some(
@@ -65,7 +83,7 @@ function isPlacedAmend(state: RebaseListState, line: RebaseCommitLine): boolean 
 }
 
 /** Git's message for a run, or null when its commit keeps the one it has. */
-function defaultRunMessage(state: RebaseListState, { target, folded }: RebaseRun): CommitMessage | null {
+export function defaultRunMessage(state: ListEditState, { target, folded }: RebaseRun): CommitMessage | null {
     let message = messageOf(state, target.commitHash)
     let isChanged = changedMessage(state, target.commitHash) !== null
     for (const line of folded) {
@@ -79,14 +97,14 @@ function defaultRunMessage(state: RebaseListState, { target, folded }: RebaseRun
 }
 
 /** The message of the commit a run becomes. */
-export function runMessage(state: RebaseListState, run: RebaseRun): CommitMessage {
+export function runMessage(state: ListEditState, run: RebaseRun): CommitMessage {
     const { commitHash, kind } = run.target
     const typed = kind === 'merge' ? undefined : state.squashMessages.get(commitHash)
     return typed ?? defaultRunMessage(state, run) ?? messageOf(state, commitHash)
 }
 
 /** For each commit that rows go into, the message it will have. */
-export function foldedMessages(state: RebaseListState): Map<string, CommitMessage> {
+export function foldedMessages(state: ListEditState): Map<string, CommitMessage> {
     return new Map(
         runsOf(state.lines)
             .filter((run) => run.folded.length > 0)

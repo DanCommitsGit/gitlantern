@@ -1,9 +1,11 @@
 import type { DragEndEvent, DragMoveEvent, DragStartEvent } from '@dnd-kit/react'
 import { useRef, useState, type RefObject } from 'react'
+import type { ListLine } from './rebase-list-lines'
+import { stretchBounds } from './rebase-list-moves'
 
 export interface RebaseDragRows {
     // In the order shown.
-    rows: readonly { commitHash: string; isMerge: boolean }[]
+    rows: readonly ListLine[]
     picked: ReadonlySet<string>
     rowHeight: number
     // Set to true from the start of a drag to its end.
@@ -42,19 +44,9 @@ export function useRebaseDrag({
     const [gap, setGap] = useState<number | null>(null)
     const pointerY = useRef<number | null>(null)
 
-    // The first row of the stretch between merges that holds `commitHash`, and the row just past it.
-    function stretchOf(commitHash: string): { first: number; end: number } {
-        const index = rows.findIndex((row) => row.commitHash === commitHash)
-        let first = index
-        while (first > 0 && !rows[first - 1].isMerge) first--
-        let end = index + 1
-        while (end < rows.length && !rows[end].isMerge) end++
-        return { first, end }
-    }
-
     function placeAt(y: number, sourceHash: string): number {
         const top = rowsRef.current!.getBoundingClientRect().top
-        const { first, end } = stretchOf(sourceHash)
+        const { first, end } = stretchBounds(rows, sourceHash)
         return Math.min(end, Math.max(first, Math.round((y - top) / rowHeight)))
     }
 
@@ -71,8 +63,8 @@ export function useRebaseDrag({
         gap,
         onDragStart: (event) => {
             const sourceHash = String(event.operation.source!.id)
-            const { first, end } = stretchOf(sourceHash)
-            // Picked rows beyond a merge stay where they are.
+            const { first, end } = stretchBounds(rows, sourceHash)
+            // Picked rows outside the dragged row's stretch stay where they are.
             const hashes = picked.has(sourceHash)
                 ? rows
                       .slice(first, end)

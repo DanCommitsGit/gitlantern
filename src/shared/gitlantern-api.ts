@@ -58,6 +58,7 @@ import type {
 } from './rewrite-types'
 import type { RewriteBlock, RewriteKind } from './rewrite-blocks'
 import type {
+    ChangedList,
     RebaseList,
     RebaseListFrom,
     RebasePlace,
@@ -65,6 +66,7 @@ import type {
     RebaseRequest,
     RebaseResult
 } from './rebase-list'
+import type { RemainingCommits, RemainingCommitsRequest } from './remaining-commits'
 
 export type GitCheck =
     | { state: 'ok'; version: string; path: string }
@@ -475,6 +477,10 @@ export interface GitlanternApi {
     readRebasePreview(request: RebaseRequest): Promise<RebasePreview>
     /** Rewrites the current branch as the list says. Can stop, to be continued or aborted. */
     runRebaseList(request: RebaseRequest): Promise<RebaseResult>
+    /** The commits a stopped rebase hasn't reached. Fails when no rebase is stopped or nothing is left. */
+    readRemainingCommits(): Promise<RemainingCommits>
+    /** Writes the changed list for git to carry on with. */
+    saveRemainingCommits(request: RemainingCommitsRequest): Promise<CommandRecord>
     readSquashDetails(commitHash: string): Promise<SquashDetails>
     /** Makes one commit of a commit and the one before it, giving every later commit a new hash. */
     squashCommit(request: RewriteRequest): Promise<RewriteResult>
@@ -522,8 +528,8 @@ export interface GitlanternApi {
     openFileVersion(commitHash: string, path: string, fromParent: boolean): Promise<void>
     /** Tints the window controls like the dialog scrim when `open` is true, and restores them when false. */
     setDialogOpen(open: boolean): Promise<void>
-    /** While `isChanged`, closing the window or quitting asks before the rebase list's changes are lost. */
-    setRebaseListChanged(isChanged: boolean): Promise<void>
+    /** While a list is named, closing the window or quitting asks before the changes to that list are lost. */
+    setRebaseListChanged(changedList: ChangedList | null): Promise<void>
     /** Tells the app menus which commands this window can run right now, so the others are greyed out. */
     setRunnableMenuCommands(commands: MenuCommand[]): Promise<void>
     /** Runs a menu item by its `menuEntryId`, the way clicking it in the menu bar does. */
@@ -682,6 +688,8 @@ export const IPC_CHANNELS = {
     readRebaseList: 'repository:read-rebase-list',
     readRebasePreview: 'repository:rebase-preview',
     runRebaseList: 'repository:run-rebase-list',
+    readRemainingCommits: 'repository:read-remaining-commits',
+    saveRemainingCommits: 'repository:save-remaining-commits',
     readSquashDetails: 'repository:squash-details',
     squashCommit: 'repository:squash-commit',
     softResetLastCommit: 'repository:soft-reset-last-commit',

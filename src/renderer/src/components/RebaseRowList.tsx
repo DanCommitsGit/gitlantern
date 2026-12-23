@@ -1,19 +1,27 @@
 import { Accessibility } from '@dnd-kit/dom'
 import { DragDropProvider } from '@dnd-kit/react'
 import { defaultRangeExtractor, useVirtualizer } from '@tanstack/react-virtual'
-import { useCallback, useEffectEvent, useLayoutEffect, useRef, useState, type RefObject } from 'react'
+import {
+    useCallback,
+    useEffectEvent,
+    useLayoutEffect,
+    useRef,
+    useState,
+    type ReactNode,
+    type Ref,
+    type RefObject
+} from 'react'
 import { oneLineSummary } from '../../../shared/commit-message'
-import { placeName, type RebaseAction } from '../../../shared/rebase-list'
+import type { RebaseAction, RebaseListRow } from '../../../shared/rebase-list'
 import type { BranchMenu } from '../branch-menu-items'
+import type { ListEditState } from '../list-edit-state'
 import type { PickModifiers } from '../list-picking'
 import { foldedMessages, foldTargets, messageOf } from '../rebase-list-request'
-import type { RebaseListState } from '../rebase-list-state'
-import { alreadyThereText, MOVE_INSTRUCTIONS } from '../rebase-list-text'
+import { MOVE_INSTRUCTIONS, STOPPED_HERE_TEXT } from '../rebase-list-text'
 import { useRebaseDrag } from '../use-rebase-drag'
 import { useRebaseKeys } from '../use-rebase-keys'
 import { COMPACT_ROW_HEIGHT, ROW_HEIGHT } from './CommitRow'
-import { NothingToApply } from './NothingToApply'
-import { OlderCommitsRow } from './OlderCommitsRow'
+import { RebaseCommandRow } from './RebaseCommandRow'
 import { RebaseRow } from './RebaseRow'
 
 // Extra rows drawn above and below the visible ones, so fast scrolling doesn't show blank space.
@@ -24,8 +32,8 @@ export interface RowFocus {
     commitHash: string
 }
 
-interface RebaseRowListProps {
-    state: RebaseListState
+export interface RebaseRowListProps {
+    state: ListEditState
     isNewestFirst: boolean
     isCompact: boolean
     isLocked: boolean
@@ -39,9 +47,10 @@ interface RebaseRowListProps {
     onStep(direction: 'up' | 'down', focusedHash: string): void
     // `shownGap` is the row in the shown order that the moved rows land before.
     onDrop(commitHashes: string[], shownGap: number): void
-    onShowOlder(): void
-    onLeaveOlderOut(): void
-    onAddOlderBack(): void
+    // The row at the old end of the list, which may render nothing.
+    olderRow?(ref: Ref<HTMLDivElement>): ReactNode
+    // What a row says at its right end, or null.
+    noteOf?(row: RebaseListRow): string | null
 }
 
 /** The rows of the rebase list, which can hold hundreds of them. */
@@ -59,19 +68,11 @@ export function RebaseRowList({
     onSetAction,
     onStep,
     onDrop,
-    onShowOlder,
-    onLeaveOlderOut,
-    onAddOlderBack
+    olderRow: renderOlderRow,
+    noteOf
 }: RebaseRowListProps): React.JSX.Element {
     const lines = isNewestFirst ? [...state.lines].reverse() : state.lines
-    // `isMerge` is only for a merge that will be made again, which rows can't pass. They can pass a left-out one.
-    const rows = lines.map((line) => ({
-        commitHash: line.commitHash,
-        isMerge: line.kind === 'merge',
-        isCommit: line.kind === 'commit'
-    }))
-    const shownOrder = rows.map((row) => row.commitHash)
-    const commits = new Map(state.list.rows.map((row) => [row.hash, row]))
+    const shownOrder = lines.map((line) => line.commitHash)
     const targets = foldTargets(state.lines)
     const resultingMessages = foldedMessages(state)
     const picked = state.picked.items
@@ -89,14 +90,14 @@ export function RebaseRowList({
 
     const scrollRef = useRef<HTMLDivElement>(null)
     const rowsRef = useRef<HTMLUListElement>(null)
-    const drag = useRebaseDrag({ rows, picked, rowHeight, isDraggingRef, rowsRef, onDrop })
+    const drag = useRebaseDrag({ rows: lines, picked, rowHeight, isDraggingRef, rowsRef, onDrop })
 
     // Rows that must stay drawn when scrolled away: the focused one, and the one being dragged.
     const keptIndexes = [state.shownHash, focus?.commitHash, drag.sourceHash]
         .map((hash) => shownOrder.indexOf(hash ?? ''))
         .filter((index) => index >= 0)
     const virtualizer = useVirtualizer({
-        count: rows.length,
+        count: lines.length,
         getScrollElement: () => scrollRef.current,
         estimateSize: () => rowHeight,
         getItemKey: (index) => shownOrder[index],
@@ -130,7 +131,7 @@ export function RebaseRowList({
     })
 
     const onKeyDown = useRebaseKeys({
-        rows,
+        rows: lines,
         picked,
         onSelect: (commitHash) => {
             onClick(commitHash, { toggle: false, range: false }, shownOrder)
@@ -144,21 +145,7 @@ export function RebaseRowList({
         onStep: (direction, focusedHash) => !isLocked && onStep(direction, focusedHash)
     })
 
-    const olderRow = (
-        <OlderCommitsRow
-            state={state}
-            isLocked={isLocked}
-            ref={measureOlderRow}
-            onShowOlder={onShowOlder}
-            onLeaveOut={onLeaveOlderOut}
-            onAddBack={onAddOlderBack}
-        />
-    )
-
-    const { onto } = state.list
-    if (onto !== null && state.list.rows.length === 0) {
-        return <NothingToApply list={state.list} onto={onto} />
-    }
+    const olderRow = renderOlderRow?.(measureOlderRow)
 
     return (
         <DragDropProvider
@@ -185,7 +172,25 @@ export function RebaseRowList({
                 >
                     {virtualizer.getVirtualItems().map(({ index, start }) => {
                         const line = lines[index]
-                        const row = commits.get(line.commitHash)!
+                        const dropLine =
+                            drag.gap === index
+                                ? 'above'
+                                : drag.gap === lines.length && index === lines.length - 1
+                                  ? 'below'
+                                  : null
+                        if (line.kind === 'command') {
+                            return (
+                                <RebaseCommandRow
+                                    key={line.commitHash}
+                                    id={line.commitHash}
+                                    text={line.text}
+                                    dropLine={dropLine}
+                                    top={start - olderRowAbove}
+                                    height={rowHeight}
+                                />
+                            )
+                        }
+                        const row = state.knownRows.get(line.commitHash)!
                         const action = line.kind === 'commit' ? line.action : null
                         const targetHash = targets.get(row.hash)
                         const message =
@@ -205,26 +210,18 @@ export function RebaseRowList({
                                               arrow: shownOrder.indexOf(targetHash) > index ? '↓' : '↑'
                                           }
                                 }
+                                isStopped={line.kind === 'stopped'}
                                 isSelected={
-                                    picked.has(row.hash) || (row.isMerge && state.shownHash === row.hash)
+                                    picked.has(row.hash) ||
+                                    (line.kind !== 'commit' && state.shownHash === row.hash)
                                 }
                                 isMoving={drag.movingHashes.has(row.hash)}
-                                dropLine={
-                                    drag.gap === index
-                                        ? 'above'
-                                        : drag.gap === rows.length && index === rows.length - 1
-                                          ? 'below'
-                                          : null
-                                }
+                                dropLine={dropLine}
                                 isCompact={isCompact}
                                 isLocked={isLocked}
                                 top={start - olderRowAbove}
                                 height={rowHeight}
-                                alreadyThereText={
-                                    onto !== null && row.isAlreadyThere && row.leftOut === null
-                                        ? alreadyThereText(placeName(onto))
-                                        : null
-                                }
+                                note={line.kind === 'stopped' ? STOPPED_HERE_TEXT : (noteOf?.(row) ?? null)}
                                 branchMenu={branchMenu}
                                 menuFinalFocus={menuFinalFocus}
                                 onClick={(event) =>

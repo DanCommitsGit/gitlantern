@@ -111,6 +111,14 @@ export const DISCARD_REBASE_QUESTION = {
     detail: 'Your changes to the list will be lost. No commits have changed.'
 }
 
+export const DISCARD_REMAINING_QUESTION = {
+    title: 'Discard your changes to the remaining commits?',
+    detail: 'The rebase keeps the commits as they were.'
+}
+
+// The list of commits that closing a window would lose changes to.
+export type ChangedList = 'rebase' | 'remaining'
+
 export type RebaseLineProblem = 'nothing-to-fold-into' | 'no-commits'
 
 export function isFold(line: RebaseLine): line is RebaseCommitLine {

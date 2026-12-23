@@ -1,10 +1,11 @@
 import type { KeyboardEvent } from 'react'
 import type { RebaseAction } from '../../shared/rebase-list'
 import { rebaseActionOfKey } from './rebase-action-items'
+import type { ListLine } from './rebase-list-lines'
 
 interface RebaseKeys {
     // In the order shown.
-    rows: readonly { commitHash: string; isCommit: boolean }[]
+    rows: readonly { commitHash: string; kind: ListLine['kind'] }[]
     picked: ReadonlySet<string>
     onSelect(commitHash: string): void
     onExtend(commitHash: string): void
@@ -38,8 +39,13 @@ export function useRebaseKeys({
             }
             const step = direction === 'up' ? -1 : 1
             let index = rows.findIndex((row) => row.commitHash === focusedHash) + step
-            // Shift picks commits, so it passes over merges.
-            while (event.shiftKey && rows[index]?.isCommit === false) index += step
+            // A command has nothing to show, and Shift picks commits only.
+            while (
+                rows[index] !== undefined &&
+                (rows[index].kind === 'command' || (event.shiftKey && rows[index].kind !== 'commit'))
+            ) {
+                index += step
+            }
             const next = rows[index]
             if (next === undefined) return
             if (event.shiftKey) onExtend(next.commitHash)

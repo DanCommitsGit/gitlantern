@@ -36,12 +36,13 @@ function fileCountText(count: number): string {
 }
 
 function pauseDetails(operation: Operation, pause: Pause): string[] {
-    const { commitsLeft } = pause
     const reason = pauseText(operation, pause)
-    return [
-        ...(reason === null ? [] : [reason]),
-        ...(commitsLeft === 0 ? [] : [`${commitsLeft} ${commitsLeft === 1 ? 'commit' : 'commits'} left`])
-    ]
+    return [...(reason === null ? [] : [reason]), ...commitsLeftDetails(operation)]
+}
+
+function commitsLeftDetails({ commitsLeft }: Operation): string[] {
+    if (commitsLeft === undefined || commitsLeft === 0) return []
+    return [`${commitsLeft} ${commitsLeft === 1 ? 'commit' : 'commits'} left`]
 }
 
 // Null when git's files don't name the commit being edited, as while git is still writing them.
@@ -74,7 +75,8 @@ export function operationBannerText(
         title: titleOf(operation),
         details: [
             ...(stoppedAt === null ? [] : [`stopped at ${stoppedAt.shortHash} ${stoppedAt.summary}`]),
-            conflictCount === 0 ? 'No conflicts left' : `${fileCountText(conflictCount)} left`
+            conflictCount === 0 ? 'No conflicts left' : `${fileCountText(conflictCount)} left`,
+            ...commitsLeftDetails(operation)
         ]
     }
 }

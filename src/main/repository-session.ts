@@ -168,9 +168,14 @@ import { rewordCommit } from './git/reword-commit'
 import { dropCommit } from './git/drop-commit'
 import { readDropPreview } from './git/drop-preview'
 import { readRebaseList } from './git/read-rebase-list'
+import { readRemainingCommits } from './git/read-remaining-commits'
+import { saveRemainingCommits } from './git/save-remaining-commits'
+import { keepQueuedSquash, readPausedMessage, readSkipBlock } from './git/queued-squash'
+import type { RemainingCommits, RemainingCommitsRequest } from '../shared/remaining-commits'
 import {
     findUnappliedMessage,
     MESSAGE_EDITOR,
+    ADOPTED_FILE,
     MESSAGE_SETTINGS,
     readRebaseFolder,
     removeRebaseFiles,
@@ -1074,6 +1079,12 @@ export class RepositorySession {
     async skipOperation(): Promise<ContinueResult> {
         const operation = await this.requireOperation()
         if (!operation.canSkip) throw new Error('There is no commit to skip')
+        if (operation.kind === 'rebase') {
+            const repository = this.requireRepository()
+            const block = await readSkipBlock(repository)
+            if (block !== null) throw new Error(block)
+            await keepQueuedSquash(repository, null, 'skipped')
+        }
         return this.resumeOperation(operation, skipOperationAction())
     }
 
@@ -1134,7 +1145,9 @@ export class RepositorySession {
     private async stagedInRebase(operation: Operation): Promise<StagedChanges | null> {
         const repository = this.requireRepository()
         const [gitFolder] = await readGitFolders(repository)
-        const isRestaged = operation.inPlace !== undefined || (await readRebaseFolder(gitFolder)) !== null
+        const folder = await readRebaseFolder(gitFolder)
+        const isFromList = folder !== null && !existsSync(join(folder, ADOPTED_FILE))
+        const isRestaged = operation.inPlace !== undefined || isFromList
         return isRestaged ? readAutostashedChanges(repository) : null
     }
 
@@ -1247,11 +1260,14 @@ export class RepositorySession {
     }
 
     async commit(request: CommitRequest): Promise<CommandRecord> {
-        if (!request.amend || request.keepMessage) return this.runCommit(request)
         // A message given here replaces one still waiting at a stopped rebase, even when it is HEAD's old message.
-        const unapplied = await this.findWaitingMessage()
+        const unapplied = request.amend && !request.keepMessage ? await this.findWaitingMessage() : null
+        const repository = this.requireRepository()
+        const oldMessage = await readPausedMessage(repository)
         const record = await this.runCommit(request)
-        if (record.exitCode === 0 && unapplied !== null) await rm(unapplied)
+        if (record.exitCode !== 0) return record
+        if (unapplied !== null) await rm(unapplied)
+        if (oldMessage !== null) await keepQueuedSquash(repository, oldMessage, 'committed')
         return record
     }
 
@@ -1608,6 +1624,17 @@ export class RepositorySession {
     async runRebaseList(request: RebaseRequest): Promise<RebaseResult> {
         const options = { label: 'interactive rebase', scope: everythingScope(), isStopped: this.isStopped }
         return this.recorded(options, (repository) => runRebaseList(repository, request))
+    }
+
+    async readRemainingCommits(): Promise<RemainingCommits> {
+        return readRemainingCommits(this.requireRepository())
+    }
+
+    async saveRemainingCommits(request: RemainingCommitsRequest): Promise<CommandRecord> {
+        const repository = this.requireRepository()
+        return this.undoHistory.recordContinuation(repository, this.isStopped, () =>
+            saveRemainingCommits(repository, request)
+        )
     }
 
     async dropCommit(request: DropRequest): Promise<DropResult> {

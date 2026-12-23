@@ -27,12 +27,14 @@ import { hasMergeToMake, writeRebaseScript, type RebaseScript } from './rebase-l
 import {
     MESSAGE_EDITOR,
     MESSAGE_SETTINGS,
+    rebaseFolderPath,
     removeRebaseFiles,
     SEQUENCE_EDITOR,
     writeRebaseFiles
 } from './rebase-messages'
 import { runRebaseStep, type RebaseStep } from './rebase-step'
 import { readTodo } from './rebase-todo'
+import { writeSavedLines } from './saved-lines'
 import { runAction } from './run-action'
 import { readGitOutput, type GitRepository } from './run-git'
 import { readStagedChanges } from './staged-changes'
@@ -190,6 +192,11 @@ async function startRebase(
     const [gitFolder] = await readGitFolders(repository)
     const pickedName = request.onto === null ? null : placeName(request.onto)
     const id = await writeRebaseFiles(gitFolder, todo, messages, pickedName)
+    await writeSavedLines(
+        rebaseFolderPath(gitFolder, id),
+        request.lines.filter((line) => line.kind === 'commit'),
+        todo
+    )
     return runAction(
         repository,
         {

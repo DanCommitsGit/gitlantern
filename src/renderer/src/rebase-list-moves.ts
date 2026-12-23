@@ -1,17 +1,19 @@
 import type { ListLine } from './rebase-list-lines'
 
-// Moves of rows within a list held oldest first. A row never passes a merge, and a merge never moves.
+// Moves of rows within a list. A row never passes a merge or leaves its stretch, and a merge never moves.
 
-/** The first index of the run of rows between merges that holds `commitHash`, and the index just past it. */
+/** The first index of the run of rows that `commitHash` can move within, and the index just past it. */
 export function stretchBounds(
     lines: readonly ListLine[],
     commitHash: string
 ): { first: number; end: number } {
     const index = lines.findIndex((line) => line.commitHash === commitHash)
+    const canPass = (line: ListLine): boolean =>
+        line.kind !== 'merge' && line.stretch === lines[index].stretch
     let first = index
-    while (first > 0 && lines[first - 1].kind !== 'merge') first--
+    while (first > 0 && canPass(lines[first - 1])) first--
     let end = index + 1
-    while (end < lines.length && lines[end].kind !== 'merge') end++
+    while (end < lines.length && canPass(lines[end])) end++
     return { first, end }
 }
 
@@ -28,7 +30,8 @@ export function stepLines(
         const index = step === 1 ? moved.length - 1 - count : count
         const neighbor = moved[index + step]
         if (!isMoving(moved[index]) || neighbor === undefined) continue
-        if (neighbor.kind === 'merge' || isMoving(neighbor)) continue
+        if (neighbor.kind === 'merge' || neighbor.stretch !== moved[index].stretch || isMoving(neighbor))
+            continue
         moved[index + step] = moved[index]
         moved[index] = neighbor
     }
@@ -37,7 +40,7 @@ export function stepLines(
 
 /**
  * Puts `commitHashes` together, in their order, at the gap before index `gap`. The hashes must all be rows of one
- * stretch between merges, and `gap` is kept inside that stretch.
+ * stretch, and `gap` is kept inside that stretch.
  */
 export function moveLinesToGap(
     lines: readonly ListLine[],

@@ -39,6 +39,8 @@ export function removedText(count: number, branchName: string): string {
     return `${commits} will be removed from ${branchName}`
 }
 
+export const STOPPED_HERE_TEXT = 'Stopped here'
+
 export function alreadyThereText(placeName: string): string {
     return `Already on ${placeName}`
 }

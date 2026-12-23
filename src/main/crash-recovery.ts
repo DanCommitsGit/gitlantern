@@ -16,7 +16,7 @@ export function recoverFromCrashes(notifications: Notifications): void {
         // A crash while an in-app dialog is open leaves the window controls tinted.
         setDialogOpen(window, false)
         // The crash also took the rebase list.
-        setRebaseListChanged(window, false)
+        setRebaseListChanged(window, null)
         window.webContents.reload()
     }
 

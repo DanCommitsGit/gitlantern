@@ -361,7 +361,7 @@ describe('an interactive rebase in a session', () => {
         ])
 
         // Y, Other, Side and the merge.
-        expect((await session.readStatus()).operation!.pause!.commitsLeft).toBe(4)
+        expect((await session.readStatus()).operation!.commitsLeft).toBe(4)
     })
 
     const answers: [string, { text: string | null }, string][] = [

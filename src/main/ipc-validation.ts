@@ -52,12 +52,14 @@ import type {
     FileSource,
     StashReference
 } from '../shared/repository-types'
+import type { RemainingCommitsRequest, RemainingLine } from '../shared/remaining-commits'
 import type { DropRequest, RewriteRequest } from '../shared/rewrite-types'
 import {
     REBASE_ACTIONS,
     type RebaseAction,
     type RebaseCommitLine,
     type RebaseLine,
+    type ChangedList,
     type RebaseListFrom,
     type RebasePlace,
     type RebaseRequest
@@ -74,6 +76,13 @@ export function requireString(value: unknown): string {
 
 export function requireBoolean(value: unknown): boolean {
     if (typeof value !== 'boolean') throw new TypeError('Expected a boolean')
+    return value
+}
+
+export function requireChangedList(value: unknown): ChangedList | null {
+    if (value !== null && value !== 'rebase' && value !== 'remaining') {
+        throw new TypeError('Expected a list name or null')
+    }
     return value
 }
 
@@ -442,6 +451,26 @@ export function requireRebaseRequest(value: unknown): RebaseRequest {
         baseHash: request.baseHash === null ? null : requireCommitHash(request.baseHash),
         lines: request.lines.map(requireRebaseLine),
         movesOtherBranches: requireBoolean(request.movesOtherBranches)
+    }
+}
+
+function requireRemainingLine(value: unknown): RemainingLine {
+    const line = value as { kind?: unknown; id?: unknown; text?: unknown } | null
+    if (line?.kind !== 'command') return requireRebaseLine(value)
+    return { kind: 'command', id: requireString(line.id), text: requireString(line.text) }
+}
+
+export function requireRemainingCommitsRequest(value: unknown): RemainingCommitsRequest {
+    const request = value as Partial<RemainingCommitsRequest> | null
+    if (request === null || typeof request !== 'object') throw new TypeError('Expected a rebase request')
+    if (!Array.isArray(request.stretches)) throw new TypeError('Expected a list of stretches')
+    return {
+        listId: requireString(request.listId),
+        stoppedMessage: request.stoppedMessage === null ? null : requireCommitMessage(request.stoppedMessage),
+        stretches: request.stretches.map((stretch) => {
+            if (!Array.isArray(stretch)) throw new TypeError('Expected a list of rebase lines')
+            return stretch.map(requireRemainingLine)
+        })
     }
 }
 

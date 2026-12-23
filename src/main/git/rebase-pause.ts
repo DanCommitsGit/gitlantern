@@ -5,7 +5,7 @@ import { splitCommitMessage } from '../../shared/commit-message'
 import type { Pause, PauseReason } from '../../shared/repository-types'
 import { readShortCommit } from './read-short-commit'
 import { findUnappliedMessage } from './rebase-messages'
-import { commitLineCount, readTodo } from './rebase-todo'
+import { readTodo } from './rebase-todo'
 import { readGitOutput, type GitRepository } from './run-git'
 
 async function readReason(
@@ -26,7 +26,7 @@ async function readReason(
     return { why: 'after-commit', commit: await readShortCommit(repository, 'HEAD') }
 }
 
-/** Why a rebase with no commit waiting and no conflict is stopped, and what is left of it. */
+/** Why a rebase with no commit waiting and no conflict is stopped, and the state of HEAD there. */
 export async function readPause(
     repository: GitRepository,
     gitFolder: string,
@@ -42,12 +42,10 @@ export async function readPause(
         'HEAD'
     ])
     const [parents = '', message = ''] = output.split('\0')
-    const left = await readTodo(gitFolder, 'git-rebase-todo')
     const reason = await readReason(repository, gitFolder, handChanges)
     const unapplied = await findUnappliedMessage(repository, gitFolder)
     return {
         ...reason,
-        commitsLeft: commitLineCount(left.filter((line) => !handChanges.has(line.commitHash ?? ''))),
         isUntouched,
         canSplit: reason.why === 'edit' && isUntouched && parents.split(' ').filter(Boolean).length === 1,
         headMessage: splitCommitMessage(unapplied === null ? message : await readFile(unapplied, 'utf8'))

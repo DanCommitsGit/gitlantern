@@ -4,19 +4,23 @@ import { CommandControl } from './CommandControl'
 interface SplitCommitButtonProps {
     hasStagedFiles: boolean
     isStepRunning: boolean
+    // Why the rebase can't be moved on from this stop, or null.
+    stepBlockedReason: string | null
     onSplit(): void
 }
 
 export function SplitCommitButton({
     hasStagedFiles,
     isStepRunning,
+    stepBlockedReason,
     onSplit
 }: SplitCommitButtonProps): React.JSX.Element {
-    const isDisabled = hasStagedFiles || isStepRunning
+    const reason = stepBlockedReason ?? (hasStagedFiles ? 'Unstage the staged files first' : null)
+    const isDisabled = reason !== null || isStepRunning
     return (
         <CommandControl
             preview={splitCommitPreview()}
-            note={hasStagedFiles ? 'Unstage the staged files first' : undefined}
+            note={reason ?? undefined}
             render={
                 // aria-disabled rather than disabled, so hover and focus still show the reason.
                 <button

@@ -3,7 +3,7 @@ import { hasUnstagedTrackedChanges } from './changed-files'
 import type { CommitMessage } from './use-amend'
 
 // Whether the form holds typed text that continuing at a pause would leave behind.
-function hasUncommittedMessage(message: CommitMessage, headMessage: CommitMessage): boolean {
+export function hasUncommittedMessage(message: CommitMessage, headMessage: CommitMessage): boolean {
     const summary = message.summary.trim()
     const description = message.description.trim()
     if (summary === '' && description === '') return false

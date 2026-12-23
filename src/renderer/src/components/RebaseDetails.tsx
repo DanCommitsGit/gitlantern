@@ -1,17 +1,17 @@
 import type { Ref } from 'react'
 import type { CommitDetailPlace } from '../../../shared/settings'
+import type { ListEditAction, ListEditState } from '../list-edit-state'
 import { messageOf, runMessage, runsOf } from '../rebase-list-request'
-import { rowOf, type RebaseListAction, type RebaseListState } from '../rebase-list-state'
 import { CommitDetail } from './CommitDetail'
 import { CommitMessageFields } from './CommitMessageFields'
 import { CommitByline, CommitMessageText } from './CommitSummary'
 
 interface RebaseDetailsProps {
-    state: RebaseListState
+    state: ListEditState
     place: CommitDetailPlace
     isLocked: boolean
     summaryRef: Ref<HTMLTextAreaElement>
-    dispatch(action: RebaseListAction): void
+    dispatch(action: ListEditAction): void
 }
 
 /** The message, files and diff of the last clicked row. */
@@ -22,7 +22,7 @@ export function RebaseDetails({
     summaryRef,
     dispatch
 }: RebaseDetailsProps): React.JSX.Element {
-    const row = rowOf(state.list, state.shownHash!)
+    const row = state.knownRows.get(state.shownHash!)!
     const line = state.lines.find((candidate) => candidate.commitHash === row.hash)!
     const squash = runsOf(state.lines).find(
         (run) =>

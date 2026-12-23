@@ -37,6 +37,10 @@ interface ChangesViewProps {
     commitFormRequest: CommitFormRequest | null
     commitMessage: CommitMessage
     operationSteps: OperationSteps
+    // Why the commit form's button can't move a stopped rebase on, or null.
+    stepBlockedReason: string | null
+    onStep(): void
+    onAmendingChange(isAmending: boolean): void
     onSaveIdentity(name: string, email: string): void
     onCommitMessageChange(message: CommitMessage): void
     onStash(state: StashDialogState): void
@@ -52,6 +56,9 @@ export function ChangesView({
     commitFormRequest,
     commitMessage,
     operationSteps,
+    stepBlockedReason,
+    onStep,
+    onAmendingChange,
     onSaveIdentity,
     onCommitMessageChange,
     onStash,
@@ -134,6 +141,9 @@ export function ChangesView({
                                 operation={status.operation}
                                 conflictCount={conflicts.length}
                                 steps={operationSteps}
+                                stepBlockedReason={stepBlockedReason}
+                                onStep={onStep}
+                                onAmendingChange={onAmendingChange}
                                 onTypedMessageChange={onTypedMessageChange}
                                 onMessageRestored={onMessageRestored}
                                 runCommand={state.runCommand}

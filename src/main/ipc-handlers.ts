@@ -22,6 +22,7 @@ import { openNotificationSettings, showTestNotification } from './background-pus
 import { editorRecentsOf, findInstalledEditors } from './editor-recents/editor-recents'
 import {
     requireBoolean,
+    requireChangedList,
     requireGitConfigChange,
     requireGitConfigChanges,
     requireConfigFileScope,
@@ -60,6 +61,7 @@ import {
     requireRebaseListFrom,
     requireNamedPlace,
     requireRebaseRequest,
+    requireRemainingCommitsRequest,
     requireSwitchTarget,
     requireRemoteName,
     requireRemoteUrl,
@@ -530,6 +532,10 @@ export function registerIpcHandlers(
     handle(IPC_CHANNELS.runRebaseList, ({ session }, request) =>
         session.runRebaseList(requireRebaseRequest(request))
     )
+    handle(IPC_CHANNELS.readRemainingCommits, ({ session }) => session.readRemainingCommits())
+    handle(IPC_CHANNELS.saveRemainingCommits, ({ session }, request) =>
+        session.saveRemainingCommits(requireRemainingCommitsRequest(request))
+    )
     handle(IPC_CHANNELS.readSquashDetails, ({ session }, commitHash) =>
         session.readSquashDetails(requireCommitHash(commitHash))
     )
@@ -606,8 +612,8 @@ export function registerIpcHandlers(
         setDialogOpen(window, requireBoolean(open))
         appMenu.refresh()
     })
-    handle(IPC_CHANNELS.setRebaseListChanged, ({ window }, isChanged) =>
-        setRebaseListChanged(window, requireBoolean(isChanged))
+    handle(IPC_CHANNELS.setRebaseListChanged, ({ window }, changedList) =>
+        setRebaseListChanged(window, requireChangedList(changedList))
     )
     handle(IPC_CHANNELS.setRunnableMenuCommands, ({ window }, commands) =>
         appMenu.setRunnableCommands(window, requireMenuCommands(commands))

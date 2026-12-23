@@ -7,6 +7,7 @@ import {
     requireCommitReplay,
     requireRewriteKind,
     requireRebaseListFrom,
+    requireRemainingCommitsRequest,
     requireNamedPlace,
     requireRebaseRequest,
     requireRewriteRequest,
@@ -415,5 +416,32 @@ describe('requireNamedPlace', () => {
 
     it.each(['abc', 'HEAD', '--all', 'a'.repeat(65)])('refuses the commit %s', (name) => {
         expect(() => requireNamedPlace({ kind: 'commit', name })).toThrow(TypeError)
+    })
+})
+
+describe('requireRemainingCommitsRequest', () => {
+    const request = {
+        listId: 'abc',
+        stoppedMessage: null,
+        stretches: [
+            [
+                { kind: 'commit', action: 'pick', commitHash: 'a'.repeat(40), message: null },
+                { kind: 'command', id: 'command-1', text: 'exec npm test' }
+            ]
+        ]
+    }
+
+    it('accepts commit, merge and command lines', () => {
+        expect(requireRemainingCommitsRequest(request)).toEqual(request)
+    })
+
+    it.each([
+        null,
+        { ...request, listId: 1 },
+        { ...request, stretches: [{}] },
+        { ...request, stretches: [[{ kind: 'command', id: 'command-1' }]] },
+        { ...request, stretches: [[{ kind: 'commit', action: 'pick', commitHash: 'HEAD', message: null }]] }
+    ])('refuses %j', (value) => {
+        expect(() => requireRemainingCommitsRequest(value)).toThrow(TypeError)
     })
 })

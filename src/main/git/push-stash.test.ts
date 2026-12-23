@@ -181,7 +181,6 @@ describe('pushStash', () => {
         const everything: StashRequest = { message: '', files: 'staged', keepStaged: false }
         const pause = {
             why: 'edit' as const,
-            commitsLeft: 1,
             isUntouched: true,
             canSplit: true,
             headMessage: { summary: '', description: '' }

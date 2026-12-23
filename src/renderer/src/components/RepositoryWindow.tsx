@@ -6,7 +6,11 @@ import { branchFromStashAction, stashNameOf, type SwitchTarget } from '../../../
 import type { Identity, OpenedRepository, OpenResult } from '../../../shared/gitlantern-api'
 import { tagRemoteOf } from '../../../shared/remote-choice'
 import type { Stash } from '../../../shared/repository-types'
-import { DISCARD_REBASE_QUESTION, type RebaseListFrom } from '../../../shared/rebase-list'
+import {
+    DISCARD_REBASE_QUESTION,
+    DISCARD_REMAINING_QUESTION,
+    type RebaseListFrom
+} from '../../../shared/rebase-list'
 import { abortPreview } from '../branch-join-previews'
 import { currentBranchLabel, joinTitle } from '../branch-join-text'
 import type { BranchMenu } from '../branch-menu-items'
@@ -19,11 +23,13 @@ import { abortReplayPreview } from '../commit-previews'
 import { replayTitle } from '../operation-text'
 import { shortHashOf } from '../../../shared/short-hash'
 import { useSettings } from '../settings/settings-context'
+import { LIST_BLOCKS_STEPS_TEXT } from '../remaining-commits-text'
 import { useBranchActions } from '../use-branch-actions'
 import { useBranchJoining } from '../use-branch-joining'
 import { useCommitActions } from '../use-commit-actions'
 import { useBranchSwitching } from '../use-branch-switching'
 import { useCommitMessage } from '../use-commit-message'
+import { editedStoppedMessage } from '../remaining-commits-state'
 import type { GitSettingRequest } from '../git-settings/git-setting-request'
 import { useOperationSteps } from '../use-operation-steps'
 import { useMenuCommand } from '../use-menu-command'
@@ -156,6 +162,8 @@ export function RepositoryWindow({
         status?.operation ?? null,
         repository.commitDraft
     )
+    const [isAmending, setIsAmending] = useState(false)
+    const stoppedFormMessage = editedStoppedMessage(status?.operation, isAmending, commitMessage)
     const operationSteps = useOperationSteps(state.runCommand, onRecord)
     const undo = useUndo({
         refreshCount: state.refreshCount,
@@ -219,13 +227,42 @@ export function RepositoryWindow({
         })
     }
 
-    function openRebaseList(from: RebaseListFrom): void {
-        rebaseList.open(from)
+    // A list takes the log's place, so anything else shown there closes.
+    function showListPlace(): void {
         setComparedBranch(null)
         setFileHistory(null)
         setIsReflogOpen(false)
         showView('history')
     }
+
+    function openRebaseList(from: RebaseListFrom): void {
+        rebaseList.open(from)
+        showListPlace()
+    }
+
+    function openRemainingCommits(): void {
+        if (rebaseList.openList?.kind !== 'remaining') rebaseList.openRemaining(view)
+        showListPlace()
+    }
+
+    function closeRemainingCommits(): void {
+        const openList = rebaseList.openList
+        if (openList?.kind === 'remaining') rebaseList.leave(() => showView(openList.returnView))
+    }
+
+    // Git moving on closes an unchanged list of remaining commits. A changed one blocks the steps instead.
+    function closeRemainingForStep(): void {
+        if (rebaseList.openList?.kind === 'remaining') rebaseList.close()
+    }
+
+    const stepBlockedReason =
+        rebaseList.openList?.kind === 'remaining' &&
+        rebaseList.isEdited &&
+        status?.operation?.kind === 'rebase'
+            ? LIST_BLOCKS_STEPS_TEXT
+            : null
+    const discardQuestion =
+        rebaseList.openList?.kind === 'remaining' ? DISCARD_REMAINING_QUESTION : DISCARD_REBASE_QUESTION
 
     const closeRepository = (): void => rebaseList.leave(onClose)
     const openRepository = (folder: string): void => rebaseList.leave(() => onOpen(folder))
@@ -416,6 +453,9 @@ export function RepositoryWindow({
                         status={status}
                         message={commitMessage}
                         steps={operationSteps}
+                        stepBlockedReason={stepBlockedReason}
+                        onStep={closeRemainingForStep}
+                        onShowRemaining={openRemainingCommits}
                         runCommand={state.runCommand}
                     />
                 )}
@@ -498,6 +538,9 @@ export function RepositoryWindow({
                                                 setCommitFormRequest({ kind: 'message', ...message })
                                             }
                                             operationSteps={operationSteps}
+                                            stepBlockedReason={stepBlockedReason}
+                                            onStep={closeRemainingForStep}
+                                            onAmendingChange={setIsAmending}
                                         />
                                     </div>
                                     {hasOpenedHistory && (
@@ -526,6 +569,21 @@ export function RepositoryWindow({
                                                 remotes={state.remotes}
                                                 stashActions={stashActions}
                                                 rebaseList={rebaseList}
+                                                onRemainingClose={closeRemainingCommits}
+                                                stoppedFormMessage={stoppedFormMessage}
+                                                onRemainingSaved={(stoppedMessage) => {
+                                                    // At a pause, Continue is off while the form's message
+                                                    // differs from HEAD's, so only an edited one is replaced.
+                                                    const isPaused = status.operation?.pause !== undefined
+                                                    if (stoppedMessage && (!isPaused || stoppedFormMessage)) {
+                                                        setCommitMessage(stoppedMessage)
+                                                    }
+                                                    const openList = rebaseList.openList
+                                                    rebaseList.close()
+                                                    if (openList?.kind === 'remaining') {
+                                                        showView(openList.returnView)
+                                                    }
+                                                }}
                                                 commitToSelect={commitToSelect}
                                                 onRebaseStopped={(result) => {
                                                     rebaseList.close()
@@ -732,11 +790,11 @@ export function RepositoryWindow({
                 )}
                 {rebaseList.isAskingToDiscard && (
                     <ConfirmDiscardDialog
-                        title={DISCARD_REBASE_QUESTION.title}
+                        title={discardQuestion.title}
                         onDiscard={rebaseList.discard}
                         onKeepEditing={rebaseList.keepEditing}
                     >
-                        {DISCARD_REBASE_QUESTION.detail}
+                        {discardQuestion.detail}
                     </ConfirmDiscardDialog>
                 )}
                 <BranchDialogs actions={branchActions} branches={state.branches} />
