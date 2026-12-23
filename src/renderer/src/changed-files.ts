@@ -62,6 +62,12 @@ export function uncommittedCountsOf(status: RepositoryStatus): UncommittedCount[
     ]
 }
 
+/** How many files have changes to commit or restore before git can go on. */
+export function countTrackedChanges({ staged, unstaged }: RepositoryStatus): number {
+    const tracked = unstaged.filter((change) => change.status !== '?')
+    return new Set([...staged, ...tracked].map((change) => change.path)).size
+}
+
 export function hasUnstagedTrackedChanges(unstaged: FileChange[]): boolean {
     return unstaged.some((change) => change.status !== '?')
 }

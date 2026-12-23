@@ -2,6 +2,7 @@ import type { Ref } from 'react'
 import type { CommitDetailPlace } from '../../../shared/settings'
 import type { ListEditAction, ListEditState } from '../list-edit-state'
 import { messageOf, runMessage, runsOf } from '../rebase-list-request'
+import { CommandDetails } from './CommandDetails'
 import { CommitDetail } from './CommitDetail'
 import { CommitMessageFields } from './CommitMessageFields'
 import { CommitByline, CommitMessageText } from './CommitSummary'
@@ -9,6 +10,8 @@ import { CommitByline, CommitMessageText } from './CommitSummary'
 interface RebaseDetailsProps {
     state: ListEditState
     place: CommitDetailPlace
+    // The selected row when it is a command, otherwise null.
+    commandRow: { id: string; command: string } | null
     isLocked: boolean
     summaryRef: Ref<HTMLTextAreaElement>
     dispatch(action: ListEditAction): void
@@ -18,10 +21,21 @@ interface RebaseDetailsProps {
 export function RebaseDetails({
     state,
     place,
+    commandRow,
     isLocked,
     summaryRef,
     dispatch
 }: RebaseDetailsProps): React.JSX.Element {
+    if (commandRow !== null) {
+        return (
+            <CommandDetails
+                key={commandRow.id}
+                command={commandRow.command}
+                disabled={isLocked}
+                onChange={(command) => dispatch({ type: 'type-command', id: commandRow.id, command })}
+            />
+        )
+    }
     const row = state.knownRows.get(state.shownHash!)!
     const line = state.lines.find((candidate) => candidate.commitHash === row.hash)!
     const squash = runsOf(state.lines).find(

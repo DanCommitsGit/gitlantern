@@ -38,6 +38,16 @@ describe('commitButtonOf amending at a pause', () => {
         )
     })
 
+    it.each([
+        ['failed', false, 'Amend and run again'],
+        ['left-changes', false, 'Amend and continue'],
+        ['left-changes', true, 'Amend and run again']
+    ])('at a command that %s, rescheduled %s', (outcome, isRescheduled, label) => {
+        const pause = { why: 'command', command: 'npm test', outcome, isRescheduled, after: {} }
+        const operation = { kind: 'rebase', pause } as unknown as Operation
+        expect(commitButtonOf({ ...state, operation }).label).toBe(label)
+    })
+
     it('only amends while changes are unstaged, or with --dry-run', () => {
         expect(commitButtonOf({ ...state, hasUnstagedTrackedChanges: true })).toMatchObject({
             kind: 'commit',

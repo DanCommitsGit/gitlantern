@@ -21,8 +21,16 @@ export type ListLine = (
     | RebaseLine
     // A merge that is shown but isn't made again, which the other rows can pass.
     | { kind: 'left-out'; commitHash: string }
-    // A line of git's list that isn't a commit, such as `exec` or `break`. It isn't moved itself, and the other rows can pass it.
-    | { kind: 'command'; commitHash: string; text: string }
+    // A line that isn't a commit, which the other rows can pass. `text` is what the row shows.
+    | {
+          kind: 'command'
+          commitHash: string
+          text: string
+          // The command an `exec` line runs. Left out for a line of git's list such as `break`, which can't be changed.
+          command?: string
+          // Set for a command added to a list that isn't started yet, which can be moved.
+          added?: { afterHash: string | null; isSkipped: boolean }
+      }
     // The commit git stopped at, which rows can be squashed into.
     | { kind: 'stopped'; commitHash: string }
 ) &

@@ -4,9 +4,37 @@ import { join } from 'node:path'
 import { splitCommitMessage } from '../../shared/commit-message'
 import type { Pause, PauseReason } from '../../shared/repository-types'
 import { readShortCommit } from './read-short-commit'
-import { findUnappliedMessage } from './rebase-messages'
-import { readTodo } from './rebase-todo'
+import { readCommandRun } from './rebase-command'
+import { findUnappliedMessage, readRebaseFolder } from './rebase-messages'
+import { commitLineCount, readTodo, type TodoLine } from './rebase-todo'
+import { doneFileOf, shownCommand } from './running-command'
 import { readGitOutput, type GitRepository } from './run-git'
+
+// Why a command of the list stopped the rebase.
+async function readCommandReason(
+    repository: GitRepository,
+    gitFolder: string,
+    done: TodoLine[]
+): Promise<PauseReason> {
+    const { argument } = done.at(-1)!
+    const folder = await readRebaseFolder(gitFolder)
+    const run = folder === null ? null : await readCommandRun(folder, doneFileOf(gitFolder))
+    const [next] = await readTodo(gitFolder, 'git-rebase-todo')
+    const outcome = run?.wasStopped
+        ? 'stopped'
+        : run === null || run.exitCode === null
+          ? 'unknown'
+          : run.exitCode === 0
+            ? 'left-changes'
+            : 'failed'
+    return {
+        why: 'command',
+        command: shownCommand(argument),
+        outcome,
+        after: commitLineCount(done) > 0 ? await readShortCommit(repository, 'HEAD') : null,
+        isRescheduled: next?.command === 'exec' && next.argument === argument
+    }
+}
 
 async function readReason(
     repository: GitRepository,
@@ -15,8 +43,9 @@ async function readReason(
 ): Promise<PauseReason> {
     // Git keeps this file while it waits at an `edit` line, or after a hook refused a reworded message.
     if (existsSync(join(gitFolder, 'rebase-merge', 'amend'))) return { why: 'edit' }
-    const lastDone = (await readTodo(gitFolder, 'done')).at(-1)
-    if (lastDone?.command === 'exec') return { why: 'command-failed', command: lastDone.argument }
+    const done = await readTodo(gitFolder, 'done')
+    const lastDone = done.at(-1)
+    if (lastDone?.command === 'exec') return readCommandReason(repository, gitFolder, done)
     const [next] = await readTodo(gitFolder, 'git-rebase-todo')
     // A commit that couldn't start is in both lists.
     if (lastDone?.commitHash && lastDone.commitHash === next?.commitHash) {

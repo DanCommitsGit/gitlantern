@@ -4,6 +4,8 @@ import { NOTIFICATION_SOURCES } from '../shared/notifications'
 import { runAsAdministrator } from './administrator/run-as-administrator'
 import { createBackgroundPushes } from './background-push/background-pushes'
 import { showNotification } from './background-push/push-notifications'
+import { notifyCommandEnd } from './command-notification'
+import { basename } from 'node:path'
 import { createPushPopups } from './background-push/push-popups'
 import type { PushTracker } from './background-push/push-tracker'
 import { askBeforeClosing, hasCloseQuestion } from './close-questions'
@@ -153,7 +155,18 @@ export function createAppWindows(
                 onChange: () => {
                     if (!window.isDestroyed()) window.webContents.send(IPC_CHANNELS.repositoryChanged, null)
                 },
-                onError: (error) => logError('Watching the repository failed', error)
+                onError: (error) => logError('Watching the repository failed', error),
+                onCommandsEnd: (command) => {
+                    const repositoryPath = session.openRepositoryPath()
+                    if (repositoryPath !== null && settingsStore.get('commandNotifications')) {
+                        notifyCommandEnd(window, basename(repositoryPath), command)
+                    }
+                },
+                onCommandProgress: () => {
+                    if (!window.isDestroyed()) {
+                        window.webContents.send(IPC_CHANNELS.commandProgressChanged, null)
+                    }
+                }
             },
             (path) => shell.trashItem(path),
             gitInUse,
@@ -164,9 +177,9 @@ export function createAppWindows(
 
         let isCloseConfirmed = false
         window.on('close', (event) => {
-            if (!isCloseConfirmed && !isQuitConfirmed && hasCloseQuestion(window, session.isCloning())) {
+            if (!isCloseConfirmed && !isQuitConfirmed && hasCloseQuestion(window, ...runningIn(session))) {
                 event.preventDefault()
-                void askBeforeClosing(window, session.isCloning()).then((shouldClose) => {
+                void ask(window).then((shouldClose) => {
                     if (!shouldClose) return
                     isCloseConfirmed = true
                     window.close()
@@ -209,8 +222,17 @@ export function createAppWindows(
         else showWindow(shownWindowId)
     }
 
-    function isCloning(window: BrowserWindow): boolean {
-        return sessions.get(window.webContents.id).isCloning()
+    // What closing the session's window would end: a clone, and a command of a rebase.
+    function runningIn(session: RepositorySession): [isCloning: boolean, isRunningCommand: boolean] {
+        return [session.isCloning(), session.isRunningCommand()]
+    }
+
+    // Asks what closing the window would lose, and ends a running command when the window may close.
+    async function ask(window: BrowserWindow): Promise<boolean> {
+        const session = sessions.get(window.webContents.id)
+        if (!(await askBeforeClosing(window, ...runningIn(session)))) return false
+        await session.endCommandRun().catch((error: unknown) => logError('Could not stop a command', error))
+        return true
     }
 
     // A window hidden until its push ends had its questions answered when it was closed.
@@ -221,12 +243,12 @@ export function createAppWindows(
             .filter((windowId) => !hiddenWindowIds.includes(windowId))
             .map(windowOf)
             .filter((window) => window !== null)
-            .filter((window) => hasCloseQuestion(window, isCloning(window)))
+            .filter((window) => hasCloseQuestion(window, ...runningIn(sessions.get(window.webContents.id))))
     }
 
     async function confirmQuit(): Promise<boolean> {
         for (const window of windowsToAsk()) {
-            if (!(await askBeforeClosing(window, isCloning(window)))) return false
+            if (!(await ask(window))) return false
         }
         isQuitConfirmed = true
         return true

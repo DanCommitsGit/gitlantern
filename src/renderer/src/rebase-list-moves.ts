@@ -8,6 +8,8 @@ export function stretchBounds(
     commitHash: string
 ): { first: number; end: number } {
     const index = lines.findIndex((line) => line.commitHash === commitHash)
+    // A command can go anywhere.
+    if (lines[index].kind === 'command') return { first: 0, end: lines.length }
     const canPass = (line: ListLine): boolean =>
         line.kind !== 'merge' && line.stretch === lines[index].stretch
     let first = index

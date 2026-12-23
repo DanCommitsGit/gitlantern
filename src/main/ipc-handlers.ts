@@ -62,6 +62,7 @@ import {
     requireNamedPlace,
     requireRebaseRequest,
     requireRemainingCommitsRequest,
+    requireCommand,
     requireSwitchTarget,
     requireRemoteName,
     requireRemoteUrl,
@@ -70,6 +71,8 @@ import {
 } from './ipc-validation'
 import { logError, logInfo, showLogFile } from './log'
 import { setRebaseListChanged } from './close-questions'
+import { ALLOWED_WHILE_COMMAND_RUNS } from './allowed-while-command-runs'
+import { COMMAND_IS_RUNNING } from './repository-session'
 import { setDialogOpen } from './main-window'
 import type { Notifications } from './notifications'
 import { describeGitConfigKey, readGitConfigDocs } from './git-config-descriptions'
@@ -163,7 +166,11 @@ export function registerIpcHandlers(
                 const window = BrowserWindow.fromWebContents(event.sender)
                 if (window === null) throw new Error('Rejected a message from outside a window')
                 const windowId = event.sender.id
-                return await handler({ windowId, window, session: sessions.get(windowId) }, ...values)
+                const session = sessions.get(windowId)
+                if (session.isRunningCommand() && !ALLOWED_WHILE_COMMAND_RUNS.has(channel)) {
+                    throw new Error(COMMAND_IS_RUNNING)
+                }
+                return await handler({ windowId, window, session }, ...values)
             } catch (error) {
                 // The arguments can hold names, emails, paths and commit messages, so they stay out of the log.
                 logError(`${channel} failed`, error)
@@ -536,6 +543,12 @@ export function registerIpcHandlers(
     handle(IPC_CHANNELS.saveRemainingCommits, ({ session }, request) =>
         session.saveRemainingCommits(requireRemainingCommitsRequest(request))
     )
+    handle(IPC_CHANNELS.stopCommand, ({ session }) => session.stopCommand())
+    handle(IPC_CHANNELS.runCommandAgain, ({ session }, command) =>
+        session.runCommandAgain(requireCommand(command))
+    )
+    handle(IPC_CHANNELS.readCommandOutput, ({ session }) => session.readCommandOutput())
+    handle(IPC_CHANNELS.readRecentCommands, ({ session }) => session.readRecentCommands())
     handle(IPC_CHANNELS.readSquashDetails, ({ session }, commitHash) =>
         session.readSquashDetails(requireCommitHash(commitHash))
     )

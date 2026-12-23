@@ -8,7 +8,7 @@ export interface TodoLine {
     command: string
     // Everything after the command, such as the shell command of an exec line.
     argument: string
-    // The first full commit hash in the argument, or null.
+    // The first full commit hash in the argument, or null. Always null for a shell command.
     commitHash: string | null
 }
 
@@ -37,8 +37,12 @@ export function parseTodo(text: string): TodoLine[] {
         .map((line) => {
             const [word] = line.split(/\s/, 1)
             const argument = line.slice(word.length).trim()
-            const commitHash = argument.split(/\s+/).find((part) => /^[0-9a-f]{40,}$/.test(part)) ?? null
-            return { command: SHORT_COMMANDS[word] ?? word, argument, commitHash }
+            const command = SHORT_COMMANDS[word] ?? word
+            const commitHash =
+                command === 'exec'
+                    ? null
+                    : (argument.split(/\s+/).find((part) => /^[0-9a-f]{40,}$/.test(part)) ?? null)
+            return { command, argument, commitHash }
         })
 }
 

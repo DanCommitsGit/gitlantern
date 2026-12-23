@@ -45,6 +45,7 @@ function toGroups(placed: Placed[]): Group[] {
 
 function isSameLine(first: RemainingLine, second: RemainingLine): boolean {
     if (idOf(first) !== idOf(second)) return false
+    if (first.kind === 'command' && second.kind === 'command') return first.text === second.text
     if (first.kind !== 'commit' || second.kind !== 'commit') return true
     return first.action === second.action && isSameMessage(first.message, second.message)
 }
@@ -200,6 +201,7 @@ class Writer {
         const written = (item: Placed): string[] => {
             const { line, unit } = item
             const [first, ...rest] = unit.entries
+            if (line.kind === 'command') return [line.text]
             if (line.kind === 'merge' && plan.rewords && item === target) {
                 return [first.text.replace(/^merge -C /, 'merge -c '), ...rest.map((entry) => entry.text)]
             }
@@ -267,7 +269,8 @@ class Writer {
             lines.push(...stretch.filter((line) => line.kind === 'commit'))
         })
         return {
-            todo: this.todo.map((line) => `${line}\n`).join(''),
+            // git takes an empty list as a wish to change nothing.
+            todo: this.todo.length === 0 ? 'noop\n' : this.todo.map((line) => `${line}\n`).join(''),
             messages: this.messages,
             needsMessages: this.needsMessages,
             lines

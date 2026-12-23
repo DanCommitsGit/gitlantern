@@ -10,8 +10,12 @@ export function setRebaseListChanged(window: BrowserWindow, changedList: Changed
     else windowsWithChangedList.set(window, changedList)
 }
 
-export function hasCloseQuestion(window: BrowserWindow, isCloning: boolean): boolean {
-    return isCloning || windowsWithChangedList.has(window)
+export function hasCloseQuestion(
+    window: BrowserWindow,
+    isCloning: boolean,
+    isRunningCommand = false
+): boolean {
+    return isCloning || isRunningCommand || windowsWithChangedList.has(window)
 }
 
 async function confirmWarning(
@@ -34,8 +38,12 @@ async function confirmWarning(
 }
 
 /** Asks each question that applies to the window. Resolves true when the window may close. */
-export async function askBeforeClosing(window: BrowserWindow, isCloning: boolean): Promise<boolean> {
-    if (!hasCloseQuestion(window, isCloning)) return true
+export async function askBeforeClosing(
+    window: BrowserWindow,
+    isCloning: boolean,
+    isRunningCommand = false
+): Promise<boolean> {
+    if (!hasCloseQuestion(window, isCloning, isRunningCommand)) return true
     // A question on a minimized window can't be seen.
     if (window.isMinimized()) window.restore()
     window.focus()
@@ -46,6 +54,17 @@ export async function askBeforeClosing(window: BrowserWindow, isCloning: boolean
             'A clone is still running',
             'Closing this window cancels the clone and removes the folder it was cloning into.',
             ['Cancel clone and close', 'Keep window open']
+        ))
+    ) {
+        return false
+    }
+    if (
+        isRunningCommand &&
+        !(await confirmWarning(
+            window,
+            'A command is still running',
+            'Closing this window stops the command. The rebase stops there.',
+            ['Stop command and close', 'Keep window open']
         ))
     ) {
         return false

@@ -155,8 +155,11 @@ describe('a paused rebase in a session', () => {
         expect(await readOperation()).toMatchObject({
             commitsLeft: 2,
             pause: {
-                why: 'command-failed',
-                command: 'false'
+                why: 'command',
+                command: 'false',
+                // A command GitLantern didn't start, so how it ended isn't known.
+                outcome: 'unknown',
+                isRescheduled: extra.length > 0
             }
         })
     })

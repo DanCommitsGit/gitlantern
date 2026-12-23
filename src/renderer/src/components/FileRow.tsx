@@ -7,6 +7,7 @@ import { FilePath } from './FilePath'
 import { ContextMenu } from './ContextMenu'
 import type { PopupMenuItem } from '../popup-menu-item'
 import { StatusBadge } from './StatusBadge'
+import { RepositoryChangeButton } from './RepositoryChangeButton'
 
 interface FileRowProps {
     change: FileChange
@@ -50,15 +51,14 @@ export function FileRow({
                     <FilePath path={change.path} />
                 </button>
                 {onRestore && (
-                    <button
+                    <RepositoryChangeButton
                         className="button button-quiet button-icon invisible group-focus-within:visible group-hover:visible group-data-[selected=true]:visible"
-                        type="button"
                         aria-label={`Restore ${change.path}`}
                         title={`Restore ${change.path}`}
                         onClick={onRestore}
                     >
                         <Undo2 className="size-4 flex-none" />
-                    </button>
+                    </RepositoryChangeButton>
                 )}
                 <CommandButton
                     className="button button-quiet button-icon invisible group-focus-within:visible group-hover:visible group-data-[selected=true]:visible"

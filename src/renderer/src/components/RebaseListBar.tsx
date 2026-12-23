@@ -15,6 +15,8 @@ interface RebaseListBarProps {
     isRunning: boolean
     onAction(): void
     onCancel(): void
+    // Buttons that go before Cancel.
+    actions?: ReactNode
     // Options that go beside the title.
     children?: ReactNode
 }
@@ -30,6 +32,7 @@ export function RebaseListBar({
     isRunning,
     onAction,
     onCancel,
+    actions,
     children
 }: RebaseListBarProps): React.JSX.Element {
     const isDisabled = !isReady || blockedReason !== null || isRunning
@@ -41,6 +44,7 @@ export function RebaseListBar({
             </div>
             {/* Kept together, so a narrow list wraps the buttons as one. */}
             <div className="flex flex-none items-center gap-2">
+                {actions}
                 <button className="button flex-none" type="button" disabled={isRunning} onClick={onCancel}>
                     Cancel
                 </button>

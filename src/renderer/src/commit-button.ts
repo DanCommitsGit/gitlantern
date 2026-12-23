@@ -3,6 +3,7 @@ import { amendAndContinueActions, commitAction, continueOperationAction } from '
 import type { Operation } from '../../shared/repository-types'
 import { shortHashOf } from '../../shared/short-hash'
 import type { FixupTarget } from './commit-form-request'
+import { shortCommand } from './command-stop-text'
 import { previewAction, previewActions, type CommandPreview } from './command-preview'
 
 export interface CommitButtonState {
@@ -53,8 +54,26 @@ function commitPreview({ request, fixup }: CommitButtonState): CommandPreview {
     )
 }
 
+// The command that runs again after an amend, or null when none does.
+function rerunCommandOf({ pause }: Operation): string | null {
+    if (pause?.why !== 'command') return null
+    // git has the command in its list to run again.
+    if (pause.isRescheduled) return pause.command
+    if (pause.after === null) return null
+    return pause.outcome === 'failed' || pause.outcome === 'stopped' ? pause.command : null
+}
+
 export function commitButtonOf(state: CommitButtonState): CommitButton {
     const { operation, request, branchName, fixup, amendedHash, stagedCount, canCommit } = state
+    if (operation?.running !== undefined) {
+        return {
+            kind: 'commit',
+            label: commitButtonLabel(branchName, 0),
+            preview: commitPreview(state),
+            isDisabled: true,
+            hint: 'A command is running.'
+        }
+    }
     if (operation !== null && operation.pause === undefined) {
         return {
             kind: 'continue',
@@ -69,12 +88,15 @@ export function commitButtonOf(state: CommitButtonState): CommitButton {
     }
     const isAmendingAtPause = operation?.pause !== undefined && request.amend
     if (isAmendingAtPause && !state.hasUnstagedTrackedChanges && !isDryRun(request)) {
+        const rerun = rerunCommandOf(operation)
         return {
             kind: 'amend-and-continue',
-            label: 'Amend and continue',
+            label: rerun === null ? 'Amend and continue' : 'Amend and run again',
             preview: previewActions(
                 amendAndContinueActions(request, stagedCount),
-                'Amends the last commit, if anything changed, and continues the rebase'
+                rerun === null
+                    ? 'Amends the last commit, if anything changed, and continues the rebase'
+                    : `Amends the last commit, if anything changed, runs ${shortCommand(rerun)} again and continues the rebase`
             ),
             isDisabled: !canCommit,
             hint: commitHint(state)

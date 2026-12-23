@@ -1,5 +1,6 @@
 import type { RebaseList, RebaseListRow } from '../../shared/rebase-list'
 import { editList, selectionOf, type ListEditAction, type ListEditState } from './list-edit-state'
+import { editCommands, type ListCommandAction, type ListCommands } from './rebase-list-commands'
 import {
     openedArrangement,
     openingLinesOf,
@@ -8,7 +9,7 @@ import {
     type ListLine
 } from './rebase-list-lines'
 
-export interface RebaseListState extends ListEditState, Arrangement {
+export interface RebaseListState extends ListEditState, Arrangement, ListCommands {
     list: RebaseList
     // The list with no place picked to rebase onto: the commit below its oldest row, that row and the opening lines.
     stay: { baseHash: string | null; oldestHash: string; openingLines: ListLine[] }
@@ -23,6 +24,7 @@ export type RebaseListAction =
     | { type: 'older'; list: RebaseList }
     // The same branch read again, onto another place or with other commits, keeping what was changed.
     | { type: 'relisted'; list: RebaseList }
+    | ListCommandAction
     | ListEditAction
 
 function withRows(
@@ -46,6 +48,8 @@ function loaded(list: RebaseList, selectHash: string | null | undefined): Rebase
         knownRows: withRows(new Map(), list),
         stay: stayOf(list, arrangement.openingLines),
         removedPushed: null,
+        commands: [],
+        afterEveryCommit: null,
         messages: new Map(),
         squashMessages: new Map(),
         chosenRewords: new Set(),
@@ -76,6 +80,9 @@ function keptSelection(
     lines: ListLine[]
 ): Pick<RebaseListState, 'picked' | 'shownHash'> {
     const listed = new Set(list.rows.map((row) => row.hash))
+    if (state.commands.some((command) => command.id === state.shownHash)) {
+        return { picked: state.picked, shownHash: state.shownHash }
+    }
     const items = [...state.picked.items].filter((hash) => listed.has(hash))
     const shownHash = state.shownHash !== null && listed.has(state.shownHash) ? state.shownHash : null
     if (items.length === 0) return selectionOf(lines, shownHash ?? list.rows[0]?.hash ?? null)
@@ -132,6 +139,32 @@ export function rebaseListReducer(
             return action.list.headHash === state.list.headHash ? withOlderRows(state, action.list) : state
         case 'relisted':
             return action.list.branchName === state.list.branchName ? relisted(state, action.list) : state
+        case 'add-command':
+            return {
+                ...state,
+                ...editCommands(state, action),
+                picked: { items: new Set(), anchor: null },
+                shownHash: action.id
+            }
+        case 'set-command-after-every':
+        case 'move-command':
+        case 'step-command':
+            return { ...state, ...editCommands(state, action) }
+        case 'type-command':
+            return {
+                ...state,
+                commands: state.commands.map((command) =>
+                    command.id === action.id ? { ...command, command: action.command } : command
+                )
+            }
+        case 'remove-command': {
+            const commands = state.commands.filter((command) => command.id !== action.id)
+            if (state.shownHash !== action.id) return { ...state, commands }
+            // The commit the command ran after, or else the oldest one.
+            const afterHash = state.commands.find((command) => command.id === action.id)?.afterHash
+            const next = afterHash ?? state.lines[0]?.commitHash
+            return { ...state, commands, ...selectionOf(state.lines, next ?? null) }
+        }
         default:
             return editList(state, action)
     }

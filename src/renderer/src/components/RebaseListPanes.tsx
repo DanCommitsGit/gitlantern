@@ -1,19 +1,25 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import type { RebaseAction } from '../../../shared/rebase-list'
 import type { ListEditAction, ListEditState } from '../list-edit-state'
+import { isAddedCommand, type ListCommandAction } from '../rebase-list-commands'
 import type { ListLine } from '../rebase-list-lines'
 import { moveLinesToGap, stepLines } from '../rebase-list-moves'
-import { movedText } from '../rebase-list-text'
+import { commandMovedText, movedText } from '../rebase-list-text'
 import { useSettings } from '../settings/settings-context'
 import { useEscapeKey } from '../use-escape-key'
 import { RebaseDetails } from './RebaseDetails'
 import { RebaseRowList, type RebaseRowListProps, type RowFocus } from './RebaseRowList'
 import { ResizableSplit } from './ResizableSplit'
 
-interface RebaseListPanesProps extends Pick<RebaseRowListProps, 'olderRow' | 'noteOf' | 'branchMenu'> {
+interface RebaseListPanesProps extends Pick<
+    RebaseRowListProps,
+    'olderRow' | 'noteOf' | 'branchMenu' | 'onRunAfter'
+> {
     // null until the list has been read.
     state: ListEditState | null
-    dispatch(action: ListEditAction): void
+    // The rows shown, oldest first, when they are more than the list's lines.
+    rows?: readonly ListLine[]
+    dispatch(action: ListEditAction | ListCommandAction): void
     // While git runs, the rows can't be changed.
     isRunning: boolean
     isShown: boolean
@@ -30,6 +36,7 @@ interface RebaseListPanesProps extends Pick<RebaseRowListProps, 'olderRow' | 'no
 /** A list of commits to rebase beside the details of the selected one. */
 export function RebaseListPanes({
     state,
+    rows: shownRows,
     dispatch,
     isRunning,
     isShown,
@@ -41,6 +48,8 @@ export function RebaseListPanes({
 }: RebaseListPanesProps): React.JSX.Element {
     const { commitDetailPlace, rebaseListOrder } = useSettings().settings
     const isNewestFirst = rebaseListOrder === 'newest-first'
+    const rows = shownRows ?? state?.lines ?? []
+    const commandRow = rows.find((row) => row.kind === 'command' && row.commitHash === state?.shownHash)
     const [rowFocus, setRowFocus] = useState<RowFocus | null>(null)
     const [announcement, setAnnouncement] = useState('')
     const isDraggingRef = useRef(false)
@@ -111,6 +120,7 @@ export function RebaseListPanes({
                     <RebaseRowList
                         {...rowListProps}
                         state={state}
+                        rows={rows}
                         isNewestFirst={isNewestFirst}
                         isCompact={commitDetailPlace === 'right'}
                         isLocked={isRunning}
@@ -125,13 +135,29 @@ export function RebaseListPanes({
                         onStep={(direction, focusedHash) => {
                             const towardNewest = (direction === 'up') === isNewestFirst
                             const step = towardNewest ? 1 : -1
+                            const focused = rows.find((row) => row.commitHash === focusedHash)
+                            if (focused?.kind === 'command') {
+                                if (focused.added === undefined) return
+                                dispatch({ type: 'step-command', id: focusedHash, step })
+                                setRowFocus({ commitHash: focusedHash })
+                                setAnnouncement(commandMovedText(direction))
+                                return
+                            }
                             dispatch({ type: 'step', step })
                             setRowFocus({ commitHash: focusedHash })
                             const moved = stepLines(state.lines, state.picked.items, step)
                             announceMove(moved, [...state.picked.items], direction)
                         }}
+                        onRemoveCommand={(id) => dispatch({ type: 'remove-command', id })}
                         onDrop={(commitHashes, shownGap) => {
-                            const gap = isNewestFirst ? state.lines.length - shownGap : shownGap
+                            const rowGap = isNewestFirst ? rows.length - shownGap : shownGap
+                            const dragged = rows.find((row) => row.commitHash === commitHashes[0])
+                            if (dragged !== undefined && isAddedCommand(dragged)) {
+                                dispatch({ type: 'move-command', id: dragged.commitHash, gap: rowGap })
+                                return
+                            }
+                            // The commands added to the list aren't among its lines.
+                            const gap = rows.slice(0, rowGap).filter((row) => !isAddedCommand(row)).length
                             dispatch({ type: 'move', commitHashes, gap })
                             const shownOrder = state.lines.map((line) => line.commitHash)
                             if (isNewestFirst) shownOrder.reverse()
@@ -153,6 +179,11 @@ export function RebaseListPanes({
             <RebaseDetails
                 state={state}
                 place={commitDetailPlace}
+                commandRow={
+                    commandRow?.kind === 'command' && commandRow.command !== undefined
+                        ? { id: commandRow.commitHash, command: commandRow.command }
+                        : null
+                }
                 isLocked={isRunning}
                 summaryRef={summaryRef}
                 dispatch={dispatch}

@@ -9,8 +9,9 @@ import { readGitFile } from './read-git-file'
 import { readShortCommit } from './read-short-commit'
 import { readHandChangeLines } from './hand-changes'
 import { readPause } from './rebase-pause'
-import { readPickedName, readStoppedMessage } from './rebase-messages'
+import { readPickedName, readRebaseFolder, readStoppedMessage } from './rebase-messages'
 import { readRebaseReflog } from './rebase-reflog'
+import { readLiveCommand } from './running-command'
 import { commitLineCount, namesCommit, readTodo } from './rebase-todo'
 import { readGitOutput, type GitRepository } from './run-git'
 
@@ -135,7 +136,8 @@ export async function readOperation(
             canSkip: stoppedHash !== null && existsSync(join(gitFolder, 'MERGE_MSG')),
             hasEarlierWork: reflog.hasWork,
             commitsLeft: commitLineCount(listed),
-            hasRemainingCommits: listed.some(namesCommit),
+            // Remaining commits… also lists an `exec` line that has no commit after it.
+            hasRemainingCommits: listed.some((line) => namesCommit(line) || line.command === 'exec'),
             stepsDone: done.length,
             mergedName:
                 isMerging && stoppedHash !== null
@@ -143,6 +145,10 @@ export async function readOperation(
                     : undefined
         }
         const rebase = isInPlace ? { ...operation, inPlace: { branchName: branch } } : operation
+        const folder = await readRebaseFolder(gitFolder)
+        const command = folder === null ? null : await readLiveCommand(repository, gitFolder, folder)
+        if (command !== null)
+            return { ...rebase, message: { summary: '', description: '' }, running: { command } }
         // With no commit waiting and no conflict, git has paused between commits.
         if (hasConflicts || existsSync(join(gitFolder, 'MERGE_MSG'))) {
             const message = await readStoppedMessage(repository, gitFolder)

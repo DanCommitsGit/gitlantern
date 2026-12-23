@@ -1,6 +1,7 @@
 import type { CommitReplay } from '../../shared/git-actions'
 import type { Operation, OperationKind, Pause } from '../../shared/repository-types'
 import { shortHashOf } from '../../shared/short-hash'
+import { commandStopTitle, leftChangesText, runningDetails } from './command-stop-text'
 
 const OPERATION_VERBS: Record<OperationKind, string> = {
     merge: 'merging',
@@ -35,7 +36,13 @@ function fileCountText(count: number): string {
     return `${count} ${count === 1 ? 'file' : 'files'}`
 }
 
-function pauseDetails(operation: Operation, pause: Pause): string[] {
+function pauseDetails(operation: Operation, pause: Pause, changedCount: number): string[] {
+    if (pause.why === 'command') {
+        const title = commandStopTitle(pause, changedCount, true)
+        const asks =
+            pause.outcome === 'left-changes' && changedCount > 0 ? [leftChangesText(changedCount)] : []
+        return [title, ...asks, ...commitsLeftDetails(operation)]
+    }
     const reason = pauseText(operation, pause)
     return [...(reason === null ? [] : [reason]), ...commitsLeftDetails(operation)]
 }
@@ -46,12 +53,10 @@ function commitsLeftDetails({ commitsLeft }: Operation): string[] {
 }
 
 // Null when git's files don't name the commit being edited, as while git is still writing them.
-function pauseText({ stoppedAt }: Operation, pause: Pause): string | null {
+function pauseText({ stoppedAt }: Operation, pause: Exclude<Pause, { why: 'command' }>): string | null {
     switch (pause.why) {
         case 'edit':
             return stoppedAt === null ? null : `editing ${stoppedAt.shortHash} ${stoppedAt.summary}`
-        case 'command-failed':
-            return `${pause.command} failed`
         case 'before-commit':
             return `stopped before ${pause.commit.shortHash} ${pause.commit.summary}`
         case 'after-commit':
@@ -62,15 +67,20 @@ function pauseText({ stoppedAt }: Operation, pause: Pause): string | null {
 /** The banner's title and the details after it, such as "stopped at a1b2c3d Add login form" and "1 file left". */
 export function operationBannerText(
     operation: Operation | null,
-    conflictCount: number
+    conflictCount: number,
+    // How many files have changes to commit or restore.
+    changedCount = 0
 ): { title: string; details: string[] } | null {
     if (operation === null) {
         return conflictCount === 0
             ? null
             : { title: `Conflicts in ${fileCountText(conflictCount)}`, details: [] }
     }
-    const { stoppedAt, pause } = operation
-    if (pause !== undefined) return { title: titleOf(operation), details: pauseDetails(operation, pause) }
+    const { stoppedAt, pause, running } = operation
+    if (running !== undefined) return { title: titleOf(operation), details: runningDetails(operation) }
+    if (pause !== undefined) {
+        return { title: titleOf(operation), details: pauseDetails(operation, pause, changedCount) }
+    }
     return {
         title: titleOf(operation),
         details: [

@@ -3,10 +3,12 @@ import { existsSync } from 'node:fs'
 import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { CommandRecord } from '../../shared/command-record'
+import { commandProblem } from '../../shared/rebase-command'
 import { isFold } from '../../shared/rebase-list'
-import type { RemainingCommitsRequest, RemainingStretch } from '../../shared/remaining-commits'
+import type { RemainingCommitsRequest, RemainingLine, RemainingStretch } from '../../shared/remaining-commits'
 import { readMadeLabels } from './made-labels'
 import { readRemainingState, type RemainingState } from './read-remaining-commits'
+import { commandLine } from './rebase-command'
 import { ADOPTED_FILE, FOLDER, MARKER, SEQUENCE_EDITOR, TODO_COPY_EDITOR } from './rebase-messages'
 import { idOf, writeRemainingScript, type RemainingScript } from './remaining-script'
 import { runAction } from './run-action'
@@ -14,6 +16,13 @@ import { runGit, type GitRepository } from './run-git'
 import { writeSavedLines } from './saved-lines'
 
 export const LIST_MOVED_ON = 'This list is out of date, so press Cancel and open it again.'
+
+// The line of git's list with the request's command in it, when that was changed.
+function withCommand(known: RemainingLine, command: string | undefined): RemainingLine {
+    if (known.kind !== 'command' || known.command === undefined || command === known.command) return known
+    if (commandProblem(command ?? '') !== null) throw new Error('A command is one line of text')
+    return { ...known, command, text: `exec ${commandLine(command!)}` }
+}
 
 // The request's lines, checked against git's list: each stretch has its own lines with a merge first, and each fold has
 // a commit to go into.
@@ -34,13 +43,16 @@ function checkedStretches(
             if (known?.kind !== line.kind || (known.kind === 'merge') !== isMergeFirst) {
                 throw new Error(LIST_MOVED_ON)
             }
-            if (line.kind === 'command') return known
+            if (line.kind === 'command') return withCommand(known, line.command)
             if (line.kind === 'commit' && line.action === 'drop') return line
             if (isFold(line) && !hasTarget) throw new Error('There is no older commit to go into')
             hasTarget = true
             return line
         })
-        if (unused.size > 0) throw new Error(LIST_MOVED_ON)
+        // A command can be taken out of the list. Every other line has to stay.
+        const isRemovable = (line: RemainingLine): boolean =>
+            line.kind === 'command' && line.command !== undefined
+        if (![...unused.values()].every(isRemovable)) throw new Error(LIST_MOVED_ON)
         return checked
     })
 }

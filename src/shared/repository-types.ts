@@ -1,3 +1,4 @@
+import type { RunningCommand } from './rebase-command'
 import type { PublishTarget } from './git-actions'
 
 export type FileStatus = 'M' | 'A' | 'D' | 'R' | 'C' | 'T' | 'U' | '?'
@@ -33,6 +34,9 @@ export type OperationKind = (typeof OPERATION_KINDS)[number]
 
 export interface Operation {
     kind: OperationKind
+    // Set while git is running a rebase that has a command, when nothing can be changed. `command` is null between
+    // commands.
+    running?: { command: RunningCommand | null }
     // What git calls ours: the current branch, or during a rebase the branch being rebased onto.
     oursName: string
     // What git calls theirs: the branch being merged or rebased, or the commit being picked or reverted.
@@ -64,8 +68,18 @@ export interface Operation {
 export type PauseReason =
     // An `edit` line, or a `reword` whose message a hook refused.
     | { why: 'edit' }
-    // The shell command of an `exec` line failed.
-    | { why: 'command-failed'; command: string }
+    // A command of the list stopped the rebase.
+    | {
+          why: 'command'
+          command: string
+          // `left-changes` is a command that succeeded and left changed files. `unknown` is one GitLantern didn't
+          // see the end of, such as one run from a terminal.
+          outcome: 'failed' | 'stopped' | 'left-changes' | 'unknown'
+          // The commit it ran after, which is HEAD, or null when it ran before any commit.
+          after: ShortCommit | null
+          // Whether git runs the command again on Continue, as with rebase.rescheduleFailedExec.
+          isRescheduled: boolean
+      }
     // `commit` couldn't start, as when an untracked file is in the way.
     | { why: 'before-commit'; commit: ShortCommit }
     // `commit` is HEAD, as after a `break` line or a conflict committed in a terminal.

@@ -103,6 +103,9 @@ export function useRepositoryState(onRecord: (record: CommandRecord) => void): R
         [refresh, refreshOnlyWhenFocused]
     )
 
+    // A rebase's commands change git's state while the step that runs them is still waiting.
+    useEffect(() => window.api.onCommandProgress(() => void refresh()), [refresh])
+
     const selected = useMemo(() => {
         if (status === null) return null
         return fileListStyle === 'checkboxes'

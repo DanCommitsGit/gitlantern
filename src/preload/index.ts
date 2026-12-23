@@ -38,6 +38,15 @@ const api: GitlanternApi = {
         return () => ipcRenderer.removeListener(IPC_CHANNELS.cloneProgressChanged, forward)
     },
     closeRepository: () => ipcRenderer.invoke(IPC_CHANNELS.closeRepository),
+    stopCommand: () => ipcRenderer.invoke(IPC_CHANNELS.stopCommand),
+    runCommandAgain: (command) => ipcRenderer.invoke(IPC_CHANNELS.runCommandAgain, command),
+    readCommandOutput: () => ipcRenderer.invoke(IPC_CHANNELS.readCommandOutput),
+    readRecentCommands: () => ipcRenderer.invoke(IPC_CHANNELS.readRecentCommands),
+    onCommandProgress: (listener) => {
+        const forward = (): void => listener()
+        ipcRenderer.on(IPC_CHANNELS.commandProgressChanged, forward)
+        return () => ipcRenderer.removeListener(IPC_CHANNELS.commandProgressChanged, forward)
+    },
     onRepositoryChanged: (listener) => {
         const forward = (): void => listener()
         ipcRenderer.on(IPC_CHANNELS.repositoryChanged, forward)

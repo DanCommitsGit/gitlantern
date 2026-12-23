@@ -2,6 +2,7 @@ import { Menu } from '@base-ui/react/menu'
 import { Check, ChevronRight } from 'lucide-react'
 import { Fragment } from 'react'
 import { popupClassNameOf, type PopupMenuItem } from '../popup-menu-item'
+import { useLockReason } from '../repository-lock'
 import { CommandControl } from './CommandControl'
 import { TextTooltip } from './TextTooltip'
 
@@ -49,6 +50,8 @@ function MenuEntry({
     item: PopupMenuItem
     submenuPopupClassName?: string
 }): React.JSX.Element {
+    const lockReason = useLockReason(item.preview?.typedCommand ?? null)
+    const disabled = item.disabled || lockReason !== null
     let entry: React.JSX.Element
     if (item.submenu) {
         entry = (
@@ -75,7 +78,7 @@ function MenuEntry({
         entry = (
             <Menu.Item
                 className={ITEM_CLASS}
-                disabled={item.disabled}
+                disabled={disabled}
                 closeOnClick={!item.keepsMenuOpen}
                 onClick={item.onSelect}
             >
@@ -87,7 +90,7 @@ function MenuEntry({
             <Menu.CheckboxItem
                 className={ITEM_CLASS}
                 checked={item.isChecked}
-                disabled={item.disabled}
+                disabled={disabled}
                 closeOnClick={!item.keepsMenuOpen}
                 onClick={item.onSelect}
             >

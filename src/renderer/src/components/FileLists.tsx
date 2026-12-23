@@ -20,6 +20,7 @@ import type { StashDialogState } from '../use-stash-actions'
 import { CommandButton } from './CommandButton'
 import { FileRow } from './FileRow'
 import { Hint } from './Hint'
+import { RepositoryChangeButton } from './RepositoryChangeButton'
 
 interface FileListsProps {
     status: RepositoryStatus
@@ -98,13 +99,12 @@ export function FileLists({
                 </span>
                 <span className="text-small text-ink-3">{status.unstaged.length}</span>
                 {restorableChanges.length > 0 && (
-                    <button
+                    <RepositoryChangeButton
                         className="button button-quiet"
-                        type="button"
                         onClick={() => onRestore(restorableChanges)}
                     >
                         Restore all
-                    </button>
+                    </RepositoryChangeButton>
                 )}
                 {status.unstaged.length > 0 && (
                     <CommandButton
@@ -143,13 +143,12 @@ export function FileLists({
                 </span>
                 <span className="text-small text-ink-3">{status.staged.length}</span>
                 {status.staged.length > 0 && onStash && (
-                    <button
+                    <RepositoryChangeButton
                         className="button button-quiet"
-                        type="button"
                         onClick={() => onStash({ kind: 'staged' })}
                     >
                         Stash staged…
-                    </button>
+                    </RepositoryChangeButton>
                 )}
                 {status.staged.length > 0 && (
                     <CommandButton

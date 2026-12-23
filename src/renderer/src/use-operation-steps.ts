@@ -4,19 +4,21 @@ import type { CommitRequest } from '../../shared/commit-options'
 import {
     amendAndContinue,
     continueOperation,
+    runCommandAgain,
     skipOperation,
     type AmendOutcome,
     type RunCommand
 } from './operation-actions'
 import type { CommitMessage } from './use-amend'
 
-export type OperationStep = 'continue' | 'skip' | 'amend-and-continue' | 'split'
+export type OperationStep = 'continue' | 'skip' | 'amend-and-continue' | 'split' | 'run-again'
 
 export interface OperationSteps {
     // The step git is running, or null.
     runningStep: OperationStep | null
     continueOperation(message: CommitMessage): Promise<void>
     skipOperation(): Promise<void>
+    runCommandAgain(command: string): Promise<void>
     // Resolves with null when git didn't run.
     splitCommit(): Promise<CommandRecord | null>
     // Resolves with null when the step didn't run.
@@ -51,6 +53,9 @@ export function useOperationSteps(
         },
         skipOperation: async () => {
             await runStep('skip', () => skipOperation(runCommand))
+        },
+        runCommandAgain: async (command) => {
+            await runStep('run-again', () => runCommandAgain(runCommand, command))
         },
         splitCommit: () => runStep('split', () => runCommand(() => window.api.splitCommit())),
         amendAndContinue: (request) =>

@@ -3,6 +3,7 @@ import type { Tag } from '../../../shared/repository-types'
 import { ShortcutTooltip } from './ShortcutTooltip'
 import { SidebarSection } from './SidebarSection'
 import { TagRow } from './TagRow'
+import { RepositoryChangeButton } from './RepositoryChangeButton'
 
 interface TagListProps {
     tags: Tag[]
@@ -36,16 +37,15 @@ export function TagList({
             saveCollapsed={window.api.saveTagListCollapsed}
             actions={
                 <ShortcutTooltip command="newTag">
-                    <button
+                    <RepositoryChangeButton
                         className="button button-quiet min-h-6 px-1.5"
-                        type="button"
                         aria-label="New tag"
                         disabled={!canCreate || isRunning}
                         onClick={onNewTag}
                     >
                         <Plus className="size-4" aria-hidden="true" />
                         <span className="centered-label">New</span>
-                    </button>
+                    </RepositoryChangeButton>
                 </ShortcutTooltip>
             }
         >

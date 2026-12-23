@@ -37,6 +37,9 @@ export type ListEditAction =
     | { type: 'set-action'; commitHashes: string[]; action: RebaseAction }
     | { type: 'type-message'; commitHash: string; message: CommitMessage }
     | { type: 'type-squash-message'; commitHash: string; message: CommitMessage }
+    // For a row of the list that is a command.
+    | { type: 'type-command'; id: string; command: string }
+    | { type: 'remove-command'; id: string }
     // `step` and `gap` count in the list's own order, oldest first.
     | { type: 'step'; step: 1 | -1 }
     | { type: 'move'; commitHashes: string[]; gap: number }
@@ -108,10 +111,14 @@ function click<State extends ListEditState>(
     { commitHash, modifiers, shownOrder }: Extract<ListEditAction, { type: 'click' }>
 ): State {
     const fixed = fixedHashes(state.lines)
-    // A command isn't a commit, so there is nothing more to show for one.
-    if (state.lines.some((line) => line.kind === 'command' && line.commitHash === commitHash)) return state
+    // A command is shown without being picked. A line of git's list such as `break` has nothing to show.
+    if (!state.knownRows.has(commitHash)) {
+        const line = state.lines.find((candidate) => candidate.commitHash === commitHash)
+        if (line?.kind === 'command' && line.command === undefined) return state
+        return { ...state, picked: { items: new Set(), anchor: null }, shownHash: commitHash }
+    }
     if (fixed.has(commitHash)) return { ...state, ...selectionOf(state.lines, commitHash) }
-    const orderedCommits = shownOrder.filter((hash) => !fixed.has(hash))
+    const orderedCommits = shownOrder.filter((hash) => state.knownRows.has(hash) && !fixed.has(hash))
     const { items, anchor, shownItem } = pickListItem(orderedCommits, state.picked, commitHash, modifiers)
     return { ...state, picked: { items, anchor }, shownHash: shownItem }
 }
@@ -129,6 +136,19 @@ export function editList<State extends ListEditState>(state: State, action: List
                 ...state,
                 squashMessages: new Map(state.squashMessages).set(action.commitHash, action.message)
             }
+        case 'type-command': {
+            const { id, command } = action
+            const lines = state.lines.map((line) =>
+                line.kind === 'command' && line.commitHash === id ? { ...line, command, text: command } : line
+            )
+            return { ...state, lines }
+        }
+        case 'remove-command': {
+            const lines = state.lines.filter((line) => line.commitHash !== action.id)
+            if (state.shownHash !== action.id) return { ...state, lines }
+            const next = lines.find((line) => state.knownRows.has(line.commitHash))
+            return { ...state, lines, ...selectionOf(lines, next?.commitHash ?? null) }
+        }
         case 'step':
             return { ...state, lines: stepLines(state.lines, state.picked.items, action.step) }
         case 'move':

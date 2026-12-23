@@ -9,6 +9,8 @@ interface RewrittenShape {
     movesOtherBranches: boolean | null
     // Where the commits are rebased onto, whether merges are kept, and whether git's setting would keep them.
     onto?: { name: string; keepsMerges: boolean; gitKeepsMerges: boolean; leavesOffOlder: boolean }
+    // The command run after every commit, or null or absent for none.
+    afterEveryCommit?: string | null
 }
 
 /** What someone would type to rewrite a commit. */
@@ -16,7 +18,8 @@ export function rewriteTypedArguments({
     parentHash,
     hasMerge,
     movesOtherBranches,
-    onto
+    onto,
+    afterEveryCommit
 }: RewrittenShape): string[] {
     let mergeFlags = hasMerge ? ['--rebase-merges'] : []
     if (onto !== undefined) {
@@ -29,6 +32,7 @@ export function rewriteTypedArguments({
         ...mergeFlags,
         // Said either way, because rebase.updateRefs decides when neither is given.
         ...(movesOtherBranches === null ? [] : [movesOtherBranches ? '--update-refs' : '--no-update-refs']),
+        ...(afterEveryCommit ? ['-x', afterEveryCommit] : []),
         ...(onto === undefined ? [] : [...(onto.leavesOffOlder ? ['--onto'] : []), onto.name]),
         ...(onto === undefined || onto.leavesOffOlder
             ? [parentHash === null ? '--root' : shortHashOf(parentHash)]

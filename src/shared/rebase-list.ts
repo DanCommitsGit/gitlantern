@@ -1,3 +1,4 @@
+import type { CommandOutput, RebaseCommands } from './rebase-command'
 import { splitCommitMessage, squashedMessage, type CommitMessage } from './commit-message'
 import { shortHashOf } from './short-hash'
 import type { Commit } from './history-types'
@@ -37,6 +38,8 @@ export interface RebaseOnto extends RebasePlace {
 }
 
 export interface RebaseRequest {
+    // Commands to run between the commits. Absent when there are none.
+    commands?: RebaseCommands
     // The commit HEAD pointed to when the list was read.
     headHash: string
     // The first parent of `onto.oldestHash` when that is set, and otherwise of the oldest row. null when that commit
@@ -100,6 +103,10 @@ export interface RebasePreview {
 }
 
 export type RebaseResult = DropResult & {
+    // The last command the rebase ran, or null when it ran none.
+    command?: CommandOutput | null
+    // A command stopped the rebase.
+    isAtCommand?: boolean
     newHashes: NewHashes | null
     // Git stopped at a commit set to Edit, with nothing gone wrong.
     isAtEdit: boolean
