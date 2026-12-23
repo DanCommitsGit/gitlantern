@@ -69,6 +69,16 @@ describe('appMenus', () => {
         expect(new Set(ids).size).toBe(ids.length)
     })
 
+    it('offers Interactive rebase… in Search commands, with no shortcut', () => {
+        expect(searchableMenuItems('win32').find((item) => item.id === 'command:interactiveRebase')).toEqual({
+            id: 'command:interactiveRebase',
+            label: 'Interactive rebase…',
+            accelerator: undefined,
+            menuLabel: 'Branch',
+            command: 'interactiveRebase'
+        })
+    })
+
     it('puts Settings in the app menu on macOS and in File elsewhere', () => {
         const menuWithSettings = (platform: string): string | undefined =>
             appMenus(platform, false).find(

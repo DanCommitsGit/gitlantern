@@ -29,6 +29,7 @@ function actionsWith(overrides: Partial<CommitMenuActions> = {}): CommitMenuActi
         useMessage: vi.fn(),
         startFixup: vi.fn(),
         rewrite: { blockedReason: () => null, readBlock: vi.fn(), open: vi.fn() },
+        interactiveRebase: vi.fn(),
         ...overrides
     }
 }
@@ -58,6 +59,7 @@ describe('commitMenuItems', () => {
             'Reword…',
             'Squash into previous commit…',
             'Drop…',
+            'Interactive rebase from here…',
             'Reset branch to here…',
             'Copy hash',
             'Copy message',
@@ -72,6 +74,7 @@ describe('commitMenuItems', () => {
             false,
             false,
             true,
+            false,
             false,
             false,
             true,

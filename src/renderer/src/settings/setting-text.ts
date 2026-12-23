@@ -153,6 +153,13 @@ export const SETTING_TEXT = {
             { value: 'git', label: "Git's squash message, with each commit in full" }
         ]
     },
+    rebaseListOrder: {
+        label: 'Order in the rebase list',
+        choices: [
+            { value: 'newest-first', label: 'Newest first' },
+            { value: 'oldest-first', label: 'Oldest first' }
+        ]
+    },
     stashListStyle: {
         label: 'Stash list',
         choices: [

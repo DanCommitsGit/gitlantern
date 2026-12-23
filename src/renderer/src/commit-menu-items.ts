@@ -5,6 +5,7 @@ import {
     Copy,
     FoldVertical,
     GitBranchPlus,
+    ListOrdered,
     MessageSquareText,
     Pencil,
     RotateCcw,
@@ -22,7 +23,7 @@ import { shortHashOf } from '../../shared/short-hash'
 import type { FixupTarget } from './commit-form-request'
 import type { RewriteActions } from './rewrite-actions'
 import type { PopupMenuItem } from './popup-menu-item'
-import { DROP_EXPLANATION, REWORD_EXPLANATION, SQUASH_EXPLANATION } from './rewrite-text'
+import { DROP_EXPLANATION, REBASE_EXPLANATION, REWORD_EXPLANATION, SQUASH_EXPLANATION } from './rewrite-text'
 import { commitReplayPreview, softResetLastCommitPreview, switchToCommitPreview } from './commit-previews'
 
 export interface CommitMenuActions {
@@ -41,6 +42,8 @@ export interface CommitMenuActions {
     // Opens the commit form to make a fixup or squash commit for target.
     startFixup(target: FixupTarget): void
     rewrite: RewriteActions
+    // Opens the rebase list with `commitHash` as its oldest row.
+    interactiveRebase(commitHash: string): void
 }
 
 function commitMessageOf(commit: Commit): string {
@@ -65,6 +68,7 @@ export function commitMenuItems(commit: Commit, actions: CommitMenuActions): Pop
     const rewordBlockedReason = actions.rewrite.blockedReason('reword', commit.hash)
     const squashBlockedReason = actions.rewrite.blockedReason('squash', commit.hash)
     const dropBlockedReason = actions.rewrite.blockedReason('drop', commit.hash)
+    const rebaseBlockedReason = actions.rewrite.blockedReason('rebase', commit.hash)
     return withGroupBreaks([
         isHead
             ? [
@@ -149,6 +153,14 @@ export function commitMenuItems(commit: Commit, actions: CommitMenuActions): Pop
                 disabled: dropBlockedReason !== null,
                 tooltip: dropBlockedReason ?? DROP_EXPLANATION,
                 onSelect: () => actions.rewrite.open('drop', commit.hash)
+            },
+            {
+                label: 'Interactive rebase from here…',
+                icon: ListOrdered,
+                preview: null,
+                disabled: rebaseBlockedReason !== null,
+                tooltip: rebaseBlockedReason ?? REBASE_EXPLANATION,
+                onSelect: () => actions.interactiveRebase(commit.hash)
             }
         ],
         [

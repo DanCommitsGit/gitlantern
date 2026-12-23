@@ -12,6 +12,11 @@ interface ButtonMenuProps {
     align: ComponentProps<typeof Menu.Positioner>['align']
     // Classes added to the popup and to the popups of the menu's submenus, such as a maximum width.
     popupClassName?: string
+    // Where focus goes when the menu closes; see Base UI's `finalFocus`.
+    finalFocus?: ComponentProps<typeof Menu.Popup>['finalFocus']
+    // Names the button when its content doesn't.
+    buttonLabel?: string
+    disabled?: boolean
 }
 
 // A button that opens a menu on a click.
@@ -21,14 +26,19 @@ export function ButtonMenu({
     buttonClassName,
     side,
     align,
-    popupClassName
+    popupClassName,
+    finalFocus,
+    buttonLabel,
+    disabled
 }: ButtonMenuProps): React.JSX.Element {
     return (
         <Menu.Root>
-            <Menu.Trigger className={buttonClassName}>{children}</Menu.Trigger>
+            <Menu.Trigger className={buttonClassName} aria-label={buttonLabel} disabled={disabled}>
+                {children}
+            </Menu.Trigger>
             <Menu.Portal>
                 <Menu.Positioner side={side} align={align} sideOffset={4}>
-                    <Menu.Popup className={popupClassNameOf(popupClassName)}>
+                    <Menu.Popup className={popupClassNameOf(popupClassName)} finalFocus={finalFocus}>
                         <PopupMenuItems items={items} submenuPopupClassName={popupClassName} />
                     </Menu.Popup>
                 </Menu.Positioner>

@@ -6,6 +6,8 @@ import {
     requireCommitMessage,
     requireCommitReplay,
     requireRewriteKind,
+    requireRebaseListFrom,
+    requireRebaseRequest,
     requireRewriteRequest,
     requireResetRequest,
     requireCommitHash,
@@ -351,5 +353,37 @@ describe('requireGitConfigChanges', () => {
         expect(() => requireGitConfigChanges([])).toThrow()
         expect(() => requireGitConfigChanges(change)).toThrow()
         expect(() => requireGitConfigChanges([change, {}])).toThrow()
+    })
+})
+
+describe('interactive rebase arguments', () => {
+    const commitHash = 'a'.repeat(40)
+    const request = {
+        headHash: commitHash,
+        baseHash: null,
+        lines: [
+            { kind: 'commit', action: 'pick', commitHash, message: null },
+            { kind: 'merge', commitHash }
+        ],
+        movesOtherBranches: false
+    }
+
+    it('takes a request and each way to say where a list starts', () => {
+        expect(requireRebaseRequest(request)).toEqual(request)
+        for (const from of [{ oldestHash: commitHash }, { count: 3 }, { unpushed: true }]) {
+            expect(requireRebaseListFrom(from)).toEqual(from)
+        }
+    })
+
+    it.each([
+        ['an unknown action', { kind: 'commit', action: 'exec', commitHash, message: null }],
+        ['a line without a message', { kind: 'commit', action: 'pick', commitHash }],
+        ['an option for a hash', { kind: 'merge', commitHash: '--exec=x' }]
+    ])('refuses %s', (_name, line) => {
+        expect(() => requireRebaseRequest({ ...request, lines: [line] })).toThrow(TypeError)
+    })
+
+    it('refuses a list of no commits', () => {
+        expect(() => requireRebaseListFrom({ count: 0 })).toThrow(TypeError)
     })
 })

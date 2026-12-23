@@ -133,6 +133,9 @@ const api: GitlanternApi = {
     readDropDetails: (commitHash) => ipcRenderer.invoke(IPC_CHANNELS.readDropDetails, commitHash),
     readDropPreview: (commitHash) => ipcRenderer.invoke(IPC_CHANNELS.readDropPreview, commitHash),
     dropCommit: (request) => ipcRenderer.invoke(IPC_CHANNELS.dropCommit, request),
+    readRebaseList: (from) => ipcRenderer.invoke(IPC_CHANNELS.readRebaseList, from),
+    readRebasePreview: (request) => ipcRenderer.invoke(IPC_CHANNELS.readRebasePreview, request),
+    runRebaseList: (request) => ipcRenderer.invoke(IPC_CHANNELS.runRebaseList, request),
     readSquashDetails: (commitHash) => ipcRenderer.invoke(IPC_CHANNELS.readSquashDetails, commitHash),
     squashCommit: (request) => ipcRenderer.invoke(IPC_CHANNELS.squashCommit, request),
     softResetLastCommit: () => ipcRenderer.invoke(IPC_CHANNELS.softResetLastCommit),
@@ -187,6 +190,7 @@ const api: GitlanternApi = {
     openFileVersion: (commitHash, path, fromParent) =>
         ipcRenderer.invoke(IPC_CHANNELS.openFileVersion, commitHash, path, fromParent),
     setDialogOpen: (open) => ipcRenderer.invoke(IPC_CHANNELS.setDialogOpen, open),
+    setRebaseListChanged: (isChanged) => ipcRenderer.invoke(IPC_CHANNELS.setRebaseListChanged, isChanged),
     setRunnableMenuCommands: (commands) => ipcRenderer.invoke(IPC_CHANNELS.setRunnableMenuCommands, commands),
     runMenuItem: (id) => ipcRenderer.invoke(IPC_CHANNELS.runMenuItem, id),
     onMenuCommand: (listener) => {

@@ -1,12 +1,13 @@
-import { useCallback, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
+import { useCallback, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
 import type { CommandRecord } from '../../../shared/command-record'
 import type { CommitMessage } from '../../../shared/commit-message'
 import { formatCommand } from '../../../shared/git-actions'
 import { rewriteTypedArguments } from '../../../shared/rewrite-actions'
 import type { NewHashes, RewriteDetails, RewriteRequest, RewriteResult } from '../../../shared/rewrite-types'
-import { isPlainEnter, isSubmitShortcut } from '../submit-shortcut'
+import { isSubmitShortcut } from '../submit-shortcut'
 import { useRewriteDialog } from '../use-rewrite-dialog'
 import { CommandButton } from './CommandButton'
+import { CommitMessageFields } from './CommitMessageFields'
 import { RewriteDialogFrame } from './RewriteDialogFrame'
 import { RewriteNotices } from './RewriteNotices'
 
@@ -50,7 +51,6 @@ export function RewriteDialog<Details extends RewriteDetails>({
     explanation
 }: RewriteDialogProps & RewriteDialogContent<Details>): React.JSX.Element {
     const [message, setMessage] = useState<CommitMessage>({ summary: '', description: '' })
-    const descriptionField = useRef<HTMLTextAreaElement>(null)
     const offerMessage = useCallback((read: Details) => setMessage(read.message), [])
     const { details, movesBranches, setMovesBranches, failure, setFailure, isRunning, run } =
         useRewriteDialog(commitHash, readDetails, runCommand, offerMessage)
@@ -92,12 +92,6 @@ export function RewriteDialog<Details extends RewriteDetails>({
         void rewriteAndReport()
     }
 
-    function moveToDescriptionOnEnter(event: KeyboardEvent): void {
-        if (!isPlainEnter(event)) return
-        event.preventDefault()
-        descriptionField.current?.focus()
-    }
-
     return (
         <RewriteDialogFrame
             title={title(details)}
@@ -129,33 +123,12 @@ export function RewriteDialog<Details extends RewriteDetails>({
                     keptText={details.keptBy.length === 0 ? null : keptText(details.keptBy)}
                 />
             )}
-            <div className="flex flex-none flex-col gap-1">
-                <label className="text-label text-ink-2" htmlFor="rewrite-summary">
-                    Summary
-                </label>
-                <textarea
-                    className="input block field-sizing-content max-h-[calc(3lh+10px)] resize-none"
-                    id="rewrite-summary"
-                    rows={1}
-                    disabled={details === null}
-                    value={message.summary}
-                    onChange={(event) => setMessage({ ...message, summary: event.target.value })}
-                    onKeyDown={moveToDescriptionOnEnter}
-                />
-            </div>
-            <div className="flex flex-none flex-col gap-1">
-                <label className="text-label text-ink-2" htmlFor="rewrite-description">
-                    Description
-                </label>
-                <textarea
-                    ref={descriptionField}
-                    className="input block field-sizing-content max-h-[calc(10lh+10px)] min-h-[calc(3lh+10px)] resize-none"
-                    id="rewrite-description"
-                    disabled={details === null}
-                    value={message.description}
-                    onChange={(event) => setMessage({ ...message, description: event.target.value })}
-                />
-            </div>
+            <CommitMessageFields
+                idPrefix="rewrite"
+                message={message}
+                disabled={details === null}
+                onChange={setMessage}
+            />
             <span className="command-box flex-none whitespace-pre-wrap">{typedCommand}</span>
         </RewriteDialogFrame>
     )

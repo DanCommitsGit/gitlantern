@@ -5,7 +5,9 @@ import type { DropRequest, DropResult } from '../../shared/rewrite-types'
 import { finishRewrite } from './after-rewrite'
 import { readDropBlock } from './drop-block'
 import { planDrop, writeDropPlan, type DropPlan } from './drop-plan'
+import { writeHandChanges } from './hand-changes'
 import { rebaseWithout } from './interactive-rebase'
+import { isAncestor } from './is-ancestor'
 import { moveToCommit } from './move-to-commit'
 import { readMovableBranches, type MovableBranch } from './movable-branches'
 import { decodeCommitText, type RawCommit } from './raw-commit'
@@ -96,7 +98,18 @@ async function dropByRebasing(repository: GitRepository, drop: Drop): Promise<Dr
         '--format=%(refname)',
         'refs/heads'
     ])
-    // For a rebase that finishes without stopping, which leaves no autostash to read this from.
+    const handChanges = await Promise.all(
+        [...(await writeHandChanges(repository, later))].map(async ([mergeHash, commitHash]) => {
+            const [first, second] = later.find((commit) => commit.hash === mergeHash)!.parentHashes
+            // git skips a merge of a branch that has nothing left, so the hand changes need a commit of their own.
+            const isSkipped =
+                second === dropped.hash &&
+                dropped.parentHashes.length === 1 &&
+                (await isAncestor(repository, dropped.parentHashes[0], first))
+            return { mergeHash, commitHash, command: isSkipped ? ('pick' as const) : ('fixup' as const) }
+        })
+    )
+    // Read now because a rebase that finishes without stopping leaves no autostash to read the staged changes from.
     const stagedBefore = await readStagedChanges(repository, headHash)
     const step = await runRebaseStep(
         repository,
@@ -107,6 +120,7 @@ async function dropByRebasing(repository: GitRepository, drop: Drop): Promise<Dr
                 hasMerge: later.some((commit) => commit.parentHashes.length > 1),
                 movesOtherBranches: movesOtherBranches && movableBranches.length > 0,
                 keptRefs: keptRefs.split('\n').filter((ref) => ref !== ''),
+                handChanges,
                 typedArguments
             }),
         stagedBefore

@@ -29,6 +29,9 @@ function ItemContent({ item }: { item: PopupMenuItem }): React.JSX.Element {
                     <span className="truncate font-mono text-small text-ink-3">{item.detail}</span>
                 </span>
             )}
+            {item.shortcut !== undefined && (
+                <span className="ml-auto pl-4 font-mono text-small text-ink-3">{item.shortcut}</span>
+            )}
         </>
     )
 }

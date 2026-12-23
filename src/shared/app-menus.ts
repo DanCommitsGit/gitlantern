@@ -16,6 +16,7 @@ export const MENU_COMMANDS = {
     switchBranch: { label: 'Switch branch…', accelerator: 'CommandOrControl+B' },
     newBranch: { label: 'New branch…', accelerator: 'CommandOrControl+Shift+B' },
     newTag: { label: 'New tag…', accelerator: 'CommandOrControl+Shift+T' },
+    interactiveRebase: { label: 'Interactive rebase…' },
     stash: { label: 'Stash changes…', accelerator: 'CommandOrControl+Shift+S' },
     openFolder: { label: 'Open folder', accelerator: 'CommandOrControl+Shift+O' },
     gitSettings: { label: 'Git settings…' },
@@ -238,7 +239,14 @@ export function appMenus(platform: string, isDevelopment: boolean): AppMenu[] {
     }
     const branchMenu: AppMenu = {
         label: 'Branch',
-        entries: [command('switchBranch'), command('newBranch'), SEPARATOR, command('newTag')]
+        entries: [
+            command('switchBranch'),
+            command('newBranch'),
+            SEPARATOR,
+            command('newTag'),
+            SEPARATOR,
+            command('interactiveRebase')
+        ]
     }
     const windowMenu: AppMenu = isMac
         ? { label: 'Window', role: 'windowMenu' }

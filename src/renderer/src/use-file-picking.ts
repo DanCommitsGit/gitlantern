@@ -1,5 +1,5 @@
 import { useState, type KeyboardEvent, type MouseEvent } from 'react'
-import { pickFile, type FilePick, type PickModifiers } from './file-picking'
+import { pickListItem, type ListPick, type PickModifiers } from './list-picking'
 
 export interface FilePicking {
     // In the order the list shows them. Empty when the shown diff belongs to another list.
@@ -19,22 +19,22 @@ export function useFilePicking(
     shownPath: string | null,
     show: (path: string) => void
 ): FilePicking {
-    const [stored, setStored] = useState<FilePick>({ paths: new Set(), anchor: null })
-    const current: FilePick =
-        shownPath !== null && stored.paths.has(shownPath)
+    const [stored, setStored] = useState<ListPick>({ items: new Set(), anchor: null })
+    const current: ListPick =
+        shownPath !== null && stored.items.has(shownPath)
             ? stored
-            : { paths: new Set(shownPath === null ? [] : [shownPath]), anchor: shownPath }
-    const pickedPaths = orderedPaths.filter((path) => current.paths.has(path))
+            : { items: new Set(shownPath === null ? [] : [shownPath]), anchor: shownPath }
+    const pickedPaths = orderedPaths.filter((path) => current.items.has(path))
 
     function pick(path: string, modifiers: PickModifiers): void {
-        const result = pickFile(orderedPaths, current, path, modifiers)
+        const result = pickListItem(orderedPaths, current, path, modifiers)
         setStored(result)
-        show(result.shownPath)
+        show(result.shownItem)
     }
 
     return {
         pickedPaths,
-        isPicked: (path) => current.paths.has(path),
+        isPicked: (path) => current.items.has(path),
         onRowClick: (event, path) =>
             pick(path, { toggle: event.ctrlKey || event.metaKey, range: event.shiftKey }),
         onRowKeyDown: (event, path) => {

@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, shell, webContents } from 'electron'
+import { app, BrowserWindow, shell, webContents } from 'electron'
 import { IPC_CHANNELS } from '../shared/gitlantern-api'
 import { NOTIFICATION_SOURCES } from '../shared/notifications'
 import { runAsAdministrator } from './administrator/run-as-administrator'
@@ -6,6 +6,7 @@ import { createBackgroundPushes } from './background-push/background-pushes'
 import { showNotification } from './background-push/push-notifications'
 import { createPushPopups } from './background-push/push-popups'
 import type { PushTracker } from './background-push/push-tracker'
+import { askBeforeClosing, hasCloseQuestion } from './close-questions'
 import { logError } from './log'
 import { createMainWindow } from './main-window'
 import type { Notifications } from './notifications'
@@ -38,8 +39,8 @@ export interface AppWindows {
      */
     openStartupWindows(launchFolder: string | null): void
     /**
-     * Asks in each window with a running clone whether to cancel it. Resolves true when there is no clone or every
-     * answer is to cancel, and later close and quit prompts are then skipped.
+     * Asks in each window with a running clone or a changed rebase list whether it may close. Resolves true when
+     * there is nothing to ask or every answer lets the window close, and later close and quit prompts are then skipped.
      */
     confirmQuit(): Promise<boolean>
 }
@@ -47,20 +48,6 @@ export interface AppWindows {
 function windowOf(windowId: number): BrowserWindow | null {
     const contents = webContents.fromId(windowId)
     return contents === undefined ? null : BrowserWindow.fromWebContents(contents)
-}
-
-async function askToCancelClone(window: BrowserWindow): Promise<boolean> {
-    const { response } = await dialog.showMessageBox(window, {
-        type: 'warning',
-        message: 'A clone is still running',
-        detail: 'Closing this window cancels the clone and removes the folder it was cloning into.',
-        buttons: ['Cancel clone and close', 'Keep window open'],
-        defaultId: 1,
-        cancelId: 1,
-        // Windows would otherwise show these as command links.
-        noLink: true
-    })
-    return response === 0
 }
 
 export function createAppWindows(
@@ -110,6 +97,7 @@ export function createAppWindows(
     function cancelPendingQuit(): void {
         if (!isQuitPending) return
         isQuitPending = false
+        isQuitConfirmed = false
         sessions.cancelQuitting()
     }
 
@@ -176,15 +164,17 @@ export function createAppWindows(
 
         let isCloseConfirmed = false
         window.on('close', (event) => {
-            if (session.isCloning() && !isCloseConfirmed && !isQuitConfirmed) {
+            if (!isCloseConfirmed && !isQuitConfirmed && hasCloseQuestion(window, session.isCloning())) {
                 event.preventDefault()
-                void askToCancelClone(window).then((shouldClose) => {
+                void askBeforeClosing(window, session.isCloning()).then((shouldClose) => {
                     if (!shouldClose) return
                     isCloseConfirmed = true
                     window.close()
                 })
             } else if (pushes.isPushing(windowId)) {
                 event.preventDefault()
+                // The window is only hidden, so a later close asks again.
+                isCloseConfirmed = false
                 hideUntilPushEnds(windowId)
                 sessions.markClosed(windowId)
             }
@@ -219,24 +209,31 @@ export function createAppWindows(
         else showWindow(shownWindowId)
     }
 
-    function cloningWindows(): BrowserWindow[] {
+    function isCloning(window: BrowserWindow): boolean {
+        return sessions.get(window.webContents.id).isCloning()
+    }
+
+    // A window hidden until its push ends had its questions answered when it was closed.
+    function windowsToAsk(): BrowserWindow[] {
+        const hiddenWindowIds = backgroundPushes.hiddenWindowIds()
         return sessions
             .windowIds()
-            .filter((windowId) => sessions.get(windowId).isCloning())
+            .filter((windowId) => !hiddenWindowIds.includes(windowId))
             .map(windowOf)
             .filter((window) => window !== null)
+            .filter((window) => hasCloseQuestion(window, isCloning(window)))
     }
 
     async function confirmQuit(): Promise<boolean> {
-        for (const window of cloningWindows()) {
-            if (!(await askToCancelClone(window))) return false
+        for (const window of windowsToAsk()) {
+            if (!(await askBeforeClosing(window, isCloning(window)))) return false
         }
         isQuitConfirmed = true
         return true
     }
 
     app.on('before-quit', (event) => {
-        if (!isQuitConfirmed && cloningWindows().length > 0) {
+        if (!isQuitConfirmed && windowsToAsk().length > 0) {
             event.preventDefault()
             void confirmQuit().then((shouldQuit) => {
                 if (shouldQuit) app.quit()

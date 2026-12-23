@@ -4,6 +4,7 @@ import { REWRITE_BLOCK_REASONS, type RewriteBlock, type RewriteKind } from '../.
 export const REWORD_EXPLANATION = "Changes this commit's message"
 export const SQUASH_EXPLANATION = 'Combines this commit with the one before it'
 export const DROP_EXPLANATION = 'Removes this commit and its changes from the branch'
+export const REBASE_EXPLANATION = 'Reorders, rewords, combines or drops this commit and newer ones'
 export const STASH_CONFLICT_WARNING = 'Your uncommitted changes now conflict. They are also saved in Stashes.'
 
 const MOST_NAMES_LISTED = 2
@@ -18,7 +19,7 @@ export function rewriteBlockedReason(
     if (operationKind !== null) return `Finish or abort the ${operationKind} first`
     if (block === null) return null
     if (block !== 'not-on-current-branch') {
-        return REWRITE_BLOCK_REASONS[kind === 'drop' ? 'drop' : 'squash'][block] ?? null
+        return REWRITE_BLOCK_REASONS[kind === 'reword' ? 'squash' : kind][block] ?? null
     }
     return branchName === null ? 'Not part of HEAD' : `Not on ${branchName}`
 }

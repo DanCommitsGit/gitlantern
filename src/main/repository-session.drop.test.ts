@@ -381,6 +381,34 @@ describe('dropping a commit in a session', () => {
         expect(read('unstaged.txt')).toBe('staged\n')
     })
 
+    // The merge changes line 5 by hand, on top of what "Same line" made it.
+    it.each(['Continue', 'Skip'])('stops at changes made by hand in a merge, then %s', async (button) => {
+        repository.git('switch', '-q', '-c', 'side')
+        commitFile('side.txt', 'side\n', 'Side')
+        repository.git('switch', '-q', 'main')
+        repository.git('merge', '-q', '--no-ff', '--no-commit', 'side')
+        repository.writeFile('notes.txt', lines({ 5: 'by hand' }))
+        repository.git('add', 'notes.txt')
+        repository.git('commit', '-qm', 'Merge side')
+
+        expect((await session.readDropPreview(hashOf('HEAD~2'))).expectedConflicts).toEqual(['notes.txt'])
+        expect(await drop('HEAD~2')).toMatchObject({ isStopped: true, hasConflicts: true })
+        const operation = (await session.readStatus()).operation!
+        expect(operation).toMatchObject({ stoppedAt: { summary: 'Merge side' }, canSkip: true })
+
+        if (button === 'Skip') await session.skipOperation()
+        else {
+            repository.writeFile('notes.txt', lines({ 5: 'resolved' }))
+            repository.git('add', 'notes.txt')
+            const { summary, description } = operation.message
+            await session.continueOperation(summary, description)
+        }
+
+        expect((await session.readStatus()).operation).toBeNull()
+        expect(repository.git('log', '-1', '--format=%B').trim()).toBe('Merge side')
+        expect(read('notes.txt')).toBe(lines({ 5: button === 'Skip' ? 'x' : 'resolved' }))
+    })
+
     it('names the merged branch as theirs when git stops on a merge', async () => {
         commitFile('other.txt', 'x\n', 'X')
         repository.git('switch', '-q', '-c', 'side')

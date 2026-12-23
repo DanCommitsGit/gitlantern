@@ -54,6 +54,10 @@ export const SQUASH_MESSAGES = ['commit-subjects', 'git'] as const
 
 export type SquashMessage = (typeof SQUASH_MESSAGES)[number]
 
+export const REBASE_LIST_ORDERS = ['newest-first', 'oldest-first'] as const
+
+export type RebaseListOrder = (typeof REBASE_LIST_ORDERS)[number]
+
 export const DIFF_VIEW_MODES = ['unified', 'split', 'words'] as const
 
 export type DiffViewMode = (typeof DIFF_VIEW_MODES)[number]
@@ -132,6 +136,8 @@ export interface Settings {
     branchListStyle: BranchListStyle
     branchOrder: BranchOrder
     squashMessage: SquashMessage
+    /** Changes only the order the interactive rebase list shows its rows in. */
+    rebaseListOrder: RebaseListOrder
     stashListStyle: StashListStyle
     /** Whether the Stash changes dialog opens with untracked files ticked too. */
     stashUntrackedFiles: boolean
@@ -180,6 +186,7 @@ export const DEFAULT_SETTINGS: Settings = {
     branchListStyle: 'one-list',
     branchOrder: 'current-first',
     squashMessage: 'commit-subjects',
+    rebaseListOrder: 'newest-first',
     stashListStyle: 'one-list',
     stashUntrackedFiles: false,
     restageStashedChanges: false,

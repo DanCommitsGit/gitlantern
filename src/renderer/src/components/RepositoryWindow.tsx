@@ -6,6 +6,7 @@ import { branchFromStashAction, stashNameOf, type SwitchTarget } from '../../../
 import type { Identity, OpenedRepository, OpenResult } from '../../../shared/gitlantern-api'
 import { tagRemoteOf } from '../../../shared/remote-choice'
 import type { Stash } from '../../../shared/repository-types'
+import { DISCARD_REBASE_QUESTION, type RebaseListFrom } from '../../../shared/rebase-list'
 import { abortPreview } from '../branch-join-previews'
 import { currentBranchLabel, joinTitle } from '../branch-join-text'
 import type { BranchMenu } from '../branch-menu-items'
@@ -29,6 +30,7 @@ import { useMenuCommand } from '../use-menu-command'
 import { useUndo } from '../use-undo'
 import { useRemoteActions } from '../use-remote-actions'
 import { useRewrite } from '../use-rewrite'
+import { useRebaseListPlace } from '../use-rebase-list-place'
 import { abortOperation, warnAboutStashConflict } from '../operation-actions'
 import { RewriteContext } from '../rewrite-actions'
 import { useRepositoryState } from '../use-repository-state'
@@ -41,6 +43,7 @@ import { BranchDialogs } from './BranchDialogs'
 import { BranchInOtherWorktreeDialog } from './BranchInOtherWorktreeDialog'
 import { BranchNameDialog } from './BranchNameDialog'
 import { BranchSwitcher, type SwitcherPlacement } from './BranchSwitcher'
+import { ConfirmDiscardDialog } from './ConfirmDiscardDialog'
 import { ChangesView } from './ChangesView'
 import { CreateBranchDialog } from './CreateBranchDialog'
 import { CreateTagDialog } from './CreateTagDialog'
@@ -120,6 +123,8 @@ export function RepositoryWindow({
     const { status } = state
     const branchSwitching = useBranchSwitching(state.runCommand, onRecord)
     const rewrite = useRewrite(status)
+    const rebaseList = useRebaseListPlace()
+    const [commitToSelect, setCommitToSelect] = useState<CommitToShow | null>(null)
     const tagActions = useTagActions(state.runCommand, onRecord)
     const remoteActions = useRemoteActions(state.runCommand, onRecord)
     const branchActions = useBranchActions(state.runCommand, onRecord)
@@ -176,34 +181,55 @@ export function RepositoryWindow({
         if (viewName === 'history') setHasOpenedHistory(true)
     }
 
+    // Showing anything else in History closes the rebase list, after asking when it was changed.
     function showCommit(commitHash: string): void {
-        showView('history')
-        setComparedBranch(null)
-        setFileHistory(null)
-        setIsReflogOpen(false)
-        setCommitToShow({ hash: commitHash })
+        rebaseList.leave(() => {
+            showView('history')
+            setComparedBranch(null)
+            setFileHistory(null)
+            setIsReflogOpen(false)
+            setCommitToShow({ hash: commitHash })
+        })
     }
 
     function compareWith(target: SwitchTarget): void {
-        setComparedBranch(target)
-        setFileHistory(null)
-        setIsReflogOpen(false)
-        showView('history')
+        rebaseList.leave(() => {
+            setComparedBranch(target)
+            setFileHistory(null)
+            setIsReflogOpen(false)
+            showView('history')
+        })
     }
 
     function openFileHistory(request: FileHistoryRequest): void {
-        setFileHistory(request)
+        rebaseList.leave(() => {
+            setFileHistory(request)
+            setComparedBranch(null)
+            setIsReflogOpen(false)
+            showView('history')
+        })
+    }
+
+    function openReflog(): void {
+        rebaseList.leave(() => {
+            setIsReflogOpen(true)
+            setComparedBranch(null)
+            setFileHistory(null)
+            showView('history')
+        })
+    }
+
+    function openRebaseList(from: RebaseListFrom): void {
+        rebaseList.open(from)
         setComparedBranch(null)
+        setFileHistory(null)
         setIsReflogOpen(false)
         showView('history')
     }
 
-    function openReflog(): void {
-        setIsReflogOpen(true)
-        setComparedBranch(null)
-        setFileHistory(null)
-        showView('history')
-    }
+    const closeRepository = (): void => rebaseList.leave(onClose)
+    const openRepository = (folder: string): void => rebaseList.leave(() => onOpen(folder))
+    const createRepository = (folder: string): void => rebaseList.leave(() => onCreate(folder))
 
     // Once the compared branch is checked out, it would be compared with itself.
     if (comparedBranch !== null && !comparedBranch.isRemote && comparedBranch.name === status?.branchName) {
@@ -211,9 +237,11 @@ export function RepositoryWindow({
     }
 
     function showStash(stash: Stash): void {
-        showView('history')
-        setIsReflogOpen(false)
-        setStashToShow({ stash })
+        rebaseList.leave(() => {
+            showView('history')
+            setIsReflogOpen(false)
+            setStashToShow({ stash })
+        })
     }
 
     async function saveIdentity(name: string, email: string): Promise<void> {
@@ -271,7 +299,8 @@ export function RepositoryWindow({
             setCommitFormRequest({ kind: 'fixup', target })
             showView('changes')
         },
-        rewrite: rewrite.actions
+        rewrite: rewrite.actions,
+        interactiveRebase: (commitHash) => openRebaseList({ oldestHash: commitHash })
     }
 
     const { stashToBranch } = stashActions
@@ -282,7 +311,11 @@ export function RepositoryWindow({
     useMenuCommand('switchRepository', () =>
         setRepositorySwitcherPlacement({ anchor: toolbarRef.current, align: 'center' })
     )
-    useMenuCommand('closeRepository', onClose)
+    useMenuCommand('closeRepository', closeRepository)
+    useMenuCommand(
+        'interactiveRebase',
+        status?.hasCommits && status.operation === null ? () => openRebaseList({ unpushed: true }) : null
+    )
     useMenuCommand(
         'openFolder',
         () =>
@@ -491,6 +524,28 @@ export function RepositoryWindow({
                                                 branches={state.branches}
                                                 remotes={state.remotes}
                                                 stashActions={stashActions}
+                                                rebaseList={rebaseList}
+                                                commitToSelect={commitToSelect}
+                                                onRebaseStopped={(result) => {
+                                                    rebaseList.close()
+                                                    if (result.isAtEdit) {
+                                                        showView('changes')
+                                                        return
+                                                    }
+                                                    rewrite.showStopped(
+                                                        status.branchName === null
+                                                            ? 'Interactive rebase'
+                                                            : `Interactive rebase of ${status.branchName}`,
+                                                        result
+                                                    )
+                                                }}
+                                                onRebaseFinished={(result, selectedHash) => {
+                                                    rebaseList.close()
+                                                    rewrite.finish(result.newHashes ?? {})
+                                                    if (selectedHash !== null) {
+                                                        setCommitToSelect({ hash: selectedHash })
+                                                    }
+                                                }}
                                                 onOpenReflog={openReflog}
                                                 onCloseReflog={() => setIsReflogOpen(false)}
                                                 onRecord={onRecord}
@@ -533,10 +588,10 @@ export function RepositoryWindow({
                     placement={repositorySwitcherPlacement}
                     currentPath={repository.path}
                     onClose={() => setRepositorySwitcherPlacement(null)}
-                    onOpen={onOpen}
-                    onCreate={onCreate}
-                    onCloned={onCloned}
-                    onCloseRepository={onClose}
+                    onOpen={openRepository}
+                    onCreate={createRepository}
+                    onCloned={(result, record) => rebaseList.leave(() => onCloned(result, record))}
+                    onCloseRepository={closeRepository}
                 />
                 {status && branchSwitching.blockedSwitch && (
                     <OverwrittenChangesDialog
@@ -651,26 +706,37 @@ export function RepositoryWindow({
                         runCommand={state.runCommand}
                         onRewritten={rewrite.finish}
                         onCancel={rewrite.close}
-                        onStopped={rewrite.showStoppedDrop}
+                        onStopped={(commitHash, result) =>
+                            rewrite.showStopped(`Drop of ${shortHashOf(commitHash)}`, result)
+                        }
                         onStashConflict={warnAboutStashConflict}
                     />
                 )}
-                {rewrite.stoppedDrop !== null && (
+                {rewrite.stopped !== null && (
                     <StoppedCommandDialog
-                        commandName={`Drop of ${shortHashOf(rewrite.stoppedDrop.commitHash)}`}
-                        hasConflicts={rewrite.stoppedDrop.hasConflicts}
-                        output={rewrite.stoppedDrop.output}
+                        commandName={rewrite.stopped.commandName}
+                        hasConflicts={rewrite.stopped.hasConflicts}
+                        output={rewrite.stopped.output}
                         abortPreview={abortPreview('rebase')}
                         abortLabel="Abort rebase"
                         onAbort={() => {
-                            rewrite.closeStoppedDrop()
+                            rewrite.closeStopped()
                             void abortOperation(state.runCommand)
                         }}
                         onGoToChanges={() => {
-                            rewrite.closeStoppedDrop()
+                            rewrite.closeStopped()
                             showView('changes')
                         }}
                     />
+                )}
+                {rebaseList.isAskingToDiscard && (
+                    <ConfirmDiscardDialog
+                        title={DISCARD_REBASE_QUESTION.title}
+                        onDiscard={rebaseList.discard}
+                        onKeepEditing={rebaseList.keepEditing}
+                    >
+                        {DISCARD_REBASE_QUESTION.detail}
+                    </ConfirmDiscardDialog>
                 )}
                 <BranchDialogs actions={branchActions} branches={state.branches} />
                 {commitActions.createBranchCommitHash !== null && (

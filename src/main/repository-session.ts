@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { existsSync } from 'node:fs'
-import { rm, stat, writeFile } from 'node:fs/promises'
+import { readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { basename, dirname, isAbsolute, join, normalize, sep } from 'node:path'
 import type { BranchComparison, ComparedCommits, ComparisonSummary } from '../shared/branch-comparison'
 import { cloneDestination } from '../shared/clone-destination'
@@ -65,6 +65,7 @@ import {
     type ResetRequest,
     type TagRequest
 } from '../shared/git-actions'
+import { splitCommitMessage } from '../shared/commit-message'
 import { tagRemoteOf } from '../shared/remote-choice'
 import type { CommitRequest, LastCommit } from '../shared/commit-options'
 import { defaultPushRemoteOf, pushActionOf } from '../shared/publish-target'
@@ -165,6 +166,16 @@ import { readRemoteOnlyCommits } from './git/remote-only-commits'
 import { rewordCommit } from './git/reword-commit'
 import { dropCommit } from './git/drop-commit'
 import { readDropPreview } from './git/drop-preview'
+import { readRebaseList } from './git/read-rebase-list'
+import {
+    findUnappliedMessage,
+    MESSAGE_EDITOR,
+    MESSAGE_SETTINGS,
+    readRebaseFolder,
+    removeRebaseFiles,
+    saveWaitingMessage
+} from './git/rebase-messages'
+import { readRebasePreview, runRebaseList } from './git/run-rebase-list'
 import { runRebaseStep } from './git/rebase-step'
 import { hasExecLeft } from './git/rebase-todo'
 import { readAutostashedChanges, type StagedChanges } from './git/staged-changes'
@@ -205,6 +216,14 @@ import {
 } from './undo/undo-scopes'
 import type { SettingsStore } from './settings'
 import type { RewriteBlock, RewriteKind } from '../shared/rewrite-blocks'
+import { hasCommitOption } from '../shared/commit-options'
+import type {
+    RebaseList,
+    RebaseListFrom,
+    RebasePreview,
+    RebaseRequest,
+    RebaseResult
+} from '../shared/rebase-list'
 
 const MAX_RECENT_REPOSITORIES = 20
 
@@ -1010,7 +1029,9 @@ export class RepositorySession {
         // At a pause there is no commit waiting for a message.
         if (operation.pause === undefined) {
             const [gitFolder] = await readGitFolders(repository)
-            await writeFile(join(gitFolder, messageFileOf(kind)), commitMessageText(summary, description))
+            const message = commitMessageText(summary, description)
+            await writeFile(join(gitFolder, messageFileOf(kind)), message)
+            if (kind === 'rebase') await saveWaitingMessage(gitFolder, message)
         }
         return this.resumeOperation(operation, continueOperationAction(kind))
     }
@@ -1023,7 +1044,12 @@ export class RepositorySession {
         const { staged } = await this.readStatus()
         let amendRecord: CommandRecord | null = null
         if (isAmendNeeded(request, staged.length)) {
-            amendRecord = await this.commit(request)
+            // git won't amend an empty commit without --allow-empty, which can't empty one when nothing is staged.
+            const options =
+                staged.length > 0 || hasCommitOption(request.options, '--allow-empty')
+                    ? request.options
+                    : [...request.options, { name: '--allow-empty' }]
+            amendRecord = await this.commit({ ...request, options })
             if (amendRecord.exitCode !== 0) {
                 return {
                     record: amendRecord,
@@ -1049,7 +1075,34 @@ export class RepositorySession {
         // An `exec` line in the rebase's list can take any length of time.
         const options =
             operation.kind === 'rebase' && (await hasExecLeft(repository)) ? { timeoutMilliseconds: 0 } : {}
-        const run = (): Promise<CommandRecord> => runAction(repository, action, options)
+        const [gitFolder] = await readGitFolders(repository)
+        // GitLantern's own list needs its messages and settings on every step.
+        const hasRebaseFiles = (await readRebaseFolder(gitFolder)) !== null
+        const resume = (): Promise<CommandRecord> =>
+            hasRebaseFiles
+                ? runAction(
+                      repository,
+                      {
+                          ...action,
+                          gitArguments: [...MESSAGE_SETTINGS, ...action.gitArguments],
+                          environment: undefined,
+                          differsFromTyped: true
+                      },
+                      { ...options, environment: { GIT_EDITOR: MESSAGE_EDITOR } }
+                  )
+                : runAction(repository, action, options)
+        const run = async (): Promise<CommandRecord> => {
+            // At a pause, git would drop the new message it failed to commit.
+            const unapplied =
+                operation.pause === undefined ? null : await findUnappliedMessage(repository, gitFolder)
+            if (unapplied === null) return resume()
+            const amended = await runAction(repository, {
+                typedArguments: ['commit', '--amend'],
+                gitArguments: [...MESSAGE_SETTINGS, 'commit', '--amend', '--allow-empty', '-F', unapplied],
+                differsFromTyped: true
+            })
+            return amended.exitCode === 0 ? resume() : amended
+        }
         const staged = await this.stagedInRebase(operation)
         const { record, hasStashConflict } = await this.undoHistory.recordContinuation(
             repository,
@@ -1059,6 +1112,7 @@ export class RepositorySession {
                 return runRebaseStep(repository, run, staged)
             }
         )
+        await removeRebaseFiles(gitFolder)
         // A command that fails without moving on leaves the old conflicts, not new ones.
         const after = record.exitCode === 0 ? null : await this.readStatus()
         const hasNewConflicts =
@@ -1080,7 +1134,10 @@ export class RepositorySession {
         await this.undoHistory.forgetStopped()
         const run = (): Promise<CommandRecord> => runAction(repository, abortOperationAction(operation.kind))
         if (operation.kind !== 'rebase') return run()
-        return (await runRebaseStep(repository, run, staged)).record
+        const { record } = await runRebaseStep(repository, run, staged)
+        const [gitFolder] = await readGitFolders(repository)
+        await removeRebaseFiles(gitFolder)
+        return record
     }
 
     async unstageFiles(paths: string[]): Promise<CommandRecord> {
@@ -1179,6 +1236,21 @@ export class RepositorySession {
     }
 
     async commit(request: CommitRequest): Promise<CommandRecord> {
+        if (!request.amend || request.keepMessage) return this.runCommit(request)
+        // A message given here replaces one still waiting at a stopped rebase, even when it is HEAD's old message.
+        const unapplied = await this.findWaitingMessage()
+        const record = await this.runCommit(request)
+        if (record.exitCode === 0 && unapplied !== null) await rm(unapplied)
+        return record
+    }
+
+    private async findWaitingMessage(): Promise<string | null> {
+        const repository = this.requireRepository()
+        const [gitFolder] = await readGitFolders(repository)
+        return findUnappliedMessage(repository, gitFolder)
+    }
+
+    private async runCommit(request: CommitRequest): Promise<CommandRecord> {
         const options: RecordOptions = request.amend
             ? { label: 'amend the last commit', scope: BRANCH_SCOPE }
             : {
@@ -1190,7 +1262,12 @@ export class RepositorySession {
     }
 
     async readLastCommit(): Promise<LastCommit> {
-        return readLastCommit(this.requireRepository())
+        const commit = await readLastCommit(this.requireRepository())
+        // The form shows what Continue will commit.
+        const unapplied = await this.findWaitingMessage()
+        return unapplied === null
+            ? commit
+            : { ...commit, ...splitCommitMessage(await readFile(unapplied, 'utf8')) }
     }
 
     async readCommitTemplate(): Promise<CommitMessage | null> {
@@ -1507,6 +1584,19 @@ export class RepositorySession {
 
     async readDropPreview(commitHash: string): Promise<DropPreview> {
         return readDropPreview(this.requireRepository(), commitHash)
+    }
+
+    async readRebaseList(from: RebaseListFrom): Promise<RebaseList> {
+        return readRebaseList(this.requireRepository(), from)
+    }
+
+    async readRebasePreview(request: RebaseRequest): Promise<RebasePreview> {
+        return readRebasePreview(this.requireRepository(), request)
+    }
+
+    async runRebaseList(request: RebaseRequest): Promise<RebaseResult> {
+        const options = { label: 'interactive rebase', scope: everythingScope(), isStopped: this.isStopped }
+        return this.recorded(options, (repository) => runRebaseList(repository, request))
     }
 
     async dropCommit(request: DropRequest): Promise<DropResult> {

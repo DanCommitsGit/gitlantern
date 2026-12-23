@@ -7,6 +7,7 @@ import {
 import { REWRITE_BLOCK_REASONS, type RewriteBlock, type RewriteKind } from '../../shared/rewrite-blocks'
 import type { RewriteDetails, SquashDetails } from '../../shared/rewrite-types'
 import { readDropBlock } from './drop-block'
+import { readRebaseBlock } from './rebase-block'
 import { readGitSwitch } from './git-switch'
 import { isAncestor } from './is-ancestor'
 import { remoteHolding } from './last-commit'
@@ -21,6 +22,7 @@ export async function readRewriteBlock(
     commitHash: string
 ): Promise<RewriteBlock | null> {
     if (kind === 'drop') return readDropBlock(repository, commitHash, 'HEAD')
+    if (kind === 'rebase') return readRebaseBlock(repository, commitHash, 'HEAD')
     // Only squashing reads the later commits.
     if (kind === 'squash') return readSquashBlock(repository, commitHash, 'HEAD')
     return (await isAncestor(repository, commitHash, 'HEAD')) ? null : 'not-on-current-branch'
@@ -39,12 +41,13 @@ async function readMessage(repository: GitRepository, commitHash: string): Promi
     return splitCommitMessage(message)
 }
 
-// The remote of the current branch's upstream or push branch, when either has the commit.
-async function readPushedTo(
-    repository: GitRepository,
-    headRef: string,
-    commitHash: string
-): Promise<string | null> {
+export interface RemoteRef {
+    remote: string
+    ref: string
+}
+
+/** The current branch's push branch and upstream that are remote branches and exist. */
+export async function readRemoteRefsOfHead(repository: GitRepository, headRef: string): Promise<RemoteRef[]> {
     const output = await readGitOutput(repository, [
         'for-each-ref',
         '--format=%(push)%00%(upstream)',
@@ -53,13 +56,26 @@ async function readPushedTo(
     const remotes = (await readGitOutput(repository, ['remote']))
         .split('\n')
         .filter((remote) => remote !== '')
-    for (const ref of output.replace(/\n$/, '').split('\0')) {
+    const remoteRefs: RemoteRef[] = []
+    for (const ref of new Set(output.replace(/\n$/, '').split('\0'))) {
         // null for no ref and for a local upstream.
         const remote = remoteHolding([ref], remotes)
         if (remote === null) continue
         // The ref can be gone, which leaves git nothing to compare with.
         const exists = await runGit({ ...repository, gitArguments: ['rev-parse', '--verify', '-q', ref] })
-        if (exists.exitCode === 0 && (await isAncestor(repository, commitHash, ref))) return remote
+        if (exists.exitCode === 0) remoteRefs.push({ remote, ref })
+    }
+    return remoteRefs
+}
+
+// The remote of the current branch's upstream or push branch, when either has the commit.
+async function readPushedTo(
+    repository: GitRepository,
+    headRef: string,
+    commitHash: string
+): Promise<string | null> {
+    for (const { remote, ref } of await readRemoteRefsOfHead(repository, headRef)) {
+        if (await isAncestor(repository, commitHash, ref)) return remote
     }
     return null
 }

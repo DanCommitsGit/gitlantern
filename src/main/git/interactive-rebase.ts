@@ -13,6 +13,17 @@ const TODO_EDITOR = `edit_todo() {
                 line="drop \${line#pick }"
                 found=yes
                 ;;
+            "merge -C "*)
+                merge=\${line#merge -C }
+                for change in $GITLANTERN_HAND_CHANGES; do
+                    case $change in "\${merge%% *}:"*)
+                        change=\${change#*:}
+                        line="$line
+\${change%:*} \${change#*:}"
+                        ;;
+                    esac
+                done
+                ;;
             "update-ref "*)
                 case "
 $GITLANTERN_KEPT_REFS
@@ -40,6 +51,7 @@ export async function rebaseWithout(
         hasMerge,
         movesOtherBranches,
         keptRefs,
+        handChanges,
         typedArguments
     }: {
         droppedHash: string
@@ -47,6 +59,8 @@ export async function rebaseWithout(
         hasMerge: boolean
         movesOtherBranches: boolean
         keptRefs: string[]
+        // Commits of hand changes to bring back after git makes a merge again.
+        handChanges: { mergeHash: string; command: 'fixup' | 'pick'; commitHash: string }[]
         typedArguments: string[]
     }
 ): Promise<CommandRecord> {
@@ -75,7 +89,10 @@ export async function rebaseWithout(
                 GIT_EDITOR: 'true',
                 GIT_SEQUENCE_EDITOR: TODO_EDITOR,
                 GITLANTERN_DROPPED_COMMIT: droppedHash,
-                GITLANTERN_KEPT_REFS: keptRefs.join('\n')
+                GITLANTERN_KEPT_REFS: keptRefs.join('\n'),
+                GITLANTERN_HAND_CHANGES: handChanges
+                    .map(({ mergeHash, command, commitHash }) => `${mergeHash}:${command}:${commitHash}`)
+                    .join(' ')
             }
         }
     )

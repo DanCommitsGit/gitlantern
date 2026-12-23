@@ -32,6 +32,7 @@ const SETTING_REPAIRS: StoredDataRepairs<Settings> = {
     branchListStyle: (value) => (SETTING_CHECKS.branchListStyle(value) ? value : undefined),
     branchOrder: (value) => (SETTING_CHECKS.branchOrder(value) ? value : undefined),
     squashMessage: (value) => (SETTING_CHECKS.squashMessage(value) ? value : undefined),
+    rebaseListOrder: (value) => (SETTING_CHECKS.rebaseListOrder(value) ? value : undefined),
     stashListStyle: (value) => (SETTING_CHECKS.stashListStyle(value) ? value : undefined),
     stashUntrackedFiles: (value) => (SETTING_CHECKS.stashUntrackedFiles(value) ? value : undefined),
     restageStashedChanges: (value) => (SETTING_CHECKS.restageStashedChanges(value) ? value : undefined),

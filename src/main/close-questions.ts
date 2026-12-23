@@ -1,0 +1,56 @@
+import { dialog, type BrowserWindow } from 'electron'
+import { DISCARD_REBASE_QUESTION } from '../shared/rebase-list'
+
+// What is asked before a window closes and loses something.
+
+const windowsWithChangedList = new WeakSet<BrowserWindow>()
+
+export function setRebaseListChanged(window: BrowserWindow, isChanged: boolean): void {
+    if (isChanged) windowsWithChangedList.add(window)
+    else windowsWithChangedList.delete(window)
+}
+
+export function hasCloseQuestion(window: BrowserWindow, isCloning: boolean): boolean {
+    return isCloning || windowsWithChangedList.has(window)
+}
+
+async function confirmWarning(
+    window: BrowserWindow,
+    message: string,
+    detail: string,
+    buttons: [confirm: string, keep: string]
+): Promise<boolean> {
+    const { response } = await dialog.showMessageBox(window, {
+        type: 'warning',
+        message,
+        detail,
+        buttons,
+        defaultId: 1,
+        cancelId: 1,
+        // Windows would otherwise show these as command links.
+        noLink: true
+    })
+    return response === 0
+}
+
+/** Asks each question that applies to the window. Resolves true when the window may close. */
+export async function askBeforeClosing(window: BrowserWindow, isCloning: boolean): Promise<boolean> {
+    if (!hasCloseQuestion(window, isCloning)) return true
+    // A question on a minimized window can't be seen.
+    if (window.isMinimized()) window.restore()
+    window.focus()
+    if (
+        isCloning &&
+        !(await confirmWarning(
+            window,
+            'A clone is still running',
+            'Closing this window cancels the clone and removes the folder it was cloning into.',
+            ['Cancel clone and close', 'Keep window open']
+        ))
+    ) {
+        return false
+    }
+    if (!windowsWithChangedList.has(window)) return true
+    const { title, detail } = DISCARD_REBASE_QUESTION
+    return confirmWarning(window, title, detail, ['Discard', 'Keep editing'])
+}

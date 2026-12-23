@@ -57,6 +57,8 @@ import {
     requireResetRequest,
     requireRewriteRequest,
     requireDropRequest,
+    requireRebaseListFrom,
+    requireRebaseRequest,
     requireSwitchTarget,
     requireRemoteName,
     requireRemoteUrl,
@@ -64,6 +66,7 @@ import {
     requireTagRequest
 } from './ipc-validation'
 import { logError, logInfo, showLogFile } from './log'
+import { setRebaseListChanged } from './close-questions'
 import { setDialogOpen } from './main-window'
 import type { Notifications } from './notifications'
 import { describeGitConfigKey, readGitConfigDocs } from './git-config-descriptions'
@@ -514,6 +517,15 @@ export function registerIpcHandlers(
         session.readDropPreview(requireCommitHash(commitHash))
     )
     handle(IPC_CHANNELS.dropCommit, ({ session }, request) => session.dropCommit(requireDropRequest(request)))
+    handle(IPC_CHANNELS.readRebaseList, ({ session }, from) =>
+        session.readRebaseList(requireRebaseListFrom(from))
+    )
+    handle(IPC_CHANNELS.readRebasePreview, ({ session }, request) =>
+        session.readRebasePreview(requireRebaseRequest(request))
+    )
+    handle(IPC_CHANNELS.runRebaseList, ({ session }, request) =>
+        session.runRebaseList(requireRebaseRequest(request))
+    )
     handle(IPC_CHANNELS.readSquashDetails, ({ session }, commitHash) =>
         session.readSquashDetails(requireCommitHash(commitHash))
     )
@@ -590,6 +602,9 @@ export function registerIpcHandlers(
         setDialogOpen(window, requireBoolean(open))
         appMenu.refresh()
     })
+    handle(IPC_CHANNELS.setRebaseListChanged, ({ window }, isChanged) =>
+        setRebaseListChanged(window, requireBoolean(isChanged))
+    )
     handle(IPC_CHANNELS.setRunnableMenuCommands, ({ window }, commands) =>
         appMenu.setRunnableCommands(window, requireMenuCommands(commands))
     )
@@ -627,7 +642,7 @@ export function registerIpcHandlers(
     handle(IPC_CHANNELS.readUpdateStatus, () => updater.status())
     handle(IPC_CHANNELS.checkForUpdates, () => updater.check())
     handle(IPC_CHANNELS.downloadUpdate, () => updater.download())
-    // The installer closes the app as soon as it starts, so ask about running clones first.
+    // The installer closes the app as soon as it starts, so ask about running clones and changed rebase lists first.
     handle(IPC_CHANNELS.installUpdate, async ({ windowId }) => {
         // The installer would stop a running push.
         if (pushes.hasPushes()) {

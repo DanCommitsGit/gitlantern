@@ -57,6 +57,7 @@ import type {
     SquashDetails
 } from './rewrite-types'
 import type { RewriteBlock, RewriteKind } from './rewrite-blocks'
+import type { RebaseList, RebaseListFrom, RebasePreview, RebaseRequest, RebaseResult } from './rebase-list'
 
 export type GitCheck =
     | { state: 'ok'; version: string; path: string }
@@ -453,6 +454,12 @@ export interface GitlanternApi {
     readDropPreview(commitHash: string): Promise<DropPreview>
     /** Removes a commit and its changes from the current branch. */
     dropCommit(request: DropRequest): Promise<DropResult>
+    /** The commits an interactive rebase would list. */
+    readRebaseList(from: RebaseListFrom): Promise<RebaseList>
+    /** What running the list would run into. */
+    readRebasePreview(request: RebaseRequest): Promise<RebasePreview>
+    /** Rewrites the current branch as the list says. Can stop, to be continued or aborted. */
+    runRebaseList(request: RebaseRequest): Promise<RebaseResult>
     readSquashDetails(commitHash: string): Promise<SquashDetails>
     /** Makes one commit of a commit and the one before it, giving every later commit a new hash. */
     squashCommit(request: RewriteRequest): Promise<RewriteResult>
@@ -500,6 +507,8 @@ export interface GitlanternApi {
     openFileVersion(commitHash: string, path: string, fromParent: boolean): Promise<void>
     /** Tints the window controls like the dialog scrim when `open` is true, and restores them when false. */
     setDialogOpen(open: boolean): Promise<void>
+    /** While `isChanged`, closing the window or quitting asks before the rebase list's changes are lost. */
+    setRebaseListChanged(isChanged: boolean): Promise<void>
     /** Tells the app menus which commands this window can run right now, so the others are greyed out. */
     setRunnableMenuCommands(commands: MenuCommand[]): Promise<void>
     /** Runs a menu item by its `menuEntryId`, the way clicking it in the menu bar does. */
@@ -654,6 +663,9 @@ export const IPC_CHANNELS = {
     readDropDetails: 'repository:drop-details',
     readDropPreview: 'repository:drop-preview',
     dropCommit: 'repository:drop-commit',
+    readRebaseList: 'repository:read-rebase-list',
+    readRebasePreview: 'repository:rebase-preview',
+    runRebaseList: 'repository:run-rebase-list',
     readSquashDetails: 'repository:squash-details',
     squashCommit: 'repository:squash-commit',
     softResetLastCommit: 'repository:soft-reset-last-commit',
@@ -678,6 +690,7 @@ export const IPC_CHANNELS = {
     addToGitignore: 'repository:add-to-gitignore',
     openFileVersion: 'repository:open-file-version',
     setDialogOpen: 'window:set-dialog-open',
+    setRebaseListChanged: 'window:set-rebase-list-changed',
     setRunnableMenuCommands: 'menu:set-runnable-commands',
     runMenuItem: 'menu:run-item',
     menuCommand: 'menu:command',

@@ -16,7 +16,7 @@ import { useSettings } from './settings-context'
 import { NESTED_SETTINGS, type SettingsRowKey } from './settings-sections'
 import { SettingSwitch } from './SettingSwitch'
 
-const SEGMENTED_SETTINGS: readonly SettingsRowKey[] = ['graphSpacing', 'summaryLimit']
+const SEGMENTED_SETTINGS: readonly SettingsRowKey[] = ['graphSpacing', 'summaryLimit', 'rebaseListOrder']
 
 // A Record, so leaving out an on or off setting is a type error.
 const SWITCH_SETTINGS: Record<SwitchSettingKey, true> = {

@@ -12,6 +12,8 @@ import type { FileHistoryRequest } from '../file-history'
 import { graphColorRefsOf } from '../graph-color-refs'
 import type { FileSelection } from '../selected-change'
 import type { StashActions } from '../use-stash-actions'
+import type { RebaseListPlace } from '../use-rebase-list-place'
+import type { RebaseListOptions } from '../use-rebase-list'
 import { useSettings } from '../settings/settings-context'
 import { useBranchBase } from '../use-branch-base'
 import { useCommitLog } from '../use-commit-log'
@@ -20,6 +22,7 @@ import { CommitDetail } from './CommitDetail'
 import { CommitLog } from './CommitLog'
 import { DiffMessage } from './DiffMessage'
 import { FileHistoryView } from './FileHistoryView'
+import { RebaseListView } from './RebaseListView'
 import { ReflogView } from './ReflogView'
 import { ResizableSplit } from './ResizableSplit'
 import { UncommittedDetail } from './UncommittedDetail'
@@ -69,6 +72,12 @@ interface HistoryViewProps {
     branches: Branch[]
     remotes: Remote[]
     stashActions: StashActions
+    // Which interactive rebase list shows in place of the log, if any.
+    rebaseList: RebaseListPlace
+    onRebaseStopped: RebaseListOptions['onStopped']
+    onRebaseFinished: RebaseListOptions['onFinished']
+    // A commit to select in the log without changing what the log lists.
+    commitToSelect: CommitToShow | null
     branchMenu: BranchMenu
     commitActions: CommitMenuActions
     // The commit actions for a move in the reflog.
@@ -93,6 +102,7 @@ type CommitHistoryProps = Pick<
     | 'status'
     | 'refreshCount'
     | 'commitToShow'
+    | 'commitToSelect'
     | 'newHashes'
     | 'stashToShow'
     | 'stashes'
@@ -111,6 +121,7 @@ function CommitHistory({
     status,
     refreshCount,
     commitToShow,
+    commitToSelect,
     newHashes,
     stashToShow,
     stashes,
@@ -130,6 +141,8 @@ function CommitHistory({
     const [shownRequest, setShownRequest] = useState<CommitToShow | null>(null)
     // The last newHashes acted on.
     const [followedHashes, setFollowedHashes] = useState<NewHashes | null>(null)
+    // The last commitToSelect acted on.
+    const [selectedRequest, setSelectedRequest] = useState<CommitToShow | null>(null)
     // The last stashToShow acted on.
     const [shownStashRequest, setShownStashRequest] = useState<StashToShow | null>(null)
     // Whether the detail shows the stash in shownStashRequest instead of the selected commit.
@@ -158,6 +171,13 @@ function CommitHistory({
     if (newHashes !== followedHashes) {
         setFollowedHashes(newHashes)
         if (selectedHash !== null) setSelectedHash(newHashes?.[selectedHash] ?? selectedHash)
+    }
+    if (commitToSelect !== selectedRequest) {
+        setSelectedRequest(commitToSelect)
+        if (commitToSelect !== null) {
+            setSelectedHash(commitToSelect.hash)
+            setIsStashShown(false)
+        }
     }
     if (stashToShow !== shownStashRequest) {
         setShownStashRequest(stashToShow)
@@ -270,6 +290,9 @@ export function HistoryView({
     onCloseFileHistory,
     onCloseReflog,
     onShowCommit,
+    rebaseList,
+    onRebaseStopped,
+    onRebaseFinished,
     ...historyProps
 }: HistoryViewProps): React.JSX.Element {
     if (!historyProps.status.hasCommits) {
@@ -282,8 +305,9 @@ export function HistoryView({
             </section>
         )
     }
-    const isLogShown = comparedBranch === null && fileHistory === null && !isReflogOpen
-    // The log stays mounted, so closing the comparison or file history returns to the same commit.
+    const isLogShown =
+        comparedBranch === null && fileHistory === null && !isReflogOpen && rebaseList.openList === null
+    // The log stays mounted, so closing the comparison, file history or rebase list returns to the same commit.
     return (
         <>
             <div className={isLogShown ? 'contents' : 'hidden'}>
@@ -293,6 +317,21 @@ export function HistoryView({
                     isShown={historyProps.isShown && isLogShown}
                 />
             </div>
+            {rebaseList.openList !== null && (
+                <RebaseListView
+                    key={rebaseList.openList.openingNumber}
+                    from={rebaseList.openList.from}
+                    isShown={historyProps.isShown}
+                    status={historyProps.status}
+                    branchMenu={historyProps.branchMenu}
+                    runCommand={historyProps.runCommand}
+                    onClose={() => rebaseList.leave()}
+                    onEditedChange={rebaseList.setEdited}
+                    onRunningChange={rebaseList.setRunning}
+                    onStopped={onRebaseStopped}
+                    onFinished={onRebaseFinished}
+                />
+            )}
             {fileHistory !== null && (
                 <FileHistoryView
                     request={fileHistory}

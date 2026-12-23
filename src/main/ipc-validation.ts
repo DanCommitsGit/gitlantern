@@ -53,6 +53,14 @@ import type {
     StashReference
 } from '../shared/repository-types'
 import type { DropRequest, RewriteRequest } from '../shared/rewrite-types'
+import {
+    REBASE_ACTIONS,
+    type RebaseAction,
+    type RebaseCommitLine,
+    type RebaseLine,
+    type RebaseListFrom,
+    type RebaseRequest
+} from '../shared/rebase-list'
 import { REWRITE_KINDS, type RewriteKind } from '../shared/rewrite-blocks'
 
 const FILE_STATUSES = new Set<FileStatus>(['M', 'A', 'D', 'R', 'C', 'T', 'U', '?'])
@@ -392,6 +400,44 @@ export function requireDropRequest(value: unknown): DropRequest {
         headHash: requireCommitHash(request.headHash),
         movesOtherBranches: requireBoolean(request.movesOtherBranches)
     }
+}
+
+function requireRebaseLine(value: unknown): RebaseLine {
+    const line = value as Partial<RebaseCommitLine> | { kind: 'merge'; commitHash?: unknown } | null
+    if (line === null || typeof line !== 'object') throw new TypeError('Expected a rebase line')
+    const commitHash = requireCommitHash(line.commitHash)
+    if (line.kind === 'merge') return { kind: 'merge', commitHash }
+    if (line.kind !== 'commit' || !REBASE_ACTIONS.includes(line.action as RebaseAction)) {
+        throw new TypeError('Unknown rebase line')
+    }
+    return {
+        kind: 'commit',
+        action: line.action as RebaseAction,
+        commitHash,
+        message: line.message === null ? null : requireCommitMessage(line.message)
+    }
+}
+
+export function requireRebaseRequest(value: unknown): RebaseRequest {
+    const request = value as Partial<RebaseRequest> | null
+    if (request === null || typeof request !== 'object') throw new TypeError('Expected a rebase request')
+    if (!Array.isArray(request.lines)) throw new TypeError('Expected a list of rebase lines')
+    return {
+        headHash: requireCommitHash(request.headHash),
+        baseHash: request.baseHash === null ? null : requireCommitHash(request.baseHash),
+        lines: request.lines.map(requireRebaseLine),
+        movesOtherBranches: requireBoolean(request.movesOtherBranches)
+    }
+}
+
+export function requireRebaseListFrom(value: unknown): RebaseListFrom {
+    const from = value as Partial<{ oldestHash: unknown; count: unknown; unpushed: unknown }> | null
+    if (from === null || typeof from !== 'object') throw new TypeError('Expected where a list starts')
+    if (from.oldestHash !== undefined) return { oldestHash: requireCommitHash(from.oldestHash) }
+    if (from.unpushed === true) return { unpushed: true }
+    const count = requireCount(from.count)
+    if (count === 0) throw new TypeError('Expected a count')
+    return { count }
 }
 
 export function requireRewriteRequest(value: unknown): RewriteRequest {

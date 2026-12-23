@@ -7,8 +7,11 @@ import { isAncestor } from './is-ancestor'
 import { splitCommitMessage } from '../../shared/commit-message'
 import { readGitFile } from './read-git-file'
 import { readShortCommit } from './read-short-commit'
+import { readHandChangeLines } from './hand-changes'
 import { readPause } from './rebase-pause'
+import { readStoppedMessage } from './rebase-messages'
 import { readRebaseReflog } from './rebase-reflog'
+import { readTodo } from './rebase-todo'
 import { readGitOutput, type GitRepository } from './run-git'
 
 // A branch at the commit, local ones first, or else the commit's short hash.
@@ -104,7 +107,14 @@ export async function readOperation(
         const isInPlace =
             (await readGitFile(gitFolder, join('rebase-merge', 'squash-onto'))) !== null ||
             (onto !== null && origHead !== null && (await isAncestor(repository, onto, origHead)))
-        const stoppedHash = await readGitFile(gitFolder, join('rebase-merge', 'stopped-sha'))
+        let stoppedHash = await readGitFile(gitFolder, join('rebase-merge', 'stopped-sha'))
+        // A stop at a merge's hand changes is a stop at the merge.
+        const done = await readTodo(gitFolder, 'done')
+        const left = await readTodo(gitFolder, 'git-rebase-todo')
+        const handChanges = await readHandChangeLines(repository, [...done, ...left])
+        const lastHash = done.at(-1)?.commitHash
+        const merge = lastHash && handChanges.get(lastHash)
+        if (merge && stoppedHash !== null && lastHash.startsWith(stoppedHash)) stoppedHash = merge
         const stopped = await operationOf(
             'rebase',
             {
@@ -127,8 +137,11 @@ export async function readOperation(
         }
         const rebase = isInPlace ? { ...operation, inPlace: { branchName: branch } } : operation
         // With no commit waiting and no conflict, git has paused between commits.
-        if (hasConflicts || existsSync(join(gitFolder, 'MERGE_MSG'))) return rebase
-        const pause = await readPause(repository, gitFolder, reflog.isUntouchedSinceStop)
+        if (hasConflicts || existsSync(join(gitFolder, 'MERGE_MSG'))) {
+            const message = await readStoppedMessage(repository, gitFolder)
+            return message === null ? rebase : { ...rebase, message: splitCommitMessage(message) }
+        }
+        const pause = await readPause(repository, gitFolder, reflog.isUntouchedSinceStop, handChanges)
         return {
             ...rebase,
             message: { summary: '', description: '' },

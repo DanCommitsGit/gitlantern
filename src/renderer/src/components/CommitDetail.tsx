@@ -1,5 +1,5 @@
 import { Undo2 } from 'lucide-react'
-import { useMemo } from 'react'
+import { useMemo, type ReactNode } from 'react'
 import type { FileChange } from '../../../shared/repository-types'
 import type { Commit } from '../../../shared/history-types'
 import type { CommitDetailPlace } from '../../../shared/settings'
@@ -22,6 +22,8 @@ interface CommitDetailProps {
     // Set when `commit` is a stash, to list the untracked files too and offer to restore each file.
     onRestoreFromStash?(file: FileChange): void
     canReword?: boolean
+    // Takes the place of the message, author, date and hash.
+    summary?: ReactNode
 }
 
 export function CommitDetail({
@@ -29,7 +31,8 @@ export function CommitDetail({
     place,
     preferredPath,
     onRestoreFromStash,
-    canReword = true
+    canReword = true,
+    summary
 }: CommitDetailProps): React.JSX.Element {
     const commitFiles = useCommitFiles(commit.hash, preferredPath, onRestoreFromStash !== undefined)
     const { files, selectedFile } = commitFiles
@@ -71,7 +74,7 @@ export function CommitDetail({
     return (
         <DetailPanes
             place={place}
-            summary={<CommitSummary commit={commit} canReword={canReword} />}
+            summary={summary ?? <CommitSummary commit={commit} canReword={canReword} />}
             files={(className) => (
                 <ChangedFileList
                     files={files}
