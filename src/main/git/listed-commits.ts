@@ -5,26 +5,14 @@ import {
     type RebaseLine,
     type RebaseRequest
 } from '../../shared/rebase-list'
+import { readListedRange, type ListedRange } from './listed-range'
 import { readStop } from './operation'
-import { readRawCommits, type RawCommit } from './raw-commit'
+import type { RawCommit } from './raw-commit'
+import { requireSamePlace } from './rebase-place'
 import { readGitOutput, type GitRepository } from './run-git'
 
 /** What a rebase list covers in the repository as it is now. */
-export interface ListedCommits {
-    // The rows and the commits that came in through a merge, parents before children.
-    commits: Map<string, RawCommit>
-    // The commits that came in through a merge, parents before children.
-    sideHashes: string[]
-}
-
-// The rows from HEAD back to the base along first parents, oldest first.
-function firstParentRows(commits: Map<string, RawCommit>, headHash: string): RawCommit[] {
-    const rows: RawCommit[] = []
-    for (let row = commits.get(headHash); row !== undefined; row = commits.get(row.parentHashes[0])) {
-        rows.push(row)
-    }
-    return rows.reverse()
-}
+export type ListedCommits = Pick<ListedRange, 'commits' | 'sideHashes' | 'leftOut' | 'mergedFromOnto'>
 
 // Each row with the number of merges before it.
 function stretchesOf(
@@ -51,12 +39,20 @@ function requireSameRows(lines: RebaseLine[], rows: RawCommit[]): void {
     if (!isSame) throw new Error("The list doesn't match the commits of the current branch")
 }
 
-function isUnchanged(lines: RebaseLine[], rows: RawCommit[]): boolean {
-    return lines.every(
-        (line, index) =>
-            line.commitHash === rows[index].hash &&
-            (line.kind === 'merge' || (line.action === 'pick' && line.message === null))
-    )
+// Whether the lines would make the branch as it is: each commit on the one before it, ending at HEAD.
+function isUnchanged(
+    lines: RebaseLine[],
+    commits: Map<string, RawCommit>,
+    startHash: string | null,
+    headHash: string
+): boolean {
+    let tip = startHash
+    for (const line of lines) {
+        if (line.kind === 'commit' && (line.action !== 'pick' || line.message !== null)) return false
+        if ((commits.get(line.commitHash)!.parentHashes[0] ?? null) !== tip) return false
+        tip = line.commitHash
+    }
+    return tip === headHash
 }
 
 // git asks for no message where it stops to edit, so one given there would be lost.
@@ -72,7 +68,7 @@ function requireNoEditedMessage(lines: RebaseLine[]): void {
 /** The commits the request's list covers. Throws unless the list can be run on the repository as it is now. */
 export async function readListedCommits(
     repository: GitRepository,
-    { headHash, baseHash, lines }: RebaseRequest
+    { headHash, baseHash, lines, onto, keepsMerges }: RebaseRequest
 ): Promise<ListedCommits> {
     const { isStopped, hasConflicts } = await readStop(repository)
     if (hasConflicts) throw new Error('Resolve the conflicts first')
@@ -80,30 +76,33 @@ export async function readListedCommits(
     if ((await readGitOutput(repository, ['rev-parse', 'HEAD'])).trim() !== headHash) {
         throw new Error('The current branch moved. Press Cancel, then start the interactive rebase again.')
     }
+    if (onto !== null) await requireSamePlace(repository, onto)
 
-    const hashes = (
-        await readGitOutput(repository, [
-            'rev-list',
-            '--topo-order',
-            '--reverse',
-            '--end-of-options',
-            baseHash === null ? headHash : `${baseHash}..${headHash}`
-        ])
-    )
-        .split('\n')
-        .filter((hash) => hash !== '')
-    const commits = new Map((await readRawCommits(repository, hashes)).map((commit) => [commit.hash, commit]))
-    const rows = firstParentRows(commits, headHash)
-    if (rows.length === 0 || (rows[0].parentHashes[0] ?? null) !== baseHash) {
+    const range = await readListedRange(repository, {
+        headHash,
+        baseHash,
+        ontoHash: onto?.commitHash ?? null,
+        oldestHash: onto?.oldestHash ?? null,
+        keepsMerges
+    })
+    const { commits, rows, sideHashes, leftOut, mergedFromOnto } = range
+    if ((onto === null && rows.length === 0) || range.baseHash !== baseHash) {
         throw new Error("The list doesn't match the commits of the current branch")
     }
-    requireSameRows(lines, rows)
-    if (rebaseLineProblem(lines, baseHash) !== null) throw new Error("A rebase can't start from this list")
-    if (isUnchanged(lines, rows)) throw new Error('Nothing in the list changed')
+    // A merge of commits the `onto` place has is in the list only when someone changed something in it by hand.
+    const inLines = new Set(lines.map((line) => line.commitHash))
+    for (const { hash } of rows) {
+        if (mergedFromOnto.has(hash) && !inLines.has(hash)) leftOut.set(hash, 'merge')
+    }
+
+    const made = rows.filter((row) => !leftOut.has(row.hash))
+    requireSameRows(lines, made)
+    const startHash = onto?.commitHash ?? baseHash
+    if (rebaseLineProblem(lines, startHash) !== null) throw new Error("A rebase can't start from this list")
+    if (isUnchanged(lines, commits, startHash, headHash)) throw new Error('Nothing in the list changed')
     requireNoEditedMessage(lines)
 
-    const rowHashes = new Set(rows.map((row) => row.hash))
-    return { commits, sideHashes: hashes.filter((hash) => !rowHashes.has(hash)) }
+    return { commits, sideHashes, leftOut, mergedFromOnto }
 }
 
 /**
@@ -127,15 +126,37 @@ export function sideCommitsFor(
     return sideHashes.filter((hash) => needed.has(hash)).map((hash) => commits.get(hash)!)
 }
 
-/**
- * The listed merges that git might make again. The oldest lines that keep their place, action and message stay as they
- * are, with everything merged into them.
- */
+/** The listed merges that git might make again. */
 export function mergesThatCanChange(
-    { commits }: ListedCommits,
-    { baseHash, lines }: Pick<RebaseRequest, 'baseHash' | 'lines'>
+    listed: ListedCommits,
+    request: Pick<RebaseRequest, 'baseHash' | 'lines' | 'onto'>
 ): RawCommit[] {
-    let tip = baseHash
+    const stays = unchangedCommits(listed, request)
+    return [...listed.commits.values()].filter(
+        (commit) => commit.parentHashes.length > 1 && !stays.has(commit.hash)
+    )
+}
+
+/** The listed rows that git skips because they merge commits the `onto` place has. */
+export function rowsSkippedOnto(
+    listed: ListedCommits,
+    request: Pick<RebaseRequest, 'baseHash' | 'lines' | 'onto'>
+): string[] {
+    const sides = new Set(listed.sideHashes)
+    const stays = unchangedCommits(listed, request)
+    // A merge on a commit that stays is kept as it is.
+    return [...listed.mergedFromOnto].filter((hash) => {
+        const [firstParentHash] = listed.commits.get(hash)!.parentHashes
+        return !sides.has(hash) && firstParentHash !== request.onto!.commitHash && !stays.has(firstParentHash)
+    })
+}
+
+// The commits git keeps as they are: the oldest lines that change nothing, with everything merged into them.
+function unchangedCommits(
+    { commits }: ListedCommits,
+    { baseHash, lines, onto }: Pick<RebaseRequest, 'baseHash' | 'lines' | 'onto'>
+): Set<string> {
+    let tip = onto?.commitHash ?? baseHash
     for (const [index, line] of lines.entries()) {
         const next = lines[index + 1]
         const staysAsItIs =
@@ -153,5 +174,5 @@ export function mergesThatCanChange(
         stays.add(hash)
         waiting.push(...commits.get(hash)!.parentHashes)
     }
-    return [...commits.values()].filter((commit) => commit.parentHashes.length > 1 && !stays.has(commit.hash))
+    return stays
 }

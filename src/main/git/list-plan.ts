@@ -1,4 +1,4 @@
-import { groupRebaseLines, type RebaseLine, type RebaseRun } from '../../shared/rebase-list'
+import { groupRebaseLines, type RebaseLine, type RebaseOnto, type RebaseRun } from '../../shared/rebase-list'
 import {
     HistoryReplay,
     NeedsRebase,
@@ -7,6 +7,7 @@ import {
     type ReplayPlan,
     type TreeState
 } from './history-replay'
+import { readMovedHashes } from './listed-range'
 import { sideCommitsFor, type ListedCommits } from './listed-commits'
 import type { RawCommit } from './raw-commit'
 import type { GitRepository } from './run-git'
@@ -23,6 +24,9 @@ export type ListPlan = {
     // As in `HistoryReplay`, up to the first conflict.
     settledConflicts: ReadonlyMap<string, ReadonlySet<string>>
     skippedMerges: ReadonlySet<string>
+    // Up to the first conflict, the commits that change nothing at the start of a new history, so that no commit is made
+    // for them.
+    rootlessHashes: ReadonlySet<string>
 } & (
     | (ReplayPlan & {
           kind: 'clean'
@@ -54,6 +58,7 @@ class ListReplay {
 
     private async replaySides(parentHashes: string[]): Promise<void> {
         for (const commit of sideCommitsFor(this.listed, parentHashes, this.replay.places)) {
+            if (this.listed.leftOut.has(commit.hash)) continue
             this.currentHash = commit.hash
             const [parentHash] = commit.parentHashes
             const parent =
@@ -118,8 +123,10 @@ class ListReplay {
         }
     }
 
-    async run(baseHash: string | null, lines: RebaseLine[]): Promise<Place> {
-        this.tip = baseHash === null ? this.replay.noCommit() : await this.replay.placeOf(baseHash)
+    // `startHash` is the commit the first line goes on. The commits of `movedHashes` count as being there too.
+    async run(startHash: string | null, lines: RebaseLine[], movedHashes: string[]): Promise<Place> {
+        this.tip = startHash === null ? this.replay.noCommit() : await this.replay.placeOf(startHash)
+        for (const hash of movedHashes) this.replay.places.set(hash, this.tip)
         const { leadingDroppedHashes, runs } = groupRebaseLines(lines)
         for (const hash of leadingDroppedHashes) this.replay.places.set(hash, this.tip)
         for (const run of runs) {
@@ -135,9 +142,16 @@ class ListReplay {
 export async function planRebaseList(
     repository: GitRepository,
     listed: ListedCommits,
-    { baseHash, lines }: { baseHash: string | null; lines: RebaseLine[] },
+    {
+        headHash,
+        baseHash,
+        lines,
+        onto
+    }: { headHash: string; baseHash: string | null; lines: RebaseLine[]; onto: RebaseOnto | null },
     messages: ReadonlyMap<string, string>
 ): Promise<ListPlan> {
+    const ontoHash = onto?.commitHash ?? null
+    const movedHashes = await readMovedHashes(repository, { onto, baseHash }, headHash)
     const [emptyTree, commitChanges] = await Promise.all([
         readEmptyTree(repository),
         readCommitChanges(
@@ -146,25 +160,31 @@ export async function planRebaseList(
         )
     ])
     const merger = new TreeMerger(repository, emptyTree)
-    const replay = new HistoryReplay(repository, emptyTree, merger, commitChanges)
+    const replay = new HistoryReplay(repository, emptyTree, merger, commitChanges, {
+        ontoHash,
+        leftOut: listed.leftOut
+    })
     for (const commit of listed.commits.values()) replay.remember(commit)
     const list = new ListReplay(replay, listed, messages)
     const { redundantHashes } = list
     const asText = (paths: string[]): string[] => paths.map((path) => Buffer.from(path, 'latin1').toString())
     const found = (): Pick<
         ListPlan,
-        'redundantHashes' | 'resolvedMerge' | 'settledConflicts' | 'skippedMerges'
+        'redundantHashes' | 'resolvedMerge' | 'settledConflicts' | 'skippedMerges' | 'rootlessHashes'
     > => {
         const merge = replay.resolvedMerge
         return {
             redundantHashes,
             resolvedMerge: merge && { ...merge, paths: asText(merge.paths) },
             settledConflicts: replay.settledConflicts,
-            skippedMerges: replay.skippedMerges
+            skippedMerges: replay.skippedMerges,
+            rootlessHashes: new Set(
+                [...replay.places].flatMap(([hash, place]) => (place.parent === null ? [hash] : []))
+            )
         }
     }
     try {
-        const head = await list.run(baseHash, lines)
+        const head = await list.run(ontoHash ?? baseHash, lines, movedHashes)
         if (head.parent === null) return { kind: 'no-commits', ...found() }
         return {
             kind: 'clean',

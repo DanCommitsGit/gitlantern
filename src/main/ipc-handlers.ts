@@ -58,6 +58,7 @@ import {
     requireRewriteRequest,
     requireDropRequest,
     requireRebaseListFrom,
+    requireNamedPlace,
     requireRebaseRequest,
     requireSwitchTarget,
     requireRemoteName,
@@ -234,6 +235,9 @@ export function registerIpcHandlers(
     handle(IPC_CHANNELS.readStatus, ({ session }) => session.readStatus())
     handle(IPC_CHANNELS.readBranches, ({ session }) => session.readBranches())
     handle(IPC_CHANNELS.readRemoteBranches, ({ session }) => session.readRemoteBranches())
+    handle(IPC_CHANNELS.readNamedCommit, ({ session }, place) =>
+        session.readNamedCommit(requireNamedPlace(place))
+    )
     handle(IPC_CHANNELS.readBranchBase, ({ session }, branchName) =>
         session.readBranchBase(requireBranchName(branchName))
     )

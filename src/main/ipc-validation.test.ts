@@ -7,6 +7,7 @@ import {
     requireCommitReplay,
     requireRewriteKind,
     requireRebaseListFrom,
+    requireNamedPlace,
     requireRebaseRequest,
     requireRewriteRequest,
     requireResetRequest,
@@ -365,12 +366,26 @@ describe('interactive rebase arguments', () => {
             { kind: 'commit', action: 'pick', commitHash, message: null },
             { kind: 'merge', commitHash }
         ],
-        movesOtherBranches: false
+        movesOtherBranches: false,
+        onto: null,
+        keepsMerges: true
     }
 
     it('takes a request and each way to say where a list starts', () => {
         expect(requireRebaseRequest(request)).toEqual(request)
-        for (const from of [{ oldestHash: commitHash }, { count: 3 }, { unpushed: true }]) {
+        const onto = {
+            ...request,
+            onto: { kind: 'tag', name: 'v1', commitHash: request.headHash, oldestHash: null },
+            keepsMerges: false
+        }
+        expect(requireRebaseRequest(onto)).toEqual(onto)
+        expect(() => requireRebaseRequest({ ...request, keepsMerges: false })).toThrow(TypeError)
+        for (const from of [
+            { oldestHash: commitHash },
+            { count: 3 },
+            { unpushed: true },
+            { onto: { kind: 'branch', name: 'main' }, keepsMerges: null, oldestHash: commitHash }
+        ]) {
             expect(requireRebaseListFrom(from)).toEqual(from)
         }
     })
@@ -385,5 +400,20 @@ describe('interactive rebase arguments', () => {
 
     it('refuses a list of no commits', () => {
         expect(() => requireRebaseListFrom({ count: 0 })).toThrow(TypeError)
+    })
+})
+
+describe('requireNamedPlace', () => {
+    it('takes a branch, or the first characters of a commit hash', () => {
+        for (const place of [
+            { kind: 'branch', name: 'main' },
+            { kind: 'commit', name: 'abCD' }
+        ]) {
+            expect(requireNamedPlace(place)).toEqual(place)
+        }
+    })
+
+    it.each(['abc', 'HEAD', '--all', 'a'.repeat(65)])('refuses the commit %s', (name) => {
+        expect(() => requireNamedPlace({ kind: 'commit', name })).toThrow(TypeError)
     })
 })

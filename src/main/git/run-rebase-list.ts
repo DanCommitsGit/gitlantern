@@ -4,6 +4,7 @@ import type { CommandRecord } from '../../shared/command-record'
 import { commitMessageText } from '../../shared/git-actions'
 import { splitCommitMessage } from '../../shared/commit-message'
 import {
+    placeName,
     groupRebaseLines,
     rebaseRunMessage,
     type RebasePreview,
@@ -17,11 +18,12 @@ import { readGitFolders } from './git-folders'
 import { writeHandChanges } from './hand-changes'
 import { writeReplayPlan } from './history-replay'
 import { planRebaseList, type ListPlan } from './list-plan'
-import { mergesThatCanChange, readListedCommits, type ListedCommits } from './listed-commits'
+import { mergesThatCanChange, readListedCommits, rowsSkippedOnto, type ListedCommits } from './listed-commits'
+import { movesWith, readKeepsMergesSetting, readMovedHashes } from './listed-range'
 import { moveToCommit, needsStash } from './move-to-commit'
 import { readHeadRef, readMovableBranches, type MovableBranch } from './movable-branches'
 import { decodeCommitText } from './raw-commit'
-import { writeRebaseScript, type RebaseScript } from './rebase-list-todo'
+import { hasMergeToMake, writeRebaseScript, type RebaseScript } from './rebase-list-todo'
 import {
     MESSAGE_EDITOR,
     MESSAGE_SETTINGS,
@@ -86,8 +88,8 @@ export interface ListRebase {
     request: RebaseRequest
     listed: ListedCommits
     messages: Map<string, string>
-    // Empty when other branches stay where they are.
-    movedBranches: MovableBranch[]
+    // Empty when other branches stay where they are. Each moves with the commit `movesWithHash`.
+    movedBranches: (MovableBranch & { movesWithHash: string })[]
     typedArguments: string[]
 }
 
@@ -96,7 +98,7 @@ async function rebaseByMoving(
     { request, listed, messages, movedBranches, typedArguments }: ListRebase,
     plan: Extract<ListPlan, { kind: 'clean' }>
 ): Promise<RebaseResult> {
-    const { headHash, baseHash, lines } = request
+    const { headHash, baseHash, lines, onto } = request
 
     const checkedMessages = new Map<string, string>()
     for (const [commitHash, message] of messages) {
@@ -119,8 +121,8 @@ async function rebaseByMoving(
     const droppedHashes = new Set(
         lines.flatMap((line) => (line.kind === 'commit' && line.action === 'drop' ? [line.commitHash] : []))
     )
-    const branchMoves = movedBranches.flatMap(({ name, tipHash }) => {
-        const newHash = droppedHashes.has(tipHash) ? undefined : newHashOf(tipHash)
+    const branchMoves = movedBranches.flatMap(({ name, tipHash, movesWithHash }) => {
+        const newHash = droppedHashes.has(movesWithHash) ? undefined : newHashOf(movesWithHash)
         return newHash === undefined || newHash === tipHash ? [] : [{ name, oldHash: tipHash, newHash }]
     })
 
@@ -132,7 +134,7 @@ async function rebaseByMoving(
         typedArguments,
         moveRefs: moveHeadAction({
             typedArguments,
-            reflogMessage: `rebase (finish): ${headName} onto ${baseHash ?? 'root'}`,
+            reflogMessage: `rebase (finish): ${headName} onto ${onto?.commitHash ?? baseHash ?? 'root'}`,
             oldHeadHash: headHash,
             newHeadHash,
             branchMoves
@@ -157,15 +159,16 @@ async function rebaseByMoving(
 // Each kept row with its new hash, when git's rebase made one first-parent commit for each.
 async function readRebasedHashes(
     repository: GitRepository,
-    { baseHash, lines }: RebaseRequest
+    { baseHash, lines, onto }: RebaseRequest
 ): Promise<Record<string, string> | null> {
+    const excludedHash = onto?.commitHash ?? baseHash
     const newRows = (
         await readGitOutput(repository, [
             'rev-list',
             '--first-parent',
             '--reverse',
             'HEAD',
-            ...(baseHash === null ? [] : [`^${baseHash}`])
+            ...(excludedHash === null ? [] : [`^${excludedHash}`])
         ])
     )
         .split('\n')
@@ -185,7 +188,8 @@ async function startRebase(
     { todo, messages, hasMerge }: RebaseScript
 ): Promise<CommandRecord> {
     const [gitFolder] = await readGitFolders(repository)
-    const id = await writeRebaseFiles(gitFolder, todo, messages)
+    const pickedName = request.onto === null ? null : placeName(request.onto)
+    const id = await writeRebaseFiles(gitFolder, todo, messages, pickedName)
     return runAction(
         repository,
         {
@@ -205,6 +209,7 @@ async function startRebase(
                 '--no-autosquash',
                 hasMerge ? '--rebase-merges=no-rebase-cousins' : '--no-rebase-merges',
                 movedBranches.length > 0 ? '--update-refs' : '--no-update-refs',
+                ...(request.onto === null ? [] : ['--onto', request.onto.commitHash]),
                 request.baseHash ?? '--root'
             ],
             differsFromTyped: true
@@ -230,18 +235,27 @@ async function isStoppedAtEdit(step: RebaseStep, gitFolder: string): Promise<boo
 export async function rebaseWithGit(
     repository: GitRepository,
     rebase: ListRebase,
-    plan: Pick<ListPlan, 'redundantHashes' | 'settledConflicts' | 'skippedMerges'>
+    plan: Pick<ListPlan, 'redundantHashes' | 'settledConflicts' | 'skippedMerges' | 'rootlessHashes'>
 ): Promise<RebaseResult> {
-    const { redundantHashes, settledConflicts, skippedMerges } = plan
+    const { redundantHashes, settledConflicts } = plan
     const { request, listed, messages, movedBranches } = rebase
+    const ontoHash = request.onto?.commitHash ?? null
+    // The plan stops at its first conflict. The rows that merge what `onto` has are known without the plan.
+    const skippedMerges = new Set([
+        ...plan.skippedMerges,
+        ...(ontoHash === null ? [] : rowsSkippedOnto(listed, request))
+    ])
     const movableBranches = new Map<string, string[]>()
-    for (const { name, tipHash } of movedBranches) {
-        movableBranches.set(tipHash, [...(movableBranches.get(tipHash) ?? []), name])
+    for (const { name, movesWithHash } of movedBranches) {
+        movableBranches.set(movesWithHash, [...(movableBranches.get(movesWithHash) ?? []), name])
     }
     // A branch at a dropped commit stays.
     for (const line of request.lines) {
         if (line.kind === 'commit' && line.action === 'drop') movableBranches.delete(line.commitHash)
     }
+    // git would move a branch at one of these commits onto the empty commit it rebases onto for a new first commit.
+    // shortcut: a first commit that conflicts and is then skipped still takes its branch there, as the plan can't know.
+    for (const commitHash of plan.rootlessHashes) movableBranches.delete(commitHash)
     // Without a commit in a skipped merge's place, git would fold the rows into the commit before.
     const foldedIntoSkipped = groupRebaseLines(request.lines).runs.flatMap(({ target, folded }) =>
         skippedMerges.has(target.commitHash) && folded.some((line) => !redundantHashes.has(line.commitHash))
@@ -250,7 +264,8 @@ export async function rebaseWithGit(
     )
     const script = writeRebaseScript({
         listed,
-        baseHash: request.baseHash,
+        startHash: ontoHash ?? request.baseHash,
+        movedHashes: await readMovedHashes(repository, request, request.headHash),
         lines: request.lines,
         messages,
         movableBranches,
@@ -283,7 +298,13 @@ export async function prepareListRebase(
     request: RebaseRequest
 ): Promise<ListRebase> {
     const listed = await readListedCommits(repository, request)
-    const movableBranches = await readMovableBranches(repository, new Set(listed.commits.keys()))
+    const movableBranches = (await readMovableBranches(repository, new Set(listed.commits.keys()))).flatMap(
+        (branch) => {
+            const movesWithHash = movesWith(listed, request.keepsMerges, branch.tipHash)
+            return movesWithHash === null ? [] : [{ ...branch, movesWithHash }]
+        }
+    )
+    const { onto } = request
     return {
         request,
         listed,
@@ -291,8 +312,17 @@ export async function prepareListRebase(
         movedBranches: request.movesOtherBranches ? movableBranches : [],
         typedArguments: rewriteTypedArguments({
             parentHash: request.baseHash,
-            hasMerge: [...listed.commits.values()].some((commit) => commit.parentHashes.length > 1),
-            movesOtherBranches: movableBranches.length === 0 ? null : request.movesOtherBranches
+            hasMerge: hasMergeToMake(listed),
+            movesOtherBranches: movableBranches.length === 0 ? null : request.movesOtherBranches,
+            onto:
+                onto === null
+                    ? undefined
+                    : {
+                          name: placeName(onto),
+                          leavesOffOlder: onto.oldestHash !== null,
+                          keepsMerges: request.keepsMerges,
+                          gitKeepsMerges: await readKeepsMergesSetting(repository)
+                      }
         })
     }
 }

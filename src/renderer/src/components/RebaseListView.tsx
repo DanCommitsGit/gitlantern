@@ -1,21 +1,29 @@
 import { useLayoutEffect, useRef, useState } from 'react'
-import type { RebaseAction, RebaseLine } from '../../../shared/rebase-list'
+import type { RebaseAction } from '../../../shared/rebase-list'
+import type { Branch, Tag } from '../../../shared/repository-types'
 import type { BranchMenu } from '../branch-menu-items'
+import type { ListLine } from '../rebase-list-lines'
 import { listProblem } from '../rebase-list-request'
+import { addedRows } from '../rebase-list-state'
 import { moveLinesToGap, stepLines } from '../rebase-list-moves'
-import { movedText, problemText } from '../rebase-list-text'
+import { addedText, movedText, problemText, removedText } from '../rebase-list-text'
+import { currentBranchLabel } from '../branch-join-text'
 import { useSettings } from '../settings/settings-context'
 import { useEscapeKey } from '../use-escape-key'
 import { useRebaseList, type RebaseListOptions } from '../use-rebase-list'
+import { KeepMergesCheckbox } from './KeepMergesCheckbox'
 import { RebaseDetails } from './RebaseDetails'
 import { RebaseListBar } from './RebaseListBar'
 import { RebaseListNotices } from './RebaseListNotices'
+import { RebaseOntoControl } from './RebaseOntoControl'
 import { RebaseRowList, type RowFocus } from './RebaseRowList'
 import { ResizableSplit } from './ResizableSplit'
 
 export interface RebaseListViewProps extends RebaseListOptions {
     isShown: boolean
     branchMenu: BranchMenu
+    branches: Branch[]
+    tags: Tag[]
     // Closes the list, asking first when it was changed.
     onClose(): void
 }
@@ -24,6 +32,8 @@ export interface RebaseListViewProps extends RebaseListOptions {
 export function RebaseListView({
     isShown,
     branchMenu,
+    branches,
+    tags,
     onClose,
     ...listOptions
 }: RebaseListViewProps): React.JSX.Element {
@@ -53,7 +63,19 @@ export function RebaseListView({
     const [wasRead, setWasRead] = useState(false)
     if (isRead && !wasRead) {
         setWasRead(true)
-        setRowFocus({ commitHash: state.shownHash })
+        if (state.shownHash !== null) setRowFocus({ commitHash: state.shownHash })
+    }
+
+    let olderNote = ''
+    if (state !== null && state.list.leftOffCount > 0) {
+        olderNote = removedText(state.list.leftOffCount, currentBranchLabel(state.list.branchName))
+    } else if (state !== null && addedRows(state).length > 0) {
+        olderNote = addedText(addedRows(state).length)
+    }
+    const [announcedOlderNote, setAnnouncedOlderNote] = useState('')
+    if (olderNote !== announcedOlderNote) {
+        setAnnouncedOlderNote(olderNote)
+        setAnnouncement(olderNote)
     }
 
     // During a drag, Escape cancels the drag.
@@ -81,7 +103,7 @@ export function RebaseListView({
     }
 
     // Says nothing for a move that left every row where it was.
-    function announceMove(moved: RebaseLine[], commitHashes: string[], direction: 'up' | 'down'): void {
+    function announceMove(moved: ListLine[], commitHashes: string[], direction: 'up' | 'down'): void {
         if (moved.some((line, index) => line !== state!.lines[index])) {
             setAnnouncement(movedText(commitHashes, direction))
         }
@@ -100,14 +122,31 @@ export function RebaseListView({
                 branchName={state === null ? listOptions.status.branchName : state.list.branchName}
                 typedCommand={list.typedCommand}
                 blockedReason={blockedReason}
-                isReady={isRead}
+                isReady={isRead && !list.isReading}
                 isRunning={isRunning}
                 onStart={list.start}
                 onCancel={onClose}
-            />
+            >
+                <RebaseOntoControl
+                    state={state}
+                    branches={branches}
+                    tags={tags}
+                    isDisabled={!isRead || isRunning}
+                    onPick={list.onto.pickPlace}
+                />
+                {state !== null && state.list.onto !== null && state.list.rows.some((row) => row.isMerge) && (
+                    <KeepMergesCheckbox
+                        // The choice shows at once, while the list is still being read with it.
+                        checked={
+                            (list.isReading ? list.onto.chosenKeepsMerges : null) ?? state.list.keepsMerges
+                        }
+                        disabled={isRunning}
+                        onChange={list.onto.setKeepsMerges}
+                    />
+                )}
+            </RebaseListBar>
             <RebaseListNotices
                 effects={list.effects}
-                pushedTo={state?.list.pushedTo ?? null}
                 preview={list.preview}
                 movesBranches={list.movesBranches}
                 onMovesBranchesChange={list.setMovesBranches}
@@ -146,6 +185,8 @@ export function RebaseListView({
                         announceMove(moved, commitHashes, shownGap < from ? 'up' : 'down')
                     }}
                     onShowOlder={list.showOlder}
+                    onLeaveOlderOut={list.onto.leaveOlderOut}
+                    onAddOlderBack={list.onto.addOlderBack}
                 />
             )}
             <p className="sr-only" aria-live="polite">
@@ -154,7 +195,7 @@ export function RebaseListView({
         </>
     )
     const details =
-        state === null ? (
+        state === null || state.shownHash === null ? (
             <section className="pane flex-1" />
         ) : (
             <RebaseDetails

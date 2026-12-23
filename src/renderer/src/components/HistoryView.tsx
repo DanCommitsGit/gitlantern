@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import type { CommandRecord } from '../../../shared/command-record'
 import type { SwitchTarget } from '../../../shared/git-actions'
 import type { Commit } from '../../../shared/history-types'
-import type { Branch, Remote, RepositoryStatus, Stash } from '../../../shared/repository-types'
+import type { Branch, Remote, RepositoryStatus, Stash, Tag } from '../../../shared/repository-types'
 import type { BranchMenu } from '../branch-menu-items'
 import { currentBranchLabel } from '../branch-join-text'
 import { uncommittedCountsOf } from '../changed-files'
@@ -70,6 +70,7 @@ interface HistoryViewProps {
     // True shows the reflog in place of the log.
     isReflogOpen: boolean
     branches: Branch[]
+    tags: Tag[]
     remotes: Remote[]
     stashActions: StashActions
     // Which interactive rebase list shows in place of the log, if any.
@@ -324,6 +325,9 @@ export function HistoryView({
                     isShown={historyProps.isShown}
                     status={historyProps.status}
                     branchMenu={historyProps.branchMenu}
+                    branches={branches}
+                    tags={historyProps.tags}
+                    refreshCount={historyProps.refreshCount}
                     runCommand={historyProps.runCommand}
                     onClose={() => rebaseList.leave()}
                     onEditedChange={rebaseList.setEdited}

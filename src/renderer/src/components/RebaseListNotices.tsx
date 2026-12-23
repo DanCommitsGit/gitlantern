@@ -9,7 +9,6 @@ import { RewriteNotices } from './RewriteNotices'
 interface RebaseListNoticesProps {
     // null until the list has been read.
     effects: RebaseEffects | null
-    pushedTo: string | null
     preview: RebasePreview | null
     movesBranches: boolean
     onMovesBranchesChange(movesBranches: boolean): void
@@ -19,16 +18,13 @@ interface RebaseListNoticesProps {
 /** What running the list would touch and run into, and why it failed. */
 export function RebaseListNotices({
     effects,
-    pushedTo,
     preview,
     movesBranches,
     onMovesBranchesChange,
     failure
 }: RebaseListNoticesProps): React.JSX.Element | null {
-    const pushedWarning =
-        effects?.isPushedChanged && pushedTo !== null
-            ? pushedText(effects.oldestChangedHash!, pushedTo)
-            : null
+    const pushed = effects?.pushed ?? null
+    const pushedWarning = pushed === null ? null : pushedText(pushed.commitHash, pushed.remote)
     const movableBranches = effects?.movableBranches ?? []
     const keptText =
         effects === null || effects.keptBy.length === 0

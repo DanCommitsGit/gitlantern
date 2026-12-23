@@ -13,7 +13,10 @@ const NEW_ROOT = '[new root]'
 
 interface ScriptInput {
     listed: ListedCommits
-    baseHash: string | null
+    // The commit the first line goes on, or null for a new first commit.
+    startHash: string | null
+    // Commits that count as being at `startHash`, from `readMovedHashes`.
+    movedHashes: string[]
     lines: RebaseLine[]
     // The new message of each run's target that gets one.
     messages: ReadonlyMap<string, string>
@@ -39,14 +42,19 @@ class Script {
     private readonly hasMerge: boolean
 
     constructor(private readonly input: ScriptInput) {
-        this.tip = input.baseHash ?? NEW_ROOT
+        this.tip = input.startHash ?? NEW_ROOT
         this.head = this.tip
-        this.hasMerge = [...input.listed.commits.values()].some((commit) => commit.parentHashes.length > 1)
+        for (const hash of input.movedHashes) this.places.set(hash, this.tip)
+        this.hasMerge = hasMergeToMake(input.listed)
     }
 
     // A commit outside the list stays where it is.
     private placeOf(hash: string | undefined): string {
-        return hash === undefined ? NEW_ROOT : (this.places.get(hash) ?? hash)
+        if (hash === undefined) return NEW_ROOT
+        const known = this.places.get(hash)
+        if (known !== undefined) return known
+        const { listed } = this.input
+        return listed.leftOut.has(hash) ? this.placeOf(listed.commits.get(hash)!.parentHashes[0]) : hash
     }
 
     private reset(place: string): void {
@@ -79,6 +87,7 @@ class Script {
 
     private addSides(parentHashes: string[]): void {
         for (const commit of sideCommitsFor(this.input.listed, parentHashes, this.places)) {
+            if (this.input.listed.leftOut.has(commit.hash)) continue
             this.reset(this.placeOf(commit.parentHashes[0]))
             if (commit.parentHashes.length > 1) this.addMerge(commit)
             else this.todo.push(`pick ${commit.hash}`)
@@ -142,6 +151,11 @@ class Script {
             hasMerge: this.hasMerge
         }
     }
+}
+
+/** Whether git's rebase of the list has a merge to make. */
+export function hasMergeToMake({ commits, leftOut }: ListedCommits): boolean {
+    return [...commits.values()].some((commit) => commit.parentHashes.length > 1 && !leftOut.has(commit.hash))
 }
 
 /** The list for git's rebase that makes the same history as the request's lines. */

@@ -7,21 +7,32 @@ interface RewrittenShape {
     hasMerge: boolean
     // Whether other branches move too; null when there is none that could.
     movesOtherBranches: boolean | null
+    // Where the commits are rebased onto, whether merges are kept, and whether git's setting would keep them.
+    onto?: { name: string; keepsMerges: boolean; gitKeepsMerges: boolean; leavesOffOlder: boolean }
 }
 
 /** What someone would type to rewrite a commit. */
 export function rewriteTypedArguments({
     parentHash,
     hasMerge,
-    movesOtherBranches
+    movesOtherBranches,
+    onto
 }: RewrittenShape): string[] {
+    let mergeFlags = hasMerge ? ['--rebase-merges'] : []
+    if (onto !== undefined) {
+        const isSetAlready = onto.keepsMerges === onto.gitKeepsMerges
+        mergeFlags = isSetAlready ? [] : [onto.keepsMerges ? '--rebase-merges' : '--no-rebase-merges']
+    }
     return [
         'rebase',
         '-i',
-        ...(hasMerge ? ['--rebase-merges'] : []),
+        ...mergeFlags,
         // Said either way, because rebase.updateRefs decides when neither is given.
         ...(movesOtherBranches === null ? [] : [movesOtherBranches ? '--update-refs' : '--no-update-refs']),
-        parentHash === null ? '--root' : shortHashOf(parentHash)
+        ...(onto === undefined ? [] : [...(onto.leavesOffOlder ? ['--onto'] : []), onto.name]),
+        ...(onto === undefined || onto.leavesOffOlder
+            ? [parentHash === null ? '--root' : shortHashOf(parentHash)]
+            : [])
     ]
 }
 

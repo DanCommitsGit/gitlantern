@@ -522,6 +522,7 @@ export function RepositoryWindow({
                                                 }}
                                                 isReflogOpen={isReflogOpen}
                                                 branches={state.branches}
+                                                tags={state.tags}
                                                 remotes={state.remotes}
                                                 stashActions={stashActions}
                                                 rebaseList={rebaseList}

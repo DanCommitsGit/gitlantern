@@ -28,6 +28,8 @@ interface RebaseRowProps {
     isLocked: boolean
     top: number
     height: number
+    // Says that where the list is rebased onto has a copy of this commit, or null.
+    alreadyThereText: string | null
     branchMenu: BranchMenu
     // Where focus goes when one of the row's menus closes.
     menuFinalFocus(): HTMLElement | boolean
@@ -47,6 +49,7 @@ export function RebaseRow({
     isLocked,
     top,
     height,
+    alreadyThereText,
     branchMenu,
     menuFinalFocus,
     onClick,
@@ -60,11 +63,16 @@ export function RebaseRow({
     })
     const shortHash = shortHashOf(row.hash)
     const items = row.isMerge || isLocked ? [] : rebaseActionItems(onChooseAction)
-    const summaryClass =
-        action === 'drop' ? 'text-ink-3 line-through' : row.isMerge ? 'text-ink-3' : undefined
+    const isStruck = action === 'drop' || row.leftOut !== null
+    const summaryClass = isStruck ? 'text-ink-3 line-through' : row.isMerge ? 'text-ink-3' : undefined
     // In the narrowest list the row's own hash makes room for "into …".
-    const hashClass = `flex-none font-mono text-code text-ink-3 ${isCompact && into ? '@max-[10rem]:hidden' : ''}`
+    const hashClass = `flex-none font-mono text-code text-ink-3 ${isCompact && (into || alreadyThereText) ? '@max-[10rem]:hidden' : ''}`
     const hashText = <span className={hashClass}>{shortHash}</span>
+    const alreadyThere = alreadyThereText !== null && (
+        <span className={`truncate text-small text-ink-3 ${isCompact ? 'min-w-0' : 'max-w-2/5 flex-none'}`}>
+            {alreadyThereText}
+        </span>
+    )
     const labels = <RefLabels commit={row} branchMenu={branchMenu} lineColor={null} />
     const summaryText = <span className={`min-w-0 flex-1 truncate ${summaryClass ?? ''}`}>{summary}</span>
     const intoText = into && (
@@ -135,6 +143,7 @@ export function RebaseRow({
                             <span className="flex min-w-0 items-center gap-2 overflow-hidden">
                                 {hashText}
                                 {intoText}
+                                {alreadyThere}
                                 {labels}
                             </span>
                         </span>
@@ -144,6 +153,7 @@ export function RebaseRow({
                             {labels}
                             {summaryText}
                             {intoText}
+                            {alreadyThere}
                         </>
                     )}
                 </button>

@@ -22,7 +22,7 @@ export function RebaseDetails({
     summaryRef,
     dispatch
 }: RebaseDetailsProps): React.JSX.Element {
-    const row = rowOf(state.list, state.shownHash)
+    const row = rowOf(state.list, state.shownHash!)
     const line = state.lines.find((candidate) => candidate.commitHash === row.hash)!
     const squash = runsOf(state.lines).find(
         (run) =>

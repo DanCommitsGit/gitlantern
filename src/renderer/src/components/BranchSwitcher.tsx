@@ -1,5 +1,3 @@
-import { Autocomplete } from '@base-ui/react/autocomplete'
-import { Popover } from '@base-ui/react/popover'
 import { Plus } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import type { SwitchTarget } from '../../../shared/git-actions'
@@ -12,11 +10,11 @@ import { switcherGroups, type SwitcherGroup, type SwitcherItem } from '../branch
 import { useSetCommandPreview, type CommandPreview } from '../command-preview'
 import { errorMessage } from '../error-message'
 import { raiseNotification } from '../notifications/raise-notification'
-import { HighlightedText, SearchHighlight } from '../search/SearchHighlight'
+import { HighlightedText } from '../search/SearchHighlight'
 import { useSettings } from '../settings/settings-context'
-import { useSearchFocus } from '../search/use-search-focus'
 import { RelativeTime } from './RelativeTime'
 import { ContextMenu } from './ContextMenu'
+import { RefPicker, type RefPickerPlacement } from './RefPicker'
 import type { PopupMenuItem } from '../popup-menu-item'
 
 function itemKey(item: SwitcherItem): string {
@@ -25,10 +23,8 @@ function itemKey(item: SwitcherItem): string {
         : `${item.target.isRemote ? 'remote' : 'local'}:${item.target.name}`
 }
 
-export interface SwitcherPlacement {
-    // The element the switcher opens under: the button that opened it, or the toolbar when opened from a menu or shortcut.
-    anchor: HTMLElement | null
-    align: 'start' | 'center'
+export interface SwitcherPlacement extends RefPickerPlacement {
+    // The anchor is the button that opened the switcher, or the toolbar when it was opened from a menu or shortcut.
     // Picking a branch compares the current branch with it instead of switching to it. Switching is the default.
     purpose?: 'switch' | 'compare'
 }
@@ -62,9 +58,7 @@ export function BranchSwitcher({
     const [query, setQuery] = useState('')
     const [remoteBranches, setRemoteBranches] = useState<RemoteBranch[]>([])
     const [headShortHash, setHeadShortHash] = useState<string | null>(null)
-    const [highlighted, setHighlighted] = useState<SwitcherItem | null>(null)
     const setStripPreview = useSetCommandPreview()
-    const { isSearchFocused, focusHandlers } = useSearchFocus()
     // Memoized, because Autocomplete highlights the first item again whenever the `items` prop changes.
     const groups: SwitcherGroup[] = useMemo(
         () => switcherGroups(query, branches, remoteBranches, currentBranchName, purpose),
@@ -129,108 +123,45 @@ export function BranchSwitcher({
     const startPoint = currentBranchName ?? headShortHash ?? 'HEAD'
 
     return (
-        <Popover.Root open={isOpen} onOpenChange={(open) => !open && close()}>
-            <Popover.Portal>
-                <Popover.Positioner
-                    anchor={placement?.anchor}
-                    side="bottom"
-                    align={placement?.align ?? 'start'}
-                    sideOffset={6}
-                >
-                    <Popover.Popup className="popover-card w-90 gap-1 p-1">
-                        <Autocomplete.Root
-                            inline
-                            open
-                            items={groups}
-                            filter={null}
-                            value={query}
-                            onValueChange={setQuery}
-                            autoHighlight="always"
-                            onItemHighlighted={(item: SwitcherItem | undefined) => {
-                                setHighlighted(item ?? null)
-                                setStripPreview(item === undefined ? null : previewOf(item))
-                            }}
-                        >
-                            <label className="flex flex-col gap-1 px-2 pt-1.5">
-                                <span className="text-label text-ink-2">
-                                    {isComparing ? `Compare ${baseName} with` : 'Switch or create a branch'}
-                                </span>
-                                <Autocomplete.Input className="input font-mono" {...focusHandlers} />
-                            </label>
-                            <SearchHighlight query={query} mode="fuzzy" isSearchFocused={isSearchFocused}>
-                                <Autocomplete.List className="max-h-80 overflow-auto">
-                                    {(group: SwitcherGroup) => (
-                                        <Autocomplete.Group key={group.value} items={group.items}>
-                                            {group.value !== '' && (
-                                                <Autocomplete.GroupLabel className="menu-group-label">
-                                                    {group.value}
-                                                </Autocomplete.GroupLabel>
-                                            )}
-                                            <Autocomplete.Collection>
-                                                {(item: SwitcherItem) => {
-                                                    const row = (
-                                                        <Autocomplete.Item
-                                                            key={itemKey(item)}
-                                                            value={item}
-                                                            className="menu-item"
-                                                            onClick={() => pick(item)}
-                                                        >
-                                                            {item.kind === 'create' ? (
-                                                                <>
-                                                                    <Plus
-                                                                        className="size-4 flex-none"
-                                                                        aria-hidden="true"
-                                                                    />
-                                                                    <span className="min-w-0 grow truncate">
-                                                                        Create branch from {startPoint}
-                                                                    </span>
-                                                                    <kbd className="text-small text-ink-3">
-                                                                        Enter
-                                                                    </kbd>
-                                                                </>
-                                                            ) : (
-                                                                <>
-                                                                    <span
-                                                                        className={`min-w-0 grow truncate ${item.target.isRemote ? 'text-ink-2' : ''}`}
-                                                                    >
-                                                                        <HighlightedText
-                                                                            text={item.target.name}
-                                                                        />
-                                                                    </span>
-                                                                    <RelativeTime
-                                                                        className="flex-none text-small text-ink-3"
-                                                                        timestamp={item.committedAt * 1000}
-                                                                        now={Date.now()}
-                                                                    />
-                                                                </>
-                                                            )}
-                                                        </Autocomplete.Item>
-                                                    )
-                                                    return item.kind === 'create' || item.target.isRemote ? (
-                                                        row
-                                                    ) : (
-                                                        <ContextMenu
-                                                            key={itemKey(item)}
-                                                            items={menuItemsOf(item.target.name)}
-                                                        >
-                                                            {row}
-                                                        </ContextMenu>
-                                                    )
-                                                }}
-                                            </Autocomplete.Collection>
-                                        </Autocomplete.Group>
-                                    )}
-                                </Autocomplete.List>
-                            </SearchHighlight>
-                        </Autocomplete.Root>
-                        {highlighted !== null && (
-                            <div className="border-t border-line px-2 pt-1.5 pb-1">
-                                <span className="command">{previewOf(highlighted).typedCommand}</span>
-                            </div>
-                        )}
-                    </Popover.Popup>
-                </Popover.Positioner>
-            </Popover.Portal>
-        </Popover.Root>
+        <RefPicker
+            placement={placement}
+            label={isComparing ? `Compare ${baseName} with` : 'Switch or create a branch'}
+            query={query}
+            onQueryChange={setQuery}
+            groups={groups}
+            keyOf={itemKey}
+            previewOf={previewOf}
+            onPick={pick}
+            onClose={close}
+            wrapItem={(item, row, key) =>
+                item.kind === 'create' || item.target.isRemote ? (
+                    row
+                ) : (
+                    <ContextMenu key={key} items={menuItemsOf(item.target.name)}>
+                        {row}
+                    </ContextMenu>
+                )
+            }
+            renderItem={(item) =>
+                item.kind === 'create' ? (
+                    <>
+                        <Plus className="size-4 flex-none" aria-hidden="true" />
+                        <span className="min-w-0 grow truncate">Create branch from {startPoint}</span>
+                        <kbd className="text-small text-ink-3">Enter</kbd>
+                    </>
+                ) : (
+                    <>
+                        <span className={`min-w-0 grow truncate ${item.target.isRemote ? 'text-ink-2' : ''}`}>
+                            <HighlightedText text={item.target.name} />
+                        </span>
+                        <RelativeTime
+                            className="flex-none text-small text-ink-3"
+                            timestamp={item.committedAt * 1000}
+                            now={Date.now()}
+                        />
+                    </>
+                )
+            }
+        />
     )
 }

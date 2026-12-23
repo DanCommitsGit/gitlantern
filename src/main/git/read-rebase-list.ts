@@ -2,8 +2,11 @@ import { splitCommitMessage } from '../../shared/commit-message'
 import type { RebaseList, RebaseListFrom, RebaseListRow } from '../../shared/rebase-list'
 import { commitOfFields, LOG_FIELDS } from './commit-log'
 import { readGitSwitch } from './git-switch'
+import { writeHandChanges } from './hand-changes'
+import { movesWith, readKeepsMergesSetting, readListedRange, type ListedRange } from './listed-range'
 import { readHeadRef, readMovableBranches } from './movable-branches'
 import { readFirstParentHashes } from './rebase-block'
+import { requirePlaceCommit } from './rebase-place'
 import { readRemoteRefsOfHead, type RemoteRef } from './rewrite-details'
 import { readGitOutput, runGit, type GitRepository } from './run-git'
 
@@ -25,36 +28,49 @@ async function readLines(
         .filter((line) => line !== '')
 }
 
-// `limitArguments` follow HEAD: how far back the rows go.
-async function readRows(repository: GitRepository, limitArguments: string[]): Promise<RebaseListRow[]> {
-    const output = await readGitOutput(repository, [
-        '--no-optional-locks',
-        'log',
-        '--first-parent',
-        '--decorate=full',
-        '--no-show-signature',
-        '--encoding=UTF-8',
-        `--format=${ROW_FIELDS.join('%x00')}`,
-        '-z',
-        'HEAD',
-        ...limitArguments
-    ])
-    const fields = output.split('\0')
+async function logRows(
+    repository: GitRepository,
+    revisionArguments: string[],
+    stdin?: string
+): Promise<RebaseListRow[]> {
+    const result = await runGit({
+        ...repository,
+        gitArguments: [
+            '--no-optional-locks',
+            'log',
+            '--decorate=full',
+            '--no-show-signature',
+            '--encoding=UTF-8',
+            `--format=${ROW_FIELDS.join('%x00')}`,
+            '-z',
+            ...revisionArguments
+        ],
+        stdin
+    })
+    if (result.exitCode !== 0) throw new Error(result.stderr.toString().trim())
+    const fields = result.stdout.toString().split('\0')
     const rows: RebaseListRow[] = []
     for (let start = 0; start + ROW_FIELDS.length <= fields.length; start += ROW_FIELDS.length) {
         const commit = commitOfFields(fields.slice(start, start + LOG_FIELDS.length))
         rows.push({
             ...commit,
             isMerge: commit.parentHashes.length > 1,
-            message: splitCommitMessage(fields[start + LOG_FIELDS.length])
+            message: splitCommitMessage(fields[start + LOG_FIELDS.length]),
+            leftOut: null,
+            isAlreadyThere: false
         })
     }
     return rows
 }
 
+// `limitArguments` follow HEAD: how far back the rows go.
+function readRows(repository: GitRepository, limitArguments: string[]): Promise<RebaseListRow[]> {
+    return logRows(repository, ['--first-parent', 'HEAD', ...limitArguments])
+}
+
 async function readRequestedRows(
     repository: GitRepository,
-    from: RebaseListFrom,
+    from: Exclude<RebaseListFrom, { onto: unknown }>,
     remoteRefs: RemoteRef[]
 ): Promise<RebaseListRow[]> {
     if ('count' in from) return readRows(repository, [`--max-count=${from.count}`])
@@ -76,24 +92,89 @@ async function readRequestedRows(
     return readRows(repository, ['--not', `${from.oldestHash}^@`])
 }
 
+type ListedRows = Pick<
+    RebaseList,
+    'headHash' | 'baseHash' | 'onto' | 'keepsMerges' | 'rows' | 'leftOffCount' | 'hasOlder'
+>
+
+/** The rows of a list of the commits the place `onto` doesn't have. */
+async function readOntoRows(
+    repository: GitRepository,
+    { onto, keepsMerges: chosen, oldestHash }: Extract<RebaseListFrom, { onto: unknown }>
+): Promise<ListedRows & { range: ListedRange }> {
+    const [headHash, ontoHash, keepsMerges] = await Promise.all([
+        readGitOutput(repository, ['rev-parse', 'HEAD']).then((output) => output.trim()),
+        requirePlaceCommit(repository, onto),
+        chosen ?? readKeepsMergesSetting(repository)
+    ])
+    const range = await readListedRange(repository, {
+        headHash,
+        baseHash: null,
+        ontoHash,
+        oldestHash: oldestHash ?? null,
+        keepsMerges
+    })
+    if (oldestHash !== undefined && !range.rows.some((row) => row.hash === oldestHash)) {
+        throw new Error("The list can't start at this commit")
+    }
+
+    // A merge of commits the place has is left out, unless someone changed something in it by hand.
+    const merged = range.rows.filter((row) => range.mergedFromOnto.has(row.hash))
+    const handChanges = await writeHandChanges(repository, merged)
+    for (const { hash } of merged) if (!handChanges.has(hash)) range.leftOut.set(hash, 'merge')
+
+    const newestFirst = range.rows.map((row) => row.hash).reverse()
+    // With no revision to read, git log would show HEAD.
+    const rows =
+        newestFirst.length === 0
+            ? []
+            : await logRows(
+                  repository,
+                  ['--no-walk=unsorted', '--stdin'],
+                  newestFirst.map((hash) => `${hash}\n`).join('')
+              )
+    return {
+        headHash,
+        baseHash: range.baseHash,
+        onto: {
+            kind: onto.kind,
+            name: onto.name,
+            commitHash: ontoHash,
+            oldestHash: range.leftOffCount === 0 ? null : oldestHash!
+        },
+        keepsMerges,
+        rows: rows.map((row) => ({
+            ...row,
+            leftOut: range.leftOut.get(row.hash) === 'merge' ? 'merge' : null,
+            isAlreadyThere: range.copies.has(row.hash)
+        })),
+        leftOffCount: range.leftOffCount,
+        hasOlder: false,
+        range
+    }
+}
+
 // The rows that a remote branch of HEAD already has.
 async function readPushedRows(
     repository: GitRepository,
     rows: RebaseListRow[],
-    baseHash: string | null,
+    { baseHash, onto }: Pick<RebaseList, 'baseHash' | 'onto'>,
     remoteRefs: RemoteRef[]
 ): Promise<Pick<RebaseList, 'pushedTo' | 'pushedHashes'>> {
+    // Rows onto another place can have come in through a merge.
+    const firstParent = onto === null ? ['--first-parent'] : []
+    const excluded = onto?.commitHash ?? baseHash
     let pushedTo: string | null = null
     const pushedHashes = new Set<string>()
     for (const { remote, ref } of remoteRefs) {
         const unpushed = new Set(
             await readLines(repository, [
                 'rev-list',
-                '--first-parent',
+                ...firstParent,
                 'HEAD',
                 '--not',
                 ref,
-                ...(baseHash === null ? [] : [baseHash])
+                ...(excluded === null ? [] : [excluded])
             ])
         )
         for (const { hash } of rows) {
@@ -109,7 +190,7 @@ async function readPushedRows(
 async function readKeptBy(
     repository: GitRepository,
     rows: RebaseListRow[],
-    baseHash: string | null,
+    excludedHash: string | null,
     headRef: string | null
 ): Promise<Record<string, string[]>> {
     const refs = (
@@ -136,7 +217,7 @@ async function readKeptBy(
         const commits = await readLines(
             repository,
             ['rev-list', '--topo-order', '--parents', '--stdin'],
-            [...holders.keys(), ...(baseHash === null ? [] : [`^${baseHash}`])]
+            [...holders.keys(), ...(excludedHash === null ? [] : [`^${excludedHash}`])]
                 .map((revision) => `${revision}\n`)
                 .join('')
         )
@@ -151,10 +232,15 @@ async function readKeptBy(
 
 async function readMovableByCommit(
     repository: GitRepository,
-    baseHash: string | null
+    excludedHash: string | null,
+    // The range of a list rebased onto another place, or null for any other list.
+    ontoRange: (ListedRange & { keepsMerges: boolean }) | null
 ): Promise<Record<string, string[]>> {
-    const range = baseHash === null ? 'HEAD' : `${baseHash}..HEAD`
-    const hashes = await readLines(repository, ['rev-list', '--end-of-options', range])
+    const range = excludedHash === null ? 'HEAD' : `${excludedHash}..HEAD`
+    let hashes = await readLines(repository, ['rev-list', '--end-of-options', range])
+    if (ontoRange !== null) {
+        hashes = hashes.filter((hash) => movesWith(ontoRange, ontoRange.keepsMerges, hash) !== null)
+    }
     const movable: Record<string, string[]> = {}
     for (const { name, tipHash } of await readMovableBranches(repository, new Set(hashes))) {
         ;(movable[tipHash] ??= []).push(name)
@@ -166,21 +252,38 @@ async function readMovableByCommit(
 export async function readRebaseList(repository: GitRepository, from: RebaseListFrom): Promise<RebaseList> {
     const headRef = await readHeadRef(repository)
     const remoteRefs = headRef === null ? [] : await readRemoteRefsOfHead(repository, headRef)
-    const rows = await readRequestedRows(repository, from, remoteRefs)
-    const baseHash = rows.at(-1)!.parentHashes[0] ?? null
+
+    let listed: ListedRows
+    let ontoRange: (ListedRange & { keepsMerges: boolean }) | null = null
+    if ('onto' in from) {
+        const { range, ...rows } = await readOntoRows(repository, from)
+        listed = rows
+        ontoRange = { ...range, keepsMerges: rows.keepsMerges }
+    } else {
+        const rows = await readRequestedRows(repository, from, remoteRefs)
+        const baseHash = rows.at(-1)!.parentHashes[0] ?? null
+        listed = {
+            headHash: rows[0].hash,
+            baseHash,
+            onto: null,
+            keepsMerges: true,
+            rows,
+            leftOffCount: 0,
+            hasOlder: baseHash !== null
+        }
+    }
+
+    const excludedHash = listed.onto?.commitHash ?? listed.baseHash
     const [pushed, keptBy, movableBranches, movesBranchesByDefault, placesFixups] = await Promise.all([
-        readPushedRows(repository, rows, baseHash, remoteRefs),
-        readKeptBy(repository, rows, baseHash, headRef),
-        readMovableByCommit(repository, baseHash),
+        readPushedRows(repository, listed.rows, listed, remoteRefs),
+        readKeptBy(repository, listed.rows, excludedHash, headRef),
+        readMovableByCommit(repository, excludedHash, ontoRange),
         readGitSwitch(repository, 'rebase.updateRefs', false),
         readGitSwitch(repository, 'rebase.autoSquash', true)
     ])
     return {
-        headHash: rows[0].hash,
+        ...listed,
         branchName: headRef?.replace(/^refs\/heads\//, '') ?? null,
-        baseHash,
-        rows,
-        hasOlder: baseHash !== null,
         ...pushed,
         keptBy,
         movableBranches,

@@ -6,9 +6,11 @@ import { readGitFile } from './read-git-file'
 import { readTodo, type TodoLine } from './rebase-todo'
 import { readGitOutput, type GitRepository } from './run-git'
 
-// The files of one interactive rebase are in <git folder>/gitlantern-rebase/<id>/: "todo", git's list, and each new
-// message under the hash of the commit git asks for it at. rebase-merge/gitlantern holds the id, and git deletes that
-// file with the rebase.
+// Each interactive rebase of GitLantern's list has a folder, <git folder>/gitlantern-rebase/<id>/, with these files:
+// - "todo" is the list that replaces git's own.
+// - A file named by a commit's hash is the new message for when git asks for one at that commit.
+// - "onto" is the name of the place picked to rebase onto, and is missing when none was picked.
+// The file rebase-merge/gitlantern holds the id, and git deletes it when the rebase ends.
 const FOLDER = 'gitlantern-rebase'
 const MARKER = 'gitlantern'
 
@@ -71,13 +73,15 @@ export async function removeRebaseFiles(gitFolder: string): Promise<void> {
 export async function writeRebaseFiles(
     gitFolder: string,
     todo: string,
-    messages: ReadonlyMap<string, string>
+    messages: ReadonlyMap<string, string>,
+    pickedName: string | null
 ): Promise<string> {
     await removeRebaseFiles(gitFolder)
     const id = randomBytes(8).toString('hex')
     const folder = join(gitFolder, FOLDER, id)
     await mkdir(folder, { recursive: true })
     await writeFile(join(folder, 'todo'), todo)
+    if (pickedName !== null) await writeFile(join(folder, 'onto'), pickedName)
     for (const [commitHash, message] of messages) await writeFile(join(folder, commitHash), message)
     return id
 }
@@ -88,6 +92,12 @@ export async function readRebaseFolder(gitFolder: string): Promise<string | null
     if (id === null || !/^[0-9a-f]+$/.test(id)) return null
     const folder = join(gitFolder, FOLDER, id)
     return existsSync(folder) ? folder : null
+}
+
+/** The name of the place picked for the stopped rebase of GitLantern's list, or null when none was. */
+export async function readPickedName(gitFolder: string): Promise<string | null> {
+    const folder = await readRebaseFolder(gitFolder)
+    return folder === null ? null : readGitFile(folder, 'onto')
 }
 
 const FOLDING = ['squash', 'fixup']

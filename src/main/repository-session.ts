@@ -162,6 +162,7 @@ import { readCommitFileDiff, readComparedFileDiff, readFileDiff } from './git/fi
 import { readAuthors } from './git/authors'
 import { readCommitTemplate } from './git/commit-template'
 import { readLastCommit } from './git/last-commit'
+import { readNamedCommit } from './git/read-named-commit'
 import { readRemoteOnlyCommits } from './git/remote-only-commits'
 import { rewordCommit } from './git/reword-commit'
 import { dropCommit } from './git/drop-commit'
@@ -220,10 +221,12 @@ import { hasCommitOption } from '../shared/commit-options'
 import type {
     RebaseList,
     RebaseListFrom,
+    RebasePlace,
     RebasePreview,
     RebaseRequest,
     RebaseResult
 } from '../shared/rebase-list'
+import type { NamedCommit } from '../shared/gitlantern-api'
 
 const MAX_RECENT_REPOSITORIES = 20
 
@@ -652,6 +655,10 @@ export class RepositorySession {
 
     async readRemoteBranches(): Promise<RemoteBranch[]> {
         return readRemoteBranches(this.requireRepository())
+    }
+
+    async readNamedCommit(place: RebasePlace): Promise<NamedCommit | null> {
+        return readNamedCommit(this.requireRepository(), place)
     }
 
     async readBranchBase(branchName: string): Promise<CommitRef | null> {
@@ -1122,9 +1129,13 @@ export class RepositorySession {
         return { record, hasNewConflicts, hasStashConflict }
     }
 
-    // What git's autostash unstages in a rebase onto the branch's own history. Other rebases are left as git leaves them.
+    // What git's autostash unstages in a rebase of GitLantern's list, or in one onto the branch's own history. Other
+    // rebases are left as git leaves them.
     private async stagedInRebase(operation: Operation): Promise<StagedChanges | null> {
-        return operation.inPlace === undefined ? null : readAutostashedChanges(this.requireRepository())
+        const repository = this.requireRepository()
+        const [gitFolder] = await readGitFolders(repository)
+        const isRestaged = operation.inPlace !== undefined || (await readRebaseFolder(gitFolder)) !== null
+        return isRestaged ? readAutostashedChanges(repository) : null
     }
 
     async abortOperation(): Promise<CommandRecord> {

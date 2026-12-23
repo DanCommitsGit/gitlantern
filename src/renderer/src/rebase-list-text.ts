@@ -22,6 +22,35 @@ export const ACTION_TEXT: Record<RebaseAction, { label: string; key: string; exp
 export const REBASE_LIST_EXPLANATION = 'Rewrites the current branch as the list says'
 export const MOVE_INSTRUCTIONS = 'Press Alt+Up or Alt+Down to move the row'
 
+/** The picker's item for rebasing onto nothing else. `baseHash` is null when the list starts at the first commit. */
+export function stayText(baseHash: string | null): string {
+    return baseHash === null ? 'Stay at the start' : `Stay on ${shortHashOf(baseHash)}`
+}
+
+export const KEEP_MERGES_EXPLANATION =
+    'Makes merge commits again. Otherwise their commits are applied one after another.'
+
+export function addedText(count: number): string {
+    return count === 1 ? '1 older commit was added' : `${count} older commits were added`
+}
+
+export function removedText(count: number, branchName: string): string {
+    const commits = count === 1 ? '1 older commit' : `${count} older commits`
+    return `${commits} will be removed from ${branchName}`
+}
+
+export function alreadyThereText(placeName: string): string {
+    return `Already on ${placeName}`
+}
+
+export function everyCommitText(placeName: string, branchName: string): string {
+    return `${placeName} already has every commit of ${branchName}`
+}
+
+export function moveForwardText(placeName: string, branchName: string): string {
+    return `Start rebase to move ${branchName} forward to ${placeName}.`
+}
+
 /** What Start rebase says on hover when the list can't start. */
 export function problemText(problem: ListProblem): string {
     switch (problem.kind) {

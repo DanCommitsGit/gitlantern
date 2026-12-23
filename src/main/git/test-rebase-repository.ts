@@ -63,7 +63,8 @@ export function createRebaseTestRepository(folderPrefix?: string): RebaseTestRep
             })
             const rows = repository.git('rev-list', '--first-parent', 'HEAD').split('\n')
             const oldest = Math.max(...lines.map((line) => rows.indexOf(line.commitHash)))
-            return { headHash, baseHash: rows[oldest + 1] || null, lines, movesOtherBranches }
+            const baseHash = rows[oldest + 1] || null
+            return { headHash, baseHash, lines, movesOtherBranches, onto: null, keepsMerges: true }
         },
         rebaseFolders: () => {
             try {

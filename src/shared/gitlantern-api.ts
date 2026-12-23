@@ -57,7 +57,14 @@ import type {
     SquashDetails
 } from './rewrite-types'
 import type { RewriteBlock, RewriteKind } from './rewrite-blocks'
-import type { RebaseList, RebaseListFrom, RebasePreview, RebaseRequest, RebaseResult } from './rebase-list'
+import type {
+    RebaseList,
+    RebaseListFrom,
+    RebasePlace,
+    RebasePreview,
+    RebaseRequest,
+    RebaseResult
+} from './rebase-list'
 
 export type GitCheck =
     | { state: 'ok'; version: string; path: string }
@@ -212,6 +219,12 @@ export type RecentRepositoryStatus =
     // The status couldn't be read.
     | { kind: 'unknown' }
 
+export interface NamedCommit {
+    commitHash: string
+    shortHash: string
+    summary: string
+}
+
 export interface GitlanternApi {
     platform: string
     /** Checks the git that the gitSource setting picks and uses it if it works. */
@@ -268,6 +281,8 @@ export interface GitlanternApi {
     readStatus(): Promise<RepositoryStatus>
     readBranches(): Promise<Branch[]>
     readRemoteBranches(): Promise<RemoteBranch[]>
+    /** What a branch, tag or commit hash names now, or null when it names no commit. */
+    readNamedCommit(place: RebasePlace): Promise<NamedCommit | null>
     /** The branch `branchName` was made from, or the upstream of that base branch if one is set; null when no base is found. */
     readBranchBase(branchName: string): Promise<CommitRef | null>
     /** Whether git accepts `branchName` as the name of a branch; doesn't check whether the name is taken. */
@@ -576,6 +591,7 @@ export const IPC_CHANNELS = {
     readStatus: 'repository:status',
     readBranches: 'repository:branches',
     readRemoteBranches: 'repository:remote-branches',
+    readNamedCommit: 'repository:named-commit',
     readBranchBase: 'repository:branch-base',
     readRemotes: 'repository:remotes',
     isValidRemoteName: 'repository:is-valid-remote-name',

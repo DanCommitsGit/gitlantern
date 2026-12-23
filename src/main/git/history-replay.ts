@@ -1,5 +1,5 @@
 import { isAncestor } from './is-ancestor'
-import { conflictPath, type TreeMerge } from './merge-trees'
+import { conflictPath, mergeCommits, type TreeMerge } from './merge-trees'
 import { decodeCommitText, readRawCommits, type RawCommit } from './raw-commit'
 import { readGitOutput, runGit, type GitRepository } from './run-git'
 import {
@@ -105,7 +105,12 @@ export class HistoryReplay {
         readonly emptyTree: string,
         private readonly merger: TreeMerger,
         // What a commit with one parent changed.
-        private readonly commitChanges: (commitHash: string) => TreeChanges
+        private readonly commitChanges: (commitHash: string) => TreeChanges,
+        // For a rebase onto another place: the commit its rows go onto, and the commits it doesn't make again.
+        private readonly rebase: { ontoHash: string | null; leftOut: ReadonlyMap<string, unknown> } = {
+            ontoHash: null,
+            leftOut: new Map()
+        }
     ) {}
 
     remember(commit: { hash: string; tree: string }): void {
@@ -116,6 +121,14 @@ export class HistoryReplay {
     async placeOf(commitHash: string): Promise<Place> {
         const known = this.places.get(commitHash)
         if (known !== undefined) return known
+        // A left-out commit's place is its parent's place, so commits built on it follow.
+        if (this.rebase.leftOut.has(commitHash)) {
+            const [commit] = await readRawCommits(this.repository, [commitHash])
+            const [parentHash] = commit.parentHashes
+            const place = parentHash === undefined ? this.noCommit() : await this.placeOf(parentHash)
+            this.places.set(commitHash, place)
+            return place
+        }
         const unchanged = { parent: commitHash, tree: { base: await this.oldTreeOf(commitHash) } }
         this.places.set(commitHash, unchanged)
         return unchanged
@@ -250,10 +263,19 @@ export class HistoryReplay {
         if (newPlaces.every((place, index) => place.parent === commit.parentHashes[index])) return null
         if (commit.parentHashes.length > 2) throw new NeedsRebase([], true)
         const [firstHash, secondHash] = commit.parentHashes
+        const [second] = others
+        if (await this.isOnPickedBranch(second, first)) return this.skipMerge(commit, first)
         const mergeBases = await readMergeBases(this.repository, firstHash, secondHash)
         if (mergeBases.length !== 1) throw new NeedsRebase([], true)
-        const [second] = others
         const base = await this.placeOf(mergeBases[0])
+        // With one side moved onto another place and one left behind, the old merge base's new place can be in neither.
+        if (this.rebase.ontoHash !== null && base.parent !== null) {
+            for (const side of [first.parent, second.parent]) {
+                if (side === null || !(await this.isNewAncestor(base.parent, side))) {
+                    throw new NeedsRebase([], true)
+                }
+            }
+        }
 
         // What git makes of the old parents and of the new ones, before anyone resolved anything.
         const oldMerge = await this.merger.mergeParents(
@@ -306,6 +328,36 @@ export class HistoryReplay {
         }
         if (first.parent !== null && parents.length === 1) this.skippedMerges.add(commit.hash)
         return { state: { tree }, parents }
+    }
+
+    // Whether `second` is in the history of both `first` and the commit being rebased onto.
+    private async isOnPickedBranch(second: Place, first: Place): Promise<boolean> {
+        const { ontoHash } = this.rebase
+        if (ontoHash === null || typeof second.parent !== 'string' || first.parent === null) return false
+        return (
+            (await isAncestor(this.repository, second.parent, ontoHash)) &&
+            (await this.isNewAncestor(second.parent, first.parent))
+        )
+    }
+
+    // git skips the merge, and only the changes made by hand in it go on top of `first`, in a commit of their own.
+    private async skipMerge(
+        commit: RawCommit,
+        first: Place
+    ): Promise<{ state: TreeState; parents: Place[] }> {
+        this.skippedMerges.add(commit.hash)
+        const [firstHash, secondHash] = commit.parentHashes
+        // What git makes of the old parents before anyone changed anything, with the conflicted files as resolved.
+        const automatic = await mergeCommits(this.repository, firstHash, secondHash)
+        const conflictedPaths = [...new Set(automatic.conflicts.map(conflictPath))]
+        const resolved =
+            conflictedPaths.length === 0
+                ? undefined
+                : await readEntries(this.repository, commit.hash, conflictedPaths)
+        const merge = await this.merger.merge({ base: automatic.tree, changes: resolved }, first.tree, {
+            base: commit.tree
+        })
+        return { state: { tree: this.requireClean(merge) }, parents: [first] }
     }
 
     async replayMerge(commit: RawCommit, first: Place): Promise<void> {

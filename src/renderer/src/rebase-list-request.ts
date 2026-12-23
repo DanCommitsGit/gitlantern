@@ -10,6 +10,7 @@ import {
     type RebaseLine,
     type RebaseRun
 } from '../../shared/rebase-list'
+import { appliedLines, type ListLine } from './rebase-list-lines'
 import type { RebaseListState } from './rebase-list-state'
 
 // What the list's state means for the request that runs it and for what the screen says about it.
@@ -19,7 +20,7 @@ export function isSameMessage(first: CommitMessage, second: CommitMessage): bool
 }
 
 function originalMessage(state: RebaseListState, commitHash: string): CommitMessage {
-    return state.list.rows.find((row) => row.hash === commitHash)!.message
+    return state.knownRows.get(commitHash)!.message
 }
 
 /** The message typed for a commit, or else the one it has. */
@@ -34,13 +35,14 @@ function changedMessage(state: RebaseListState, commitHash: string): CommitMessa
 }
 
 /** The runs of the list, leaving out any squash or fixup that has no commit to go into. */
-export function runsOf(lines: readonly RebaseLine[]): RebaseRun[] {
+export function runsOf(listLines: readonly ListLine[]): RebaseRun[] {
+    const lines = appliedLines(listLines)
     const firstKept = lines.findIndex((line) => !isDrop(line) && !isFold(line))
     return groupRebaseLines(firstKept < 0 ? [] : lines.slice(firstKept)).runs
 }
 
 /** For each squash and fixup row that has one, the commit the row goes into. */
-export function foldTargets(lines: readonly RebaseLine[]): Map<string, string> {
+export function foldTargets(lines: readonly ListLine[]): Map<string, string> {
     return new Map(
         runsOf(lines).flatMap((run) =>
             run.folded.map((line): [string, string] => [line.commitHash, run.target.commitHash])
@@ -95,7 +97,7 @@ export function foldedMessages(state: RebaseListState): Map<string, CommitMessag
 /** The lines to run, oldest first. */
 export function requestLines(state: RebaseListState): RebaseLine[] {
     const runs = new Map(runsOf(state.lines).map((run) => [run.target.commitHash, run]))
-    return state.lines.map((line): RebaseLine => {
+    return appliedLines(state.lines).map((line): RebaseLine => {
         if (line.kind === 'merge') return line
         const run = runs.get(line.commitHash)
         if (run !== undefined && run.folded.length > 0) {
@@ -115,32 +117,39 @@ export type ListProblem =
     | { kind: 'no-commits' }
     | { kind: 'no-summary'; commitHash: string }
 
-// The index of the first line that differs from the history as it is, or -1.
+// How many lines from the oldest leave history as it is, or -1 when they all do and the branch would end where it is.
 function firstChange(state: RebaseListState, lines: readonly RebaseLine[]): number {
-    const { rows } = state.list
-    return lines.findIndex(
-        (line, index) =>
-            line.commitHash !== rows[rows.length - 1 - index].hash ||
-            (line.kind === 'commit' && (line.action !== 'pick' || line.message !== null))
-    )
+    const { list } = state
+    let tipHash = list.onto?.commitHash ?? list.baseHash
+    const index = lines.findIndex((line) => {
+        const isAsItIs =
+            (line.kind === 'merge' || (line.action === 'pick' && line.message === null)) &&
+            (state.knownRows.get(line.commitHash)!.parentHashes[0] ?? null) === tipHash
+        tipHash = line.commitHash
+        return !isAsItIs
+    })
+    if (index >= 0) return index
+    return tipHash === list.headHash ? -1 : lines.length
 }
 
 /** Why the list can't start, or null when it can. */
 export function listProblem(state: RebaseListState, lines = requestLines(state)): ListProblem | null {
     if (firstChange(state, lines) < 0) return { kind: 'unchanged' }
-    const problem = rebaseLineProblem(state.lines, state.list.baseHash)
+    const applied = appliedLines(state.lines)
+    const problem = rebaseLineProblem(applied, state.list.onto?.commitHash ?? state.list.baseHash)
     if (problem === 'no-commits') return { kind: problem }
     if (problem === 'nothing-to-fold-into') {
-        return { kind: problem, commitHash: state.lines.find(isFold)!.commitHash }
+        return { kind: problem, commitHash: applied.find(isFold)!.commitHash }
     }
     const unsummarized = lines.find((line) => line.kind === 'commit' && line.message?.summary.trim() === '')
     return unsummarized === undefined ? null : { kind: 'no-summary', commitHash: unsummarized.commitHash }
 }
 
-/** Whether someone has changed the list since it opened. */
+/** Whether someone has changed the list since it opened, which picking where to rebase onto does. */
 export function isEdited(state: RebaseListState): boolean {
     const hasChangedMessage = [...state.messages.keys()].some((hash) => changedMessage(state, hash) !== null)
     return (
+        state.list.onto !== null ||
         hasChangedMessage ||
         state.squashMessages.size > 0 ||
         state.lines.length !== state.openingLines.length ||
@@ -159,7 +168,8 @@ export interface RebaseEffects {
     oldestChangedHash: string | null
     // How many rows get new hashes.
     changedCount: number
-    isPushedChanged: boolean
+    // The oldest pushed commit that goes or gets a new hash, and where it was pushed.
+    pushed: { commitHash: string; remote: string } | null
     // The other branches that can move to the new commits.
     movableBranches: string[]
     // The branches and tags that stay on old commits.
@@ -174,7 +184,7 @@ export function effectsOf(state: RebaseListState, lines: readonly RebaseLine[]):
         return {
             oldestChangedHash: null,
             changedCount: 0,
-            isPushedChanged: false,
+            pushed: null,
             movableBranches: [],
             keptBy: []
         }
@@ -185,8 +195,8 @@ export function effectsOf(state: RebaseListState, lines: readonly RebaseLine[]):
         index = keptIndex
         while (index > 0 && (isFold(lines[index]) || isDrop(lines[index]))) index--
     }
-    const oldestFirst = [...list.rows].reverse()
-    const changedRows = oldestFirst.slice(index)
+    const unchanged = new Set(lines.slice(0, index).map((line) => line.commitHash))
+    const changedRows = [...list.rows].reverse().filter((row) => !unchanged.has(row.hash))
     const changedHashes = changedRows.map((row) => row.hash)
     const dropped = new Set(lines.filter(isDrop).map((line) => line.commitHash))
     const rowHashes = new Set(list.rows.map((row) => row.hash))
@@ -199,10 +209,13 @@ export function effectsOf(state: RebaseListState, lines: readonly RebaseLine[]):
         .flatMap((hash) => list.movableBranches[hash] ?? [])
     const movable = new Set(movableBranches)
     const keptBy = new Set(changedHashes.flatMap((hash) => list.keptBy[hash] ?? []))
+    const pushedHash = changedHashes.find((hash) => list.pushedHashes.includes(hash))
     return {
-        oldestChangedHash: changedHashes[0],
+        oldestChangedHash: changedHashes[0] ?? null,
         changedCount: changedHashes.length,
-        isPushedChanged: list.pushedHashes.includes(changedHashes[0]),
+        pushed:
+            state.removedPushed ??
+            (pushedHash === undefined ? null : { commitHash: pushedHash, remote: list.pushedTo! }),
         movableBranches,
         keptBy: [...keptBy].filter((name) => !movable.has(name))
     }

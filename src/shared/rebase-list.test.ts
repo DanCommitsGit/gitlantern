@@ -120,3 +120,14 @@ describe('placing fixups', () => {
         expect(amend).toMatchObject({ action: 'fixup', message: null })
     })
 })
+
+it('opens a copy as dropped, and places no fixup on one', () => {
+    const rows = ['A', 'B', 'fixup! A'].map((summary) => ({
+        hash: summary,
+        message: { summary, description: '' },
+        isMerge: false,
+        isAlreadyThere: summary === 'A'
+    }))
+
+    expect(placeFixups(rows)).toEqual([line('drop', 'A'), line('pick', 'B'), line('pick', 'fixup! A')])
+})

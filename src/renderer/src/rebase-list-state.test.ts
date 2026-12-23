@@ -23,6 +23,8 @@ function row(hash: string, summary: string, parentHash: string, isMerge = false)
         authorDate: '2026-01-01T00:00:00Z',
         committerDate: '2026-01-01T00:00:00Z',
         isMerge,
+        leftOut: null,
+        isAlreadyThere: false,
         message: { summary, description: '' }
     }
 }
@@ -44,6 +46,9 @@ function listOf(oldestFirst: [string, string, boolean?][], extra: Partial<Rebase
         movableBranches: {},
         movesBranchesByDefault: false,
         placesFixups: true,
+        onto: null,
+        keepsMerges: true,
+        leftOffCount: 0,
         ...extra
     }
 }
@@ -206,9 +211,10 @@ describe('rebaseListReducer', () => {
 
     // The oldest commit of `list` that gets a new hash after the actions, and whether it is pushed.
     function oldestChanged(...actions: RebaseListAction[]): [string | null, boolean] {
-        const state = after(opened(listOf(PLAIN, { pushedHashes: ['a'] })), ...actions)
-        const { oldestChangedHash, isPushedChanged } = effectsOf(state, requestLines(state))
-        return [oldestChangedHash, isPushedChanged]
+        const list = listOf(PLAIN, { pushedHashes: ['a'], pushedTo: 'origin' })
+        const state = after(opened(list), ...actions)
+        const { oldestChangedHash, pushed } = effectsOf(state, requestLines(state))
+        return [oldestChangedHash, pushed !== null]
     }
 
     const set = (action: 'drop' | 'fixup', ...commitHashes: string[]): RebaseListAction => ({
@@ -244,6 +250,7 @@ describe('rebaseListReducer', () => {
     it('names what the changes touch', () => {
         const list = listOf(PLAIN, {
             pushedHashes: ['a', 'b'],
+            pushedTo: 'origin',
             keptBy: { a: ['old'], b: ['old', 'side', 'v1'], c: ['v1'] },
             movableBranches: { b: ['side'] }
         })
@@ -251,7 +258,7 @@ describe('rebaseListReducer', () => {
         expect(effectsOf(state, requestLines(state))).toEqual({
             oldestChangedHash: 'b',
             changedCount: 2,
-            isPushedChanged: true,
+            pushed: { commitHash: 'b', remote: 'origin' },
             movableBranches: ['side'],
             keptBy: ['old', 'v1']
         })

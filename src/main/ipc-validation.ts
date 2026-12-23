@@ -59,6 +59,7 @@ import {
     type RebaseCommitLine,
     type RebaseLine,
     type RebaseListFrom,
+    type RebasePlace,
     type RebaseRequest
 } from '../shared/rebase-list'
 import { REWRITE_KINDS, type RewriteKind } from '../shared/rewrite-blocks'
@@ -422,7 +423,21 @@ export function requireRebaseRequest(value: unknown): RebaseRequest {
     const request = value as Partial<RebaseRequest> | null
     if (request === null || typeof request !== 'object') throw new TypeError('Expected a rebase request')
     if (!Array.isArray(request.lines)) throw new TypeError('Expected a list of rebase lines')
+    const keepsMerges = requireBoolean(request.keepsMerges)
+    const onto =
+        request.onto === null
+            ? null
+            : {
+                  ...requireRebasePlace(request.onto),
+                  commitHash: requireCommitHash(request.onto?.commitHash),
+                  oldestHash:
+                      request.onto?.oldestHash === null ? null : requireCommitHash(request.onto?.oldestHash)
+              }
+    if (onto === null && !keepsMerges)
+        throw new TypeError('Merges can only be left out of a rebase onto another place')
     return {
+        onto,
+        keepsMerges,
         headHash: requireCommitHash(request.headHash),
         baseHash: request.baseHash === null ? null : requireCommitHash(request.baseHash),
         lines: request.lines.map(requireRebaseLine),
@@ -430,9 +445,43 @@ export function requireRebaseRequest(value: unknown): RebaseRequest {
     }
 }
 
+function requireRebasePlace(value: unknown): RebasePlace {
+    const place = value as Partial<RebasePlace> | null
+    switch (place?.kind) {
+        case 'branch':
+        case 'remoteBranch':
+            return { kind: place.kind, name: requireBranchName(place.name) }
+        case 'tag':
+            return { kind: place.kind, name: requireTagName(place.name) }
+        case 'commit':
+            return { kind: place.kind, name: requireCommitHash(place.name) }
+        default:
+            throw new TypeError('Expected where to rebase onto')
+    }
+}
+
+// A commit to look up can be named by the first characters of its hash, as someone types them.
+export function requireNamedPlace(value: unknown): RebasePlace {
+    const place = value as Partial<RebasePlace> | null
+    if (place?.kind !== 'commit') return requireRebasePlace(value)
+    if (typeof place.name !== 'string' || !/^[0-9a-f]{4,64}$/i.test(place.name)) {
+        throw new TypeError('Expected a commit hash')
+    }
+    return { kind: place.kind, name: place.name }
+}
+
 export function requireRebaseListFrom(value: unknown): RebaseListFrom {
-    const from = value as Partial<{ oldestHash: unknown; count: unknown; unpushed: unknown }> | null
+    const from = value as Partial<
+        Record<'oldestHash' | 'count' | 'unpushed' | 'onto' | 'keepsMerges', unknown>
+    > | null
     if (from === null || typeof from !== 'object') throw new TypeError('Expected where a list starts')
+    if (from.onto !== undefined) {
+        return {
+            onto: requireRebasePlace(from.onto),
+            keepsMerges: from.keepsMerges === null ? null : requireBoolean(from.keepsMerges),
+            ...(from.oldestHash === undefined ? {} : { oldestHash: requireCommitHash(from.oldestHash) })
+        }
+    }
     if (from.oldestHash !== undefined) return { oldestHash: requireCommitHash(from.oldestHash) }
     if (from.unpushed === true) return { unpushed: true }
     const count = requireCount(from.count)

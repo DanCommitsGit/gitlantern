@@ -1,23 +1,23 @@
 import { Accessibility } from '@dnd-kit/dom'
 import { DragDropProvider } from '@dnd-kit/react'
 import { defaultRangeExtractor, useVirtualizer } from '@tanstack/react-virtual'
-import { useEffectEvent, useLayoutEffect, useRef, type RefObject } from 'react'
+import { useCallback, useEffectEvent, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { oneLineSummary } from '../../../shared/commit-message'
-import type { RebaseAction } from '../../../shared/rebase-list'
+import { placeName, type RebaseAction } from '../../../shared/rebase-list'
 import type { BranchMenu } from '../branch-menu-items'
 import type { PickModifiers } from '../list-picking'
 import { foldedMessages, foldTargets, messageOf } from '../rebase-list-request'
 import type { RebaseListState } from '../rebase-list-state'
-import { MOVE_INSTRUCTIONS } from '../rebase-list-text'
+import { alreadyThereText, MOVE_INSTRUCTIONS } from '../rebase-list-text'
 import { useRebaseDrag } from '../use-rebase-drag'
 import { useRebaseKeys } from '../use-rebase-keys'
 import { COMPACT_ROW_HEIGHT, ROW_HEIGHT } from './CommitRow'
+import { NothingToApply } from './NothingToApply'
+import { OlderCommitsRow } from './OlderCommitsRow'
 import { RebaseRow } from './RebaseRow'
 
 // Extra rows drawn above and below the visible ones, so fast scrolling doesn't show blank space.
 const OVERSCAN_ROWS = 10
-
-const OLDER_BUTTON_HEIGHT = 44
 
 /** A request to focus a row. Each is a new object, so asking for the same row again focuses it again. */
 export interface RowFocus {
@@ -40,6 +40,8 @@ interface RebaseRowListProps {
     // `shownGap` is the row in the shown order that the moved rows land before.
     onDrop(commitHashes: string[], shownGap: number): void
     onShowOlder(): void
+    onLeaveOlderOut(): void
+    onAddOlderBack(): void
 }
 
 /** The rows of the rebase list, which can hold hundreds of them. */
@@ -57,17 +59,33 @@ export function RebaseRowList({
     onSetAction,
     onStep,
     onDrop,
-    onShowOlder
+    onShowOlder,
+    onLeaveOlderOut,
+    onAddOlderBack
 }: RebaseRowListProps): React.JSX.Element {
     const lines = isNewestFirst ? [...state.lines].reverse() : state.lines
-    const rows = lines.map((line) => ({ commitHash: line.commitHash, isMerge: line.kind === 'merge' }))
+    // `isMerge` is only for a merge that will be made again, which rows can't pass. They can pass a left-out one.
+    const rows = lines.map((line) => ({
+        commitHash: line.commitHash,
+        isMerge: line.kind === 'merge',
+        isCommit: line.kind === 'commit'
+    }))
     const shownOrder = rows.map((row) => row.commitHash)
     const commits = new Map(state.list.rows.map((row) => [row.hash, row]))
     const targets = foldTargets(state.lines)
     const resultingMessages = foldedMessages(state)
     const picked = state.picked.items
     const rowHeight = isCompact ? COMPACT_ROW_HEIGHT : ROW_HEIGHT
-    const olderButtonAbove = !isNewestFirst && state.list.hasOlder ? OLDER_BUTTON_HEIGHT : 0
+    const [olderRowHeight, setOlderRowHeight] = useState(0)
+    const measureOlderRow = useCallback((element: HTMLDivElement) => {
+        const observer = new ResizeObserver(() => setOlderRowHeight(element.offsetHeight))
+        observer.observe(element)
+        return () => {
+            observer.disconnect()
+            setOlderRowHeight(0)
+        }
+    }, [])
+    const olderRowAbove = isNewestFirst ? 0 : olderRowHeight
 
     const scrollRef = useRef<HTMLDivElement>(null)
     const rowsRef = useRef<HTMLUListElement>(null)
@@ -83,7 +101,7 @@ export function RebaseRowList({
         estimateSize: () => rowHeight,
         getItemKey: (index) => shownOrder[index],
         overscan: OVERSCAN_ROWS,
-        scrollMargin: olderButtonAbove,
+        scrollMargin: olderRowAbove,
         rangeExtractor: (range) =>
             [...new Set([...defaultRangeExtractor(range), ...keptIndexes])].sort((a, b) => a - b)
     })
@@ -126,13 +144,21 @@ export function RebaseRowList({
         onStep: (direction, focusedHash) => !isLocked && onStep(direction, focusedHash)
     })
 
-    const olderButton = state.list.hasOlder && (
-        <div className="flex items-center px-3" style={{ height: OLDER_BUTTON_HEIGHT }}>
-            <button className="button" type="button" disabled={isLocked} onClick={onShowOlder}>
-                Show older commits
-            </button>
-        </div>
+    const olderRow = (
+        <OlderCommitsRow
+            state={state}
+            isLocked={isLocked}
+            ref={measureOlderRow}
+            onShowOlder={onShowOlder}
+            onLeaveOut={onLeaveOlderOut}
+            onAddBack={onAddOlderBack}
+        />
     )
+
+    const { onto } = state.list
+    if (onto !== null && state.list.rows.length === 0) {
+        return <NothingToApply list={state.list} onto={onto} />
+    }
 
     return (
         <DragDropProvider
@@ -149,7 +175,7 @@ export function RebaseRowList({
             onDragEnd={drag.onDragEnd}
         >
             <div className="list-scroll" ref={scrollRef} onScroll={drag.onScroll}>
-                {!isNewestFirst && olderButton}
+                {!isNewestFirst && olderRow}
                 <ul
                     className="relative"
                     style={{ height: virtualizer.getTotalSize() }}
@@ -160,7 +186,7 @@ export function RebaseRowList({
                     {virtualizer.getVirtualItems().map(({ index, start }) => {
                         const line = lines[index]
                         const row = commits.get(line.commitHash)!
-                        const action = line.kind === 'merge' ? null : line.action
+                        const action = line.kind === 'commit' ? line.action : null
                         const targetHash = targets.get(row.hash)
                         const message =
                             resultingMessages.get(row.hash) ??
@@ -192,8 +218,13 @@ export function RebaseRowList({
                                 }
                                 isCompact={isCompact}
                                 isLocked={isLocked}
-                                top={start - olderButtonAbove}
+                                top={start - olderRowAbove}
                                 height={rowHeight}
+                                alreadyThereText={
+                                    onto !== null && row.isAlreadyThere && row.leftOut === null
+                                        ? alreadyThereText(placeName(onto))
+                                        : null
+                                }
                                 branchMenu={branchMenu}
                                 menuFinalFocus={menuFinalFocus}
                                 onClick={(event) =>
@@ -214,7 +245,7 @@ export function RebaseRowList({
                         )
                     })}
                 </ul>
-                {isNewestFirst && olderButton}
+                {isNewestFirst && olderRow}
             </div>
         </DragDropProvider>
     )

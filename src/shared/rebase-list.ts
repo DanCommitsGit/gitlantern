@@ -1,4 +1,5 @@
 import { splitCommitMessage, squashedMessage, type CommitMessage } from './commit-message'
+import { shortHashOf } from './short-hash'
 import type { Commit } from './history-types'
 import type { DropResult, NewHashes } from './rewrite-types'
 
@@ -17,19 +18,46 @@ export interface RebaseCommitLine {
 
 export type RebaseLine = RebaseCommitLine | { kind: 'merge'; commitHash: string }
 
+// Where a list's commits can be rebased onto. For a commit, `name` is its hash, which only a lookup can shorten.
+export interface RebasePlace {
+    kind: 'branch' | 'remoteBranch' | 'tag' | 'commit'
+    name: string
+}
+
+/** The name of a place to rebase onto, as a command takes it and as it is shown. */
+export function placeName({ kind, name }: RebasePlace): string {
+    return kind === 'commit' ? shortHashOf(name) : name
+}
+
+// The place a list is rebased onto, and the commit it pointed to when the list was read.
+export interface RebaseOnto extends RebasePlace {
+    commitHash: string
+    // The oldest row listed, when older commits are left off. Otherwise null.
+    oldestHash: string | null
+}
+
 export interface RebaseRequest {
     // The commit HEAD pointed to when the list was read.
     headHash: string
-    // null when the list starts at the first commit.
+    // The first parent of `onto.oldestHash` when that is set, and otherwise of the oldest row. null when that commit
+    // has no parent, and HEAD when there are no rows.
     baseHash: string | null
-    // Oldest first, as git lists them, with every listed commit once.
+    // Oldest first, as git lists them, with every row that isn't left out once.
     lines: RebaseLine[]
     movesOtherBranches: boolean
+    // null when the commits stay on the commit they are on now.
+    onto: RebaseOnto | null
+    // Whether merge commits are made again, which only a list with `onto` can turn off.
+    keepsMerges: boolean
 }
 
 export interface RebaseListRow extends Commit {
     isMerge: boolean
     message: CommitMessage
+    // 'merge' for a merge the rebase won't make again, which is no line of the request.
+    leftOut: 'merge' | null
+    // The `onto` place has a copy of this commit's change, so the list opens with it dropped.
+    isAlreadyThere: boolean
 }
 
 /** The commits from HEAD back to a base along first parents, and what rewriting them would touch. */
@@ -38,8 +66,12 @@ export interface RebaseList {
     // null when no branch is checked out.
     branchName: string | null
     baseHash: string | null
-    // Newest first.
+    onto: RebaseOnto | null
+    keepsMerges: boolean
+    // Newest first. Empty when the `onto` place has every commit.
     rows: RebaseListRow[]
+    // The commits older than `onto.oldestHash` that the `onto` place doesn't have.
+    leftOffCount: number
     hasOlder: boolean
     // The remote of the current branch's upstream or push branch that has some of the rows, or null.
     pushedTo: string | null
@@ -53,7 +85,13 @@ export interface RebaseList {
     placesFixups: boolean
 }
 
-export type RebaseListFrom = { oldestHash: string } | { count: number } | { unpushed: true }
+export type RebaseListFrom =
+    | { oldestHash: string }
+    | { count: number }
+    | { unpushed: true }
+    // Every commit that the place `onto` doesn't have, or of those only `oldestHash` and newer ones. A null
+    // `keepsMerges` follows git's setting.
+    | { onto: RebasePlace; keepsMerges: boolean | null; oldestHash?: string }
 
 export interface RebasePreview {
     // The first commit that conflicts. `paths` is empty when git names no file.
@@ -157,6 +195,8 @@ interface PlacedRow {
     hash: string
     message: CommitMessage
     isMerge: boolean
+    leftOut?: RebaseListRow['leftOut']
+    isAlreadyThere?: boolean
 }
 
 // git matches the subject, then a commit's hash, then the start of a subject.
@@ -184,12 +224,18 @@ export function placeFixups(rows: readonly PlacedRow[]): RebaseLine[] {
     }
 
     for (const row of rows) {
+        if (row.leftOut) continue
         if (row.isMerge) {
             endStretch()
             lines.push({ kind: 'merge', commitHash: row.hash })
             continue
         }
         const line: RebaseCommitLine = { kind: 'commit', action: 'pick', commitHash: row.hash, message: null }
+        // git takes copies off the list before it places fixups.
+        if (row.isAlreadyThere) {
+            stretch.push({ row, line: { ...line, action: 'drop' }, folded: [] })
+            continue
+        }
         let wanted = row.message.summary.replaceAll('\n', ' ')
         const prefix = AUTOSQUASH_PREFIX.exec(wanted)?.[1]
         while (AUTOSQUASH_PREFIX.test(wanted)) wanted = wanted.replace(AUTOSQUASH_PREFIX, '')
@@ -197,7 +243,7 @@ export function placeFixups(rows: readonly PlacedRow[]): RebaseLine[] {
             prefix === undefined || wanted === ''
                 ? undefined
                 : findTarget(
-                      stretch.map((entry) => entry.row),
+                      stretch.map((entry) => entry.row).filter((earlier) => !earlier.isAlreadyThere),
                       wanted
                   )
         const entry = stretch.find((candidate) => candidate.row === target)

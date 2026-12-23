@@ -106,4 +106,58 @@ describe('reading the list for an interactive rebase', () => {
         repository.git('push', '-q', 'origin', 'main')
         expect((await readRebaseList(inRepository(), { unpushed: true })).rows).toHaveLength(5)
     })
+
+    it('lists every commit another branch lacks, marking copies and merges left out', async () => {
+        repository.git('config', 'rebase.rebaseMerges', 'no-rebase-cousins')
+        repository.git('branch', 'other', 'HEAD~4')
+        repository.git('switch', '-q', 'other')
+        repository.git('cherry-pick', repository.hashOfSubject('B'))
+        repository.git('switch', '-q', 'main')
+        repository.git('branch', 'at-c')
+        const onto = { kind: 'branch', name: 'other' } as const
+
+        const kept = await readRebaseList(inRepository(), { onto, keepsMerges: null })
+        const flat = await readRebaseList(inRepository(), { onto, keepsMerges: false })
+
+        expect(kept).toMatchObject({
+            headHash: repository.hashOf('HEAD'),
+            baseHash: repository.hashOfSubject('First'),
+            onto: { name: 'other', commitHash: repository.hashOf('other') },
+            keepsMerges: true,
+            hasOlder: false
+        })
+        expect(kept.rows.map((row) => [row.subject, row.leftOut, row.isAlreadyThere])).toEqual([
+            ['C', null, false],
+            ['B', null, true],
+            ['Merge', null, false],
+            ['A', null, false]
+        ])
+        expect(flat.rows.map((row) => [row.subject, row.leftOut, row.isAlreadyThere])).toEqual([
+            ['C', null, false],
+            ['B', null, true],
+            ['Merge', 'merge', false],
+            ['S', null, false],
+            ['A', null, false]
+        ])
+        expect(flat.keptBy[repository.hashOfSubject('S')].sort()).toEqual(['at-c', 'side'])
+    })
+    it('marks copies the same when older commits are left off', async () => {
+        repository.git('branch', 'other', 'HEAD~4')
+        repository.git('switch', '-q', 'other')
+        repository.git('cherry-pick', repository.hashOfSubject('A'), repository.hashOfSubject('C'))
+        repository.git('switch', '-q', 'main')
+        const onto = { kind: 'branch', name: 'other' } as const
+
+        const list = await readRebaseList(inRepository(), {
+            onto,
+            keepsMerges: true,
+            oldestHash: repository.hashOfSubject('B')
+        })
+
+        expect(list.leftOffCount).toBeGreaterThan(0)
+        expect(list.rows.map((row) => [row.subject, row.isAlreadyThere])).toEqual([
+            ['C', true],
+            ['B', false]
+        ])
+    })
 })

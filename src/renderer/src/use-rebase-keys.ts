@@ -4,7 +4,7 @@ import { rebaseActionOfKey } from './rebase-action-items'
 
 interface RebaseKeys {
     // In the order shown.
-    rows: readonly { commitHash: string; isMerge: boolean }[]
+    rows: readonly { commitHash: string; isCommit: boolean }[]
     picked: ReadonlySet<string>
     onSelect(commitHash: string): void
     onExtend(commitHash: string): void
@@ -39,7 +39,7 @@ export function useRebaseKeys({
             const step = direction === 'up' ? -1 : 1
             let index = rows.findIndex((row) => row.commitHash === focusedHash) + step
             // Shift picks commits, so it passes over merges.
-            while (event.shiftKey && rows[index]?.isMerge) index += step
+            while (event.shiftKey && rows[index]?.isCommit === false) index += step
             const next = rows[index]
             if (next === undefined) return
             if (event.shiftKey) onExtend(next.commitHash)

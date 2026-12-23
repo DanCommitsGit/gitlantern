@@ -9,7 +9,7 @@ import { readGitFile } from './read-git-file'
 import { readShortCommit } from './read-short-commit'
 import { readHandChangeLines } from './hand-changes'
 import { readPause } from './rebase-pause'
-import { readStoppedMessage } from './rebase-messages'
+import { readPickedName, readStoppedMessage } from './rebase-messages'
 import { readRebaseReflog } from './rebase-reflog'
 import { readTodo } from './rebase-todo'
 import { readGitOutput, type GitRepository } from './run-git'
@@ -103,10 +103,13 @@ export async function readOperation(
         const branch = rebasedBranch.startsWith('refs/heads/')
             ? rebasedBranch.slice('refs/heads/'.length)
             : null
-        // With --root, git makes a commit of its own to rebase onto.
+        const pickedName = await readPickedName(gitFolder)
+        // With --root, git makes a commit of its own to rebase onto. A rebase onto a picked place is
+        // never in place, even when the branch already has the place's commit.
         const isInPlace =
-            (await readGitFile(gitFolder, join('rebase-merge', 'squash-onto'))) !== null ||
-            (onto !== null && origHead !== null && (await isAncestor(repository, onto, origHead)))
+            pickedName === null &&
+            ((await readGitFile(gitFolder, join('rebase-merge', 'squash-onto'))) !== null ||
+                (onto !== null && origHead !== null && (await isAncestor(repository, onto, origHead))))
         let stoppedHash = await readGitFile(gitFolder, join('rebase-merge', 'stopped-sha'))
         // A stop at a merge's hand changes is a stop at the merge.
         const done = await readTodo(gitFolder, 'done')
@@ -118,7 +121,7 @@ export async function readOperation(
         const stopped = await operationOf(
             'rebase',
             {
-                oursName: onto === null ? 'HEAD' : await nameOfCommit(repository, onto),
+                oursName: pickedName ?? (onto === null ? 'HEAD' : await nameOfCommit(repository, onto)),
                 theirsName: branch ?? shortHashOf(origHead ?? '')
             },
             stoppedHash

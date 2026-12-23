@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { GLOSSARY } from '../glossary'
 import { REBASE_LIST_EXPLANATION } from '../rebase-list-text'
 import { CommandControl } from './CommandControl'
@@ -14,6 +15,8 @@ interface RebaseListBarProps {
     isRunning: boolean
     onStart(): void
     onCancel(): void
+    // Where the list is rebased onto, and the options that go with it.
+    children: ReactNode
 }
 
 export function RebaseListBar({
@@ -23,16 +26,20 @@ export function RebaseListBar({
     isReady,
     isRunning,
     onStart,
-    onCancel
+    onCancel,
+    children
 }: RebaseListBarProps): React.JSX.Element {
     const isDisabled = !isReady || blockedReason !== null || isRunning
     return (
         <div className="flex flex-none flex-wrap items-center justify-end gap-2 border-b border-line p-3">
-            <h2 className="min-w-0 flex-1 basis-48 font-semibold wrap-anywhere">
-                <Hint entry={GLOSSARY.interactiveRebase}>
-                    {branchName === null ? 'Interactive rebase' : `Interactive rebase of ${branchName}`}
-                </Hint>
-            </h2>
+            <div className="flex min-w-0 flex-1 basis-48 flex-wrap items-center gap-x-3 gap-y-2">
+                <h2 className="min-w-0 font-semibold wrap-anywhere">
+                    <Hint entry={GLOSSARY.interactiveRebase}>
+                        {branchName === null ? 'Interactive rebase' : `Interactive rebase of ${branchName}`}
+                    </Hint>
+                </h2>
+                {children}
+            </div>
             {/* Kept together, so a narrow list wraps the buttons as one. */}
             <div className="flex flex-none items-center gap-2">
                 <button className="button flex-none" type="button" disabled={isRunning} onClick={onCancel}>
