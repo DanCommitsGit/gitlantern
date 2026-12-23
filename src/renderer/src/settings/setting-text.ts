@@ -160,6 +160,18 @@ export const SETTING_TEXT = {
             { value: 'oldest-first', label: 'Oldest first' }
         ]
     },
+    commandOutput: {
+        label: 'Show command output',
+        choices: [
+            { value: 'on-failure', label: 'When a command fails' },
+            { value: 'while-running', label: 'While it runs' },
+            { value: 'when-asked', label: 'Only when asked' }
+        ]
+    },
+    commandNotifications: {
+        label: 'Notify when commands end',
+        description: "A system notification when a rebase's commands end, while GitLantern isn't focused."
+    },
     stashListStyle: {
         label: 'Stash list',
         choices: [

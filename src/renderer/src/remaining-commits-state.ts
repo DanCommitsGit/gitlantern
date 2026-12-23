@@ -1,4 +1,5 @@
 import type { CommitMessage } from '../../shared/commit-message'
+import { commandProblem } from '../../shared/rebase-command'
 import { isFold, type RebaseAction, type RebaseRun } from '../../shared/rebase-list'
 import type { RemainingCommits, RemainingCommitsRequest, RemainingLine } from '../../shared/remaining-commits'
 import type { Operation } from '../../shared/repository-types'
@@ -27,7 +28,9 @@ function linesOf(read: RemainingCommits): ListLine[] {
         lines.map((line): ListLine => {
             const place = canFoldFirst ? { stretch } : { stretch, noEarlierCommit: true as const }
             if (line.kind === 'command') {
-                return { kind: 'command', commitHash: line.id, text: line.text, ...place }
+                const { id, text, command } = line
+                const shown = command === undefined ? { text } : { text: command, command }
+                return { kind: 'command', commitHash: id, ...shown, ...place }
             }
             if (line.kind === 'merge') return { kind: 'merge', commitHash: line.commitHash, ...place }
             const { action, commitHash } = line
@@ -84,6 +87,15 @@ function foldMessage(state: ListEditState, run: RebaseRun): CommitMessage | null
 }
 
 export function remainingRequest(read: RemainingCommits, state: ListEditState): RemainingCommitsRequest {
+    // Each command line's text as git's list has it, which the row may not show.
+    const commandTexts = new Map(
+        read.stretches.flatMap(({ lines }) =>
+            lines.flatMap((line): [string, string][] =>
+                line.kind === 'command' ? [[line.id, line.text]] : []
+            )
+        )
+    )
+
     const runs = new Map(
         runsOf(state.lines)
             .filter((run) => run.folded.length > 0)
@@ -117,7 +129,9 @@ export function remainingRequest(read: RemainingCommits, state: ListEditState): 
                 .filter((line) => line.stretch === stretch)
                 .map((line): RemainingLine => {
                     if (line.kind === 'command') {
-                        return { kind: 'command', id: line.commitHash, text: line.text }
+                        const { commitHash: id, command } = line
+                        const changed = command === undefined ? {} : { command }
+                        return { kind: 'command', id, text: commandTexts.get(id)!, ...changed }
                     }
                     if (line.kind === 'commit') return commitLine(line.commitHash, line.action)
                     return { kind: 'merge', commitHash: line.commitHash }
@@ -191,6 +205,11 @@ export function remainingProblem(
     const targets = foldTargets(list.lines)
     const stranded = appliedLines(list.lines).find((line) => isFold(line) && !targets.has(line.commitHash))
     if (stranded !== undefined) return { kind: 'nothing-to-fold-into', commitHash: stranded.commitHash }
+    const hasEmptyCommand = list.lines.some(
+        (line) =>
+            line.kind === 'command' && line.command !== undefined && commandProblem(line.command) !== null
+    )
+    if (hasEmptyCommand) return { kind: 'empty-command' }
     const request = remainingRequest(read, list)
     if (request.stoppedMessage?.summary.trim() === '') {
         return { kind: 'no-summary', commitHash: read.stoppedAt.hash }

@@ -28,7 +28,13 @@ describe('searchSettings', () => {
     })
 
     it('lists the row a nested setting is shown in', () => {
-        expect(settingKeys('only while')).toEqual(['autoFetchInterval', 'refreshTrigger'])
+        expect(settingKeys('only while')).toEqual([
+            'autoFetchInterval',
+            'refreshTrigger',
+            // Matched by their own text: "Only when asked", "While it runs" and "while GitLantern isn't focused".
+            'commandOutput',
+            'commandNotifications'
+        ])
     })
 
     it('leaves out hidden settings', () => {

@@ -21,6 +21,7 @@ import { CommandControl } from './CommandControl'
 import { FilePath } from './FilePath'
 import { ContextMenu } from './ContextMenu'
 import { StatusBadge } from './StatusBadge'
+import { RepositoryChangeButton } from './RepositoryChangeButton'
 
 interface FileChecklistProps {
     status: RepositoryStatus
@@ -130,13 +131,12 @@ export function FileChecklist({
                     {files.length} changed {files.length === 1 ? 'file' : 'files'}
                 </span>
                 {status.staged.length > 0 && onStash && (
-                    <button
+                    <RepositoryChangeButton
                         className="button button-quiet"
-                        type="button"
                         onClick={() => onStash({ kind: 'staged' })}
                     >
                         Stash staged…
-                    </button>
+                    </RepositoryChangeButton>
                 )}
             </div>
             <ul>

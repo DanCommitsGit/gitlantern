@@ -64,11 +64,17 @@ export function problemText(problem: ListProblem): string {
             return `${shortHashOf(problem.commitHash)} has no older commit to go into`
         case 'no-summary':
             return `Write a summary for ${shortHashOf(problem.commitHash)}`
+        case 'empty-command':
+            return 'Write the command or remove it'
     }
 }
 
 export function pushedText(commitHash: string, remote: string): string {
     return `${shortHashOf(commitHash)} is already on ${remote}. Rebasing it will mean a force push.`
+}
+
+export function commandMovedText(direction: 'up' | 'down'): string {
+    return `Moved the command ${direction}`
 }
 
 /** What a screen reader says after rows move. */

@@ -15,6 +15,7 @@ import { oneLineSummary } from '../../../shared/commit-message'
 import type { RebaseAction, RebaseListRow } from '../../../shared/rebase-list'
 import type { BranchMenu } from '../branch-menu-items'
 import type { ListEditState } from '../list-edit-state'
+import type { ListLine } from '../rebase-list-lines'
 import type { PickModifiers } from '../list-picking'
 import { foldedMessages, foldTargets, messageOf } from '../rebase-list-request'
 import { MOVE_INSTRUCTIONS, STOPPED_HERE_TEXT } from '../rebase-list-text'
@@ -34,6 +35,8 @@ export interface RowFocus {
 
 export interface RebaseRowListProps {
     state: ListEditState
+    // The rows shown, oldest first: the list's lines, with any commands added to them.
+    rows: readonly ListLine[]
     isNewestFirst: boolean
     isCompact: boolean
     isLocked: boolean
@@ -45,6 +48,9 @@ export interface RebaseRowListProps {
     onFocusRow(commitHash: string): void
     onSetAction(commitHashes: string[], action: RebaseAction, source: 'menu' | 'key'): void
     onStep(direction: 'up' | 'down', focusedHash: string): void
+    onRemoveCommand(id: string): void
+    // Offers running a command after a commit. Left out where commands can't be added.
+    onRunAfter?(commitHash: string): void
     // `shownGap` is the row in the shown order that the moved rows land before.
     onDrop(commitHashes: string[], shownGap: number): void
     // The row at the old end of the list, which may render nothing.
@@ -56,6 +62,7 @@ export interface RebaseRowListProps {
 /** The rows of the rebase list, which can hold hundreds of them. */
 export function RebaseRowList({
     state,
+    rows,
     isNewestFirst,
     isCompact,
     isLocked,
@@ -67,11 +74,13 @@ export function RebaseRowList({
     onFocusRow,
     onSetAction,
     onStep,
+    onRemoveCommand,
+    onRunAfter,
     onDrop,
     olderRow: renderOlderRow,
     noteOf
 }: RebaseRowListProps): React.JSX.Element {
-    const lines = isNewestFirst ? [...state.lines].reverse() : state.lines
+    const lines = isNewestFirst ? [...rows].reverse() : rows
     const shownOrder = lines.map((line) => line.commitHash)
     const targets = foldTargets(state.lines)
     const resultingMessages = foldedMessages(state)
@@ -133,6 +142,9 @@ export function RebaseRowList({
     const onKeyDown = useRebaseKeys({
         rows: lines,
         picked,
+        selectedHash: state.shownHash,
+        onRemoveCommand: (id) => !isLocked && onRemoveCommand(id),
+        onRunAfter: isLocked ? undefined : onRunAfter,
         onSelect: (commitHash) => {
             onClick(commitHash, { toggle: false, range: false }, shownOrder)
             onFocusRow(commitHash)
@@ -182,8 +194,14 @@ export function RebaseRowList({
                             return (
                                 <RebaseCommandRow
                                     key={line.commitHash}
-                                    id={line.commitHash}
-                                    text={line.text}
+                                    line={line}
+                                    isSelected={state.shownHash === line.commitHash}
+                                    isMoving={drag.movingHashes.has(line.commitHash)}
+                                    isLocked={isLocked}
+                                    onClick={() =>
+                                        onClick(line.commitHash, { toggle: false, range: false }, shownOrder)
+                                    }
+                                    onRemove={() => onRemoveCommand(line.commitHash)}
                                     dropLine={dropLine}
                                     top={start - olderRowAbove}
                                     height={rowHeight}
@@ -224,6 +242,11 @@ export function RebaseRowList({
                                 note={line.kind === 'stopped' ? STOPPED_HERE_TEXT : (noteOf?.(row) ?? null)}
                                 branchMenu={branchMenu}
                                 menuFinalFocus={menuFinalFocus}
+                                onRunAfter={
+                                    onRunAfter && row.leftOut === null && line.kind !== 'stopped'
+                                        ? () => onRunAfter(row.hash)
+                                        : undefined
+                                }
                                 onClick={(event) =>
                                     onClick(
                                         row.hash,

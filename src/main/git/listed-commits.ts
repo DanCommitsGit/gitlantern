@@ -1,3 +1,4 @@
+import { hasCommands } from '../../shared/rebase-command'
 import {
     isDrop,
     isFold,
@@ -68,7 +69,7 @@ function requireNoEditedMessage(lines: RebaseLine[]): void {
 /** The commits the request's list covers. Throws unless the list can be run on the repository as it is now. */
 export async function readListedCommits(
     repository: GitRepository,
-    { headHash, baseHash, lines, onto, keepsMerges }: RebaseRequest
+    { headHash, baseHash, lines, onto, keepsMerges, commands }: RebaseRequest
 ): Promise<ListedCommits> {
     const { isStopped, hasConflicts } = await readStop(repository)
     if (hasConflicts) throw new Error('Resolve the conflicts first')
@@ -99,7 +100,10 @@ export async function readListedCommits(
     requireSameRows(lines, made)
     const startHash = onto?.commitHash ?? baseHash
     if (rebaseLineProblem(lines, startHash) !== null) throw new Error("A rebase can't start from this list")
-    if (isUnchanged(lines, commits, startHash, headHash)) throw new Error('Nothing in the list changed')
+    // A list that only adds a command can still run.
+    if (!hasCommands(commands) && isUnchanged(lines, commits, startHash, headHash)) {
+        throw new Error('Nothing in the list changed')
+    }
     requireNoEditedMessage(lines)
 
     return { commits, sideHashes, leftOut, mergedFromOnto }

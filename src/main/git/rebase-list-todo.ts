@@ -1,5 +1,7 @@
+import type { RebaseCommands } from '../../shared/rebase-command'
 import { groupRebaseLines, type RebaseLine, type RebaseRun } from '../../shared/rebase-list'
 import { sideCommitsFor, type ListedCommits } from './listed-commits'
+import { commandLine } from './rebase-command'
 import { planRun } from './rebase-run-plan'
 import type { RawCommit } from './raw-commit'
 
@@ -29,6 +31,7 @@ interface ScriptInput {
     handChanges: ReadonlyMap<string, string>
     // Merges git skips, where the commit of hand changes takes the merge's place.
     skippedMerges: ReadonlySet<string>
+    commands?: RebaseCommands
 }
 
 class Script {
@@ -73,6 +76,19 @@ class Script {
         this.todo.push(`${this.input.skippedMerges.has(commit.hash) ? inPlace : 'fixup'} ${handChanges}`)
     }
 
+    // The commands that follow `hashes`: a commit and the squash and fixup commits that go into it.
+    private addCommands(hashes: string[]): void {
+        const { commands } = this.input
+        if (commands === undefined) return
+        const own = hashes.flatMap((hash) => commands.placed.filter(({ afterHash }) => afterHash === hash))
+        for (const { command } of own) this.addCommand(command)
+        if (commands.afterEveryCommit !== null) this.addCommand(commands.afterEveryCommit)
+    }
+
+    private addCommand(command: string): void {
+        this.todo.push(`exec ${commandLine(command)}`)
+    }
+
     // Names where HEAD is now as the place of `hashes`, and moves the branches at them there.
     private finishCommits(hashes: string[]): void {
         if (this.hasMerge) {
@@ -93,6 +109,9 @@ class Script {
             if (commit.parentHashes.length > 1) this.addMerge(commit)
             else this.todo.push(`pick ${commit.hash}`)
             this.head = ''
+            // A commit of a merged branch has no row, so only the command after every commit follows it.
+            const every = this.input.commands?.afterEveryCommit
+            if (every) this.addCommand(every)
             this.finishCommits([commit.hash])
         }
     }
@@ -121,7 +140,9 @@ class Script {
         for (const fold of folds) this.todo.push(`${fold.command} ${fold.commitHash}`)
         if (squashedHash !== undefined) this.messages.set(squashedHash, message!)
         this.head = ''
-        this.finishCommits([commit.hash, ...folded.map((line) => line.commitHash)])
+        const hashes = [commit.hash, ...folded.map((line) => line.commitHash)]
+        this.addCommands(hashes)
+        this.finishCommits(hashes)
         if (this.hasMerge) this.tip = this.head
         else this.head = this.tip
     }
@@ -135,6 +156,9 @@ class Script {
 
     build(): RebaseScript {
         const { leadingDroppedHashes, runs } = groupRebaseLines(this.input.lines)
+        for (const { afterHash, command } of this.input.commands?.placed ?? []) {
+            if (afterHash === null) this.addCommand(command)
+        }
         this.addDropped(leadingDroppedHashes)
         for (const run of runs) {
             this.addRun(run)

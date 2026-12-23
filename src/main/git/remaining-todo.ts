@@ -1,6 +1,7 @@
 // git's list of what a stopped rebase still has to do, as stretches that commits can be moved within.
 import type { RemainingLine } from '../../shared/remaining-commits'
 import { SHORT_COMMANDS } from './rebase-todo'
+import { shownCommand } from './running-command'
 
 const COMMIT_COMMANDS = ['pick', 'reword', 'edit', 'squash', 'fixup', 'drop']
 // Lines that aren't shown.
@@ -131,8 +132,13 @@ export function toSegments(
         }
         const isCommit = commitHash !== null && !listed.has(commitHash)
         if (!isCommit) {
+            const id = `command-${++commandCount}`
+            const { text } = entry
             segment.units.push({
-                line: { kind: 'command', id: `command-${++commandCount}`, text: entry.text },
+                line:
+                    command === 'exec'
+                        ? { kind: 'command', id, text, command: shownCommand(text.slice('exec '.length)) }
+                        : { kind: 'command', id, text },
                 entries: [entry],
                 hidden: []
             })

@@ -12,9 +12,10 @@ export function warnAboutStashConflict(): void {
 
 export type RunCommand = (command: () => Promise<CommandRecord>) => Promise<CommandRecord | null>
 
-function reportOutcome(record: CommandRecord | null, hasNewConflicts: boolean): void {
+// `isShown` is true when the screen already shows why git stopped, as it does for new conflicts.
+function reportOutcome(record: CommandRecord | null, isShown: boolean): void {
     if (record === null) return
-    if (record.exitCode === 0 || hasNewConflicts) resolveNotifications(NOTIFICATION_SOURCES.conflicts)
+    if (record.exitCode === 0 || isShown) resolveNotifications(NOTIFICATION_SOURCES.conflicts)
     else
         raiseNotification(
             'error',
@@ -26,14 +27,20 @@ function reportOutcome(record: CommandRecord | null, hasNewConflicts: boolean): 
 async function resumeOperation(runCommand: RunCommand, resume: () => Promise<ContinueResult>): Promise<void> {
     let hasNewConflicts = false
     let hasStashConflict = false
+    let isAtCommand = false
     const record = await runCommand(async () => {
         const result = await resume()
         hasNewConflicts = result.hasNewConflicts
+        isAtCommand = result.isAtCommand === true
         hasStashConflict = result.hasStashConflict
         return result.record
     })
-    reportOutcome(record, hasNewConflicts)
+    reportOutcome(record, hasNewConflicts || isAtCommand)
     if (hasStashConflict) warnAboutStashConflict()
+}
+
+export async function runCommandAgain(runCommand: RunCommand, command: string): Promise<void> {
+    await resumeOperation(runCommand, () => window.api.runCommandAgain(command))
 }
 
 export async function continueOperation(runCommand: RunCommand, message: CommitMessage): Promise<void> {
@@ -57,19 +64,21 @@ export async function amendAndContinue(
     let hasNewConflicts = false
     let hasStashConflict = false
     let isAmended = false
+    let isAtCommand = false
     const record = await runCommand(async () => {
         const result = await window.api.amendAndContinue(request)
         isAmended = result.isAmended
         if (!result.isAmended) failureMessage = result.record.output
         hasNewConflicts = result.hasNewConflicts
         hasStashConflict = result.hasStashConflict
+        isAtCommand = result.isAtCommand === true
         // runCommand adds only the record it gets back to the command history.
         if (result.amendRecord !== null) onRecord(result.amendRecord)
         return result.record
     })
     if (record === null) return null
     // A failed amend is shown in the commit form, as a failed commit is.
-    if (isAmended) reportOutcome(record, hasNewConflicts)
+    if (isAmended) reportOutcome(record, hasNewConflicts || isAtCommand)
     if (hasStashConflict) warnAboutStashConflict()
     return { failureMessage }
 }

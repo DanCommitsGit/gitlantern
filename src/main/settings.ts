@@ -21,6 +21,7 @@ import {
     REMOTE_URL_STYLES,
     REBASE_LIST_ORDERS,
     SQUASH_MESSAGES,
+    COMMAND_OUTPUT_SETTINGS,
     STARTUP_PLACES,
     STASH_LIST_STYLES,
     SUMMARY_LIMITS,
@@ -43,6 +44,7 @@ import {
     type SettingKey,
     type RebaseListOrder,
     type SquashMessage,
+    type CommandOutputSetting,
     type Settings,
     type StartupPlace,
     type StashListStyle,
@@ -117,6 +119,9 @@ export const SETTING_CHECKS: { [Key in SettingKey]: (value: unknown) => value is
     squashMessage: (value): value is SquashMessage => SQUASH_MESSAGES.includes(value as SquashMessage),
     rebaseListOrder: (value): value is RebaseListOrder =>
         REBASE_LIST_ORDERS.includes(value as RebaseListOrder),
+    commandOutput: (value): value is CommandOutputSetting =>
+        COMMAND_OUTPUT_SETTINGS.includes(value as CommandOutputSetting),
+    commandNotifications: (value): value is boolean => typeof value === 'boolean',
     stashListStyle: (value): value is StashListStyle => STASH_LIST_STYLES.includes(value as StashListStyle),
     stashUntrackedFiles: (value): value is boolean => typeof value === 'boolean',
     restageStashedChanges: (value): value is boolean => typeof value === 'boolean',

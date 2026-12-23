@@ -5,6 +5,7 @@ import type { BranchMenu } from '../branch-menu-items'
 import { BranchList } from './BranchList'
 import { ShortcutTooltip } from './ShortcutTooltip'
 import { SidebarSection } from './SidebarSection'
+import { RepositoryChangeButton } from './RepositoryChangeButton'
 
 interface RepositorySidebarProps {
     branches: Branch[]
@@ -40,16 +41,15 @@ export function RepositorySidebar({
                     saveCollapsed={window.api.saveBranchListCollapsed}
                     actions={
                         <ShortcutTooltip command="newBranch">
-                            <button
+                            <RepositoryChangeButton
                                 className="button button-quiet min-h-6 px-1.5"
-                                type="button"
                                 aria-label="New branch"
                                 disabled={branchMenu.isSwitching}
                                 onClick={(event) => onNewBranch(event.currentTarget)}
                             >
                                 <Plus className="size-4" aria-hidden="true" />
                                 <span className="centered-label">New</span>
-                            </button>
+                            </RepositoryChangeButton>
                         </ShortcutTooltip>
                     }
                 >

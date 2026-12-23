@@ -183,7 +183,13 @@ import {
 } from './git/rebase-messages'
 import { readRebasePreview, runRebaseList } from './git/run-rebase-list'
 import { runRebaseStep } from './git/rebase-step'
-import { hasExecLeft } from './git/rebase-todo'
+import { hasExecLeft, readTodo } from './git/rebase-todo'
+import { commandEnvironment, stopCommand, withShownCommands } from './git/rebase-command'
+import { doneFileOf, readLastCommand } from './git/running-command'
+import { watchCommands } from './git/command-watcher'
+import { queueCommand } from './git/run-again'
+import { readGitFile } from './git/read-git-file'
+import { hasCommands, type CommandOutput } from '../shared/rebase-command'
 import { readAutostashedChanges, type StagedChanges } from './git/staged-changes'
 import { readRewriteBlock, readRewriteDetails, readSquashDetails } from './git/rewrite-details'
 import { squashCommit } from './git/squash-commit'
@@ -234,6 +240,8 @@ import type {
 import type { NamedCommit } from '../shared/gitlantern-api'
 
 const MAX_RECENT_REPOSITORIES = 20
+const MAX_RECENT_COMMANDS = 10
+export const COMMAND_IS_RUNNING = 'A command is still running. Stop it or wait for it to finish.'
 
 export interface AppData {
     // Most recently opened first.
@@ -259,6 +267,8 @@ export interface AppData {
     commitDrafts: Record<string, CommitMessage>
     // Repository path to the message about a push that failed after its window was closed. A push that works removes it.
     pushFailures: Record<string, string>
+    // Repository path to the commands run there during a rebase, newest first.
+    recentCommands: Record<string, string[]>
 }
 
 export interface AppDataStore {
@@ -267,6 +277,10 @@ export interface AppDataStore {
 }
 
 export interface RepositoryChangeListener {
+    // A rebase started or finished a command.
+    onCommandProgress?(): void
+    // A step of a rebase with commands is over. `command` is the last one it ran.
+    onCommandsEnd?(command: CommandOutput): void
     onChange(): void
     onError(error: unknown): void
 }
@@ -348,6 +362,9 @@ export class RepositorySession {
     private pendingTrust: { path: string; programs: RepositoryProgram[] } | null = null
     // finished resolves after git stops and any removal of the clone's folder has been tried.
     private runningClone: { abortController: AbortController; finished: Promise<void> } | null = null
+    // Set while git runs a rebase that has a command, when nothing else may change the repository. `finished`
+    // resolves once git has stopped or finished.
+    private commandRun: { finished: Promise<void> } | null = null
     private stopWatching: (() => void) | null = null
     // Counts the calls to updateWatcher, so a call that finishes after a newer one began starts no watcher.
     private latestWatcherUpdate = 0
@@ -651,7 +668,75 @@ export class RepositorySession {
     }
 
     async readStatus(): Promise<RepositoryStatus> {
-        return readRepositoryStatus(this.requireRepository())
+        const status = await readRepositoryStatus(this.requireRepository())
+        const { operation } = status
+        if (this.commandRun === null || operation?.kind !== 'rebase' || operation.running) return status
+        // Between two commands, git's files look like a stop.
+        const running = { command: null }
+        return { ...status, operation: { ...operation, pause: undefined, running } }
+    }
+
+    isRunningCommand(): boolean {
+        return this.commandRun !== null
+    }
+
+    private async whileRunningCommands<Result>(
+        repository: GitRepository,
+        run: () => Promise<Result>
+    ): Promise<Result> {
+        const [gitFolder] = await readGitFolders(repository)
+        let finish = (): void => {}
+        this.commandRun = { finished: new Promise((resolve) => (finish = resolve)) }
+        const stopWatching = watchCommands(gitFolder, () => this.changeListener?.onCommandProgress?.())
+        try {
+            return await run()
+        } finally {
+            stopWatching()
+            this.commandRun = null
+            finish()
+        }
+    }
+
+    /** Ends the command that is running, so git stops the rebase there. */
+    async stopCommand(): Promise<void> {
+        const repository = this.requireRepository()
+        const [gitFolder] = await readGitFolders(repository)
+        const folder = await readRebaseFolder(gitFolder)
+        if (folder !== null) await stopCommand(repository, folder, doneFileOf(gitFolder))
+    }
+
+    /** Ends the running command and any git starts after it, and waits for git to stop. */
+    async endCommandRun(): Promise<void> {
+        const run = this.commandRun
+        if (run === null) return
+        // A command git is about to start needs a stop of its own.
+        const retry = setInterval(() => void this.stopCommand().catch(() => undefined), 500)
+        try {
+            await this.stopCommand()
+            await run.finished
+        } finally {
+            clearInterval(retry)
+        }
+    }
+
+    /** What the running or last command of a stopped rebase printed, or null when there is none. */
+    async readCommandOutput(): Promise<CommandOutput | null> {
+        const [gitFolder] = await readGitFolders(this.requireRepository())
+        const folder = await readRebaseFolder(gitFolder)
+        return folder === null ? null : readLastCommand(gitFolder, folder)
+    }
+
+    /** The commands run in this repository during a rebase, newest first. */
+    readRecentCommands(): string[] {
+        return this.store.get('recentCommands')[this.repositoryPath ?? ''] ?? []
+    }
+
+    private rememberCommands(commands: (string | null)[]): void {
+        const path = this.repositoryPath
+        const added = commands.filter((command) => command !== null)
+        if (path === null || added.length === 0) return
+        const recent = [...new Set([...added, ...this.readRecentCommands()])].slice(0, MAX_RECENT_COMMANDS)
+        this.store.set('recentCommands', { ...this.store.get('recentCommands'), [path]: recent })
     }
 
     async readBranches(): Promise<Branch[]> {
@@ -1031,6 +1116,7 @@ export class RepositorySession {
     private async requireOperation(): Promise<Operation> {
         const { operation } = await this.readStatus()
         if (operation === null) throw new Error('No merge, rebase, cherry-pick or revert is stopped')
+        if (operation.running) throw new Error(COMMAND_IS_RUNNING)
         return operation
     }
 
@@ -1072,8 +1158,28 @@ export class RepositorySession {
                 }
             }
         }
-        const result = await this.resumeOperation(operation, continueOperationAction(operation.kind))
+        const { pause } = operation
+        // A command that didn't succeed runs again on the amended commit.
+        const result =
+            pause.why === 'command' && (pause.outcome === 'failed' || pause.outcome === 'stopped')
+                ? await this.runAgain(operation, pause.command)
+                : await this.resumeOperation(operation, continueOperationAction(operation.kind))
         return { ...result, isAmended: true, amendRecord }
+    }
+
+    /** Runs the command that stopped the rebase again, as it was or changed, and carries on. */
+    async runCommandAgain(command: string): Promise<ContinueResult> {
+        const operation = await this.requireOperation()
+        if (operation.pause?.why !== 'command') throw new Error('No command has stopped the rebase')
+        this.rememberCommands([command])
+        return this.runAgain(operation, command)
+    }
+
+    private async runAgain(operation: Operation, command: string): Promise<ContinueResult> {
+        const repository = this.requireRepository()
+        const [gitFolder] = await readGitFolders(repository)
+        await queueCommand(repository, gitFolder, command)
+        return this.resumeOperation(operation, continueOperationAction(operation.kind))
     }
 
     async skipOperation(): Promise<ContinueResult> {
@@ -1091,13 +1197,17 @@ export class RepositorySession {
     private async resumeOperation(operation: Operation, action: GitAction): Promise<ContinueResult> {
         const repository = this.requireRepository()
         // An `exec` line in the rebase's list can take any length of time.
-        const options =
-            operation.kind === 'rebase' && (await hasExecLeft(repository)) ? { timeoutMilliseconds: 0 } : {}
+        const hasCommandsLeft = operation.kind === 'rebase' && (await hasExecLeft(repository))
+        const options = hasCommandsLeft ? { timeoutMilliseconds: 0 } : {}
         const [gitFolder] = await readGitFolders(repository)
         // GitLantern's own list needs its messages and settings on every step.
-        const hasRebaseFiles = (await readRebaseFolder(gitFolder)) !== null
+        const folder = await readRebaseFolder(gitFolder)
+        const environment =
+            folder === null
+                ? {}
+                : { GIT_EDITOR: MESSAGE_EDITOR, ...commandEnvironment(folder, doneFileOf(gitFolder)) }
         const resume = (): Promise<CommandRecord> =>
-            hasRebaseFiles
+            folder !== null
                 ? runAction(
                       repository,
                       {
@@ -1106,7 +1216,7 @@ export class RepositorySession {
                           environment: undefined,
                           differsFromTyped: true
                       },
-                      { ...options, environment: { GIT_EDITOR: MESSAGE_EDITOR } }
+                      { ...options, environment }
                   )
                 : runAction(repository, action, options)
         const run = async (): Promise<CommandRecord> => {
@@ -1122,14 +1232,23 @@ export class RepositorySession {
             return amended.exitCode === 0 ? resume() : amended
         }
         const staged = await this.stagedInRebase(operation)
+        const doneBefore = await readGitFile(gitFolder, join('rebase-merge', 'done'))
+        const step = async (): Promise<{ record: CommandRecord; hasStashConflict: boolean }> => {
+            if (operation.kind !== 'rebase') return { record: await run(), hasStashConflict: false }
+            return runRebaseStep(repository, run, staged)
+        }
         const { record, hasStashConflict } = await this.undoHistory.recordContinuation(
             repository,
             this.isStopped,
-            async () => {
-                if (operation.kind !== 'rebase') return { record: await run(), hasStashConflict: false }
-                return runRebaseStep(repository, run, staged)
-            }
+            hasCommandsLeft ? () => this.whileRunningCommands(repository, step) : step
         )
+        // Read before the files of a finished rebase are removed.
+        const command = hasCommandsLeft && folder !== null ? await readLastCommand(gitFolder, folder) : null
+        if (command !== null) this.changeListener?.onCommandsEnd?.(command)
+        const done = await readTodo(gitFolder, 'done')
+        const isAtCommand =
+            done.at(-1)?.command === 'exec' &&
+            doneBefore !== (await readGitFile(gitFolder, join('rebase-merge', 'done')))
         await removeRebaseFiles(gitFolder)
         // A command that fails without moving on leaves the old conflicts, not new ones.
         const after = record.exitCode === 0 ? null : await this.readStatus()
@@ -1137,7 +1256,13 @@ export class RepositorySession {
             after !== null &&
             after.operation?.stoppedAt?.shortHash !== operation.stoppedAt?.shortHash &&
             after.unstaged.some((change) => change.status === 'U')
-        return { record, hasNewConflicts, hasStashConflict }
+        return {
+            record: { ...record, output: withShownCommands(record.output) },
+            hasNewConflicts,
+            hasStashConflict,
+            command,
+            isAtCommand
+        }
     }
 
     // What git's autostash unstages in a rebase of GitLantern's list, or in one onto the branch's own history. Other
@@ -1623,7 +1748,19 @@ export class RepositorySession {
 
     async runRebaseList(request: RebaseRequest): Promise<RebaseResult> {
         const options = { label: 'interactive rebase', scope: everythingScope(), isStopped: this.isStopped }
-        return this.recorded(options, (repository) => runRebaseList(repository, request))
+        const { commands } = request
+        return this.recorded(options, (repository) => {
+            if (commands === undefined || !hasCommands(commands)) return runRebaseList(repository, request)
+            this.rememberCommands([
+                ...commands.placed.map(({ command }) => command),
+                commands.afterEveryCommit
+            ])
+            return this.whileRunningCommands(repository, async () => {
+                const result = await runRebaseList(repository, request)
+                if (result.command) this.changeListener?.onCommandsEnd?.(result.command)
+                return result
+            })
+        })
     }
 
     async readRemainingCommits(): Promise<RemainingCommits> {

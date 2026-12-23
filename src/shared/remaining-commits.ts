@@ -7,7 +7,7 @@ export type RemainingLine =
     | RebaseCommitLine
     | { kind: 'merge'; commitHash: string }
     // Another line of git's list, such as "exec npm test" or "break". It stays where it is, and commits can pass it.
-    | { kind: 'command'; id: string; text: string }
+    | { kind: 'command'; id: string; text: string; command?: string }
 
 /** Lines that commits can be moved within, oldest first. A merge is only ever a stretch's first line, and stays first. */
 export interface RemainingStretch {

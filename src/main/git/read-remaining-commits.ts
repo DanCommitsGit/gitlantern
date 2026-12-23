@@ -121,7 +121,8 @@ export async function readRemainingState(repository: GitRepository): Promise<Rem
         )
     )
     const lineHashes = units.flatMap(({ line }) => (line.kind === 'command' ? [] : [line.commitHash]))
-    if (lineHashes.length === 0) throw new Error('No commits are left in this rebase')
+    // A command git is to run again can be all that is left.
+    if (units.length === 0) throw new Error('No commits are left in this rebase')
 
     const headHash = (await readGitOutput(repository, ['rev-parse', 'HEAD'])).trim()
     const conflicted = await readGitOutput(repository, [

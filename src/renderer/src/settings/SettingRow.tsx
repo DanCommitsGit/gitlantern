@@ -28,7 +28,8 @@ const SWITCH_SETTINGS: Record<SwitchSettingKey, true> = {
     stashUntrackedFiles: true,
     restageStashedChanges: true,
     autoFetchOnlyWhenFocused: true,
-    refreshOnlyWhenFocused: true
+    refreshOnlyWhenFocused: true,
+    commandNotifications: true
 }
 
 // Settings changed in another setting's row, so resetting that row resets them too.

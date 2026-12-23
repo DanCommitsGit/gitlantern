@@ -12,6 +12,7 @@ export function hasUncommittedMessage(message: CommitMessage, headMessage: Commi
 
 /** Whether Continue is on for the stopped operation. */
 export function canContinue(status: RepositoryStatus, message: CommitMessage): boolean {
+    if (status.operation?.running !== undefined) return false
     const pause = status.operation?.pause
     if (pause === undefined) {
         const hasConflicts = status.unstaged.some((change) => change.status === 'U')

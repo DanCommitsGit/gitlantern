@@ -1,8 +1,10 @@
+import { useState } from 'react'
 import { placeName } from '../../../shared/rebase-list'
 import type { Branch, Tag } from '../../../shared/repository-types'
 import { currentBranchLabel } from '../branch-join-text'
 import type { BranchMenu } from '../branch-menu-items'
 import { GLOSSARY } from '../glossary'
+import { commandRows } from '../rebase-list-commands'
 import { listProblem } from '../rebase-list-request'
 import { addedRows } from '../rebase-list-state'
 import {
@@ -12,7 +14,10 @@ import {
     REBASE_LIST_EXPLANATION,
     removedText
 } from '../rebase-list-text'
+import { RUN_COMMAND_LABEL, runCommandPreview } from '../run-command-text'
 import { useRebaseList, type RebaseListOptions } from '../use-rebase-list'
+import { CommandButton } from './CommandButton'
+import { EveryCommitCommand } from './EveryCommitCommand'
 import { Hint } from './Hint'
 import { KeepMergesCheckbox } from './KeepMergesCheckbox'
 import { NothingToApply } from './NothingToApply'
@@ -21,6 +26,7 @@ import { RebaseListBar } from './RebaseListBar'
 import { RebaseListNotices } from './RebaseListNotices'
 import { RebaseListPanes } from './RebaseListPanes'
 import { RebaseOntoControl } from './RebaseOntoControl'
+import { RunCommandDialog } from './RunCommandDialog'
 
 export interface RebaseListViewProps extends RebaseListOptions {
     isShown: boolean
@@ -52,6 +58,21 @@ export function RebaseListView({
     }
 
     const listProblemFound = state === null ? null : listProblem(state)
+    const rows = state === null ? undefined : commandRows(state.lines, state.commands)
+    const shownLine = state?.lines.find((line) => line.commitHash === state.shownHash)
+    const pickedHash =
+        shownLine?.kind === 'commit' || shownLine?.kind === 'merge' ? shownLine.commitHash : null
+    const [adding, setAdding] = useState<{ pickedHash: string | null; startsAfterPicked: boolean } | null>(
+        null
+    )
+    function add(command: string, afterHash: string | null): void {
+        setAdding(null)
+        dispatch(
+            afterHash === null
+                ? { type: 'set-command-after-every', command }
+                : { type: 'add-command', id: crypto.randomUUID(), command, afterHash }
+        )
+    }
     const operation = listOptions.status.operation
     const blockedReason =
         operation !== null
@@ -77,6 +98,16 @@ export function RebaseListView({
                 isRunning={isRunning}
                 onAction={list.start}
                 onCancel={onClose}
+                actions={
+                    <CommandButton
+                        className="button flex-none"
+                        preview={runCommandPreview()}
+                        disabled={!isRead || isRunning}
+                        onClick={() => setAdding({ pickedHash, startsAfterPicked: false })}
+                    >
+                        {RUN_COMMAND_LABEL}
+                    </CommandButton>
+                }
             >
                 <RebaseOntoControl
                     state={state}
@@ -96,6 +127,14 @@ export function RebaseListView({
                     />
                 )}
             </RebaseListBar>
+            {state !== null && state.afterEveryCommit !== null && (
+                <EveryCommitCommand
+                    command={state.afterEveryCommit}
+                    disabled={isRunning}
+                    onChange={(command) => dispatch({ type: 'set-command-after-every', command })}
+                    onRemove={() => dispatch({ type: 'set-command-after-every', command: null })}
+                />
+            )}
             <RebaseListNotices
                 effects={list.effects}
                 preview={list.preview}
@@ -106,9 +145,11 @@ export function RebaseListView({
         </>
     )
 
-    return (
+    const panes = (
         <RebaseListPanes
             state={state}
+            rows={rows}
+            onRunAfter={(commitHash) => setAdding({ pickedHash: commitHash, startsAfterPicked: true })}
             dispatch={dispatch}
             isRunning={isRunning}
             isShown={isShown}
@@ -139,5 +180,12 @@ export function RebaseListView({
                     : null
             }
         />
+    )
+
+    return (
+        <>
+            {panes}
+            {adding !== null && <RunCommandDialog {...adding} onAdd={add} onCancel={() => setAdding(null)} />}
+        </>
     )
 }

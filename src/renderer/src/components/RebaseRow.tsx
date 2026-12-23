@@ -6,7 +6,7 @@ import type { RebaseAction, RebaseListRow } from '../../../shared/rebase-list'
 import { shortHashOf } from '../../../shared/short-hash'
 import type { BranchMenu } from '../branch-menu-items'
 import { DROP_LINE_CLASS, type DropLine } from '../drop-line'
-import { rebaseActionItems } from '../rebase-action-items'
+import { rebaseActionItems, runAfterItem } from '../rebase-action-items'
 import { ACTION_TEXT } from '../rebase-list-text'
 import { ButtonMenu } from './ButtonMenu'
 import { ContextMenu } from './ContextMenu'
@@ -38,6 +38,8 @@ interface RebaseRowProps {
     menuFinalFocus(): HTMLElement | boolean
     onClick(event: MouseEvent): void
     onChooseAction(action: RebaseAction): void
+    // Opens the dialog for a command that runs after this commit, when commands can be added.
+    onRunAfter?(): void
 }
 
 export function RebaseRow({
@@ -57,7 +59,8 @@ export function RebaseRow({
     branchMenu,
     menuFinalFocus,
     onClick,
-    onChooseAction
+    onChooseAction,
+    onRunAfter
 }: RebaseRowProps): React.JSX.Element {
     const isFixed = row.isMerge || isStopped
     const { ref, handleRef } = useDraggable({
@@ -67,7 +70,9 @@ export function RebaseRow({
         plugins: [Feedback.configure({ feedback: 'none' })]
     })
     const shortHash = shortHashOf(row.hash)
-    const items = isFixed || isLocked ? [] : rebaseActionItems(onChooseAction)
+    const actionItems = isFixed || isLocked ? [] : rebaseActionItems(onChooseAction)
+    const items =
+        onRunAfter === undefined || isLocked ? actionItems : [...actionItems, runAfterItem(onRunAfter)]
     const isStruck = action === 'drop' || row.leftOut !== null
     const summaryClass = isStruck ? 'text-ink-3 line-through' : isFixed ? 'text-ink-3' : undefined
     // In the narrowest list the row's own hash makes room for "into …".

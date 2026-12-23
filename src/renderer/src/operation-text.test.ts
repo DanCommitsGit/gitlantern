@@ -109,16 +109,46 @@ describe('operationBannerText at a pause', () => {
 
     it('says why git paused and how many commits are left', () => {
         expect(details({ ...paused, why: 'edit' })).toEqual(['editing 723c017 Parse #tags', '2 commits left'])
-        expect(details({ ...paused, why: 'command-failed', command: 'npm test' })).toEqual([
-            'npm test failed',
-            '2 commits left'
-        ])
         expect(details({ ...paused, why: 'before-commit', commit }, 1)).toEqual([
             'stopped before 723c017 Parse #tags',
             '1 commit left'
         ])
         expect(details({ ...paused, why: 'after-commit', commit }, 0)).toEqual([
             'stopped after 723c017 Parse #tags'
+        ])
+    })
+
+    const command = {
+        ...paused,
+        why: 'command' as const,
+        command: 'npm test',
+        after: commit,
+        isRescheduled: false
+    }
+
+    it.each([
+        ['failed', 'npm test failed after 723c017 Parse #tags'],
+        ['stopped', 'npm test was stopped after 723c017 Parse #tags'],
+        ['unknown', 'stopped at npm test after 723c017 Parse #tags']
+    ] as const)('names a command that %s', (outcome, text) => {
+        expect(details({ ...command, outcome })).toEqual([text, '2 commits left'])
+    })
+
+    it('says what to do with the files a command changed, until there are none', () => {
+        const stopped = { ...rebase, stoppedAt: commit, commitsLeft: 0 }
+        const pause: Pause = { ...command, outcome: 'left-changes' }
+        expect(operationBannerText({ ...stopped, pause }, 0, 2)?.details).toEqual([
+            'npm test changed 2 files after 723c017 Parse #tags',
+            'Commit or restore them to continue'
+        ])
+        expect(operationBannerText({ ...stopped, pause }, 0, 0)?.details).toEqual(['stopped after npm test'])
+    })
+
+    it('says which command is running and how far along the commands are', () => {
+        const running = { command: { command: 'npm test', after: null, number: 2, count: 5 } }
+        expect(operationBannerText({ ...rebase, running }, 0)?.details).toEqual([
+            'Running npm test before the first commit',
+            '2 of 5'
         ])
     })
 

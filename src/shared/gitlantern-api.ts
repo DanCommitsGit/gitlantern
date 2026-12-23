@@ -66,6 +66,7 @@ import type {
     RebaseRequest,
     RebaseResult
 } from './rebase-list'
+import type { CommandOutput } from './rebase-command'
 import type { RemainingCommits, RemainingCommitsRequest } from './remaining-commits'
 
 export type GitCheck =
@@ -186,6 +187,10 @@ export interface ContinueResult {
     hasNewConflicts: boolean
     // A rebase finished, and the changes git had set aside conflicted on the way back and are in Stashes.
     hasStashConflict: boolean
+    // The last command this step ran, or null when it ran none.
+    command?: CommandOutput | null
+    // A command stopped the rebase at this step.
+    isAtCommand?: boolean
 }
 
 export interface AmendAndContinueResult extends ContinueResult {
@@ -481,6 +486,16 @@ export interface GitlanternApi {
     readRemainingCommits(): Promise<RemainingCommits>
     /** Writes the changed list for git to carry on with. */
     saveRemainingCommits(request: RemainingCommitsRequest): Promise<CommandRecord>
+    /** Ends the command a rebase is running, so git stops there. */
+    stopCommand(): Promise<void>
+    /** Runs the command that stopped the rebase again, as given, and continues. */
+    runCommandAgain(command: string): Promise<ContinueResult>
+    /** What the running or last command of a rebase printed, or null when there is none. */
+    readCommandOutput(): Promise<CommandOutput | null>
+    /** The commands run in this repository during a rebase, newest first. */
+    readRecentCommands(): Promise<string[]>
+    /** Runs `listener` each time a rebase starts or finishes a command. Returns a function that stops it. */
+    onCommandProgress(listener: () => void): () => void
     readSquashDetails(commitHash: string): Promise<SquashDetails>
     /** Makes one commit of a commit and the one before it, giving every later commit a new hash. */
     squashCommit(request: RewriteRequest): Promise<RewriteResult>
@@ -690,6 +705,11 @@ export const IPC_CHANNELS = {
     runRebaseList: 'repository:run-rebase-list',
     readRemainingCommits: 'repository:read-remaining-commits',
     saveRemainingCommits: 'repository:save-remaining-commits',
+    stopCommand: 'repository:stop-command',
+    runCommandAgain: 'repository:run-command-again',
+    readCommandOutput: 'repository:read-command-output',
+    readRecentCommands: 'repository:read-recent-commands',
+    commandProgressChanged: 'repository:command-progress-changed',
     readSquashDetails: 'repository:squash-details',
     squashCommit: 'repository:squash-commit',
     softResetLastCommit: 'repository:soft-reset-last-commit',

@@ -5,6 +5,7 @@ import { shortRemoteUrls } from '../remote-urls/short-remote-urls'
 import { useSettings } from '../settings/settings-context'
 import { RemoteRow } from './RemoteRow'
 import { SidebarSection } from './SidebarSection'
+import { RepositoryChangeButton } from './RepositoryChangeButton'
 
 interface RemoteListProps {
     remotes: Remote[]
@@ -48,16 +49,15 @@ export function RemoteList({
             initialIsCollapsed={initialIsCollapsed}
             saveCollapsed={window.api.saveRemoteListCollapsed}
             actions={
-                <button
+                <RepositoryChangeButton
                     className="button button-quiet min-h-6 px-1.5"
-                    type="button"
                     aria-label="Add remote"
                     disabled={isRunning}
                     onClick={onAdd}
                 >
                     <Plus className="size-4" aria-hidden="true" />
                     <span className="centered-label">New</span>
-                </button>
+                </RepositoryChangeButton>
             }
         >
             {remotes.length === 0 && <p className="py-0.5 pr-3 pl-8.5 text-small text-ink-2">No remotes</p>}

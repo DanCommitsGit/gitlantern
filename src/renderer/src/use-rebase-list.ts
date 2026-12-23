@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useReducer, useRef, useState } from 'react'
 import type { CommandRecord } from '../../shared/command-record'
 import { formatCommand } from '../../shared/git-actions'
+import { hasCommands } from '../../shared/rebase-command'
 import {
     placeName,
     type RebaseList,
@@ -12,7 +13,9 @@ import {
 import { rewriteTypedArguments } from '../../shared/rewrite-actions'
 import type { RepositoryStatus } from '../../shared/repository-types'
 import { errorMessage } from './error-message'
+import { raiseNotification } from './notifications/raise-notification'
 import { warnAboutStashConflict } from './operation-actions'
+import { requestCommands } from './rebase-list-commands'
 import { effectsOf, isEdited, listProblem, requestLines, type RebaseEffects } from './rebase-list-request'
 import { rebaseListReducer, type RebaseListAction, type RebaseListState } from './rebase-list-state'
 import { useRebaseOnto, type RebaseOntoActions } from './use-rebase-onto'
@@ -76,6 +79,19 @@ export function useRebaseList({
     const [isRunning, setIsRunning] = useState(false)
     const [isReading, setIsReading] = useState(false)
     const latestReadNumber = useRef(0)
+    // The list closes once git starts running a command, while start() is still waiting.
+    const isClosed = useRef(false)
+    useEffect(() => {
+        isClosed.current = false
+        return () => {
+            isClosed.current = true
+        }
+    }, [])
+
+    function reportRunFailure(message: string): void {
+        if (isClosed.current) raiseNotification('error', message)
+        else setFailure(message)
+    }
 
     const isListEdited = state !== null && isEdited(state)
     const reportEdited = useEffectEvent((edited: boolean) => onEditedChange(edited))
@@ -93,7 +109,8 @@ export function useRebaseList({
                   lines,
                   movesOtherBranches: movesBranches,
                   onto: state.list.onto,
-                  keepsMerges: state.list.keepsMerges
+                  keepsMerges: state.list.keepsMerges,
+                  commands: requestCommands(state, lines)
               }
     const problem = state === null || lines === null ? null : listProblem(state, lines)
     // Messages change neither conflicts nor stashing, so they aren't in the key.
@@ -105,6 +122,8 @@ export function useRebaseList({
                   request.baseHash,
                   request.onto,
                   request.keepsMerges,
+                  // A list with a command runs through git, which needs a clean working tree.
+                  hasCommands(request.commands),
                   request.lines.map((line) => [line.commitHash, line.kind === 'commit' && line.action])
               ])
 
@@ -193,6 +212,7 @@ export function useRebaseList({
                   parentHash: state.list.baseHash,
                   hasMerge: state.list.rows.some((row) => row.isMerge),
                   movesOtherBranches: effects!.movableBranches.length === 0 ? null : movesBranches,
+                  afterEveryCommit: state.afterEveryCommit,
                   onto:
                       state.list.onto === null
                           ? undefined
@@ -216,7 +236,7 @@ export function useRebaseList({
                 result = await window.api.runRebaseList(request)
                 return result.record
             } catch (error) {
-                setFailure(errorMessage(error))
+                reportRunFailure(errorMessage(error))
                 return null
             }
         })
@@ -226,7 +246,7 @@ export function useRebaseList({
         if (result.hasStashConflict) warnAboutStashConflict()
         if (result.isStopped) onStopped(result)
         else if (result.record.exitCode !== 0) {
-            setFailure(result.record.output || `${typedCommand} failed`)
+            reportRunFailure(result.record.output || `${typedCommand} failed`)
         } else {
             const { shownHash } = state
             const shown = request.lines.find((line) => line.commitHash === shownHash)

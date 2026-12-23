@@ -33,6 +33,7 @@ import {
     type TagRequest
 } from '../shared/git-actions'
 import type { CommitMessage } from '../shared/commit-message'
+import { commandProblem, type PlacedCommand, type RebaseCommands } from '../shared/rebase-command'
 import {
     CONFIG_FILE_SCOPES,
     type ConfigFileScope,
@@ -428,6 +429,27 @@ function requireRebaseLine(value: unknown): RebaseLine {
     }
 }
 
+export function requireCommand(value: unknown): string {
+    const command = requireString(value)
+    if (commandProblem(command) !== null) throw new TypeError('Expected a command of one line')
+    return command
+}
+
+function requireRebaseCommands(value: unknown): RebaseCommands {
+    const commands = value as Partial<RebaseCommands> | null
+    if (commands === null || typeof commands !== 'object' || !Array.isArray(commands.placed)) {
+        throw new TypeError('Expected commands')
+    }
+    return {
+        placed: commands.placed.map((placed: Partial<PlacedCommand> | null) => ({
+            afterHash: placed?.afterHash === null ? null : requireCommitHash(placed?.afterHash),
+            command: requireCommand(placed?.command)
+        })),
+        afterEveryCommit:
+            commands.afterEveryCommit === null ? null : requireCommand(commands.afterEveryCommit)
+    }
+}
+
 export function requireRebaseRequest(value: unknown): RebaseRequest {
     const request = value as Partial<RebaseRequest> | null
     if (request === null || typeof request !== 'object') throw new TypeError('Expected a rebase request')
@@ -450,14 +472,20 @@ export function requireRebaseRequest(value: unknown): RebaseRequest {
         headHash: requireCommitHash(request.headHash),
         baseHash: request.baseHash === null ? null : requireCommitHash(request.baseHash),
         lines: request.lines.map(requireRebaseLine),
-        movesOtherBranches: requireBoolean(request.movesOtherBranches)
+        movesOtherBranches: requireBoolean(request.movesOtherBranches),
+        ...(request.commands === undefined ? {} : { commands: requireRebaseCommands(request.commands) })
     }
 }
 
 function requireRemainingLine(value: unknown): RemainingLine {
-    const line = value as { kind?: unknown; id?: unknown; text?: unknown } | null
+    const line = value as { kind?: unknown; id?: unknown; text?: unknown; command?: unknown } | null
     if (line?.kind !== 'command') return requireRebaseLine(value)
-    return { kind: 'command', id: requireString(line.id), text: requireString(line.text) }
+    return {
+        kind: 'command',
+        id: requireString(line.id),
+        text: requireString(line.text),
+        ...(line.command === undefined ? {} : { command: requireCommand(line.command) })
+    }
 }
 
 export function requireRemainingCommitsRequest(value: unknown): RemainingCommitsRequest {

@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import type { CommandRecord } from '../../shared/command-record'
 import { commitMessageText } from '../../shared/git-actions'
+import { hasCommands } from '../../shared/rebase-command'
 import { splitCommitMessage } from '../../shared/commit-message'
 import {
     placeName,
@@ -23,6 +24,8 @@ import { movesWith, readKeepsMergesSetting, readMovedHashes } from './listed-ran
 import { moveToCommit, needsStash } from './move-to-commit'
 import { readHeadRef, readMovableBranches, type MovableBranch } from './movable-branches'
 import { decodeCommitText } from './raw-commit'
+import { commandEnvironment, withShownCommands } from './rebase-command'
+import { doneFileOf, readLastCommand } from './running-command'
 import { hasMergeToMake, writeRebaseScript, type RebaseScript } from './rebase-list-todo'
 import {
     MESSAGE_EDITOR,
@@ -70,7 +73,8 @@ export async function readRebasePreview(
     const listed = await readListedCommits(repository, request)
     const plan = await planRebaseList(repository, listed, request, newMessages(listed, request))
     if (plan.kind === 'no-commits') return { conflict: null, willStash: false }
-    if (plan.kind === 'clean' && !hasEdit(request)) {
+    // git's own rebase runs a list with a command.
+    if (plan.kind === 'clean' && !hasEdit(request) && !hasCommands(request.commands)) {
         const [headTree] = await writeTrees(repository, [plan.headTree], request.headHash.length)
         return { conflict: null, willStash: await needsStash(repository, request.headHash, headTree) }
     }
@@ -187,13 +191,17 @@ async function readRebasedHashes(
 async function startRebase(
     repository: GitRepository,
     { request, movedBranches, typedArguments }: ListRebase,
-    { todo, messages, hasMerge }: RebaseScript
+    { todo, messages, hasMerge }: RebaseScript,
+    // Gets the folder of the rebase's files, before git runs.
+    onFolder: (folder: string) => void
 ): Promise<CommandRecord> {
     const [gitFolder] = await readGitFolders(repository)
     const pickedName = request.onto === null ? null : placeName(request.onto)
     const id = await writeRebaseFiles(gitFolder, todo, messages, pickedName)
+    const folder = rebaseFolderPath(gitFolder, id)
+    onFolder(folder)
     await writeSavedLines(
-        rebaseFolderPath(gitFolder, id),
+        folder,
         request.lines.filter((line) => line.kind === 'commit'),
         todo
     )
@@ -225,8 +233,11 @@ async function startRebase(
             environment: {
                 GIT_EDITOR: MESSAGE_EDITOR,
                 GIT_SEQUENCE_EDITOR: SEQUENCE_EDITOR,
-                GITLANTERN_REBASE_ID: id
-            }
+                GITLANTERN_REBASE_ID: id,
+                ...commandEnvironment(folder, doneFileOf(gitFolder))
+            },
+            // A command can take any length of time.
+            ...(hasCommands(request.commands) ? { timeoutMilliseconds: 0 } : {})
         }
     )
 }
@@ -277,6 +288,7 @@ export async function rebaseWithGit(
         messages,
         movableBranches,
         redundantHashes,
+        commands: request.commands,
         handChanges: await writeHandChanges(
             repository,
             mergesThatCanChange(listed, request),
@@ -288,12 +300,23 @@ export async function rebaseWithGit(
 
     // Read now because a rebase that finishes without stopping leaves no autostash to read the staged changes from.
     const stagedBefore = await readStagedChanges(repository, request.headHash)
-    const step = await runRebaseStep(repository, () => startRebase(repository, rebase, script), stagedBefore)
+    let folder = ''
+    const start = (): Promise<CommandRecord> =>
+        startRebase(repository, rebase, script, (created) => (folder = created))
+    const step = await runRebaseStep(repository, start, stagedBefore)
     const [gitFolder] = await readGitFolders(repository)
+    // Read before the files of a finished rebase are removed.
+    const command = hasCommands(request.commands) ? await readLastCommand(gitFolder, folder) : null
     if (!step.isStopped) await removeRebaseFiles(gitFolder)
     const hasFinished = !step.isStopped && step.record.exitCode === 0
     return {
         ...step,
+        record: { ...step.record, output: withShownCommands(step.record.output) },
+        command,
+        isAtCommand:
+            step.isStopped &&
+            !step.hasConflicts &&
+            (await readTodo(gitFolder, 'done')).at(-1)?.command === 'exec',
         isAtEdit: await isStoppedAtEdit(step, gitFolder),
         newHashes: hasFinished ? await readRebasedHashes(repository, request) : null
     }
@@ -329,7 +352,8 @@ export async function prepareListRebase(
                           leavesOffOlder: onto.oldestHash !== null,
                           keepsMerges: request.keepsMerges,
                           gitKeepsMerges: await readKeepsMergesSetting(repository)
-                      }
+                      },
+            afterEveryCommit: request.commands?.afterEveryCommit
         })
     }
 }
@@ -348,7 +372,7 @@ export async function runRebaseList(
     const plan = await planRebaseList(repository, listed, request, rebase.messages)
     if (hasEdit(request)) return rebaseWithGit(repository, rebase, plan)
     if (plan.kind === 'no-commits') throw new Error('This list would leave no commits')
-    return plan.kind === 'clean'
+    return plan.kind === 'clean' && !hasCommands(request.commands)
         ? rebaseByMoving(repository, rebase, plan)
         : rebaseWithGit(repository, rebase, plan)
 }

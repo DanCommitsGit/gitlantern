@@ -14,9 +14,16 @@ interface AmendAcrossStops {
     onNewStop(): void
 }
 
+// Where git stops to edit a commit, or at a command whose commit is the one to fix.
+function startsAmending(operation: Operation | null): boolean {
+    const pause = operation?.pause
+    if (pause?.why === 'edit') return pause.isUntouched
+    return pause?.why === 'command' && pause.outcome !== 'unknown' && pause.after !== null
+}
+
 /**
  * Unticks Amend when the commit it was ticked for is no longer the one to amend, and ticks it where git stops to edit
- * a commit.
+ * a commit, or at a command that ran after one.
  */
 export function useAmendAcrossStops({
     operation,
@@ -40,7 +47,7 @@ export function useAmendAcrossStops({
             }
             amendState.clear()
             onNewStop()
-            if (operation?.pause?.why === 'edit' && operation.pause.isUntouched) setAmend(true)
+            if (startsAmending(operation)) setAmend(true)
             return
         }
         // A status read while git was still working can hold an old HEAD. HEAD then reaching the commit being

@@ -1,4 +1,5 @@
 import { squashedMessage, type CommitMessage } from '../../shared/commit-message'
+import { commandProblem } from '../../shared/rebase-command'
 import {
     groupRebaseLines,
     isDrop,
@@ -11,6 +12,7 @@ import {
     type RebaseRun
 } from '../../shared/rebase-list'
 import type { ListEditState } from './list-edit-state'
+import { willRunCommands } from './rebase-list-commands'
 import { appliedLines, type AppliedLine, type ListLine } from './rebase-list-lines'
 import type { RebaseListState } from './rebase-list-state'
 
@@ -134,6 +136,7 @@ export type ListProblem =
     | { kind: 'nothing-to-fold-into'; commitHash: string }
     | { kind: 'no-commits' }
     | { kind: 'no-summary'; commitHash: string }
+    | { kind: 'empty-command' }
 
 // How many lines from the oldest leave history as it is, or -1 when they all do and the branch would end where it is.
 function firstChange(state: RebaseListState, lines: readonly RebaseLine[]): number {
@@ -152,7 +155,11 @@ function firstChange(state: RebaseListState, lines: readonly RebaseLine[]): numb
 
 /** Why the list can't start, or null when it can. */
 export function listProblem(state: RebaseListState, lines = requestLines(state)): ListProblem | null {
-    if (firstChange(state, lines) < 0) return { kind: 'unchanged' }
+    const commands = [...state.commands.map(({ command }) => command), state.afterEveryCommit]
+    if (commands.some((command) => command !== null && commandProblem(command) !== null)) {
+        return { kind: 'empty-command' }
+    }
+    if (firstChange(state, lines) < 0 && !willRunCommands(state, lines)) return { kind: 'unchanged' }
     const applied = appliedLines(state.lines)
     const problem = rebaseLineProblem(applied, state.list.onto?.commitHash ?? state.list.baseHash)
     if (problem === 'no-commits') return { kind: problem }
@@ -168,6 +175,8 @@ export function isEdited(state: RebaseListState): boolean {
     const hasChangedMessage = [...state.messages.keys()].some((hash) => changedMessage(state, hash) !== null)
     return (
         state.list.onto !== null ||
+        state.commands.length > 0 ||
+        state.afterEveryCommit !== null ||
         hasChangedMessage ||
         state.squashMessages.size > 0 ||
         state.lines.length !== state.openingLines.length ||

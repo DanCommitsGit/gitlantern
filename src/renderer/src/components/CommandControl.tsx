@@ -2,6 +2,7 @@ import { Tooltip } from '@base-ui/react/tooltip'
 import type { MenuCommand } from '../../../shared/app-menus'
 import { cloneElement, type HTMLAttributes, type MouseEvent, type ReactElement } from 'react'
 import { useSetCommandPreview, type CommandPreview } from '../command-preview'
+import { useLockReason } from '../repository-lock'
 import { useSettings } from '../settings/settings-context'
 import { ShortcutLine, ShortcutText } from './ShortcutTooltip'
 
@@ -28,24 +29,33 @@ export function CommandControl({
     const setPreview = useSetCommandPreview()
     const { settings } = useSettings()
 
+    const lockReason = useLockReason(preview.typedCommand)
+    const shownNote = lockReason ?? note
+
     const control = cloneElement(render, {
+        // A checkbox reports a change even when its click is cancelled.
+        ...(lockReason !== null && { 'aria-disabled': true, onChange: () => {} }),
         onMouseEnter: () => setPreview(preview),
         onMouseLeave: () => setPreview(null),
         onFocus: () => setPreview(preview),
         onBlur: () => setPreview(null),
         onClick: (event: MouseEvent<HTMLElement>) => {
             setPreview(null)
+            if (lockReason !== null) {
+                event.preventDefault()
+                return
+            }
             render.props.onClick?.(event)
         }
     })
 
-    if (!settings.commandCard && note === undefined && menuCommand === undefined) return control
+    if (!settings.commandCard && shownNote === undefined && menuCommand === undefined) return control
 
     return (
         <Tooltip.Root>
             <Tooltip.Trigger render={control} />
             <Tooltip.Portal>
-                <Tooltip.Positioner side={note === undefined ? 'bottom' : 'right'} sideOffset={6}>
+                <Tooltip.Positioner side={shownNote === undefined ? 'bottom' : 'right'} sideOffset={6}>
                     <Tooltip.Popup
                         className={settings.commandCard ? 'popover-card' : 'popover-card w-auto max-w-80'}
                     >
@@ -66,7 +76,7 @@ export function CommandControl({
                         {!settings.commandCard && menuCommand !== undefined && (
                             <ShortcutLine command={menuCommand} label={label} />
                         )}
-                        {note !== undefined && <span>{note}</span>}
+                        {shownNote !== undefined && <span>{shownNote}</span>}
                     </Tooltip.Popup>
                 </Tooltip.Positioner>
             </Tooltip.Portal>
