@@ -674,7 +674,7 @@ export function registerIpcHandlers(
             })
             return
         }
-        if (await windows.confirmQuit()) updater.install()
+        if ((await windows.confirmQuit()) && !updater.install()) windows.withdrawQuitConfirmation()
     })
     handle(IPC_CHANNELS.readNotifications, ({ windowId }) => notifications.list(windowId))
     handle(IPC_CHANNELS.raiseNotification, ({ windowId }, severity, message, source) => {

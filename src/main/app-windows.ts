@@ -45,6 +45,8 @@ export interface AppWindows {
      * there is nothing to ask or every answer lets the window close, and later close and quit prompts are then skipped.
      */
     confirmQuit(): Promise<boolean>
+    /** For a confirmed quit that didn't happen, so closing and quitting ask again. */
+    withdrawQuitConfirmation(): void
 }
 
 function windowOf(windowId: number): BrowserWindow | null {
@@ -96,10 +98,14 @@ export function createAppWindows(
         notifications.raise('error', failure, { source: NOTIFICATION_SOURCES.sync, windowId })
     }
 
+    function withdrawQuitConfirmation(): void {
+        isQuitConfirmed = false
+    }
+
     function cancelPendingQuit(): void {
         if (!isQuitPending) return
         isQuitPending = false
-        isQuitConfirmed = false
+        withdrawQuitConfirmation()
         sessions.cancelQuitting()
     }
 
@@ -282,6 +288,7 @@ export function createAppWindows(
         showHiddenWindows,
         open,
         confirmQuit,
+        withdrawQuitConfirmation,
         openFolder,
         openStartupWindows: (launchFolder) => {
             if (launchFolder !== null) {

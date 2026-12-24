@@ -21,7 +21,8 @@ export interface Updater {
     status(): UpdateStatus
     check(): Promise<void>
     download(): Promise<void>
-    install(): void
+    /** Returns whether the app is about to close for the installer. */
+    install(): boolean
 }
 
 export function createUpdater(source: UpdateSource, options: UpdaterOptions): Updater {
@@ -72,8 +73,11 @@ export function createUpdater(source: UpdateSource, options: UpdaterOptions): Up
             await source.downloadUpdate().catch(() => setState({ kind: 'failed' }))
         },
         install() {
+            if (state.kind !== 'ready') return false
             // Install without the wizard pages, then reopen the app.
-            if (state.kind === 'ready') source.quitAndInstall(true, true)
+            source.quitAndInstall(true, true)
+            // quitAndInstall that gives up reports an 'error' event before it returns, and otherwise the app closes.
+            return status().state.kind === 'ready'
         }
     }
 }
