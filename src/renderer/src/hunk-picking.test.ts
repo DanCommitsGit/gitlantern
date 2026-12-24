@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import type { DiffHunk, DiffLine } from '../../shared/repository-types'
-import { extendPick, isLinePicked, pickedLineIndexes, pickLine, pickNextHunk } from './hunk-picking'
+import {
+    extendPick,
+    isLinePicked,
+    pickLine,
+    pickNextHunk,
+    type HunkPick,
+    type PickGesture
+} from './hunk-picking'
 
 function line(kind: DiffLine['kind']): DiffLine {
     return { kind, oldLineNumber: null, newLineNumber: null, text: kind }
@@ -14,25 +21,51 @@ const FIRST: DiffHunk = {
 const SECOND: DiffHunk = { header: '@@ -20 +21 @@', lines: [line('removed'), line('added')] }
 const HUNKS = [FIRST, SECOND]
 
+const pickOf = (picked: number[], anchor: number, focus = anchor, hunkIndex = 0): HunkPick => ({
+    hunkIndex,
+    lines: { picked, anchor, focus }
+})
+
+const clicked = (
+    pick: HunkPick | null,
+    lineIndex: number,
+    gesture: PickGesture,
+    hunkIndex = 0
+): HunkPick | null => pickLine(HUNKS, pick, hunkIndex, lineIndex, gesture)
+
 describe('pickLine', () => {
     it('picks one changed line and ignores context lines', () => {
-        expect(pickLine(HUNKS, null, 0, 2, false)).toEqual({ hunkIndex: 0, lines: { anchor: 2, focus: 2 } })
-        expect(pickLine(HUNKS, null, 0, 0, false)).toBeNull()
+        expect(clicked(null, 3, 'replace')).toEqual(pickOf([3], 3))
+        expect(clicked(null, 0, 'replace')).toBeNull()
     })
 
     it('extends a line pick in the same hunk and starts over in another', () => {
-        const pick = pickLine(HUNKS, null, 0, 1, false)
-        expect(pickLine(HUNKS, pick, 0, 5, true)).toEqual({ hunkIndex: 0, lines: { anchor: 1, focus: 5 } })
-        expect(pickLine(HUNKS, pick, 1, 0, true)).toEqual({ hunkIndex: 1, lines: { anchor: 0, focus: 0 } })
+        const pick = clicked(null, 3, 'replace')
+        expect(clicked(pick, 5, 'extend')).toEqual(pickOf([3, 5], 3, 5))
+        expect(clicked(pick, 2, 'extend')).toEqual(pickOf([2, 3], 3, 2))
+        expect(clicked(pick, 0, 'extend', 1)).toEqual(pickOf([0], 0, 0, 1))
+    })
+
+    it('adds and removes exactly one line with toggle', () => {
+        const added = clicked(clicked(null, 5, 'replace'), 2, 'toggle')
+        expect(added).toEqual(pickOf([2, 5], 2))
+        const removed = clicked(clicked(clicked(null, 1, 'replace'), 2, 'toggle'), 1, 'toggle')
+        expect(removed).toEqual(pickOf([2], 1))
+        expect(clicked(removed, 2, 'toggle')).toBeNull()
+        expect(clicked(added, 0, 'toggle', 1)).toEqual(pickOf([0], 0, 0, 1))
+    })
+
+    it('removes one line from a whole hunk with toggle', () => {
+        expect(clicked({ hunkIndex: 0, lines: null }, 3, 'toggle')).toEqual(pickOf([1, 2, 5], 3))
+    })
+
+    it('extends from the toggled line', () => {
+        const toggled = clicked(clicked(null, 1, 'replace'), 5, 'toggle')
+        expect(clicked(toggled, 3, 'extend')).toEqual(pickOf([3, 5], 5, 3))
     })
 })
 
-describe('pickedLineIndexes', () => {
-    it('covers the changed lines between the two ends, in either order', () => {
-        expect(pickedLineIndexes(HUNKS, { hunkIndex: 0, lines: { anchor: 5, focus: 2 } })).toEqual([2, 3, 5])
-        expect(pickedLineIndexes(HUNKS, { hunkIndex: 0, lines: null })).toBeNull()
-    })
-
+describe('isLinePicked', () => {
     it('marks every changed line of a whole hunk as picked', () => {
         const pick = { hunkIndex: 0, lines: null }
         expect(isLinePicked(HUNKS, pick, 0, 3)).toBe(true)
@@ -50,36 +83,26 @@ describe('pickNextHunk', () => {
     })
 
     it('turns a line pick back into a whole hunk', () => {
-        expect(pickNextHunk(HUNKS, { hunkIndex: 0, lines: { anchor: 1, focus: 1 } }, 1)).toEqual({
-            hunkIndex: 1,
-            lines: null
-        })
+        expect(pickNextHunk(HUNKS, pickOf([1], 1), 1)).toEqual({ hunkIndex: 1, lines: null })
     })
 })
 
 describe('extendPick', () => {
+    const extended = (pick: HunkPick | null, step: 1 | -1): HunkPick | null => extendPick(HUNKS, pick, step)
+
     it('turns a whole hunk into its first or last changed line', () => {
-        expect(extendPick(HUNKS, { hunkIndex: 0, lines: null }, 1)).toEqual({
-            hunkIndex: 0,
-            lines: { anchor: 1, focus: 1 }
-        })
-        expect(extendPick(HUNKS, { hunkIndex: 0, lines: null }, -1)).toEqual({
-            hunkIndex: 0,
-            lines: { anchor: 5, focus: 5 }
-        })
+        expect(extended({ hunkIndex: 0, lines: null }, 1)).toEqual(pickOf([1], 1))
+        expect(extended({ hunkIndex: 0, lines: null }, -1)).toEqual(pickOf([5], 5))
     })
 
     it('moves the end over context lines and stops at the hunk edge', () => {
-        const pick = { hunkIndex: 0, lines: { anchor: 3, focus: 3 } }
-        expect(extendPick(HUNKS, pick, 1)).toEqual({ hunkIndex: 0, lines: { anchor: 3, focus: 5 } })
-        expect(extendPick(HUNKS, { hunkIndex: 0, lines: { anchor: 3, focus: 5 } }, 1)).toEqual({
-            hunkIndex: 0,
-            lines: { anchor: 3, focus: 5 }
-        })
-        expect(extendPick(HUNKS, pick, -1)).toEqual({ hunkIndex: 0, lines: { anchor: 3, focus: 2 } })
+        const pick = pickOf([3], 3)
+        expect(extended(pick, 1)).toEqual(pickOf([3, 5], 3, 5))
+        expect(extended(pickOf([3, 5], 3, 5), 1)).toEqual(pickOf([3, 5], 3, 5))
+        expect(extended(pick, -1)).toEqual(pickOf([2, 3], 3, 2))
     })
 
     it('starts in the first hunk when nothing is picked', () => {
-        expect(extendPick(HUNKS, null, 1)).toEqual({ hunkIndex: 0, lines: { anchor: 1, focus: 1 } })
+        expect(extended(null, 1)).toEqual(pickOf([1], 1))
     })
 })

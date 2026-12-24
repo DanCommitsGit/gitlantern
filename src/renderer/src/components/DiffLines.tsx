@@ -2,6 +2,7 @@ import { useContext } from 'react'
 import type { DiffLine } from '../../../shared/repository-types'
 import type { DiffViewMode } from '../../../shared/settings'
 import type { AlignedHunk, WordSegment } from '../diff-alignment'
+import type { PickGesture } from '../hunk-picking'
 import { splitRows, unifiedLines, wordLines, type MarkedLine, type WordLine } from '../diff-rows'
 import { segmentSpans, wordLineSpans, type SegmentSpans } from '../diff-highlight'
 import { LineTokensContext } from '../use-diff-highlight'
@@ -60,7 +61,7 @@ const WORD_CLASSES: Record<WordLine['segments'][number]['kind'], string> = {
 // Picking lines of one hunk by their line numbers.
 export interface LinePicking {
     isPicked(line: DiffLine): boolean
-    start(line: DiffLine, extend: boolean): void
+    start(line: DiffLine, gesture: PickGesture): void
     dragOver(line: DiffLine): void
     // The data-pick-line key that keyboard picks scroll to.
     keyOf(line: DiffLine): string
@@ -89,7 +90,8 @@ function LineNumber({ kind, number, line, picking }: LineNumberProps): React.JSX
             onMouseDown={(event) => {
                 if (event.button !== 0) return
                 event.preventDefault()
-                picking.start(line, event.shiftKey)
+                const isToggle = event.ctrlKey || event.metaKey
+                picking.start(line, isToggle ? 'toggle' : event.shiftKey ? 'extend' : 'replace')
             }}
             onMouseEnter={() => picking.dragOver(line)}
         >

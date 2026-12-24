@@ -96,7 +96,7 @@ export const DiffHunks = memo(function DiffHunks({
 
     function apply(operation: PatchOperation, hunkIndex: number): void {
         const isThisHunk = pick?.hunkIndex === hunkIndex
-        hunkActions?.onApply(operation, hunks[hunkIndex], isThisHunk ? pickedLineIndexes(hunks, pick) : null)
+        hunkActions?.onApply(operation, hunks[hunkIndex], isThisHunk ? pickedLineIndexes(pick) : null)
     }
 
     function linePickingOf(hunkIndex: number): LinePicking | null {
@@ -106,7 +106,7 @@ export const DiffHunks = memo(function DiffHunks({
         const indexOf = (line: DiffLine): number => indexes.get(line) ?? -1
         return {
             isPicked: (line) => isLinePicked(hunks, pick, hunkIndex, indexOf(line)),
-            start: (line, extend) => picking.startLinePick(hunkIndex, indexOf(line), extend),
+            start: (line, gesture) => picking.startLinePick(hunkIndex, indexOf(line), gesture),
             dragOver: (line) => picking.dragOverLine(hunkIndex, indexOf(line)),
             keyOf: (line) => `${hunkIndex}-${indexOf(line)}`
         }
@@ -157,7 +157,7 @@ export const DiffHunks = memo(function DiffHunks({
             const index = piece.hunkIndex
             const hunk = shownHunks[index]
             const isPicked = pick?.hunkIndex === index
-            const lineCount = isPicked ? (pickedLineIndexes(hunks, pick)?.length ?? null) : null
+            const lineCount = isPicked ? (pickedLineIndexes(pick)?.length ?? null) : null
             return (
                 <div
                     key={hunk.header}

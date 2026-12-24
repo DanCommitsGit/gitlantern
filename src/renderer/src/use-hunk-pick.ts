@@ -1,11 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { DiffHunk } from '../../shared/repository-types'
-import { extendPick, pickLine, pickNextHunk, type HunkPick, type PickStep } from './hunk-picking'
+import {
+    extendPick,
+    pickLine,
+    pickNextHunk,
+    type HunkPick,
+    type PickGesture,
+    type PickStep
+} from './hunk-picking'
 
 export interface HunkPicking {
     pick: HunkPick | null
-    /** Starts a drag over line numbers at this line, or with `extend` moves the end of the pick to it. */
-    startLinePick(hunkIndex: number, lineIndex: number, extend: boolean): void
+    /** Picks a line as `gesture` says. Unless it toggles the line, a drag over line numbers starts here. */
+    startLinePick(hunkIndex: number, lineIndex: number, gesture: PickGesture): void
     /** Moves the end of a drag that started in the same hunk to this line. */
     dragOverLine(hunkIndex: number, lineIndex: number): void
     pickNextHunk(step: PickStep): void
@@ -43,15 +50,15 @@ export function useHunkPick(hunks: DiffHunk[]): HunkPicking {
     return useMemo(
         () => ({
             pick,
-            startLinePick: (hunkIndex, lineIndex, extend) => {
-                isDragging.current = true
-                update((current) => pickLine(hunks, current, hunkIndex, lineIndex, extend))
+            startLinePick: (hunkIndex, lineIndex, gesture) => {
+                isDragging.current = gesture !== 'toggle'
+                update((current) => pickLine(hunks, current, hunkIndex, lineIndex, gesture))
             },
             dragOverLine: (hunkIndex, lineIndex) => {
                 if (!isDragging.current) return
                 update((current) =>
                     current?.hunkIndex === hunkIndex && current.lines !== null
-                        ? pickLine(hunks, current, hunkIndex, lineIndex, true)
+                        ? pickLine(hunks, current, hunkIndex, lineIndex, 'extend')
                         : current
                 )
             },
