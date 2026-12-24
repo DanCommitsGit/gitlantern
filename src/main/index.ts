@@ -18,6 +18,7 @@ import { createNotifications } from './notifications'
 import { APP_DATA_NOT_SAVED, SETTINGS_NOT_OPENED } from './notification-messages'
 import { createSettingsStore } from './settings-store'
 import { logStart } from './start-log'
+import { addTextFieldMenus } from './text-field-menu'
 import { removeOldVersionCopies } from './version-copies'
 import { denyAllPermissions, restrictWebContents } from './window-security'
 
@@ -44,6 +45,7 @@ function start(): void {
     setGitReporter({ info: logInfo, warning: logWarning })
     serve({ directory: 'out/renderer' })
     restrictWebContents(rendererUrl)
+    addTextFieldMenus()
 
     app.whenReady().then(whenReady)
 
