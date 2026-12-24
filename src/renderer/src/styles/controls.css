@@ -82,7 +82,8 @@
     }
 
     .button[disabled],
-    .button[aria-disabled='true'] {
+    .button[aria-disabled='true'],
+    input[type='checkbox'][aria-disabled='true'] {
         opacity: 0.5;
         cursor: not-allowed;
     }

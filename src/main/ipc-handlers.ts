@@ -22,6 +22,7 @@ import { openNotificationSettings, showTestNotification } from './background-pus
 import { editorRecentsOf, findInstalledEditors } from './editor-recents/editor-recents'
 import {
     requireBoolean,
+    requireChangedList,
     requireGitConfigChange,
     requireGitConfigChanges,
     requireConfigFileScope,
@@ -51,9 +52,17 @@ import {
     requireStrings,
     requireBranchAtRequest,
     requireCommitReplay,
+    requireRewriteKind,
     requireReflogEntries,
     requireReflogSource,
     requireResetRequest,
+    requireRewriteRequest,
+    requireDropRequest,
+    requireRebaseListFrom,
+    requireNamedPlace,
+    requireRebaseRequest,
+    requireRemainingCommitsRequest,
+    requireCommand,
     requireSwitchTarget,
     requireRemoteName,
     requireRemoteUrl,
@@ -61,6 +70,9 @@ import {
     requireTagRequest
 } from './ipc-validation'
 import { logError, logInfo, showLogFile } from './log'
+import { setRebaseListChanged } from './close-questions'
+import { ALLOWED_WHILE_COMMAND_RUNS } from './allowed-while-command-runs'
+import { COMMAND_IS_RUNNING } from './repository-session'
 import { setDialogOpen } from './main-window'
 import type { Notifications } from './notifications'
 import { describeGitConfigKey, readGitConfigDocs } from './git-config-descriptions'
@@ -154,7 +166,11 @@ export function registerIpcHandlers(
                 const window = BrowserWindow.fromWebContents(event.sender)
                 if (window === null) throw new Error('Rejected a message from outside a window')
                 const windowId = event.sender.id
-                return await handler({ windowId, window, session: sessions.get(windowId) }, ...values)
+                const session = sessions.get(windowId)
+                if (session.isRunningCommand() && !ALLOWED_WHILE_COMMAND_RUNS.has(channel)) {
+                    throw new Error(COMMAND_IS_RUNNING)
+                }
+                return await handler({ windowId, window, session }, ...values)
             } catch (error) {
                 // The arguments can hold names, emails, paths and commit messages, so they stay out of the log.
                 logError(`${channel} failed`, error)
@@ -228,6 +244,9 @@ export function registerIpcHandlers(
     handle(IPC_CHANNELS.readStatus, ({ session }) => session.readStatus())
     handle(IPC_CHANNELS.readBranches, ({ session }) => session.readBranches())
     handle(IPC_CHANNELS.readRemoteBranches, ({ session }) => session.readRemoteBranches())
+    handle(IPC_CHANNELS.readNamedCommit, ({ session }, place) =>
+        session.readNamedCommit(requireNamedPlace(place))
+    )
     handle(IPC_CHANNELS.readBranchBase, ({ session }, branchName) =>
         session.readBranchBase(requireBranchName(branchName))
     )
@@ -397,6 +416,10 @@ export function registerIpcHandlers(
     handle(IPC_CHANNELS.continueOperation, ({ session }, summary, description) =>
         session.continueOperation(requireString(summary), requireString(description))
     )
+    handle(IPC_CHANNELS.amendAndContinue, ({ session }, request) =>
+        session.amendAndContinue(requireCommitRequest(request))
+    )
+    handle(IPC_CHANNELS.skipOperation, ({ session }) => session.skipOperation())
     handle(IPC_CHANNELS.abortOperation, ({ session }) => session.abortOperation())
     handle(IPC_CHANNELS.unstageFiles, ({ session }, paths) =>
         session.unstageFiles(requireNonEmptyStrings(paths))
@@ -491,7 +514,49 @@ export function registerIpcHandlers(
     handle(IPC_CHANNELS.resetBranch, ({ session }, request) =>
         session.resetBranch(requireResetRequest(request))
     )
+    handle(IPC_CHANNELS.readRewriteBlock, ({ session }, kind, commitHash) =>
+        session.readRewriteBlock(requireRewriteKind(kind), requireCommitHash(commitHash))
+    )
+    handle(IPC_CHANNELS.readRewriteDetails, ({ session }, commitHash) =>
+        session.readRewriteDetails(requireCommitHash(commitHash))
+    )
+    handle(IPC_CHANNELS.rewordCommit, ({ session }, request) =>
+        session.rewordCommit(requireRewriteRequest(request))
+    )
+    handle(IPC_CHANNELS.readDropDetails, ({ session }, commitHash) =>
+        session.readDropDetails(requireCommitHash(commitHash))
+    )
+    handle(IPC_CHANNELS.readDropPreview, ({ session }, commitHash) =>
+        session.readDropPreview(requireCommitHash(commitHash))
+    )
+    handle(IPC_CHANNELS.dropCommit, ({ session }, request) => session.dropCommit(requireDropRequest(request)))
+    handle(IPC_CHANNELS.readRebaseList, ({ session }, from) =>
+        session.readRebaseList(requireRebaseListFrom(from))
+    )
+    handle(IPC_CHANNELS.readRebasePreview, ({ session }, request) =>
+        session.readRebasePreview(requireRebaseRequest(request))
+    )
+    handle(IPC_CHANNELS.runRebaseList, ({ session }, request) =>
+        session.runRebaseList(requireRebaseRequest(request))
+    )
+    handle(IPC_CHANNELS.readRemainingCommits, ({ session }) => session.readRemainingCommits())
+    handle(IPC_CHANNELS.saveRemainingCommits, ({ session }, request) =>
+        session.saveRemainingCommits(requireRemainingCommitsRequest(request))
+    )
+    handle(IPC_CHANNELS.stopCommand, ({ session }) => session.stopCommand())
+    handle(IPC_CHANNELS.runCommandAgain, ({ session }, command) =>
+        session.runCommandAgain(requireCommand(command))
+    )
+    handle(IPC_CHANNELS.readCommandOutput, ({ session }) => session.readCommandOutput())
+    handle(IPC_CHANNELS.readRecentCommands, ({ session }) => session.readRecentCommands())
+    handle(IPC_CHANNELS.readSquashDetails, ({ session }, commitHash) =>
+        session.readSquashDetails(requireCommitHash(commitHash))
+    )
+    handle(IPC_CHANNELS.squashCommit, ({ session }, request) =>
+        session.squashCommit(requireRewriteRequest(request))
+    )
     handle(IPC_CHANNELS.softResetLastCommit, ({ session }) => session.softResetLastCommit())
+    handle(IPC_CHANNELS.splitCommit, ({ session }) => session.splitCommit())
     handle(IPC_CHANNELS.readUndoState, ({ session }) => session.readUndoState())
     handle(IPC_CHANNELS.undo, ({ session }, direction) => session.undo(requireUndoDirection(direction)))
     handle(IPC_CHANNELS.forcePush, async ({ windowId, session }, checkIncludes) => {
@@ -560,6 +625,9 @@ export function registerIpcHandlers(
         setDialogOpen(window, requireBoolean(open))
         appMenu.refresh()
     })
+    handle(IPC_CHANNELS.setRebaseListChanged, ({ window }, changedList) =>
+        setRebaseListChanged(window, requireChangedList(changedList))
+    )
     handle(IPC_CHANNELS.setRunnableMenuCommands, ({ window }, commands) =>
         appMenu.setRunnableCommands(window, requireMenuCommands(commands))
     )
@@ -597,7 +665,7 @@ export function registerIpcHandlers(
     handle(IPC_CHANNELS.readUpdateStatus, () => updater.status())
     handle(IPC_CHANNELS.checkForUpdates, () => updater.check())
     handle(IPC_CHANNELS.downloadUpdate, () => updater.download())
-    // The installer closes the app as soon as it starts, so ask about running clones first.
+    // The installer closes the app as soon as it starts, so ask about running clones and changed rebase lists first.
     handle(IPC_CHANNELS.installUpdate, async ({ windowId }) => {
         // The installer would stop a running push.
         if (pushes.hasPushes()) {
@@ -606,7 +674,7 @@ export function registerIpcHandlers(
             })
             return
         }
-        if (await windows.confirmQuit()) updater.install()
+        if ((await windows.confirmQuit()) && !updater.install()) windows.withdrawQuitConfirmation()
     })
     handle(IPC_CHANNELS.readNotifications, ({ windowId }) => notifications.list(windowId))
     handle(IPC_CHANNELS.raiseNotification, ({ windowId }, severity, message, source) => {

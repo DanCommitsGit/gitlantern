@@ -108,7 +108,7 @@ export function useStashActions(
         // With a conflict left, git refuses to stash, so there is nothing to confirm.
         const operation = status.unstaged.some((change) => change.status === 'U') ? null : status.operation
         const plan = planStash(request, status)
-        if (operation && stashAffectsOperation(operation.kind, plan, request, status)) {
+        if (operation && stashAffectsOperation(operation, plan, request, status)) {
             closeDialog()
             setPushToConfirm({ request, action: plan.action, operation: operation.kind })
         } else {

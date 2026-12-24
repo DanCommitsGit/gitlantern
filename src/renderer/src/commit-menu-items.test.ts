@@ -28,6 +28,8 @@ function actionsWith(overrides: Partial<CommitMenuActions> = {}): CommitMenuActi
         copyText: vi.fn(),
         useMessage: vi.fn(),
         startFixup: vi.fn(),
+        rewrite: { blockedReason: () => null, readBlock: vi.fn(), open: vi.fn() },
+        interactiveRebase: vi.fn(),
         ...overrides
     }
 }
@@ -54,12 +56,20 @@ describe('commitMenuItems', () => {
             'Revert',
             'Fixup commit for aaaaaaa…',
             'Squash commit for aaaaaaa…',
+            'Reword…',
+            'Squash into previous commit…',
+            'Drop…',
+            'Interactive rebase from here…',
             'Reset branch to here…',
             'Copy hash',
             'Copy message',
             'Use this message'
         ])
         expect(items.map((item) => item.startsGroup ?? false)).toEqual([
+            false,
+            false,
+            false,
+            true,
             false,
             false,
             false,
@@ -115,6 +125,28 @@ describe('commitMenuItems', () => {
         expect(disabledOf(commit, commit.hash)).toEqual([true, false])
         expect(disabledOf(commit, 'd'.repeat(40))).toEqual([false, false])
         expect(disabledOf(merge, 'd'.repeat(40))).toEqual([true, true])
+    })
+
+    it.each([
+        ['reword', 'Reword…', "Changes this commit's message"],
+        ['squash', 'Squash into previous commit…', 'Combines this commit with the one before it'],
+        ['drop', 'Drop…', 'Removes this commit and its changes from the branch']
+    ])('opens the %s dialog, or greys out %s with the reason', (kind, label, explanation) => {
+        const open = vi.fn()
+        const itemWith = (reason: string | null): PopupMenuItem =>
+            itemLabeled(
+                commitMenuItems(
+                    commit,
+                    actionsWith({ rewrite: { blockedReason: () => reason, readBlock: vi.fn(), open } })
+                ),
+                label
+            )
+
+        itemWith(null).onSelect?.()
+
+        expect(open).toHaveBeenCalledWith(kind, commit.hash)
+        expect(itemWith(null)).toMatchObject({ disabled: false, tooltip: explanation })
+        expect(itemWith('Not on main')).toMatchObject({ disabled: true, tooltip: 'Not on main' })
     })
 
     it('greys out Reset branch to here… on the commit HEAD points to', () => {

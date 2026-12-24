@@ -1,3 +1,4 @@
+import { isNewUnstagedFile } from '../../shared/file-status'
 import type { PatchOperation } from '../../shared/git-actions'
 import type { FileChange, RepositoryStatus } from '../../shared/repository-types'
 import { listChangedFiles, type ChangedFile } from './changed-files'
@@ -55,5 +56,8 @@ export function resolveCheckboxSelection(
 export function patchOperationsOf(selected: SelectedChange): PatchOperation[] {
     if (selected.change.status === 'U') return []
     if (selected.staged) return ['unstage', 'stash-staged']
-    return selected.change.status === '?' ? ['stage'] : ['stage', 'stash', 'restore']
+    const { status } = selected.change
+    // git apply can't patch a renamed or copied file whose name alone is in the index.
+    if (status === 'R' || status === 'C') return []
+    return isNewUnstagedFile(status) ? ['stage'] : ['stage', 'stash', 'restore']
 }

@@ -61,7 +61,7 @@ describe('createUpdater', () => {
         expect(updater.status().state).toEqual({ kind: 'downloading', version: '1.1.0' })
 
         source.emit('update-downloaded', { version: '1.1.0' })
-        updater.install()
+        expect(updater.install()).toBe(true)
         expect(source.quitAndInstall).toHaveBeenCalledExactlyOnceWith(true, true)
     })
 
@@ -92,9 +92,19 @@ describe('createUpdater', () => {
     it('does not install before a download finishes', async () => {
         const { source, updater } = setUp()
 
-        updater.install()
+        expect(updater.install()).toBe(false)
 
         expect(source.quitAndInstall).not.toHaveBeenCalled()
+    })
+
+    it('says the app stays open when quitAndInstall gives up', async () => {
+        const { source, updater } = setUp()
+        source.availableVersion = '1.1.0'
+        await updater.check()
+        source.emit('update-downloaded', { version: '1.1.0' })
+        source.quitAndInstall.mockImplementation(() => source.emit('error', new Error('no installer')))
+
+        expect(updater.install()).toBe(false)
     })
 
     it('reports when installing an update asks for administrator permission', async () => {

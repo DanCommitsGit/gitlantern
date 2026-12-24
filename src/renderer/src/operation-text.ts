@@ -1,6 +1,7 @@
 import type { CommitReplay } from '../../shared/git-actions'
-import type { Operation, OperationKind } from '../../shared/repository-types'
+import type { Operation, OperationKind, Pause } from '../../shared/repository-types'
 import { shortHashOf } from '../../shared/short-hash'
+import { commandStopTitle, leftChangesText, runningDetails } from './command-stop-text'
 
 const OPERATION_VERBS: Record<OperationKind, string> = {
     merge: 'merging',
@@ -19,6 +20,10 @@ function titleOf(operation: Operation): string {
         case 'merge':
             return `Merging ${operation.theirsName} into ${operation.oursName}`
         case 'rebase':
+            if (operation.inPlace !== undefined) {
+                const { branchName } = operation.inPlace
+                return branchName === null ? 'Interactive rebase' : `Interactive rebase of ${branchName}`
+            }
             return `Rebasing ${operation.theirsName} onto ${operation.oursName}`
         case 'cherry-pick':
             return `Cherry-picking onto ${operation.oursName}`
@@ -31,27 +36,62 @@ function fileCountText(count: number): string {
     return `${count} ${count === 1 ? 'file' : 'files'}`
 }
 
+function pauseDetails(operation: Operation, pause: Pause, changedCount: number): string[] {
+    if (pause.why === 'command') {
+        const title = commandStopTitle(pause, changedCount, true)
+        const asks =
+            pause.outcome === 'left-changes' && changedCount > 0 ? [leftChangesText(changedCount)] : []
+        return [title, ...asks, ...commitsLeftDetails(operation)]
+    }
+    const reason = pauseText(operation, pause)
+    return [...(reason === null ? [] : [reason]), ...commitsLeftDetails(operation)]
+}
+
+function commitsLeftDetails({ commitsLeft }: Operation): string[] {
+    if (commitsLeft === undefined || commitsLeft === 0) return []
+    return [`${commitsLeft} ${commitsLeft === 1 ? 'commit' : 'commits'} left`]
+}
+
+// Null when git's files don't name the commit being edited, as while git is still writing them.
+function pauseText({ stoppedAt }: Operation, pause: Exclude<Pause, { why: 'command' }>): string | null {
+    switch (pause.why) {
+        case 'edit':
+            return stoppedAt === null ? null : `editing ${stoppedAt.shortHash} ${stoppedAt.summary}`
+        case 'before-commit':
+            return `stopped before ${pause.commit.shortHash} ${pause.commit.summary}`
+        case 'after-commit':
+            return `stopped after ${pause.commit.shortHash} ${pause.commit.summary}`
+    }
+}
+
 /** The banner's title and the details after it, such as "stopped at a1b2c3d Add login form" and "1 file left". */
 export function operationBannerText(
     operation: Operation | null,
-    conflictCount: number
+    conflictCount: number,
+    // How many files have changes to commit or restore.
+    changedCount = 0
 ): { title: string; details: string[] } | null {
     if (operation === null) {
         return conflictCount === 0
             ? null
             : { title: `Conflicts in ${fileCountText(conflictCount)}`, details: [] }
     }
-    const { stoppedAt } = operation
+    const { stoppedAt, pause, running } = operation
+    if (running !== undefined) return { title: titleOf(operation), details: runningDetails(operation) }
+    if (pause !== undefined) {
+        return { title: titleOf(operation), details: pauseDetails(operation, pause, changedCount) }
+    }
     return {
         title: titleOf(operation),
         details: [
             ...(stoppedAt === null ? [] : [`stopped at ${stoppedAt.shortHash} ${stoppedAt.summary}`]),
-            conflictCount === 0 ? 'No conflicts left' : `${fileCountText(conflictCount)} left`
+            conflictCount === 0 ? 'No conflicts left' : `${fileCountText(conflictCount)} left`,
+            ...commitsLeftDetails(operation)
         ]
     }
 }
 
-/** "Keep merging", the button that closes the Abort dialog. */
+/** "Keep merging", the button that closes the Abort or Skip question. */
 export function keepGoingLabel(kind: OperationKind): string {
     return `Keep ${OPERATION_VERBS[kind]}`
 }
@@ -70,11 +110,25 @@ export function stashLossText(kind: OperationKind): { title: string; body: strin
     }
 }
 
-/** What aborting throws away, for a count of changed files that is unknown (null) or more than 0. */
+/** What aborting throws away. Without earlier work, the count of changed files is unknown (null) or more than 0. */
 export function abortLossText(operation: Operation): string {
+    if (operation.hasEarlierWork) {
+        return `What you changed since the ${operation.kind} started will be lost, commits included.`
+    }
     const count = operation.changedSinceStopCount
     const before = `before the ${operation.kind}`
     if (count === null) return `Files you changed since git stopped go back to how they were ${before}.`
     if (count === 1) return `The file you changed since git stopped goes back to how it was ${before}.`
     return `The ${count} files you changed since git stopped go back to how they were ${before}.`
+}
+
+export function skipHoverText(shortHash: string, mergedName: string | undefined): string {
+    const merge = mergedName === undefined ? '' : `, so nothing from ${mergedName} is merged,`
+    return `Leaves out ${shortHash}${merge} and continues the rebase`
+}
+
+/** What skipping throws away, for a count of changed files that is unknown (null) or more than 0. */
+export function skipLossText(changedCount: number | null): string {
+    const files = changedCount === null ? '' : ` in ${fileCountText(changedCount)}`
+    return `What you changed${files} since git stopped will be lost.`
 }

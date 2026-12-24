@@ -43,7 +43,7 @@ async function pushStagedOnly(repository: GitRepository, plan: StashPlan): Promi
 
 async function pushFromIndexCopy(
     repository: GitRepository,
-    plan: Extract<StashPlan, { kind: 'picked' }>
+    plan: Extract<StashPlan, { kind: 'all' | 'picked' }>
 ): Promise<CommandRecord[]> {
     const record = await withIndexCopy(repository, async (indexFile) => {
         await runWithIndex(
@@ -66,6 +66,6 @@ async function pushFromIndexCopy(
 /** Makes the stash the plan describes. The first record with a nonzero exit code is what went wrong. */
 export async function pushStash(repository: GitRepository, plan: StashPlan): Promise<CommandRecord[]> {
     if (plan.kind === 'staged') return pushStagedOnly(repository, plan)
-    if (plan.kind === 'picked' && plan.unstageInCopy.length > 0) return pushFromIndexCopy(repository, plan)
+    if (plan.unstageInCopy.length > 0) return pushFromIndexCopy(repository, plan)
     return [await runAction(repository, plan.action)]
 }

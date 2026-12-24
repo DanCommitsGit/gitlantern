@@ -1,5 +1,6 @@
 import { app, BrowserWindow, dialog, type WebContents } from 'electron'
 import { NOTIFICATION_SOURCES } from '../shared/notifications'
+import { setRebaseListChanged } from './close-questions'
 import { setDialogOpen } from './main-window'
 import { RELOADED_AFTER_CRASH } from './notification-messages'
 import type { Notifications } from './notifications'
@@ -14,6 +15,8 @@ export function recoverFromCrashes(notifications: Notifications): void {
         reloadedAt.set(window.webContents, Date.now())
         // A crash while an in-app dialog is open leaves the window controls tinted.
         setDialogOpen(window, false)
+        // The crash also took the rebase list.
+        setRebaseListChanged(window, null)
         window.webContents.reload()
     }
 

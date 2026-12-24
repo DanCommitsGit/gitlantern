@@ -1,3 +1,4 @@
+import { isNewUnstagedFile } from './file-status'
 import { stashAction, type BranchJoin, type GitAction } from './git-actions'
 import type { RepositoryStatus } from './repository-types'
 
@@ -9,7 +10,7 @@ export function stashBeforeSwitchAction(
     doing = 'switching'
 ): GitAction {
     const includeUntracked = status.unstaged.some(
-        (change) => change.status === '?' && overwrittenPaths.includes(change.path)
+        (change) => isNewUnstagedFile(change.status) && overwrittenPaths.includes(change.path)
     )
     const message = status.branchName === null ? `Before ${doing}` : `${status.branchName}: before ${doing}`
     return stashAction(message, includeUntracked)

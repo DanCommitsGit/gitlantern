@@ -16,7 +16,7 @@ import { useSettings } from './settings-context'
 import { NESTED_SETTINGS, type SettingsRowKey } from './settings-sections'
 import { SettingSwitch } from './SettingSwitch'
 
-const SEGMENTED_SETTINGS: readonly SettingsRowKey[] = ['graphSpacing', 'summaryLimit']
+const SEGMENTED_SETTINGS: readonly SettingsRowKey[] = ['graphSpacing', 'summaryLimit', 'rebaseListOrder']
 
 // A Record, so leaving out an on or off setting is a type error.
 const SWITCH_SETTINGS: Record<SwitchSettingKey, true> = {
@@ -28,7 +28,8 @@ const SWITCH_SETTINGS: Record<SwitchSettingKey, true> = {
     stashUntrackedFiles: true,
     restageStashedChanges: true,
     autoFetchOnlyWhenFocused: true,
-    refreshOnlyWhenFocused: true
+    refreshOnlyWhenFocused: true,
+    commandNotifications: true
 }
 
 // Settings changed in another setting's row, so resetting that row resets them too.

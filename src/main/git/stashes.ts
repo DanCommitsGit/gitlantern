@@ -33,6 +33,15 @@ export async function readStashHashAt(repository: GitRepository, index: number):
     return result.stdout.toString().trim()
 }
 
+/** The newest stash's commit, or an empty string when there are no stashes. */
+export async function readStashTip(repository: GitRepository): Promise<string> {
+    const result = await runGit({
+        ...repository,
+        gitArguments: ['rev-parse', '--quiet', '--verify', 'refs/stash']
+    })
+    return result.stdout.toString().trim()
+}
+
 /** Newest first, as `git stash list` prints them. */
 export async function readStashes(repository: GitRepository): Promise<Stash[]> {
     const result = await runGit({

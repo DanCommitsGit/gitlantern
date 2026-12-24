@@ -38,6 +38,15 @@ const api: GitlanternApi = {
         return () => ipcRenderer.removeListener(IPC_CHANNELS.cloneProgressChanged, forward)
     },
     closeRepository: () => ipcRenderer.invoke(IPC_CHANNELS.closeRepository),
+    stopCommand: () => ipcRenderer.invoke(IPC_CHANNELS.stopCommand),
+    runCommandAgain: (command) => ipcRenderer.invoke(IPC_CHANNELS.runCommandAgain, command),
+    readCommandOutput: () => ipcRenderer.invoke(IPC_CHANNELS.readCommandOutput),
+    readRecentCommands: () => ipcRenderer.invoke(IPC_CHANNELS.readRecentCommands),
+    onCommandProgress: (listener) => {
+        const forward = (): void => listener()
+        ipcRenderer.on(IPC_CHANNELS.commandProgressChanged, forward)
+        return () => ipcRenderer.removeListener(IPC_CHANNELS.commandProgressChanged, forward)
+    },
     onRepositoryChanged: (listener) => {
         const forward = (): void => listener()
         ipcRenderer.on(IPC_CHANNELS.repositoryChanged, forward)
@@ -46,6 +55,7 @@ const api: GitlanternApi = {
     readStatus: () => ipcRenderer.invoke(IPC_CHANNELS.readStatus),
     readBranches: () => ipcRenderer.invoke(IPC_CHANNELS.readBranches),
     readRemoteBranches: () => ipcRenderer.invoke(IPC_CHANNELS.readRemoteBranches),
+    readNamedCommit: (place) => ipcRenderer.invoke(IPC_CHANNELS.readNamedCommit, place),
     readBranchBase: (branchName) => ipcRenderer.invoke(IPC_CHANNELS.readBranchBase, branchName),
     saveCollapsedBranchGroups: (groups) => ipcRenderer.invoke(IPC_CHANNELS.saveCollapsedBranchGroups, groups),
     saveCommitDraft: (repositoryPath, message) =>
@@ -88,6 +98,8 @@ const api: GitlanternApi = {
     removeFiles: (paths) => ipcRenderer.invoke(IPC_CHANNELS.removeFiles, paths),
     continueOperation: (summary, description) =>
         ipcRenderer.invoke(IPC_CHANNELS.continueOperation, summary, description),
+    amendAndContinue: (request) => ipcRenderer.invoke(IPC_CHANNELS.amendAndContinue, request),
+    skipOperation: () => ipcRenderer.invoke(IPC_CHANNELS.skipOperation),
     abortOperation: () => ipcRenderer.invoke(IPC_CHANNELS.abortOperation),
     unstageFiles: (paths) => ipcRenderer.invoke(IPC_CHANNELS.unstageFiles, paths),
     unstageAll: () => ipcRenderer.invoke(IPC_CHANNELS.unstageAll),
@@ -124,7 +136,22 @@ const api: GitlanternApi = {
     createBranchAt: (request) => ipcRenderer.invoke(IPC_CHANNELS.createBranchAt, request),
     replayCommit: (replay, commitHash) => ipcRenderer.invoke(IPC_CHANNELS.replayCommit, replay, commitHash),
     resetBranch: (request) => ipcRenderer.invoke(IPC_CHANNELS.resetBranch, request),
+    readRewriteBlock: (kind, commitHash) =>
+        ipcRenderer.invoke(IPC_CHANNELS.readRewriteBlock, kind, commitHash),
+    readRewriteDetails: (commitHash) => ipcRenderer.invoke(IPC_CHANNELS.readRewriteDetails, commitHash),
+    rewordCommit: (request) => ipcRenderer.invoke(IPC_CHANNELS.rewordCommit, request),
+    readDropDetails: (commitHash) => ipcRenderer.invoke(IPC_CHANNELS.readDropDetails, commitHash),
+    readDropPreview: (commitHash) => ipcRenderer.invoke(IPC_CHANNELS.readDropPreview, commitHash),
+    dropCommit: (request) => ipcRenderer.invoke(IPC_CHANNELS.dropCommit, request),
+    readRebaseList: (from) => ipcRenderer.invoke(IPC_CHANNELS.readRebaseList, from),
+    readRebasePreview: (request) => ipcRenderer.invoke(IPC_CHANNELS.readRebasePreview, request),
+    runRebaseList: (request) => ipcRenderer.invoke(IPC_CHANNELS.runRebaseList, request),
+    readRemainingCommits: () => ipcRenderer.invoke(IPC_CHANNELS.readRemainingCommits),
+    saveRemainingCommits: (request) => ipcRenderer.invoke(IPC_CHANNELS.saveRemainingCommits, request),
+    readSquashDetails: (commitHash) => ipcRenderer.invoke(IPC_CHANNELS.readSquashDetails, commitHash),
+    squashCommit: (request) => ipcRenderer.invoke(IPC_CHANNELS.squashCommit, request),
     softResetLastCommit: () => ipcRenderer.invoke(IPC_CHANNELS.softResetLastCommit),
+    splitCommit: () => ipcRenderer.invoke(IPC_CHANNELS.splitCommit),
     readUndoState: () => ipcRenderer.invoke(IPC_CHANNELS.readUndoState),
     undo: (direction) => ipcRenderer.invoke(IPC_CHANNELS.undo, direction),
     forcePush: (checkIncludes) => ipcRenderer.invoke(IPC_CHANNELS.forcePush, checkIncludes),
@@ -175,6 +202,7 @@ const api: GitlanternApi = {
     openFileVersion: (commitHash, path, fromParent) =>
         ipcRenderer.invoke(IPC_CHANNELS.openFileVersion, commitHash, path, fromParent),
     setDialogOpen: (open) => ipcRenderer.invoke(IPC_CHANNELS.setDialogOpen, open),
+    setRebaseListChanged: (changedList) => ipcRenderer.invoke(IPC_CHANNELS.setRebaseListChanged, changedList),
     setRunnableMenuCommands: (commands) => ipcRenderer.invoke(IPC_CHANNELS.setRunnableMenuCommands, commands),
     runMenuItem: (id) => ipcRenderer.invoke(IPC_CHANNELS.runMenuItem, id),
     onMenuCommand: (listener) => {

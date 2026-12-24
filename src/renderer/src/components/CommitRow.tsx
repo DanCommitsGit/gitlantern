@@ -9,6 +9,7 @@ import { RelativeTime } from './RelativeTime'
 import { ContextMenu } from './ContextMenu'
 import { SideMark } from './SideMark'
 import { HighlightedText } from '../search/SearchHighlight'
+import { readMenuBlocks } from '../rewrite-actions'
 
 export const ROW_HEIGHT = 28
 export const COMPACT_ROW_HEIGHT = 44
@@ -62,7 +63,10 @@ export const CommitRow = memo(function CommitRow({
         ) : null
 
     return (
-        <ContextMenu items={commitMenuItems(commit, commitActions)}>
+        <ContextMenu
+            items={commitMenuItems(commit, commitActions)}
+            onOpen={() => readMenuBlocks(commitActions.rewrite, commit.hash)}
+        >
             <li className="list-row pr-0" style={{ height }} data-selected={isSelected}>
                 <button
                     className="list-row-select self-stretch py-0 pr-3 pl-1 whitespace-nowrap"

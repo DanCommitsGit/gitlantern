@@ -148,7 +148,8 @@ export async function readFileDiff(
     if (failed) throw new Error(result.stderr.toString().trim())
 
     const oldPath = change.originalPath ?? change.path
-    const isAdded = change.status === '?' || (staged && change.status === 'A')
+    // An unstaged A is a file with only its name in the index, so it has no old side either.
+    const isAdded = change.status === '?' || change.status === 'A'
     return toFileDiff(result.stdout, showLarge, ignoreWhitespace, repository, {
         old: isAdded ? null : { kind: 'object', objectName: `${staged ? 'HEAD' : ''}:${oldPath}` },
         new:

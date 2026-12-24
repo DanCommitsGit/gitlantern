@@ -8,12 +8,15 @@ interface CommandButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
     menuCommand?: MenuCommand
     // Shown on hover beside the shortcut in place of the menu command's name.
     label?: string
+    // Shown on hover even when the command card setting is off.
+    note?: string
 }
 
 export function CommandButton({
     preview,
     menuCommand,
     label,
+    note,
     children,
     ...buttonProps
 }: CommandButtonProps): React.JSX.Element {
@@ -22,6 +25,7 @@ export function CommandButton({
             preview={preview}
             menuCommand={menuCommand}
             label={label}
+            note={note}
             render={
                 <button type="button" {...buttonProps}>
                     {children}

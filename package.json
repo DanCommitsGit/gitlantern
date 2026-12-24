@@ -15,7 +15,7 @@
     "start": "electron-vite preview",
     "dev": "electron-vite dev",
     "build": "npm run typecheck && electron-vite build",
-    "postinstall": "install-electron && electron-builder install-app-deps",
+    "postinstall": "install-electron && electron-builder install-app-deps && node scripts/add-bash-to-included-git.mts",
     "build:unpack": "npm run build && electron-builder --dir",
     "build:win": "npm run build && electron-builder --win",
     "build:mac": "electron-vite build && electron-builder --mac",
@@ -27,10 +27,14 @@
     "dugite": "^3.3.3",
     "electron-serve": "^3.0.1",
     "electron-updater": "^6.8.11",
-    "execa": "^10.2.1"
+    "execa": "^10.2.1",
+    "koffi": "3.3.8"
   },
   "devDependencies": {
     "@base-ui/react": "^1.9.0",
+    "@dnd-kit/abstract": "0.5.4",
+    "@dnd-kit/dom": "0.5.4",
+    "@dnd-kit/react": "0.5.4",
     "@electron-toolkit/eslint-config-prettier": "^3.0.1",
     "@electron-toolkit/eslint-config-ts": "^4.0.0",
     "@electron-toolkit/tsconfig": "^2.0.0",

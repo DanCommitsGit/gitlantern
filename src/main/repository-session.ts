@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { existsSync } from 'node:fs'
-import { rm, stat, writeFile } from 'node:fs/promises'
+import { readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { basename, dirname, isAbsolute, join, normalize, sep } from 'node:path'
 import type { BranchComparison, ComparedCommits, ComparisonSummary } from '../shared/branch-comparison'
 import { cloneDestination } from '../shared/clone-destination'
@@ -15,6 +15,8 @@ import {
     editRemoteActions,
     commitMessageText,
     continueOperationAction,
+    isAmendNeeded,
+    skipOperationAction,
     applyStashAction,
     branchFromStashAction,
     createBranchAction,
@@ -26,6 +28,7 @@ import {
     storeStashAction,
     resetAction,
     softResetLastCommitAction,
+    splitCommitAction,
     createTagAction,
     deleteBranchAction,
     deleteRemoteBranchAction,
@@ -57,10 +60,12 @@ import {
     type SwitchTarget,
     type BranchAtRequest,
     type CommitReplay,
+    type GitAction,
     switchTargetLabel,
     type ResetRequest,
     type TagRequest
 } from '../shared/git-actions'
+import { splitCommitMessage } from '../shared/commit-message'
 import { tagRemoteOf } from '../shared/remote-choice'
 import type { CommitRequest, LastCommit } from '../shared/commit-options'
 import { defaultPushRemoteOf, pushActionOf } from '../shared/publish-target'
@@ -71,12 +76,22 @@ import { stashBeforeJoinAction, stashBeforeSwitchAction } from '../shared/stash-
 import type { CommandRecord } from '../shared/command-record'
 import { pathsText } from '../shared/count-text'
 import { shortHashOf } from '../shared/short-hash'
+import type {
+    DropPreview,
+    DropRequest,
+    DropResult,
+    RewriteDetails,
+    RewriteRequest,
+    RewriteResult,
+    SquashDetails
+} from '../shared/rewrite-types'
 import type { UndoDirection, UndoOutcome, UndoState } from '../shared/undo'
 import type {
     BranchDeletion,
     BranchJoinResult,
     CloneResult,
     CommitReplayResult,
+    AmendAndContinueResult,
     ContinueResult,
     GitCheck,
     Identity,
@@ -123,6 +138,7 @@ import { planStash, type StashRequest } from '../shared/stash-plan'
 import {
     readStashes,
     readStashHashAt,
+    readStashTip,
     readStashUntrackedPaths,
     readStashIndexSetting,
     withRestageHelp
@@ -140,12 +156,47 @@ import type { OldStashes, Reflog, ReflogEntryReference, ReflogSource } from '../
 import { readOldStashes } from './git/old-stashes'
 import { deleteReflogEntries, readReflogMoves } from './git/reflog'
 import { readGitFolders } from './git/git-folders'
+import { continueKeepingComments } from './git/continue-keeping-comments'
+import { keepSplitFilesTracked } from './git/keep-split-files-tracked'
+import { readIgnoredNames, withoutNamesInIndex } from './git/names-in-index'
 import { messageFileOf, readStop } from './git/operation'
 import { readCommitFileDiff, readComparedFileDiff, readFileDiff } from './git/file-diff'
 import { readAuthors } from './git/authors'
 import { readCommitTemplate } from './git/commit-template'
 import { readLastCommit } from './git/last-commit'
+import { readNamedCommit } from './git/read-named-commit'
 import { readRemoteOnlyCommits } from './git/remote-only-commits'
+import { rewordCommit } from './git/reword-commit'
+import { dropCommit } from './git/drop-commit'
+import { readDropPreview } from './git/drop-preview'
+import { readRebaseList } from './git/read-rebase-list'
+import { readRemainingCommits } from './git/read-remaining-commits'
+import { saveRemainingCommits } from './git/save-remaining-commits'
+import { keepQueuedSquash, readPausedMessage, readSkipBlock } from './git/queued-squash'
+import type { RemainingCommits, RemainingCommitsRequest } from '../shared/remaining-commits'
+import {
+    findUnappliedMessage,
+    MESSAGE_EDITOR,
+    ADOPTED_FILE,
+    MESSAGE_SETTINGS,
+    readRebaseFolder,
+    removeRebaseFiles,
+    saveWaitingMessage
+} from './git/rebase-messages'
+import { readRebasePreview, runRebaseList } from './git/run-rebase-list'
+import { runRebaseStep } from './git/rebase-step'
+import { hasExecLeft, readTodo } from './git/rebase-todo'
+import { whileGroupingCommands } from './git/command-groups'
+import { commandEnvironment, stopCommand, withShownCommands } from './git/rebase-command'
+import { doneFileOf, readLastCommand } from './git/running-command'
+import { watchCommands } from './git/command-watcher'
+import { queueCommand } from './git/run-again'
+import { readGitFile } from './git/read-git-file'
+import { hasCommands, type CommandOutput } from '../shared/rebase-command'
+import { readAutostashedChanges, type StagedChanges } from './git/staged-changes'
+import { readRewriteBlock, readRewriteDetails, readSquashDetails } from './git/rewrite-details'
+import { squashCommit } from './git/squash-commit'
+import { readParentHashes } from './git/squash-block'
 import { readUpstreamTarget } from './git/upstream-target'
 import { readGitDate } from './git/read-date'
 import { findGitPath } from './git/find-git'
@@ -179,8 +230,21 @@ import {
     TAG_SCOPE
 } from './undo/undo-scopes'
 import type { SettingsStore } from './settings'
+import type { RewriteBlock, RewriteKind } from '../shared/rewrite-blocks'
+import { hasCommitOption } from '../shared/commit-options'
+import type {
+    RebaseList,
+    RebaseListFrom,
+    RebasePlace,
+    RebasePreview,
+    RebaseRequest,
+    RebaseResult
+} from '../shared/rebase-list'
+import type { NamedCommit } from '../shared/gitlantern-api'
 
 const MAX_RECENT_REPOSITORIES = 20
+const MAX_RECENT_COMMANDS = 10
+export const COMMAND_IS_RUNNING = 'A command is still running. Stop it or wait for it to finish.'
 
 export interface AppData {
     // Most recently opened first.
@@ -206,6 +270,8 @@ export interface AppData {
     commitDrafts: Record<string, CommitMessage>
     // Repository path to the message about a push that failed after its window was closed. A push that works removes it.
     pushFailures: Record<string, string>
+    // Repository path to the commands run there during a rebase, newest first.
+    recentCommands: Record<string, string[]>
 }
 
 export interface AppDataStore {
@@ -214,6 +280,10 @@ export interface AppDataStore {
 }
 
 export interface RepositoryChangeListener {
+    // A rebase started or finished a command.
+    onCommandProgress?(): void
+    // A step of a rebase with commands is over. `command` is the last one it ran.
+    onCommandsEnd?(command: CommandOutput): void
     onChange(): void
     onError(error: unknown): void
 }
@@ -282,15 +352,6 @@ async function checkGitAt(git: Git): Promise<GitCheck> {
     }
 }
 
-// The newest stash's commit, or an empty string when there are no stashes.
-async function readStashTip(repository: GitRepository): Promise<string> {
-    const result = await runGit({
-        ...repository,
-        gitArguments: ['rev-parse', '--quiet', '--verify', 'refs/stash']
-    })
-    return result.stdout.toString().trim()
-}
-
 async function refuseToTrash(): Promise<void> {
     throw new Error('Moving files to the trash is not available')
 }
@@ -304,6 +365,9 @@ export class RepositorySession {
     private pendingTrust: { path: string; programs: RepositoryProgram[] } | null = null
     // finished resolves after git stops and any removal of the clone's folder has been tried.
     private runningClone: { abortController: AbortController; finished: Promise<void> } | null = null
+    // Set while git runs a rebase that has a command, when nothing else may change the repository. `finished`
+    // resolves once git has stopped or finished.
+    private commandRun: { finished: Promise<void> } | null = null
     private stopWatching: (() => void) | null = null
     // Counts the calls to updateWatcher, so a call that finishes after a newer one began starts no watcher.
     private latestWatcherUpdate = 0
@@ -607,7 +671,75 @@ export class RepositorySession {
     }
 
     async readStatus(): Promise<RepositoryStatus> {
-        return readRepositoryStatus(this.requireRepository())
+        const status = await readRepositoryStatus(this.requireRepository())
+        const { operation } = status
+        if (this.commandRun === null || operation?.kind !== 'rebase' || operation.running) return status
+        // Between two commands, git's files look like a stop.
+        const running = { command: null }
+        return { ...status, operation: { ...operation, pause: undefined, running } }
+    }
+
+    isRunningCommand(): boolean {
+        return this.commandRun !== null
+    }
+
+    private async whileRunningCommands<Result>(
+        repository: GitRepository,
+        run: () => Promise<Result>
+    ): Promise<Result> {
+        const [gitFolder] = await readGitFolders(repository)
+        let finish = (): void => {}
+        this.commandRun = { finished: new Promise((resolve) => (finish = resolve)) }
+        const stopWatching = watchCommands(gitFolder, () => this.changeListener?.onCommandProgress?.())
+        try {
+            return await run()
+        } finally {
+            stopWatching()
+            this.commandRun = null
+            finish()
+        }
+    }
+
+    /** Ends the command that is running, so git stops the rebase there. */
+    async stopCommand(): Promise<void> {
+        const repository = this.requireRepository()
+        const [gitFolder] = await readGitFolders(repository)
+        const folder = await readRebaseFolder(gitFolder)
+        if (folder !== null) await stopCommand(repository, folder, doneFileOf(gitFolder))
+    }
+
+    /** Ends the running command and any git starts after it, and waits for git to stop. */
+    async endCommandRun(): Promise<void> {
+        const run = this.commandRun
+        if (run === null) return
+        // A command git is about to start needs a stop of its own.
+        const retry = setInterval(() => void this.stopCommand().catch(() => undefined), 500)
+        try {
+            await this.stopCommand()
+            await run.finished
+        } finally {
+            clearInterval(retry)
+        }
+    }
+
+    /** What the running or last command of a stopped rebase printed, or null when there is none. */
+    async readCommandOutput(): Promise<CommandOutput | null> {
+        const [gitFolder] = await readGitFolders(this.requireRepository())
+        const folder = await readRebaseFolder(gitFolder)
+        return folder === null ? null : readLastCommand(gitFolder, folder)
+    }
+
+    /** The commands run in this repository during a rebase, newest first. */
+    readRecentCommands(): string[] {
+        return this.store.get('recentCommands')[this.repositoryPath ?? ''] ?? []
+    }
+
+    private rememberCommands(commands: (string | null)[]): void {
+        const path = this.repositoryPath
+        const added = commands.filter((command) => command !== null)
+        if (path === null || added.length === 0) return
+        const recent = [...new Set([...added, ...this.readRecentCommands()])].slice(0, MAX_RECENT_COMMANDS)
+        this.store.set('recentCommands', { ...this.store.get('recentCommands'), [path]: recent })
     }
 
     async readBranches(): Promise<Branch[]> {
@@ -616,6 +748,10 @@ export class RepositorySession {
 
     async readRemoteBranches(): Promise<RemoteBranch[]> {
         return readRemoteBranches(this.requireRepository())
+    }
+
+    async readNamedCommit(place: RebasePlace): Promise<NamedCommit | null> {
+        return readNamedCommit(this.requireRepository(), place)
     }
 
     async readBranchBase(branchName: string): Promise<CommitRef | null> {
@@ -697,7 +833,7 @@ export class RepositorySession {
     async pushStash(request: StashRequest): Promise<CommandRecord[]> {
         const repository = this.requireRepository()
         const status = await this.readStatus()
-        const plan = planStash(request, status)
+        const plan = planStash(request, status, await readIgnoredNames(repository))
         // The files the stash removes that git doesn't track, which Undo has to save first.
         let removedPaths: string[] = []
         if (request.files !== 'staged') {
@@ -709,9 +845,12 @@ export class RepositorySession {
                 ...(ignored.length > 0 ? await readIgnoredFilesUnder(repository, ignored) : [])
             ]
         }
-        return this.recorded({ label: 'stash changes', scope: everythingScope(removedPaths) }, (target) =>
-            pushStash(target, plan)
-        )
+        const options = { label: 'stash changes', scope: everythingScope(removedPaths) }
+        return this.recorded(options, async (target) => {
+            const records = await pushStash(target, plan)
+            await keepSplitFilesTracked(target)
+            return records
+        })
     }
 
     async readIgnoredPaths(): Promise<string[]> {
@@ -723,7 +862,7 @@ export class RepositorySession {
         const scope = everythingScope(await readStashUntrackedPaths(repository, stash.hash))
         const restages = await this.restagesStashes(repository)
         return this.recorded({ label: 'apply stash', scope }, async () =>
-            withRestageHelp(await runAction(repository, applyStashAction(stash.index, restages)))
+            withRestageHelp(await this.takeFromStash(applyStashAction(stash.index, restages)))
         )
     }
 
@@ -732,7 +871,7 @@ export class RepositorySession {
         const scope = everythingScope(await readStashUntrackedPaths(repository, stash.hash))
         const restages = await this.restagesStashes(repository)
         return this.recorded({ label: 'pop stash', scope }, async () =>
-            withRestageHelp(await runAction(repository, popStashAction(stash.index, restages)))
+            withRestageHelp(await this.takeFromStash(popStashAction(stash.index, restages)))
         )
     }
 
@@ -766,8 +905,16 @@ export class RepositorySession {
         const repository = await this.requireUnchangedStash(stash)
         const scope = everythingScope(await readStashUntrackedPaths(repository, stash.hash))
         return this.recorded({ label: `create branch ${branchName} from stash`, scope }, () =>
-            runAction(repository, branchFromStashAction(branchName, stash.index))
+            this.takeFromStash(branchFromStashAction(branchName, stash.index))
         )
+    }
+
+    // Applies, pops or branches from a stash, also while files have only their name in the index.
+    private async takeFromStash(action: GitAction): Promise<CommandRecord> {
+        const repository = this.requireRepository()
+        const record = await withoutNamesInIndex(repository, () => runAction(repository, action))
+        await keepSplitFilesTracked(repository)
+        return record
     }
 
     async isValidBranchName(branchName: string): Promise<boolean> {
@@ -983,47 +1130,214 @@ export class RepositorySession {
     private async requireOperation(): Promise<Operation> {
         const { operation } = await this.readStatus()
         if (operation === null) throw new Error('No merge, rebase, cherry-pick or revert is stopped')
+        if (operation.running) throw new Error(COMMAND_IS_RUNNING)
         return operation
     }
 
     async continueOperation(summary: string, description: string): Promise<ContinueResult> {
         const repository = this.requireRepository()
-        const { kind } = await this.requireOperation()
+        const operation = await this.requireOperation()
+        const { kind } = operation
+        // At a pause there is no commit waiting for a message.
+        if (operation.pause === undefined) {
+            const [gitFolder] = await readGitFolders(repository)
+            const message = commitMessageText(summary, description)
+            await writeFile(join(gitFolder, messageFileOf(kind)), message)
+            if (kind === 'rebase') await saveWaitingMessage(gitFolder, message)
+        }
+        return this.resumeOperation(operation, 'continue')
+    }
+
+    async amendAndContinue(request: CommitRequest): Promise<AmendAndContinueResult> {
+        const operation = await this.requireOperation()
+        if (operation.pause === undefined) throw new Error('No rebase is paused')
+        if (!request.amend || request.fixup !== undefined) throw new Error('Expected an amend')
+
+        const { staged } = await this.readStatus()
+        let amendRecord: CommandRecord | null = null
+        if (isAmendNeeded(request, staged.length)) {
+            // git won't amend an empty commit without --allow-empty, which can't empty one when nothing is staged.
+            const options =
+                staged.length > 0 || hasCommitOption(request.options, '--allow-empty')
+                    ? request.options
+                    : [...request.options, { name: '--allow-empty' }]
+            amendRecord = await this.commit({ ...request, options })
+            if (amendRecord.exitCode !== 0) {
+                return {
+                    record: amendRecord,
+                    hasNewConflicts: false,
+                    hasStashConflict: false,
+                    isAmended: false,
+                    amendRecord: null
+                }
+            }
+        }
+        const { pause } = operation
+        // A command that didn't succeed runs again on the amended commit.
+        const result =
+            pause.why === 'command' && (pause.outcome === 'failed' || pause.outcome === 'stopped')
+                ? await this.runAgain(operation, pause.command)
+                : await this.resumeOperation(operation, 'continue')
+        return { ...result, isAmended: true, amendRecord }
+    }
+
+    /** Runs the command that stopped the rebase again, as it was or changed, and carries on. */
+    async runCommandAgain(command: string): Promise<ContinueResult> {
+        const operation = await this.requireOperation()
+        if (operation.pause?.why !== 'command') throw new Error('No command has stopped the rebase')
+        this.rememberCommands([command])
+        return this.runAgain(operation, command)
+    }
+
+    private async runAgain(operation: Operation, command: string): Promise<ContinueResult> {
+        const repository = this.requireRepository()
         const [gitFolder] = await readGitFolders(repository)
-        await writeFile(join(gitFolder, messageFileOf(kind)), commitMessageText(summary, description))
-        const record = await this.undoHistory.recordContinuation(repository, this.isStopped, () =>
-            runAction(repository, continueOperationAction(kind))
+        await queueCommand(repository, gitFolder, command)
+        return this.resumeOperation(operation, 'continue')
+    }
+
+    async skipOperation(): Promise<ContinueResult> {
+        const operation = await this.requireOperation()
+        if (!operation.canSkip) throw new Error('There is no commit to skip')
+        if (operation.kind === 'rebase') {
+            const repository = this.requireRepository()
+            const block = await readSkipBlock(repository)
+            if (block !== null) throw new Error(block)
+            await keepQueuedSquash(repository, null, 'skipped')
+        }
+        return this.resumeOperation(operation, 'skip')
+    }
+
+    private async resumeOperation(operation: Operation, how: 'continue' | 'skip'): Promise<ContinueResult> {
+        const repository = this.requireRepository()
+        // An `exec` line in the rebase's list can take any length of time.
+        const hasCommandsLeft = operation.kind === 'rebase' && (await hasExecLeft(repository))
+        const options = hasCommandsLeft ? { timeoutMilliseconds: 0 } : {}
+        const [gitFolder] = await readGitFolders(repository)
+        // GitLantern's own list needs its messages and settings on every step.
+        const folder = await readRebaseFolder(gitFolder)
+        const action = how === 'skip' ? skipOperationAction() : continueOperationAction(operation.kind)
+        const resume = (): Promise<CommandRecord> => {
+            if (folder !== null) {
+                const environment = {
+                    GIT_EDITOR: MESSAGE_EDITOR,
+                    ...commandEnvironment(folder, doneFileOf(gitFolder))
+                }
+                return runAction(
+                    repository,
+                    {
+                        ...action,
+                        gitArguments: [...MESSAGE_SETTINGS, ...action.gitArguments],
+                        environment: undefined,
+                        differsFromTyped: true
+                    },
+                    { ...options, environment }
+                )
+            }
+            if (how === 'skip') return runAction(repository, action, options)
+            return continueKeepingComments(repository, operation.kind, action, options)
+        }
+        const resumeWithCommands = (): Promise<CommandRecord> =>
+            folder !== null && hasCommandsLeft ? whileGroupingCommands(folder, resume) : resume()
+        const run = async (): Promise<CommandRecord> => {
+            // At a pause, git would drop the new message it failed to commit.
+            const unapplied =
+                operation.pause === undefined ? null : await findUnappliedMessage(repository, gitFolder)
+            if (unapplied === null) return resumeWithCommands()
+            const amended = await runAction(repository, {
+                typedArguments: ['commit', '--amend'],
+                gitArguments: [...MESSAGE_SETTINGS, 'commit', '--amend', '--allow-empty', '-F', unapplied],
+                differsFromTyped: true
+            })
+            return amended.exitCode === 0 ? resumeWithCommands() : amended
+        }
+        const staged = await this.stagedInRebase(operation)
+        const doneBefore = await readGitFile(gitFolder, join('rebase-merge', 'done'))
+        const step = async (): Promise<{ record: CommandRecord; hasStashConflict: boolean }> => {
+            if (operation.kind !== 'rebase') return { record: await run(), hasStashConflict: false }
+            return runRebaseStep(repository, run, staged)
+        }
+        const { record, hasStashConflict } = await this.undoHistory.recordContinuation(
+            repository,
+            this.isStopped,
+            hasCommandsLeft ? () => this.whileRunningCommands(repository, step) : step
         )
+        // Read before the files of a finished rebase are removed.
+        const command = hasCommandsLeft && folder !== null ? await readLastCommand(gitFolder, folder) : null
+        if (command !== null) this.changeListener?.onCommandsEnd?.(command)
+        const done = await readTodo(gitFolder, 'done')
+        const isAtCommand =
+            done.at(-1)?.command === 'exec' &&
+            doneBefore !== (await readGitFile(gitFolder, join('rebase-merge', 'done')))
+        await removeRebaseFiles(gitFolder)
+        // A command that fails without moving on leaves the old conflicts, not new ones.
+        const after = record.exitCode === 0 ? null : await this.readStatus()
         const hasNewConflicts =
-            record.exitCode !== 0 &&
-            (await this.readStatus()).unstaged.some((change) => change.status === 'U')
-        return { record, hasNewConflicts }
+            after !== null &&
+            after.operation?.stoppedAt?.shortHash !== operation.stoppedAt?.shortHash &&
+            after.unstaged.some((change) => change.status === 'U')
+        return {
+            record: { ...record, output: withShownCommands(record.output) },
+            hasNewConflicts,
+            hasStashConflict,
+            command,
+            isAtCommand
+        }
+    }
+
+    // What git's autostash unstages in a rebase of GitLantern's list, or in one onto the branch's own history. Other
+    // rebases are left as git leaves them.
+    private async stagedInRebase(operation: Operation): Promise<StagedChanges | null> {
+        const repository = this.requireRepository()
+        const [gitFolder] = await readGitFolders(repository)
+        const folder = await readRebaseFolder(gitFolder)
+        const isFromList = folder !== null && !existsSync(join(folder, ADOPTED_FILE))
+        const isRestaged = operation.inPlace !== undefined || isFromList
+        return isRestaged ? readAutostashedChanges(repository) : null
     }
 
     async abortOperation(): Promise<CommandRecord> {
-        const { kind } = await this.requireOperation()
+        const operation = await this.requireOperation()
+        const repository = this.requireRepository()
+        const staged = await this.stagedInRebase(operation)
         await this.undoHistory.forgetStopped()
-        return runAction(this.requireRepository(), abortOperationAction(kind))
+        const run = (): Promise<CommandRecord> => runAction(repository, abortOperationAction(operation.kind))
+        if (operation.kind !== 'rebase') return run()
+        const { record } = await runRebaseStep(repository, run, staged)
+        const [gitFolder] = await readGitFolders(repository)
+        await removeRebaseFiles(gitFolder)
+        return record
     }
 
     async unstageFiles(paths: string[]): Promise<CommandRecord> {
         const { hasCommits } = await this.readStatus()
-        return this.recorded({ label: `unstage ${pathsText(paths)}`, scope: STAGING_SCOPE }, (repository) =>
-            runAction(repository, unstageFilesAction(paths, hasCommits))
+        return this.recorded(
+            { label: `unstage ${pathsText(paths)}`, scope: STAGING_SCOPE },
+            async (repository) => {
+                const record = await runAction(repository, unstageFilesAction(paths, hasCommits))
+                await keepSplitFilesTracked(repository)
+                return record
+            }
         )
     }
 
     async unstageAll(): Promise<CommandRecord> {
         const { hasCommits } = await this.readStatus()
-        return this.recorded({ label: 'unstage all changes', scope: STAGING_SCOPE }, (repository) =>
-            runAction(repository, unstageAllAction(hasCommits))
-        )
+        return this.recorded({ label: 'unstage all changes', scope: STAGING_SCOPE }, async (repository) => {
+            const record = await runAction(repository, unstageAllAction(hasCommits))
+            await keepSplitFilesTracked(repository)
+            return record
+        })
     }
 
     async restoreFiles(paths: string[]): Promise<CommandRecord | null> {
         const status = await this.readStatus()
+        // Restoring a renamed file brings back the file at the old path.
+        const oldPaths = status.unstaged.flatMap(({ path, originalPath }) =>
+            originalPath !== undefined && paths.includes(path) ? [originalPath] : []
+        )
         return this.recorded(
-            { label: `restore ${pathsText(paths)}`, scope: filesScope(paths) },
+            { label: `restore ${pathsText(paths)}`, scope: filesScope([...paths, ...oldPaths]) },
             (repository) => restoreFiles(repository, status, paths, this.moveToTrash)
         )
     }
@@ -1034,14 +1348,18 @@ export class RepositorySession {
         const label = `${operation} ${part} in ${change.path}`
         if (operation === 'stash' || operation === 'stash-staged') {
             const stashLabel = `stash ${part} in ${change.path}`
-            return this.recorded({ label: stashLabel, scope: everythingScope() }, (repository) =>
-                stashPatch(repository, request)
-            )
+            return this.recorded({ label: stashLabel, scope: everythingScope() }, async (repository) => {
+                const record = await stashPatch(repository, request)
+                await keepSplitFilesTracked(repository)
+                return record
+            })
         }
         const scope = operation === 'restore' ? filesScope([change.path]) : STAGING_SCOPE
-        return this.recorded({ label, scope }, (repository) =>
-            applyPatch(repository, { ...request, operation })
-        )
+        return this.recorded({ label, scope }, async (repository) => {
+            const record = await applyPatch(repository, { ...request, operation })
+            if (operation === 'unstage') await keepSplitFilesTracked(repository)
+            return record
+        })
     }
 
     /** The full path of a file in the repository. Throws unless the path is inside the repository. */
@@ -1079,7 +1397,34 @@ export class RepositorySession {
         )
     }
 
+    // While git is stopped, a commit or reset is part of the stopped operation and gets no Undo step of its own.
+    private async recordedHeadMove(options: RecordOptions, action: GitAction): Promise<CommandRecord> {
+        const repository = this.requireRepository()
+        const run = (): Promise<CommandRecord> => runAction(repository, action)
+        return (await this.isStopped())
+            ? this.undoHistory.recordContinuation(repository, this.isStopped, run)
+            : this.recorded(options, run)
+    }
+
     async commit(request: CommitRequest): Promise<CommandRecord> {
+        // A message given here replaces one still waiting at a stopped rebase, even when it is HEAD's old message.
+        const unapplied = request.amend && !request.keepMessage ? await this.findWaitingMessage() : null
+        const repository = this.requireRepository()
+        const oldMessage = await readPausedMessage(repository)
+        const record = await this.runCommit(request)
+        if (record.exitCode !== 0) return record
+        if (unapplied !== null) await rm(unapplied)
+        if (oldMessage !== null) await keepQueuedSquash(repository, oldMessage, 'committed')
+        return record
+    }
+
+    private async findWaitingMessage(): Promise<string | null> {
+        const repository = this.requireRepository()
+        const [gitFolder] = await readGitFolders(repository)
+        return findUnappliedMessage(repository, gitFolder)
+    }
+
+    private async runCommit(request: CommitRequest): Promise<CommandRecord> {
         const options: RecordOptions = request.amend
             ? { label: 'amend the last commit', scope: BRANCH_SCOPE }
             : {
@@ -1087,11 +1432,16 @@ export class RepositorySession {
                   scope: BRANCH_SCOPE,
                   commitMessage: { summary: request.summary, description: request.description }
               }
-        return this.recorded(options, (repository) => runAction(repository, commitAction(request)))
+        return this.recordedHeadMove(options, commitAction(request))
     }
 
     async readLastCommit(): Promise<LastCommit> {
-        return readLastCommit(this.requireRepository())
+        const commit = await readLastCommit(this.requireRepository())
+        // The form shows what Continue will commit.
+        const unapplied = await this.findWaitingMessage()
+        return unapplied === null
+            ? commit
+            : { ...commit, ...splitCommitMessage(await readFile(unapplied, 'utf8')) }
     }
 
     async readCommitTemplate(): Promise<CommitMessage | null> {
@@ -1175,7 +1525,12 @@ export class RepositorySession {
     ): Promise<{ records: CommandRecord[]; result: BranchJoinResult | null }> {
         const repository = this.requireRepository()
         const status = await this.readStatus()
-        return this.recorded(await this.joinRecordOptions(request, overwrittenPaths), async () => {
+        // `git rebase --continue` refuses while a file has only its name in the index.
+        let isRebaseStopped = false
+        const stashAndJoin = async (): Promise<{
+            records: CommandRecord[]
+            result: BranchJoinResult | null
+        }> => {
             const stashTipBefore = await readStashTip(repository)
             const records = [
                 await runAction(repository, stashBeforeJoinAction(status, overwrittenPaths, request.join))
@@ -1184,11 +1539,15 @@ export class RepositorySession {
             // With nothing to save, git makes no stash, and popping would apply an older one.
             const madeStash = (await readStashTip(repository)) !== stashTipBefore
             const result = await this.runBranchJoin(request)
+            isRebaseStopped = request.join === 'rebase' && result.isStopped
             records.push(result.record)
             if (result.record.exitCode !== 0 && !result.isStopped && madeStash)
                 records.push(await runAction(repository, popStashAction()))
             return { records, result }
-        })
+        }
+        return this.recorded(await this.joinRecordOptions(request, overwrittenPaths), () =>
+            withoutNamesInIndex(repository, stashAndJoin, () => isRebaseStopped)
+        )
     }
 
     async abortBranchJoin(join: BranchJoin): Promise<CommandRecord> {
@@ -1271,7 +1630,7 @@ export class RepositorySession {
             label: `switch to ${switchTargetLabel(target)}`,
             scope: everythingScope(overwrittenPaths)
         }
-        return this.recorded(options, async () => {
+        const stashAndSwitch = async (): Promise<CommandRecord[]> => {
             const stashTipBefore = await readStashTip(repository)
             const records = [await runAction(repository, stashBeforeSwitchAction(status, overwrittenPaths))]
             if (records[0].exitCode !== 0) return records
@@ -1282,7 +1641,8 @@ export class RepositorySession {
             if (switchRecord.exitCode !== 0 && madeStash)
                 records.push(await runAction(repository, popStashAction()))
             return records
-        })
+        }
+        return this.recorded(options, () => withoutNamesInIndex(repository, stashAndSwitch))
     }
 
     async createBranch(branchName: string): Promise<CommandRecord> {
@@ -1375,17 +1735,103 @@ export class RepositorySession {
         return { record, ...(await readStop(repository)) }
     }
 
+    async readRewriteBlock(kind: RewriteKind, commitHash: string): Promise<RewriteBlock | null> {
+        return readRewriteBlock(this.requireRepository(), kind, commitHash)
+    }
+
+    async readRewriteDetails(commitHash: string): Promise<RewriteDetails> {
+        return readRewriteDetails(this.requireRepository(), commitHash)
+    }
+
+    async rewordCommit(request: RewriteRequest): Promise<RewriteResult> {
+        const label = `reword ${shortHashOf(request.commitHash)}`
+        return this.recorded({ label, scope: BRANCH_SCOPE }, (repository) =>
+            rewordCommit(repository, request)
+        )
+    }
+
+    async readSquashDetails(commitHash: string): Promise<SquashDetails> {
+        return readSquashDetails(this.requireRepository(), commitHash)
+    }
+
+    async squashCommit(request: RewriteRequest): Promise<RewriteResult> {
+        const [previousHash = ''] = await readParentHashes(this.requireRepository(), request.commitHash)
+        const label = `squash ${shortHashOf(request.commitHash)} into ${shortHashOf(previousHash)}`
+        return this.recorded({ label, scope: BRANCH_SCOPE }, (repository) =>
+            squashCommit(repository, request)
+        )
+    }
+
+    async readDropDetails(commitHash: string): Promise<RewriteDetails> {
+        return readRewriteDetails(this.requireRepository(), commitHash, true)
+    }
+
+    async readDropPreview(commitHash: string): Promise<DropPreview> {
+        return readDropPreview(this.requireRepository(), commitHash)
+    }
+
+    async readRebaseList(from: RebaseListFrom): Promise<RebaseList> {
+        return readRebaseList(this.requireRepository(), from)
+    }
+
+    async readRebasePreview(request: RebaseRequest): Promise<RebasePreview> {
+        return readRebasePreview(this.requireRepository(), request)
+    }
+
+    async runRebaseList(request: RebaseRequest): Promise<RebaseResult> {
+        const options = { label: 'interactive rebase', scope: everythingScope(), isStopped: this.isStopped }
+        const { commands } = request
+        return this.recorded(options, (repository) => {
+            if (commands === undefined || !hasCommands(commands)) return runRebaseList(repository, request)
+            this.rememberCommands([
+                ...commands.placed.map(({ command }) => command),
+                commands.afterEveryCommit
+            ])
+            return this.whileRunningCommands(repository, async () => {
+                const result = await runRebaseList(repository, request)
+                if (result.command) this.changeListener?.onCommandsEnd?.(result.command)
+                return result
+            })
+        })
+    }
+
+    async readRemainingCommits(): Promise<RemainingCommits> {
+        return readRemainingCommits(this.requireRepository())
+    }
+
+    async saveRemainingCommits(request: RemainingCommitsRequest): Promise<CommandRecord> {
+        const repository = this.requireRepository()
+        return this.undoHistory.recordContinuation(repository, this.isStopped, () =>
+            saveRemainingCommits(repository, request)
+        )
+    }
+
+    async dropCommit(request: DropRequest): Promise<DropResult> {
+        const label = `drop ${shortHashOf(request.commitHash)}`
+        const options = { label, scope: everythingScope(), isStopped: this.isStopped }
+        return this.recorded(options, (repository) => dropCommit(repository, request))
+    }
+
     async resetBranch(request: ResetRequest): Promise<CommandRecord> {
         const branchName = (await this.readStatus()).branchName ?? 'HEAD'
         const label = `reset ${branchName} to ${shortHashOf(request.commitHash)}`
         const scope = request.mode === 'soft' ? BRANCH_SCOPE : everythingScope()
-        return this.recorded({ label, scope }, (repository) => runAction(repository, resetAction(request)))
+        return this.recordedHeadMove({ label, scope }, resetAction(request))
     }
 
     async softResetLastCommit(): Promise<CommandRecord> {
-        return this.recorded({ label: 'soft reset last commit', scope: BRANCH_SCOPE }, (repository) =>
-            runAction(repository, softResetLastCommitAction())
+        return this.recordedHeadMove(
+            { label: 'soft reset last commit', scope: BRANCH_SCOPE },
+            softResetLastCommitAction()
         )
+    }
+
+    async splitCommit(): Promise<CommandRecord> {
+        const { operation, staged } = await this.readStatus()
+        if (!operation?.pause?.canSplit) throw new Error("This commit can't be split")
+        // The reset would drop changes that are only in the index.
+        if (staged.length > 0) throw new Error('Unstage the staged files first')
+        return this.recordedHeadMove({ label: 'split commit', scope: everythingScope() }, splitCommitAction())
     }
 
     readUndoState(): Promise<UndoState> {
@@ -1396,14 +1842,19 @@ export class RepositorySession {
     async undo(direction: UndoDirection): Promise<UndoOutcome> {
         const repository = this.requireRepository()
         const step = (await this.undoHistory.readState())[direction]
-        const { operation } = await this.readStatus()
+        const { operation, unstaged } = await this.readStatus()
+        const refused = (reason: string, label: string): UndoOutcome => ({
+            kind: 'refused',
+            label,
+            reason,
+            historyCleared: false
+        })
         if (step !== null && operation !== null) {
-            return {
-                kind: 'refused',
-                label: step.label,
-                reason: `finish or abort the ${operation.kind} first`,
-                historyCleared: false
-            }
+            return refused(`finish or abort the ${operation.kind} first`, step.label)
+        }
+        // Tag and branch checkpoints don't read the index, so they alone wouldn't notice a conflict.
+        if (step !== null && unstaged.some((change) => change.status === 'U')) {
+            return refused('resolve the conflicts first', step.label)
         }
         return this.undoHistory.run(repository, direction)
     }

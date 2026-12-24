@@ -4,8 +4,10 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { formatCommand, branchJoinAction, type BranchJoinRequest } from '../../../shared/git-actions'
 import type { MergePreview } from '../../../shared/gitlantern-api'
 import { mergePreview } from '../branch-join-previews'
+import { expectedConflictsHeading } from '../branch-join-text'
 import { errorMessage } from '../error-message'
 import { CommandButton } from './CommandButton'
+import { ConflictWarning } from './ConflictWarning'
 import { DimWindowControls } from './DimWindowControls'
 
 interface MergeDialogProps {
@@ -13,24 +15,6 @@ interface MergeDialogProps {
     currentBranchName: string
     onMerge(request: BranchJoinRequest): void
     onCancel(): void
-}
-
-function ConflictWarning({ paths }: { paths: string[] }): React.JSX.Element {
-    return (
-        <div className="banner banner-warning flex items-start gap-2">
-            <TriangleAlert className="size-4 flex-none" />
-            <div className="min-w-0">
-                {paths.length === 1
-                    ? 'Git expects a conflict in this file:'
-                    : 'Git expects conflicts in these files:'}
-                <ul className="mt-1 font-mono">
-                    {paths.map((path) => (
-                        <li key={path}>{path}</li>
-                    ))}
-                </ul>
-            </div>
-        </div>
-    )
 }
 
 export function MergeDialog({
@@ -98,7 +82,10 @@ export function MergeDialog({
                             </AlertDialog.Description>
                         )}
                         {preview !== null && (preview.conflictingPaths?.length ?? 0) > 0 && (
-                            <ConflictWarning paths={preview.conflictingPaths ?? []} />
+                            <ConflictWarning
+                                heading={expectedConflictsHeading(preview.conflictingPaths ?? [])}
+                                paths={preview.conflictingPaths ?? []}
+                            />
                         )}
                         <label className="flex items-center gap-2 text-ink-2">
                             <input

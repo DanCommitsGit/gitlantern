@@ -1,5 +1,5 @@
-import { ArrowDown, ArrowUp, LoaderCircle, RefreshCw } from 'lucide-react'
-import { useState } from 'react'
+import { ArrowDown, ArrowUp, RefreshCw } from 'lucide-react'
+import { useContext, useState } from 'react'
 import type { CommandRecord } from '../../../shared/command-record'
 import type { PullMode } from '../../../shared/git-actions'
 import type { DivergedPull } from '../../../shared/gitlantern-api'
@@ -7,6 +7,8 @@ import type { Branch, RemoteOnlyCommits, RepositoryStatus } from '../../../share
 import { NOTIFICATION_SOURCES } from '../../../shared/notifications'
 import { raiseNotification, resolveNotifications } from '../notifications/raise-notification'
 import { errorMessage } from '../error-message'
+import { RepositoryLockContext } from '../repository-lock'
+import { RunningLabel } from './RunningLabel'
 import { pushRemoteMenuItems } from '../branch-sync-menu'
 import {
     fetchFromRemotePreview,
@@ -89,10 +91,11 @@ export function SyncButtons({
     // The last pull git refused because both sides have changes, and the remote that pull named.
     const [refusedPull, setRefusedPull] = useState<{ diverged: DivergedPull; remote?: string } | null>(null)
     const sync = syncStateOf(status, branches)
+    const isLocked = useContext(RepositoryLockContext) !== null
     const canFetch = !isRunning && sync.hasRemote
     const autoFetch = useAutoFetch({
         repositoryPath,
-        canFetch,
+        canFetch: canFetch && !isLocked,
         async fetchQuietly() {
             let record: CommandRecord | null = null
             setRunningCommand('fetch')
@@ -204,9 +207,9 @@ export function SyncButtons({
 
     const canPull = !isRunning && sync.canPull
     const canPush = !isRunning && sync.canPush
-    useMenuCommand('fetch', canFetch ? fetch : null)
-    useMenuCommand('pull', canPull ? () => pull() : null)
-    useMenuCommand('push', canPush ? () => void push() : null)
+    useMenuCommand('fetch', canFetch && !isLocked ? fetch : null)
+    useMenuCommand('pull', canPull && !isLocked ? () => pull() : null)
+    useMenuCommand('push', canPush && !isLocked ? () => void push() : null)
 
     const hasRemoteChoice = status.remotes.length >= 2
     function openMenuOnRightClick(
@@ -218,7 +221,8 @@ export function SyncButtons({
         event.preventDefault()
         setMenuOpen(menu, true)
     }
-    const pushRows: SyncMenuRow[] = status.remotes.map((remote) => ({
+    // A detached HEAD has no branch to push or pull into.
+    const pushRows: SyncMenuRow[] = (status.branchName === null ? [] : status.remotes).map((remote) => ({
         label: remote,
         preview: pushToRemotePreview(status, remote),
         onSelect: () => pushTo(remote)
@@ -231,7 +235,7 @@ export function SyncButtons({
             onSelect: () => fetchFrom(remote)
         }))
     ]
-    const pullRows: SyncMenuRow[] = status.remotes.map((remote) => ({
+    const pullRows: SyncMenuRow[] = (status.branchName === null ? [] : status.remotes).map((remote) => ({
         label: remote,
         preview: remote === sync.pullRemote ? pullPreview() : pullFromRemotePreview(status, remote),
         onSelect: () => pullFrom(remote)
@@ -329,13 +333,7 @@ export function SyncButtons({
                     onContextMenu={(event) => openMenuOnRightClick(event, 'push', canPush)}
                 >
                     {isPushing ? (
-                        <>
-                            <LoaderCircle
-                                className="size-4 animate-spin motion-reduce:animate-none"
-                                aria-hidden="true"
-                            />
-                            <span className="centered-label">Pushing…</span>
-                        </>
+                        <RunningLabel label="Pushing…" />
                     ) : (
                         <>
                             <ArrowUp className="size-4" aria-hidden="true" />

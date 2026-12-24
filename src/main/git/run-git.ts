@@ -21,7 +21,7 @@ export type GitRepository = Git & { repositoryPath: string }
 export interface GitCommand extends Git {
     repositoryPath?: string
     gitArguments: string[]
-    stdin?: string
+    stdin?: string | Uint8Array
     /** Git's time limit. It defaults to 30 seconds, and 0 means no limit. */
     timeoutMilliseconds?: number
     signal?: AbortSignal
@@ -44,27 +44,37 @@ function isProgramFile(filePath: string): boolean {
     return /\.(com|exe)$/i.test(filePath) && existsSync(filePath)
 }
 
-// Resolves for any exit code, and rejects when git can't start, times out, is cancelled or exceeds the output limit.
-export async function runGit(command: GitCommand): Promise<GitResult> {
+type GitInvocation = Pick<
+    GitCommand,
+    'gitPath' | 'repositoryPath' | 'gitArguments' | 'gitEnvironment' | 'environment'
+>
+
+/** The arguments and environment to start git with. Throws when `gitPath` can't be run. */
+export function prepareGit(command: GitInvocation): { fullArguments: string[]; env: NodeJS.ProcessEnv } {
+    // On Windows, execa hands cmd.exe anything that isn't an existing program file, and a missing git would
+    // then look like a git command that failed.
+    if (process.platform === 'win32' && !isProgramFile(command.gitPath)) {
+        throw new Error(`Not a program that can be run: ${command.gitPath}`)
+    }
     const fullArguments = [
         ...(command.repositoryPath === undefined ? [] : ['-C', command.repositoryPath]),
         '-c',
         'safe.bareRepository=explicit',
         ...command.gitArguments
     ]
+    return { fullArguments, env: { ...command.gitEnvironment, ...command.environment } }
+}
 
+// Resolves for any exit code, and rejects when git can't start, times out, is cancelled or exceeds the output limit.
+export async function runGit(command: GitCommand): Promise<GitResult> {
     command.signal?.throwIfAborted()
-    // On Windows, execa hands cmd.exe anything that isn't an existing program file, and a missing git would
-    // then look like a git command that failed.
-    if (process.platform === 'win32' && !isProgramFile(command.gitPath)) {
-        throw new Error(`Not a program that can be run: ${command.gitPath}`)
-    }
+    const { fullArguments, env } = prepareGit(command)
     const timeoutMilliseconds = command.timeoutMilliseconds ?? DEFAULT_TIMEOUT_MILLISECONDS
     const subprocess = execa(command.gitPath, fullArguments, {
         encoding: 'buffer',
         stripFinalNewline: false,
         input: command.stdin ?? '',
-        env: { ...command.gitEnvironment, ...command.environment },
+        env,
         maxBuffer: MAX_OUTPUT_BYTES,
         timeout: timeoutMilliseconds,
         cancelSignal: command.signal,

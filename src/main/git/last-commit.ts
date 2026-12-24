@@ -2,8 +2,8 @@ import { splitCommitMessage } from '../../shared/commit-message'
 import type { LastCommit } from '../../shared/commit-options'
 import { readGitOutput, type GitRepository } from './run-git'
 
-// The remote whose branches hold HEAD. Remote names can contain slashes, so the longest matching name wins.
-function remoteHolding(remoteRefs: string[], remotes: string[]): string | null {
+// The remote that has one of these remote branches. Remote names can contain slashes, so the longest matching name wins.
+export function remoteHolding(remoteRefs: string[], remotes: string[]): string | null {
     const matching = remotes.filter((remote) =>
         remoteRefs.some((ref) => ref.startsWith(`refs/remotes/${remote}/`))
     )

@@ -54,6 +54,10 @@ export const SQUASH_MESSAGES = ['commit-subjects', 'git'] as const
 
 export type SquashMessage = (typeof SQUASH_MESSAGES)[number]
 
+export const REBASE_LIST_ORDERS = ['newest-first', 'oldest-first'] as const
+
+export type RebaseListOrder = (typeof REBASE_LIST_ORDERS)[number]
+
 export const DIFF_VIEW_MODES = ['unified', 'split', 'words'] as const
 
 export type DiffViewMode = (typeof DIFF_VIEW_MODES)[number]
@@ -78,6 +82,11 @@ export type SummaryLimit = (typeof SUMMARY_LIMITS)[number]
 export const AUTO_FETCH_INTERVALS = ['never', '2', '5', '15', '30', '60'] as const
 
 export type AutoFetchInterval = (typeof AUTO_FETCH_INTERVALS)[number]
+
+/** When the output of a rebase's command opens by itself. */
+export const COMMAND_OUTPUT_SETTINGS = ['on-failure', 'while-running', 'when-asked'] as const
+
+export type CommandOutputSetting = (typeof COMMAND_OUTPUT_SETTINGS)[number]
 
 export const PUSH_SUCCESS_ALERTS = ['nothing', 'notification', 'popup'] as const
 
@@ -132,6 +141,11 @@ export interface Settings {
     branchListStyle: BranchListStyle
     branchOrder: BranchOrder
     squashMessage: SquashMessage
+    /** Changes only the order the interactive rebase list shows its rows in. */
+    rebaseListOrder: RebaseListOrder
+    commandOutput: CommandOutputSetting
+    /** Whether a system notification says that a rebase's commands ended while GitLantern wasn't focused. */
+    commandNotifications: boolean
     stashListStyle: StashListStyle
     /** Whether the Stash changes dialog opens with untracked files ticked too. */
     stashUntrackedFiles: boolean
@@ -180,6 +194,9 @@ export const DEFAULT_SETTINGS: Settings = {
     branchListStyle: 'one-list',
     branchOrder: 'current-first',
     squashMessage: 'commit-subjects',
+    rebaseListOrder: 'newest-first',
+    commandOutput: 'on-failure',
+    commandNotifications: true,
     stashListStyle: 'one-list',
     stashUntrackedFiles: false,
     restageStashedChanges: false,

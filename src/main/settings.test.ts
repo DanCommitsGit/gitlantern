@@ -37,6 +37,7 @@ describe('settings', () => {
         ['a startup place that does not exist', 'startupPlace', 'recent'],
         ['a theme that does not exist', 'theme', 'sepia'],
         ['a git source that does not exist', 'gitSource', 'system'],
+        ['a rebase list order that does not exist', 'rebaseListOrder', 'by-date'],
         ['a graph line shape given as a slider position', 'graphLineShape', 2],
         ['a graph spacing that does not exist', 'graphSpacing', 'wide'],
         ['a sidebar narrower than the limit', 'sidebarWidth', 100],

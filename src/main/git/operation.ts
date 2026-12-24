@@ -1,19 +1,20 @@
 import { existsSync } from 'node:fs'
-import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import type { Operation, OperationKind, ShortCommit } from '../../shared/repository-types'
+import type { Operation, OperationKind } from '../../shared/repository-types'
 import { shortHashOf } from '../../shared/short-hash'
+import { withoutGitComments, withoutMergeComments } from './git-comments'
 import { readGitFolders } from './git-folders'
+import { isAncestor } from './is-ancestor'
 import { splitCommitMessage } from '../../shared/commit-message'
+import { readGitFile } from './read-git-file'
+import { readShortCommit } from './read-short-commit'
+import { readHandChangeLines } from './hand-changes'
+import { readPause } from './rebase-pause'
+import { readPickedName, readRebaseFolder, readStoppedMessage } from './rebase-messages'
+import { readRebaseReflog } from './rebase-reflog'
+import { readLiveCommand } from './running-command'
+import { commitLineCount, namesCommit, readTodo } from './rebase-todo'
 import { readGitOutput, type GitRepository } from './run-git'
-
-async function readGitFile(gitFolder: string, name: string): Promise<string | null> {
-    try {
-        return (await readFile(join(gitFolder, name), 'utf8')).trim()
-    } catch {
-        return null
-    }
-}
 
 // A branch at the commit, local ones first, or else the commit's short hash.
 async function nameOfCommit(repository: GitRepository, commitHash: string): Promise<string> {
@@ -27,19 +28,11 @@ async function nameOfCommit(repository: GitRepository, commitHash: string): Prom
     return output.split('\n').find((name) => name !== '') ?? shortHashOf(commitHash)
 }
 
-async function readShortCommit(repository: GitRepository, commitHash: string): Promise<ShortCommit> {
-    const [shortHash, summary] = (
-        await readGitOutput(repository, [
-            '--no-optional-locks',
-            'show',
-            '-s',
-            '--format=%h%x00%s',
-            commitHash
-        ])
-    )
-        .trim()
-        .split('\0')
-    return { shortHash, summary }
+// The name of the branch or commit that `mergeHash` merged in, or undefined when it isn't a merge.
+async function nameOfMergedCommit(repository: GitRepository, mergeHash: string): Promise<string | undefined> {
+    const parents = await readGitOutput(repository, ['rev-parse', `${mergeHash}^@`])
+    const mergedHash = parents.split('\n')[1]
+    return mergedHash ? nameOfCommit(repository, mergedHash) : undefined
 }
 
 /** The file in the git folder holding the message `--continue` commits with. */
@@ -47,15 +40,24 @@ export function messageFileOf(kind: OperationKind): string {
     return kind === 'rebase' ? join('rebase-merge', 'message') : 'MERGE_MSG'
 }
 
-// shortcut: assumes core.commentChar is "#", read it with `git config core.commentChar` if someone changes it.
 async function readMessage(gitFolder: string, kind: OperationKind): Promise<Operation['message']> {
     const message = (await readGitFile(gitFolder, messageFileOf(kind))) ?? ''
-    return splitCommitMessage(
-        message
-            .split('\n')
-            .filter((line) => !line.startsWith('#'))
-            .join('\n')
-    )
+    if (kind === 'merge') return splitCommitMessage(withoutMergeComments(message))
+    // Git keeps current-fixups while a rebase is in the middle of squash or fixup lines.
+    const isSquashing = existsSync(join(gitFolder, 'rebase-merge', 'current-fixups'))
+    return splitCommitMessage(withoutGitComments(message, isSquashing))
+}
+
+async function countChangedFiles(repository: GitRepository, tree: string): Promise<number> {
+    const output = await readGitOutput(repository, [
+        '--no-optional-locks',
+        'diff',
+        '--name-only',
+        '-z',
+        tree,
+        '--'
+    ])
+    return output.split('\0').filter((path) => path !== '').length
 }
 
 // AUTO_MERGE is the tree git wrote when it stopped, conflict markers included.
@@ -64,15 +66,7 @@ async function readChangedSinceStopCount(
     gitFolder: string
 ): Promise<number | null> {
     if ((await readGitFile(gitFolder, 'AUTO_MERGE')) === null) return null
-    const output = await readGitOutput(repository, [
-        '--no-optional-locks',
-        'diff',
-        '--name-only',
-        '-z',
-        'AUTO_MERGE',
-        '--'
-    ])
-    return output.split('\0').filter((path) => path !== '').length
+    return countChangedFiles(repository, 'AUTO_MERGE')
 }
 
 /**
@@ -81,7 +75,8 @@ async function readChangedSinceStopCount(
  */
 export async function readOperation(
     repository: GitRepository,
-    branchName: string | null
+    branchName: string | null,
+    hasConflicts: boolean
 ): Promise<Operation | null> {
     const [gitFolder] = await readGitFolders(repository)
     const currentName = async (): Promise<string> =>
@@ -95,23 +90,75 @@ export async function readOperation(
         ...sides,
         stoppedAt: stoppedHash === null ? null : await readShortCommit(repository, stoppedHash),
         message: await readMessage(gitFolder, kind),
-        changedSinceStopCount: await readChangedSinceStopCount(repository, gitFolder)
+        changedSinceStopCount: await readChangedSinceStopCount(repository, gitFolder),
+        canSkip: false,
+        hasEarlierWork: false
     })
 
     const rebasedBranch = await readGitFile(gitFolder, join('rebase-merge', 'head-name'))
     if (rebasedBranch !== null) {
         const onto = await readGitFile(gitFolder, join('rebase-merge', 'onto'))
         const origHead = await readGitFile(gitFolder, join('rebase-merge', 'orig-head'))
-        return operationOf(
+        const branch = rebasedBranch.startsWith('refs/heads/')
+            ? rebasedBranch.slice('refs/heads/'.length)
+            : null
+        const pickedName = await readPickedName(gitFolder)
+        // With --root, git makes a commit of its own to rebase onto. A rebase onto a picked place is
+        // never in place, even when the branch already has the place's commit.
+        const isInPlace =
+            pickedName === null &&
+            ((await readGitFile(gitFolder, join('rebase-merge', 'squash-onto'))) !== null ||
+                (onto !== null && origHead !== null && (await isAncestor(repository, onto, origHead))))
+        let stoppedHash = await readGitFile(gitFolder, join('rebase-merge', 'stopped-sha'))
+        // A stop at a merge's hand changes is a stop at the merge.
+        const done = await readTodo(gitFolder, 'done')
+        const left = await readTodo(gitFolder, 'git-rebase-todo')
+        const handChanges = await readHandChangeLines(repository, [...done, ...left])
+        const lastHash = done.at(-1)?.commitHash
+        const merge = lastHash && handChanges.get(lastHash)
+        if (merge && stoppedHash !== null && lastHash.startsWith(stoppedHash)) stoppedHash = merge
+        const listed = left.filter((line) => !handChanges.has(line.commitHash ?? ''))
+        const stopped = await operationOf(
             'rebase',
             {
-                oursName: onto === null ? 'HEAD' : await nameOfCommit(repository, onto),
-                theirsName: rebasedBranch.startsWith('refs/heads/')
-                    ? rebasedBranch.slice('refs/heads/'.length)
-                    : shortHashOf(origHead ?? '')
+                oursName: pickedName ?? (onto === null ? 'HEAD' : await nameOfCommit(repository, onto)),
+                theirsName: branch ?? shortHashOf(origHead ?? '')
             },
-            await readGitFile(gitFolder, join('rebase-merge', 'stopped-sha'))
+            stoppedHash
         )
+        const isMerging = (await readGitFile(gitFolder, 'MERGE_HEAD')) !== null
+        const reflog = await readRebaseReflog(repository)
+        const operation = {
+            ...stopped,
+            // MERGE_MSG is there while the changes of the commit git stopped at are waiting to be committed.
+            canSkip: stoppedHash !== null && existsSync(join(gitFolder, 'MERGE_MSG')),
+            hasEarlierWork: reflog.hasWork,
+            commitsLeft: commitLineCount(listed),
+            // Remaining commits… also lists an `exec` line that has no commit after it.
+            hasRemainingCommits: listed.some((line) => namesCommit(line) || line.command === 'exec'),
+            stepsDone: done.length,
+            mergedName:
+                isMerging && stoppedHash !== null
+                    ? await nameOfMergedCommit(repository, stoppedHash)
+                    : undefined
+        }
+        const rebase = isInPlace ? { ...operation, inPlace: { branchName: branch } } : operation
+        const folder = await readRebaseFolder(gitFolder)
+        const command = folder === null ? null : await readLiveCommand(repository, gitFolder, folder)
+        if (command !== null)
+            return { ...rebase, message: { summary: '', description: '' }, running: { command } }
+        // With no commit waiting and no conflict, git has paused between commits.
+        if (hasConflicts || existsSync(join(gitFolder, 'MERGE_MSG'))) {
+            const message = await readStoppedMessage(repository, gitFolder)
+            return message === null ? rebase : { ...rebase, message: splitCommitMessage(message) }
+        }
+        const pause = await readPause(repository, gitFolder, reflog.isUntouchedSinceStop, handChanges)
+        return {
+            ...rebase,
+            message: { summary: '', description: '' },
+            changedSinceStopCount: await countChangedFiles(repository, 'HEAD'),
+            pause
+        }
     }
 
     const mergeHead = await readGitFile(gitFolder, 'MERGE_HEAD')
@@ -138,6 +185,12 @@ export async function readOperation(
 
 const STOP_FILES = ['MERGE_HEAD', 'CHERRY_PICK_HEAD', 'REVERT_HEAD', 'rebase-merge', 'rebase-apply']
 
+/** Whether git has state files for a command that stopped partway. */
+export async function hasStopFiles(repository: GitRepository): Promise<boolean> {
+    const [gitFolder] = await readGitFolders(repository)
+    return STOP_FILES.some((name) => existsSync(join(gitFolder, name)))
+}
+
 /**
  * Whether a command left git stopped partway, with files to resolve or a step to finish or abort. Unlike
  * readOperation, this also counts a squash that stopped on a conflict, which leaves none of the STOP_FILES.
@@ -152,7 +205,5 @@ export async function readStop(
         '--diff-filter=U'
     ])
     const hasConflicts = conflicted.trim() !== ''
-    const [gitFolder] = await readGitFolders(repository)
-    const hasStopFile = STOP_FILES.some((name) => existsSync(join(gitFolder, name)))
-    return { isStopped: hasConflicts || hasStopFile, hasConflicts }
+    return { isStopped: hasConflicts || (await hasStopFiles(repository)), hasConflicts }
 }

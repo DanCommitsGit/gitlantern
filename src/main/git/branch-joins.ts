@@ -21,8 +21,26 @@ async function isAncestor(repository: GitRepository, ancestor: string, descendan
     return result.exitCode === 0
 }
 
+// When one branch moved a folder's files to several folders and none got the most, git can't tell where the other
+// branch's new files in that folder go. It calls that a conflict in the folder and lists no file.
+const UNCLEAR_FOLDER_RENAME = 'CONFLICT(directory rename unclear split)'
+
+// `fields` is git merge-tree's messages, each a count of paths, those paths, the kind of message and its text.
+function parseConflictingFolders(fields: string[]): string[] {
+    const folders: string[] = []
+    let index = 0
+    while (index + 1 < fields.length) {
+        const pathsEnd = index + 1 + Number(fields[index])
+        // The first path is the folder that was renamed.
+        if (fields[pathsEnd] === UNCLEAR_FOLDER_RENAME) folders.push(`${fields[index + 1]}/`)
+        index = pathsEnd + 2
+    }
+    return folders
+}
+
 // git merge-tree exits with 0 for a clean merge and 1 for conflicts, and lists the conflicting files after the tree it
-// wrote. Other exit codes, as for branches with no common history, mean it couldn't tell.
+// wrote, then an empty field and its messages. Other exit codes, as for branches with no common history, mean it
+// couldn't tell.
 async function readConflictingPaths(repository: GitRepository, branchName: string): Promise<string[] | null> {
     const result = await runGit({
         ...repository,
@@ -31,15 +49,18 @@ async function readConflictingPaths(repository: GitRepository, branchName: strin
             '--write-tree',
             '-z',
             '--name-only',
-            '--no-messages',
+            '--messages',
             'HEAD',
             branchRef(branchName)
         ]
     })
     if (result.exitCode === 0) return []
     if (result.exitCode !== 1) return null
-    const [, ...paths] = result.stdout.toString().split('\0')
-    return [...new Set(paths.filter((path) => path !== ''))]
+    const [, ...fields] = result.stdout.toString().split('\0')
+    const filesEnd = fields.indexOf('')
+    return [
+        ...new Set([...fields.slice(0, filesEnd), ...parseConflictingFolders(fields.slice(filesEnd + 1))])
+    ]
 }
 
 // The message git merge would write, from git fmt-merge-msg so merge.suppressDest and merge.log apply.

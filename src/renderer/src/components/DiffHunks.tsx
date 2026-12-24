@@ -101,7 +101,8 @@ export const DiffHunks = memo(function DiffHunks({
 
     function linePickingOf(hunkIndex: number): LinePicking | null {
         if (hunkActions === null || mode === 'words' || blockedReason !== null) return null
-        const indexes = new Map(hunks[hunkIndex].lines.map((line, index) => [line, index]))
+        // The drawn lines are these objects, which the alignment cache can keep from an earlier read of the diff.
+        const indexes = new Map(alignedHunks[hunkIndex].lines.map((line, index) => [line, index]))
         const indexOf = (line: DiffLine): number => indexes.get(line) ?? -1
         return {
             isPicked: (line) => isLinePicked(hunks, pick, hunkIndex, indexOf(line)),

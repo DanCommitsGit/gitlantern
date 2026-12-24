@@ -3,12 +3,16 @@ import {
     Cherry,
     Combine,
     Copy,
+    FoldVertical,
     GitBranchPlus,
+    ListOrdered,
     MessageSquareText,
+    Pencil,
     RotateCcw,
     SquarePen,
     Tag,
     TimerReset,
+    Trash2,
     Undo2,
     Wrench
 } from 'lucide-react'
@@ -17,7 +21,9 @@ import type { CommitReplay, SwitchTarget } from '../../shared/git-actions'
 import type { Commit } from '../../shared/history-types'
 import { shortHashOf } from '../../shared/short-hash'
 import type { FixupTarget } from './commit-form-request'
+import type { RewriteActions } from './rewrite-actions'
 import type { PopupMenuItem } from './popup-menu-item'
+import { DROP_EXPLANATION, REBASE_EXPLANATION, REWORD_EXPLANATION, SQUASH_EXPLANATION } from './rewrite-text'
 import { commitReplayPreview, softResetLastCommitPreview, switchToCommitPreview } from './commit-previews'
 
 export interface CommitMenuActions {
@@ -35,6 +41,9 @@ export interface CommitMenuActions {
     useMessage(message: CommitMessage, name: string): void
     // Opens the commit form to make a fixup or squash commit for target.
     startFixup(target: FixupTarget): void
+    rewrite: RewriteActions
+    // Opens the rebase list with `commitHash` as its oldest row.
+    interactiveRebase(commitHash: string): void
 }
 
 function commitMessageOf(commit: Commit): string {
@@ -56,6 +65,10 @@ export function commitMenuItems(commit: Commit, actions: CommitMenuActions): Pop
     const isHead = commit.hash === actions.headHash
     // Replaying a merge needs the parent to compare with, which the menu doesn't offer.
     const isMerge = commit.parentHashes.length > 1
+    const rewordBlockedReason = actions.rewrite.blockedReason('reword', commit.hash)
+    const squashBlockedReason = actions.rewrite.blockedReason('squash', commit.hash)
+    const dropBlockedReason = actions.rewrite.blockedReason('drop', commit.hash)
+    const rebaseBlockedReason = actions.rewrite.blockedReason('rebase', commit.hash)
     return withGroupBreaks([
         isHead
             ? [
@@ -114,6 +127,40 @@ export function commitMenuItems(commit: Commit, actions: CommitMenuActions): Pop
                 preview: null,
                 onSelect: () =>
                     actions.startFixup({ kind: 'squash', commitHash: commit.hash, subject: commit.subject })
+            }
+        ],
+        [
+            {
+                label: 'Reword…',
+                icon: Pencil,
+                preview: null,
+                disabled: rewordBlockedReason !== null,
+                tooltip: rewordBlockedReason ?? REWORD_EXPLANATION,
+                onSelect: () => actions.rewrite.open('reword', commit.hash)
+            },
+            {
+                label: 'Squash into previous commit…',
+                icon: FoldVertical,
+                preview: null,
+                disabled: squashBlockedReason !== null,
+                tooltip: squashBlockedReason ?? SQUASH_EXPLANATION,
+                onSelect: () => actions.rewrite.open('squash', commit.hash)
+            },
+            {
+                label: 'Drop…',
+                icon: Trash2,
+                preview: null,
+                disabled: dropBlockedReason !== null,
+                tooltip: dropBlockedReason ?? DROP_EXPLANATION,
+                onSelect: () => actions.rewrite.open('drop', commit.hash)
+            },
+            {
+                label: 'Interactive rebase from here…',
+                icon: ListOrdered,
+                preview: null,
+                disabled: rebaseBlockedReason !== null,
+                tooltip: rebaseBlockedReason ?? REBASE_EXPLANATION,
+                onSelect: () => actions.interactiveRebase(commit.hash)
             }
         ],
         [

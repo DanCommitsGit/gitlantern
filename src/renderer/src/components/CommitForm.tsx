@@ -1,21 +1,20 @@
 import { FileText, TriangleAlert } from 'lucide-react'
-import { useEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent } from 'react'
+import { useEffect, useEffectEvent, useRef, useState, type ClipboardEvent, type KeyboardEvent } from 'react'
 import type { CommandRecord } from '../../../shared/command-record'
 import { pasteIntoSummary } from '../../../shared/commit-message'
 import { hasCommitOption, isDryRun, type CommitRequest } from '../../../shared/commit-options'
-import { commitAction, continueOperationAction } from '../../../shared/git-actions'
 import type { Identity } from '../../../shared/gitlantern-api'
 import type { Operation } from '../../../shared/repository-types'
 import type { CommitFormRequest, FixupTarget } from '../commit-form-request'
-import { previewAction } from '../command-preview'
+import { commitButtonOf } from '../commit-button'
 import { errorMessage } from '../error-message'
 import { useSettings } from '../settings/settings-context'
 import { GLOSSARY } from '../glossary'
 import { splitPerson } from '../../../shared/person'
-import { shortHashOf } from '../../../shared/short-hash'
-import { continueOperation } from '../operation-actions'
 import { summaryCount } from '../summary-count'
 import { useAmend, type CommitMessage } from '../use-amend'
+import { useAmendAcrossStops } from '../use-amend-across-stops'
+import type { OperationSteps } from '../use-operation-steps'
 import { useCommitDraft } from '../use-commit-draft'
 import { useCommitTemplate } from '../use-commit-template'
 import { useMessageReplacement } from '../use-message-replacement'
@@ -26,13 +25,10 @@ import { CommitOptionMenu } from './CommitOptionMenu'
 import { FixupStrip } from './FixupStrip'
 import { Hint } from './Hint'
 import { ReplaceMessageDialog } from './ReplaceMessageDialog'
+import { RunningLabel } from './RunningLabel'
+import { SplitCommitButton } from './SplitCommitButton'
 import { TextTooltip } from './TextTooltip'
-
-// The checkbox list has no Staged list, so the button says how many files go in.
-function commitButtonLabel(branchName: string | null, fileCount: number): string {
-    const files = fileCount === 0 ? '' : ` ${fileCount} ${fileCount === 1 ? 'file' : 'files'}`
-    return branchName === null ? `Commit${files}` : `Commit${files} to ${branchName}`
-}
+import { isPlainEnter, isSubmitShortcut } from '../submit-shortcut'
 
 // Turns "Name <email>" into "Name, email" for the line under the button.
 function authorName(author: string): string {
@@ -43,29 +39,49 @@ function authorName(author: string): string {
 interface CommitFormProps {
     repositoryPath: string
     branchName: string | null
+    headHash: string | null
     stagedCount: number
+    hasUnstagedTrackedChanges: boolean
     hasCommits: boolean
     identity: Identity
     message: CommitMessage
-    // While git is stopped in an operation, the button continues it instead of committing.
+    // While git is stopped with a commit or conflict waiting, the button continues instead of committing.
     operation: Operation | null
     conflictCount: number
     formRequest: CommitFormRequest | null
+    steps: OperationSteps
+    // Why the button can't be used while git is stopped in a rebase, or null.
+    stepBlockedReason: string | null
+    // The form is about to commit, continue or split.
+    onStep(): void
+    onAmendingChange(isAmending: boolean): void
     onMessageChange(message: CommitMessage): void
+    // Replaces the message that comes back once git is done.
+    onTypedMessageChange(message: CommitMessage): void
+    // Unticks Amend and fills the form with the message.
+    onMessageRestored(message: CommitMessage): void
     runCommand(command: () => Promise<CommandRecord>): Promise<CommandRecord | null>
 }
 
 export function CommitForm({
     repositoryPath,
     branchName,
+    headHash,
     stagedCount,
+    hasUnstagedTrackedChanges,
     hasCommits,
     identity,
     message,
     operation,
     conflictCount,
     formRequest,
+    steps,
+    stepBlockedReason,
+    onStep,
+    onAmendingChange,
     onMessageChange: setMessage,
+    onTypedMessageChange: keepTypedMessage,
+    onMessageRestored,
     runCommand
 }: CommitFormProps): React.JSX.Element {
     const [failureMessage, setFailureMessage] = useState<string | null>(null)
@@ -94,6 +110,8 @@ export function CommitForm({
         activeFixup === null ? message.summary : `${activeFixup.kind}! ${activeFixup.subject}`
     const count = summaryCount(shownSummary, summaryLimit)
     const { amend, lastCommit } = amendState
+    const reportAmending = useEffectEvent((amending: boolean) => onAmendingChange(amending))
+    useEffect(() => reportAmending(amend), [amend])
     // No saving while amending or while git is stopped in an operation, because the form then shows another message.
     // The saved draft stays as it was.
     useCommitDraft(repositoryPath, message, operation === null && !amend)
@@ -114,16 +132,46 @@ export function CommitForm({
         !hasCommitOption(request.options, '--allow-empty-message')
     const canCommit =
         hasSomethingToCommit && !needsSummary && (!amend || lastCommit !== null) && optionsState.complete
-    const canContinue = conflictCount === 0 && trimmedSummary !== ''
     const authorOption = optionsState.added.find((option) => option.definition.name === '--author')
     const shortcutLabel = window.api.platform === 'darwin' ? 'Cmd+Enter' : 'Ctrl+Enter'
 
+    const button = commitButtonOf({
+        operation,
+        request,
+        branchName,
+        fixup: activeFixup,
+        amendedHash: lastCommit?.shortHash ?? null,
+        stagedCount,
+        isCountingFiles: fileListStyle === 'checkboxes',
+        conflictCount,
+        hasUnstagedTrackedChanges,
+        canCommit,
+        hasSomethingToCommit,
+        needsSummary
+    })
+    // Whether git has a commit or conflict waiting, which the form's message belongs to.
+    const isAwaitingContinue = operation !== null && operation.pause === undefined
+    const isRunning = steps.runningStep !== null
+    const isRunningThis =
+        (steps.runningStep === 'continue' || steps.runningStep === 'amend-and-continue') &&
+        button.kind !== 'commit'
+
     async function commit(): Promise<void> {
-        if (operation !== null) {
-            if (canContinue) await continueOperation(runCommand, message)
+        if (button.isDisabled || isRunning || stepBlockedReason !== null) return
+        // A dry run leaves git where it is.
+        if (button.kind === 'continue' || !isDryRun(request)) onStep()
+        if (button.kind === 'continue') {
+            await steps.continueOperation(message)
             return
         }
-        if (!canCommit) return
+        if (button.kind === 'amend-and-continue') {
+            const outcome = await steps.amendAndContinue(request)
+            if (outcome === null) return
+            setFailureMessage(outcome.failureMessage)
+            // The next stop, or the end of the rebase, sets the message and Amend.
+            if (outcome.failureMessage === null) optionsState.clear()
+            return
+        }
 
         const record = await runCommand(() => window.api.commit(request))
         if (record === null) return
@@ -140,9 +188,30 @@ export function CommitForm({
         optionsState.clear()
     }
 
+    async function splitCommit(): Promise<void> {
+        // Read before the reset, which moves HEAD and so unticks Amend.
+        const hasText = message.summary.trim() !== '' || message.description.trim() !== ''
+        const keptMessage = lastCommit !== null || hasText ? message : operation?.pause?.headMessage
+        onStep()
+        const record = await steps.splitCommit()
+        if (record === null) return
+        setFailureMessage(record.exitCode === 0 ? null : record.output)
+        if (record.exitCode === 0 && keptMessage !== undefined) onMessageRestored(keptMessage)
+    }
+
     function setAmend(nextAmend: boolean): void {
         amendState.setAmend(nextAmend).catch((error: unknown) => setFailureMessage(errorMessage(error)))
     }
+
+    useAmendAcrossStops({
+        operation,
+        branchName,
+        headHash,
+        amendState,
+        setAmend,
+        keepTypedMessage,
+        onNewStop: () => setFailureMessage(null)
+    })
 
     // The message lives above the form and ticking Amend reads the last commit, so requests wait for an effect.
     const handledFormRequest = useRef<CommitFormRequest | null>(null)
@@ -152,7 +221,8 @@ export function CommitForm({
         if (formRequest.kind === 'amend') {
             if (!amend) setAmend(true)
         } else if (formRequest.kind === 'fixup') {
-            if (amend) setAmend(false)
+            // A fixup can't start while git is stopped, so Amend stays as it is.
+            if (amend && operation === null) setAmend(false)
         } else if (formRequest.askFirstAs !== undefined) {
             replacement.replace(
                 { summary: formRequest.summary, description: formRequest.description },
@@ -164,20 +234,11 @@ export function CommitForm({
         }
     })
 
-    // The Amend checkbox applies to the branch it was ticked on, so switching branches clears it.
-    const amendBranchName = useRef(branchName)
-    useEffect(() => {
-        if (amendBranchName.current === branchName) return
-        amendBranchName.current = branchName
-        if (amend) setAmend(false)
-    })
-
     const descriptionField = useRef<HTMLTextAreaElement>(null)
 
     // Enter moves to the description. Shift+Enter adds a summary line.
     function moveToDescriptionOnEnter(event: KeyboardEvent<HTMLTextAreaElement>): void {
-        if (event.key !== 'Enter' || event.nativeEvent.isComposing) return
-        if (event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) return
+        if (!isPlainEnter(event)) return
         event.preventDefault()
         descriptionField.current?.focus()
     }
@@ -199,7 +260,7 @@ export function CommitForm({
     function commitOnShortcut(event: KeyboardEvent): void {
         // Key presses in the Option menu popup bubble here through the React tree, though the popup is rendered outside the form.
         if (!event.currentTarget.contains(event.target as Node)) return
-        if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+        if (isSubmitShortcut(event)) {
             event.preventDefault()
             void commit()
         }
@@ -239,7 +300,7 @@ export function CommitForm({
                 <label className="text-label text-ink-2" htmlFor="commit-description">
                     <Hint entry={GLOSSARY.description}>Description</Hint>
                 </label>
-                {template !== null && operation === null && activeFixup === null && (
+                {template !== null && !isAwaitingContinue && activeFixup === null && (
                     <button
                         className="button button-quiet min-h-6 gap-1 px-1.5 text-small"
                         type="button"
@@ -263,20 +324,30 @@ export function CommitForm({
                 <span className="text-small text-ink-3">Message of {lastCommit.shortHash}</span>
             )}
             <CommitOptionList state={optionsState} />
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
                 <label className="flex min-h-[1lh] items-center gap-2 text-ink-2">
                     <input
                         type="checkbox"
                         checked={amend}
-                        disabled={!hasCommits || operation !== null || activeFixup !== null}
+                        disabled={!hasCommits || isAwaitingContinue || activeFixup !== null}
                         onChange={(event) => setAmend(event.target.checked)}
                     />
                     <span className="centered-label">Amend last commit</span>
                 </label>
-                <CommitOptionMenu
-                    addedNames={optionsState.added.map((option) => option.definition.name)}
-                    onAdd={optionsState.add}
-                />
+                {operation?.pause?.canSplit && (
+                    <SplitCommitButton
+                        hasStagedFiles={stagedCount > 0}
+                        isStepRunning={isRunning}
+                        stepBlockedReason={stepBlockedReason}
+                        onSplit={() => void splitCommit()}
+                    />
+                )}
+                <div className="ml-auto">
+                    <CommitOptionMenu
+                        addedNames={optionsState.added.map((option) => option.definition.name)}
+                        onAdd={optionsState.add}
+                    />
+                </div>
             </div>
             {lastCommit?.pushedTo != null && (
                 <div className="banner banner-warning flex items-start gap-2">
@@ -291,50 +362,24 @@ export function CommitForm({
                     You&apos;re not on a branch. New commits here won&apos;t belong to any branch.
                 </p>
             )}
-            {operation === null ? (
-                <CommandButton
-                    className="button button-primary min-h-8.5 px-3.5"
-                    disabled={!canCommit}
-                    preview={previewAction(
-                        commitAction(request),
-                        activeFixup !== null
-                            ? `Saves the staged changes as a commit for ${shortHashOf(activeFixup.commitHash)}, to fold in later with git rebase --autosquash`
-                            : amend
-                              ? 'Replaces the last commit with one that has this message and the staged changes'
-                              : 'Saves the staged changes as a new point in history'
-                    )}
-                    onClick={() => void commit()}
-                >
-                    {activeFixup !== null
-                        ? `Commit ${activeFixup.kind}${branchName === null ? '' : ` to ${branchName}`}`
-                        : amend && lastCommit !== null
-                          ? `Amend ${lastCommit.shortHash}`
-                          : commitButtonLabel(branchName, fileListStyle === 'checkboxes' ? stagedCount : 0)}
-                </CommandButton>
-            ) : (
-                <CommandButton
-                    className="button button-primary min-h-8.5 px-3.5"
-                    disabled={!canContinue}
-                    preview={previewAction(
-                        continueOperationAction(operation.kind),
-                        `Commits with this message and continues the ${operation.kind}`
-                    )}
-                    onClick={() => void commit()}
-                >
-                    Continue {operation.kind}
-                </CommandButton>
-            )}
+            <CommandButton
+                className="button button-primary min-h-8.5 px-3.5 disabled:data-running:cursor-progress disabled:data-running:opacity-100"
+                data-running={isRunningThis || undefined}
+                // A disabled button shows no hover note, so a blocked one is aria-disabled only.
+                disabled={stepBlockedReason === null && (button.isDisabled || isRunning)}
+                aria-disabled={stepBlockedReason !== null || undefined}
+                note={stepBlockedReason ?? undefined}
+                preview={button.preview}
+                onClick={() => void commit()}
+            >
+                {isRunningThis ? <RunningLabel label="Continuing…" /> : button.label}
+            </CommandButton>
             <div className="flex items-center justify-between gap-2">
                 <span className="min-w-0 truncate text-small text-ink-3">
-                    {operation !== null && conflictCount > 0
-                        ? 'Resolve every conflict to continue.'
-                        : operation === null && !hasSomethingToCommit
-                          ? 'Stage a file to commit it.'
-                          : operation === null && needsSummary
-                            ? 'Write a summary to commit.'
-                            : authorOption !== undefined && authorOption.value.trim() !== ''
-                              ? `As ${authorName(authorOption.value)}`
-                              : `As ${identity.name}, ${identity.email}`}
+                    {button.hint ??
+                        (authorOption !== undefined && authorOption.value.trim() !== ''
+                            ? `As ${authorName(authorOption.value)}`
+                            : `As ${identity.name}, ${identity.email}`)}
                 </span>
                 <span className="flex-none text-small text-ink-3">{shortcutLabel}</span>
             </div>

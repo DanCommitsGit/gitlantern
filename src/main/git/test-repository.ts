@@ -66,9 +66,9 @@ export interface TestRepository {
     remove(): void
 }
 
-export function createTestRepository(): TestRepository {
+export function createTestRepository(folderPrefix = 'gitlantern-test-'): TestRepository {
     // Only the native call expands Windows short names such as RUNNER~1, which git reports in full.
-    const path = realpathSync.native(mkdtempSync(join(tmpdir(), 'gitlantern-test-')))
+    const path = realpathSync.native(mkdtempSync(join(tmpdir(), folderPrefix)))
     const gitPath = testGitPath()
 
     const repository: TestRepository = {

@@ -47,6 +47,27 @@ import type {
 import type { SettingKey, Settings } from './settings'
 import type { PushPopupContent } from './push-outcome'
 import type { UpdateStatus } from './update-types'
+import type {
+    DropPreview,
+    DropRequest,
+    DropResult,
+    RewriteDetails,
+    RewriteRequest,
+    RewriteResult,
+    SquashDetails
+} from './rewrite-types'
+import type { RewriteBlock, RewriteKind } from './rewrite-blocks'
+import type {
+    ChangedList,
+    RebaseList,
+    RebaseListFrom,
+    RebasePlace,
+    RebasePreview,
+    RebaseRequest,
+    RebaseResult
+} from './rebase-list'
+import type { CommandOutput } from './rebase-command'
+import type { RemainingCommits, RemainingCommitsRequest } from './remaining-commits'
 
 export type GitCheck =
     | { state: 'ok'; version: string; path: string }
@@ -121,7 +142,7 @@ export interface MergePreview {
     canFastForward: boolean
     /** What git's merge.ff setting says. */
     fastForward: FastForwardMode
-    // The files git expects to conflict; null when git can't tell.
+    // The files and folders git expects to conflict; null when git can't tell. A folder's path ends with a slash.
     conflictingPaths: string[] | null
 }
 
@@ -164,6 +185,19 @@ export type CloneResult =
 export interface ContinueResult {
     record: CommandRecord
     hasNewConflicts: boolean
+    // A rebase finished, and the changes git had set aside conflicted on the way back and are in Stashes.
+    hasStashConflict: boolean
+    // The last command this step ran, or null when it ran none.
+    command?: CommandOutput | null
+    // A command stopped the rebase at this step.
+    isAtCommand?: boolean
+}
+
+export interface AmendAndContinueResult extends ContinueResult {
+    // False when the amend failed. `record` is then the amend's, and the rebase didn't continue.
+    isAmended: boolean
+    // The amend's record when `record` is the continue's. Null when nothing needed amending or the amend failed.
+    amendRecord: CommandRecord | null
 }
 
 export type StageResult =
@@ -191,6 +225,12 @@ export type RecentRepositoryStatus =
     | { kind: 'missing' }
     // The status couldn't be read.
     | { kind: 'unknown' }
+
+export interface NamedCommit {
+    commitHash: string
+    shortHash: string
+    summary: string
+}
 
 export interface GitlanternApi {
     platform: string
@@ -248,6 +288,8 @@ export interface GitlanternApi {
     readStatus(): Promise<RepositoryStatus>
     readBranches(): Promise<Branch[]>
     readRemoteBranches(): Promise<RemoteBranch[]>
+    /** What a branch, tag or commit hash names now, or null when it names no commit. */
+    readNamedCommit(place: RebasePlace): Promise<NamedCommit | null>
     /** The branch `branchName` was made from, or the upstream of that base branch if one is set; null when no base is found. */
     readBranchBase(branchName: string): Promise<CommitRef | null>
     /** Whether git accepts `branchName` as the name of a branch; doesn't check whether the name is taken. */
@@ -354,6 +396,10 @@ export interface GitlanternApi {
     removeFiles(paths: string[]): Promise<CommandRecord>
     /** Commits the resolved files with this message and continues the operation git stopped in. */
     continueOperation(summary: string, description: string): Promise<ContinueResult>
+    /** Amends HEAD as `commit` would, then continues the paused rebase. Fails unless the operation has a pause. */
+    amendAndContinue(request: CommitRequest): Promise<AmendAndContinueResult>
+    /** Leaves out the commit a rebase stopped at and continues. Fails unless the operation's canSkip is true. */
+    skipOperation(): Promise<ContinueResult>
     abortOperation(): Promise<CommandRecord>
     unstageFiles(paths: string[]): Promise<CommandRecord>
     unstageAll(): Promise<CommandRecord>
@@ -421,8 +467,42 @@ export interface GitlanternApi {
     replayCommit(replay: CommitReplay, commitHash: string): Promise<CommitReplayResult>
     /** Moves the current branch to the commit. Soft keeps everything staged, mixed unstages everything, and hard discards all changes to tracked files. */
     resetBranch(request: ResetRequest): Promise<CommandRecord>
+    /** Why the commit can't be rewritten. */
+    readRewriteBlock(kind: RewriteKind, commitHash: string): Promise<RewriteBlock | null>
+    readRewriteDetails(commitHash: string): Promise<RewriteDetails>
+    /** Changes a commit's message, giving it and every later commit new hashes. */
+    rewordCommit(request: RewriteRequest): Promise<RewriteResult>
+    readDropDetails(commitHash: string): Promise<RewriteDetails>
+    readDropPreview(commitHash: string): Promise<DropPreview>
+    /** Removes a commit and its changes from the current branch. */
+    dropCommit(request: DropRequest): Promise<DropResult>
+    /** The commits an interactive rebase would list. */
+    readRebaseList(from: RebaseListFrom): Promise<RebaseList>
+    /** What running the list would run into. */
+    readRebasePreview(request: RebaseRequest): Promise<RebasePreview>
+    /** Rewrites the current branch as the list says. Can stop, to be continued or aborted. */
+    runRebaseList(request: RebaseRequest): Promise<RebaseResult>
+    /** The commits a stopped rebase hasn't reached. Fails when no rebase is stopped or nothing is left. */
+    readRemainingCommits(): Promise<RemainingCommits>
+    /** Writes the changed list for git to carry on with. */
+    saveRemainingCommits(request: RemainingCommitsRequest): Promise<CommandRecord>
+    /** Ends the command a rebase is running, so git stops there. */
+    stopCommand(): Promise<void>
+    /** Runs the command that stopped the rebase again, as given, and continues. */
+    runCommandAgain(command: string): Promise<ContinueResult>
+    /** What the running or last command of a rebase printed, or null when there is none. */
+    readCommandOutput(): Promise<CommandOutput | null>
+    /** The commands run in this repository during a rebase, newest first. */
+    readRecentCommands(): Promise<string[]>
+    /** Runs `listener` each time a rebase starts or finishes a command. Returns a function that stops it. */
+    onCommandProgress(listener: () => void): () => void
+    readSquashDetails(commitHash: string): Promise<SquashDetails>
+    /** Makes one commit of a commit and the one before it, giving every later commit a new hash. */
+    squashCommit(request: RewriteRequest): Promise<RewriteResult>
     /** Undoes the last commit and keeps its changes staged. Fails when the last commit is the first commit. */
     softResetLastCommit(): Promise<CommandRecord>
+    /** Undoes the commit a rebase stopped to edit and keeps its changes unstaged. */
+    splitCommit(): Promise<CommandRecord>
     /** The newest action Undo would take back and the newest Redo would do again. */
     readUndoState(): Promise<UndoState>
     /** Takes back the newest action, or with 'redo' does the newest undone action again. */
@@ -463,6 +543,8 @@ export interface GitlanternApi {
     openFileVersion(commitHash: string, path: string, fromParent: boolean): Promise<void>
     /** Tints the window controls like the dialog scrim when `open` is true, and restores them when false. */
     setDialogOpen(open: boolean): Promise<void>
+    /** While a list is named, closing the window or quitting asks before the changes to that list are lost. */
+    setRebaseListChanged(changedList: ChangedList | null): Promise<void>
     /** Tells the app menus which commands this window can run right now, so the others are greyed out. */
     setRunnableMenuCommands(commands: MenuCommand[]): Promise<void>
     /** Runs a menu item by its `menuEntryId`, the way clicking it in the menu bar does. */
@@ -530,6 +612,7 @@ export const IPC_CHANNELS = {
     readStatus: 'repository:status',
     readBranches: 'repository:branches',
     readRemoteBranches: 'repository:remote-branches',
+    readNamedCommit: 'repository:named-commit',
     readBranchBase: 'repository:branch-base',
     readRemotes: 'repository:remotes',
     isValidRemoteName: 'repository:is-valid-remote-name',
@@ -579,6 +662,8 @@ export const IPC_CHANNELS = {
     checkoutConflictSide: 'repository:checkout-conflict-side',
     removeFiles: 'repository:remove-files',
     continueOperation: 'repository:continue-operation',
+    amendAndContinue: 'repository:amend-and-continue',
+    skipOperation: 'repository:skip-operation',
     abortOperation: 'repository:abort-operation',
     unstageFiles: 'repository:unstage-files',
     unstageAll: 'repository:unstage-all',
@@ -609,7 +694,26 @@ export const IPC_CHANNELS = {
     createBranchAt: 'repository:create-branch-at',
     replayCommit: 'repository:replay-commit',
     resetBranch: 'repository:reset-branch',
+    readRewriteBlock: 'repository:rewrite-block',
+    readRewriteDetails: 'repository:rewrite-details',
+    rewordCommit: 'repository:reword-commit',
+    readDropDetails: 'repository:drop-details',
+    readDropPreview: 'repository:drop-preview',
+    dropCommit: 'repository:drop-commit',
+    readRebaseList: 'repository:read-rebase-list',
+    readRebasePreview: 'repository:rebase-preview',
+    runRebaseList: 'repository:run-rebase-list',
+    readRemainingCommits: 'repository:read-remaining-commits',
+    saveRemainingCommits: 'repository:save-remaining-commits',
+    stopCommand: 'repository:stop-command',
+    runCommandAgain: 'repository:run-command-again',
+    readCommandOutput: 'repository:read-command-output',
+    readRecentCommands: 'repository:read-recent-commands',
+    commandProgressChanged: 'repository:command-progress-changed',
+    readSquashDetails: 'repository:squash-details',
+    squashCommit: 'repository:squash-commit',
     softResetLastCommit: 'repository:soft-reset-last-commit',
+    splitCommit: 'repository:split-commit',
     readUndoState: 'repository:read-undo-state',
     undo: 'repository:undo',
     forcePush: 'repository:force-push',
@@ -630,6 +734,7 @@ export const IPC_CHANNELS = {
     addToGitignore: 'repository:add-to-gitignore',
     openFileVersion: 'repository:open-file-version',
     setDialogOpen: 'window:set-dialog-open',
+    setRebaseListChanged: 'window:set-rebase-list-changed',
     setRunnableMenuCommands: 'menu:set-runnable-commands',
     runMenuItem: 'menu:run-item',
     menuCommand: 'menu:command',

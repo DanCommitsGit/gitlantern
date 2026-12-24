@@ -27,12 +27,12 @@ export function parseReflogEntries(logOutput: string): ReflogLogEntry[] {
 // Such as "rebase (pick): Fix login", "rebase -i (start): checkout main" or "pull --rebase (finish): returning to …".
 const REBASE_STEP = /^(?:rebase|pull)\b[^:(]*\((\w+)\)/
 
-function rebaseStepOf(message: string): string | null {
+export function rebaseStepOf(message: string): string | null {
     return REBASE_STEP.exec(message)?.[1] ?? null
 }
 
-// An entry git wrote for the rebase itself, as opposed to a command run while the rebase was paused.
-function isRebaseEntry(message: string): boolean {
+/** Whether git wrote the entry for the rebase itself, as opposed to a command run while the rebase was paused. */
+export function isRebaseEntry(message: string): boolean {
     return rebaseStepOf(message) !== null || /^rebase\b[^:]*: fast-forward$/.test(message)
 }
 

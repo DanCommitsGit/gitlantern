@@ -27,10 +27,13 @@ function rebaseTitle(step: string, isPull: boolean, branch: string): string {
 
 type Rule = [pattern: RegExp, titleOf: (match: RegExpExecArray, move: ReflogMove, branch: string) => string]
 
-// The messages git writes, and the ones GitLantern's Undo and Redo write.
+// The messages git writes, and the ones GitLantern writes.
 const RULES: Rule[] = [
     [/^commit \(initial\): (.*)$/, (match) => `Made the first commit ${quoted(match[1])}`],
     [/^commit \(amend\): (.*)$/, (match) => `Amended ${quoted(match[1])}`],
+    [/^reword: (.*)$/, (match) => `Reworded ${quoted(match[1])}`],
+    [/^squash: (.*)$/, (match) => `Squashed into ${quoted(match[1])}`],
+    [/^drop: (.*)$/, (match) => `Dropped ${quoted(match[1])}`],
     [/^(?:cherry-pick|commit \(cherry-pick\)): (.*)$/, (match) => `Cherry-picked ${quoted(match[1])}`],
     [/^revert: Revert "(.*)"$/, (match) => `Reverted ${quoted(match[1])}`],
     [/^(?:commit(?: \(merge\))?|revert): (.*)$/, (match) => `Committed ${quoted(match[1])}`],

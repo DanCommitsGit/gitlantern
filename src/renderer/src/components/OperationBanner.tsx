@@ -1,18 +1,39 @@
 import { useState } from 'react'
 import type { CommandRecord } from '../../../shared/command-record'
-import { abortOperationAction, continueOperationAction } from '../../../shared/git-actions'
+import { continueOperationAction, skipOperationAction } from '../../../shared/git-actions'
 import type { RepositoryStatus } from '../../../shared/repository-types'
 import { previewAction } from '../command-preview'
-import { abortOperation, continueOperation } from '../operation-actions'
-import { operationBannerText } from '../operation-text'
+import { GLOSSARY } from '../glossary'
+import { canContinue } from '../can-continue'
+import { countTrackedChanges } from '../changed-files'
+import { keepGoingLabel, operationBannerText, skipHoverText, skipLossText } from '../operation-text'
+import {
+    EDIT_LIST_COMMAND,
+    OPEN_REMAINING_EXPLANATION,
+    REMAINING_COMMITS_LABEL
+} from '../remaining-commits-text'
 import type { CommitMessage } from '../use-amend'
-import { AbortOperationDialog } from './AbortOperationDialog'
+import type { OperationSteps } from '../use-operation-steps'
+import { AbortOperationButton } from './AbortOperationButton'
 import { CommandButton } from './CommandButton'
+import { ConfirmOperationDialog } from './ConfirmOperationDialog'
+import { Hint } from './Hint'
+import { RunAgainButton } from './RunAgainButton'
+import { RunningLabel } from './RunningLabel'
+import { ShowOutputButton } from './ShowOutputButton'
+import { StopCommandButton } from './StopCommandButton'
 
 interface OperationBannerProps {
     status: RepositoryStatus
     // The commit form's message, which Continue commits with.
     message: CommitMessage
+    steps: OperationSteps
+    // Why Abort, Skip commit and Continue can't be used, or null.
+    stepBlockedReason: string | null
+    // Git is about to move on from this stop.
+    onStep(): void
+    onShowRemaining(): void
+    onShowOutput(): void
     runCommand(command: () => Promise<CommandRecord>): Promise<CommandRecord | null>
 }
 
@@ -20,55 +41,162 @@ interface OperationBannerProps {
 export function OperationBanner({
     status,
     message,
+    steps,
+    stepBlockedReason,
+    onStep,
+    onShowRemaining,
+    onShowOutput,
     runCommand
 }: OperationBannerProps): React.JSX.Element | null {
-    const [isConfirmingAbort, setIsConfirmingAbort] = useState(false)
+    // The short hash of the commit the skip question is about, so the question closes when git moves on to another.
+    const [confirmingSkipOf, setConfirmingSkipOf] = useState<string | null>(null)
     const conflictCount = status.unstaged.filter((change) => change.status === 'U').length
     const { operation } = status
-    const text = operationBannerText(operation, conflictCount)
+    const changedCount = countTrackedChanges(status)
+    const text = operationBannerText(operation, conflictCount, changedCount)
     if (text === null) return null
+    const skippedHash = operation?.canSkip ? operation.stoppedAt?.shortHash : undefined
+    const isRunning = steps.runningStep !== null
+    const isBlocked = stepBlockedReason !== null
+    const blockedProps = {
+        // aria-disabled rather than disabled, so hover and focus still show the reason.
+        'aria-disabled': isBlocked || undefined,
+        note: stepBlockedReason ?? undefined
+    }
+
+    function skip(): void {
+        onStep()
+        void steps.skipOperation()
+    }
+
+    const commandPause = operation?.pause?.why === 'command' ? operation.pause : null
+
+    if (operation?.running !== undefined) {
+        return (
+            <div className="banner banner-warning flex flex-none items-center gap-3 rounded-none">
+                <span className="min-w-0 flex-1">
+                    <span className="font-semibold">{text.title}</span>
+                    {text.details.map((detail) => ` · ${detail}`)}
+                </span>
+                <ShowOutputButton onClick={onShowOutput} />
+                <StopCommandButton />
+            </div>
+        )
+    }
 
     return (
         <div className="banner banner-warning flex flex-none items-center gap-3 rounded-none">
             <span className="min-w-0 flex-1">
-                <span className="font-semibold">{text.title}</span>
+                <span className="font-semibold">
+                    {operation?.inPlace === undefined ? (
+                        text.title
+                    ) : (
+                        <Hint entry={GLOSSARY.interactiveRebase}>{text.title}</Hint>
+                    )}
+                </span>
                 {text.details.map((detail) => ` · ${detail}`)}
             </span>
             {operation && (
                 <>
-                    <CommandButton
-                        className="button"
-                        preview={previewAction(
-                            abortOperationAction(operation.kind),
-                            `Stops the ${operation.kind} and puts everything back as it was before`
-                        )}
-                        onClick={() => {
-                            if (operation.changedSinceStopCount === 0) void abortOperation(runCommand)
-                            else setIsConfirmingAbort(true)
-                        }}
-                    >
-                        Abort
-                    </CommandButton>
-                    <CommandButton
-                        className="button"
-                        disabled={conflictCount > 0 || message.summary.trim() === ''}
-                        preview={previewAction(
-                            continueOperationAction(operation.kind),
-                            `Commits with the message in the commit form and continues the ${operation.kind}`
-                        )}
-                        onClick={() => void continueOperation(runCommand, message)}
-                    >
-                        Continue
-                    </CommandButton>
+                    {operation.kind === 'rebase' && operation.hasRemainingCommits && (
+                        <CommandButton
+                            className="button flex-none"
+                            disabled={isRunning}
+                            preview={{
+                                typedCommand: EDIT_LIST_COMMAND,
+                                explanation: OPEN_REMAINING_EXPLANATION
+                            }}
+                            onClick={onShowRemaining}
+                        >
+                            {REMAINING_COMMITS_LABEL}
+                        </CommandButton>
+                    )}
+                    <AbortOperationButton
+                        operation={operation}
+                        label="Abort"
+                        blockedReason={stepBlockedReason}
+                        disabled={isRunning}
+                        onStep={onStep}
+                        runCommand={runCommand}
+                    />
+                    {commandPause && (
+                        <>
+                            {commandPause.outcome !== 'unknown' && (
+                                <ShowOutputButton onClick={onShowOutput} />
+                            )}
+                            {(commandPause.isRescheduled || commandPause.outcome !== 'left-changes') && (
+                                <RunAgainButton
+                                    command={commandPause.command}
+                                    changedCount={changedCount}
+                                    steps={steps}
+                                    stepBlockedReason={stepBlockedReason}
+                                    onRun={onStep}
+                                />
+                            )}
+                        </>
+                    )}
+                    {skippedHash !== undefined && (
+                        <CommandButton
+                            {...blockedProps}
+                            className="button flex-none disabled:data-running:cursor-progress disabled:data-running:opacity-100"
+                            data-running={steps.runningStep === 'skip' || undefined}
+                            disabled={isRunning}
+                            preview={previewAction(
+                                skipOperationAction(),
+                                skipHoverText(skippedHash, operation.mergedName)
+                            )}
+                            onClick={() => {
+                                if (isBlocked) return
+                                if (operation.changedSinceStopCount !== 0) setConfirmingSkipOf(skippedHash)
+                                else skip()
+                            }}
+                        >
+                            {steps.runningStep === 'skip' ? (
+                                <RunningLabel label="Skipping…" />
+                            ) : (
+                                'Skip commit'
+                            )}
+                        </CommandButton>
+                    )}
+                    {!commandPause?.isRescheduled && (
+                        <CommandButton
+                            {...blockedProps}
+                            className="button flex-none disabled:data-running:cursor-progress disabled:data-running:opacity-100"
+                            data-running={steps.runningStep === 'continue' || undefined}
+                            // A disabled button shows no hover note.
+                            disabled={!isBlocked && (isRunning || !canContinue(status, message))}
+                            preview={previewAction(
+                                continueOperationAction(operation.kind),
+                                operation.pause === undefined
+                                    ? `Commits with the message in the commit form and continues the ${operation.kind}`
+                                    : `Continues the ${operation.kind}`
+                            )}
+                            onClick={() => {
+                                if (isBlocked) return
+                                onStep()
+                                void steps.continueOperation(message)
+                            }}
+                        >
+                            {steps.runningStep === 'continue' ? (
+                                <RunningLabel label="Continuing…" />
+                            ) : (
+                                'Continue'
+                            )}
+                        </CommandButton>
+                    )}
                 </>
             )}
-            {operation && isConfirmingAbort && (
-                <AbortOperationDialog
-                    operation={operation}
-                    onKeepGoing={() => setIsConfirmingAbort(false)}
-                    onAbort={() => {
-                        setIsConfirmingAbort(false)
-                        void abortOperation(runCommand)
+            {operation && skippedHash !== undefined && confirmingSkipOf === skippedHash && (
+                <ConfirmOperationDialog
+                    title={`Skip ${skippedHash}?`}
+                    description={skipLossText(operation.changedSinceStopCount)}
+                    action={skipOperationAction()}
+                    keepLabel={keepGoingLabel(operation.kind)}
+                    confirmLabel="Skip commit"
+                    onKeepGoing={() => setConfirmingSkipOf(null)}
+                    onConfirm={() => {
+                        setConfirmingSkipOf(null)
+                        skip()
                     }}
                 />
             )}

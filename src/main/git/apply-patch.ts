@@ -1,5 +1,6 @@
 import parseDiff from 'parse-diff'
 import type { CommandRecord } from '../../shared/command-record'
+import { isNewUnstagedFile } from '../../shared/file-status'
 import { applyPatchAction, type ApplyOperation, type PatchRequest } from '../../shared/git-actions'
 import { buildPatch, type PatchDirection } from '../../shared/partial-patch'
 import type { DiffHunk } from '../../shared/repository-types'
@@ -67,7 +68,7 @@ export async function applyPatch(
     request: PatchRequest & { operation: ApplyOperation }
 ): Promise<CommandRecord> {
     const { change, operation } = request
-    if (operation === 'restore' && change.status === '?') {
+    if (operation === 'restore' && isNewUnstagedFile(change.status)) {
         throw new Error(`${change.path} is a new file, so there is nothing to restore it to`)
     }
     const patchOf = await readPickedPatch(repository, request, operation === 'unstage')

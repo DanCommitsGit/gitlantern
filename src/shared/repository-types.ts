@@ -1,3 +1,4 @@
+import type { RunningCommand } from './rebase-command'
 import type { PublishTarget } from './git-actions'
 
 export type FileStatus = 'M' | 'A' | 'D' | 'R' | 'C' | 'T' | 'U' | '?'
@@ -33,6 +34,9 @@ export type OperationKind = (typeof OPERATION_KINDS)[number]
 
 export interface Operation {
     kind: OperationKind
+    // Set while git is running a rebase that has a command, when nothing can be changed. `command` is null between
+    // commands.
+    running?: { command: RunningCommand | null }
     // What git calls ours: the current branch, or during a rebase the branch being rebased onto.
     oursName: string
     // What git calls theirs: the branch being merged or rebased, or the commit being picked or reverted.
@@ -43,6 +47,51 @@ export interface Operation {
     message: { summary: string; description: string }
     // How many files differ from what git left when it stopped; null if unknown.
     changedSinceStopCount: number | null
+    // Whether `git rebase --skip` would leave out the commit git stopped at.
+    canSkip: boolean
+    // Whether anything was committed, amended, reset or resolved since the rebase started, which aborting undoes.
+    hasEarlierWork: boolean
+    // Set for a rebase onto the branch's own history. branchName is null with no branch checked out.
+    inPlace?: { branchName: string | null }
+    // The branch or commit being merged, set when a rebase stopped on a merge.
+    mergedName?: string
+    // Set when a rebase stopped with no commit waiting and no conflict, so the commit form makes new commits.
+    pause?: Pause
+    // How many lines of a rebase's list still make or change a commit. Missing for a rebase with no list.
+    commitsLeft?: number
+    // Whether a rebase's list still names a commit or merge, dropped ones included, so it can still be changed.
+    hasRemainingCommits?: boolean
+    // How many lines of the list git has run. Saving the remaining commits doesn't change it.
+    stepsDone?: number
+}
+
+export type PauseReason =
+    // An `edit` line, or a `reword` whose message a hook refused.
+    | { why: 'edit' }
+    // A command of the list stopped the rebase.
+    | {
+          why: 'command'
+          command: string
+          // `left-changes` is a command that succeeded and left changed files. `unknown` is one GitLantern didn't
+          // see the end of, such as one run from a terminal.
+          outcome: 'failed' | 'stopped' | 'left-changes' | 'unknown'
+          // The commit it ran after, which is HEAD, or null when it ran before any commit.
+          after: ShortCommit | null
+          // Whether git runs the command again on Continue, as with rebase.rescheduleFailedExec.
+          isRescheduled: boolean
+      }
+    // `commit` couldn't start, as when an untracked file is in the way.
+    | { why: 'before-commit'; commit: ShortCommit }
+    // `commit` is HEAD, as after a `break` line or a conflict committed in a terminal.
+    | { why: 'after-commit'; commit: ShortCommit }
+
+export type Pause = PauseReason & {
+    // Whether nothing was committed, amended or reset since git stopped.
+    isUntouched: boolean
+    // Whether git stopped to edit a one-parent commit that can still be taken apart.
+    canSplit: boolean
+    // The message of HEAD, or the new message still waiting to be committed there.
+    headMessage: { summary: string; description: string }
 }
 
 export interface ShortCommit {

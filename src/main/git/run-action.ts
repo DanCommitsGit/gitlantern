@@ -10,7 +10,7 @@ import { runGit, type Git } from './run-git'
 const MAX_LOGGED_OUTPUT_LENGTH = 2000
 
 // Hooks during a commit, and slow remotes during fetch, pull and push, can run for a while.
-const ACTION_TIMEOUT_MILLISECONDS = 10 * 60 * 1000
+export const ACTION_TIMEOUT_MILLISECONDS = 10 * 60 * 1000
 
 export interface RunActionOptions {
     signal?: AbortSignal

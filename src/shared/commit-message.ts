@@ -30,6 +30,16 @@ export function oneLineSummary(summary: string): string {
         .join(' ')
 }
 
+/** The message offered for one commit made of `commit` and `previous`, the commit before it. */
+export function squashedMessage(previous: CommitMessage, commit: CommitMessage): CommitMessage {
+    return {
+        summary: previous.summary,
+        description: [previous.description, commit.summary, commit.description]
+            .filter((part) => part !== '')
+            .join('\n\n')
+    }
+}
+
 /**
  * The message after pasting text over the summary's characters from `start` to `end`. When the summary then holds a
  * blank line, everything after the blank line moves ahead of the description. null when the summary holds none.

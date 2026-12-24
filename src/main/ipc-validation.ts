@@ -33,6 +33,7 @@ import {
     type TagRequest
 } from '../shared/git-actions'
 import type { CommitMessage } from '../shared/commit-message'
+import { commandProblem, type PlacedCommand, type RebaseCommands } from '../shared/rebase-command'
 import {
     CONFIG_FILE_SCOPES,
     type ConfigFileScope,
@@ -52,6 +53,19 @@ import type {
     FileSource,
     StashReference
 } from '../shared/repository-types'
+import type { RemainingCommitsRequest, RemainingLine } from '../shared/remaining-commits'
+import type { DropRequest, RewriteRequest } from '../shared/rewrite-types'
+import {
+    REBASE_ACTIONS,
+    type RebaseAction,
+    type RebaseCommitLine,
+    type RebaseLine,
+    type ChangedList,
+    type RebaseListFrom,
+    type RebasePlace,
+    type RebaseRequest
+} from '../shared/rebase-list'
+import { REWRITE_KINDS, type RewriteKind } from '../shared/rewrite-blocks'
 
 const FILE_STATUSES = new Set<FileStatus>(['M', 'A', 'D', 'R', 'C', 'T', 'U', '?'])
 const DIFF_LINE_KINDS = new Set<DiffLine['kind']>(['context', 'added', 'removed', 'no-newline'])
@@ -63,6 +77,13 @@ export function requireString(value: unknown): string {
 
 export function requireBoolean(value: unknown): boolean {
     if (typeof value !== 'boolean') throw new TypeError('Expected a boolean')
+    return value
+}
+
+export function requireChangedList(value: unknown): ChangedList | null {
+    if (value !== null && value !== 'rebase' && value !== 'remaining') {
+        throw new TypeError('Expected a list name or null')
+    }
     return value
 }
 
@@ -84,6 +105,11 @@ export function requireCommitHash(value: unknown): string {
 export function requireCommitReplay(value: unknown): CommitReplay {
     if (!COMMIT_REPLAYS.includes(value as CommitReplay)) throw new TypeError('Unknown commit replay')
     return value as CommitReplay
+}
+
+export function requireRewriteKind(value: unknown): RewriteKind {
+    if (!REWRITE_KINDS.includes(value as RewriteKind)) throw new TypeError('Unknown rewrite kind')
+    return value as RewriteKind
 }
 
 export function requireResetRequest(value: unknown): ResetRequest {
@@ -375,6 +401,154 @@ export function requireCommitMessage(value: unknown): CommitMessage {
     const message = value as Partial<CommitMessage> | null
     if (message === null || typeof message !== 'object') throw new TypeError('Expected a commit message')
     return { summary: requireString(message.summary), description: requireString(message.description) }
+}
+
+export function requireDropRequest(value: unknown): DropRequest {
+    const request = value as Partial<DropRequest> | null
+    if (request === null || typeof request !== 'object') throw new TypeError('Expected a rewrite request')
+    return {
+        commitHash: requireCommitHash(request.commitHash),
+        headHash: requireCommitHash(request.headHash),
+        movesOtherBranches: requireBoolean(request.movesOtherBranches)
+    }
+}
+
+function requireRebaseLine(value: unknown): RebaseLine {
+    const line = value as Partial<RebaseCommitLine> | { kind: 'merge'; commitHash?: unknown } | null
+    if (line === null || typeof line !== 'object') throw new TypeError('Expected a rebase line')
+    const commitHash = requireCommitHash(line.commitHash)
+    if (line.kind === 'merge') return { kind: 'merge', commitHash }
+    if (line.kind !== 'commit' || !REBASE_ACTIONS.includes(line.action as RebaseAction)) {
+        throw new TypeError('Unknown rebase line')
+    }
+    return {
+        kind: 'commit',
+        action: line.action as RebaseAction,
+        commitHash,
+        message: line.message === null ? null : requireCommitMessage(line.message)
+    }
+}
+
+export function requireCommand(value: unknown): string {
+    const command = requireString(value)
+    if (commandProblem(command) !== null) throw new TypeError('Expected a command of one line')
+    return command
+}
+
+function requireRebaseCommands(value: unknown): RebaseCommands {
+    const commands = value as Partial<RebaseCommands> | null
+    if (commands === null || typeof commands !== 'object' || !Array.isArray(commands.placed)) {
+        throw new TypeError('Expected commands')
+    }
+    return {
+        placed: commands.placed.map((placed: Partial<PlacedCommand> | null) => ({
+            afterHash: placed?.afterHash === null ? null : requireCommitHash(placed?.afterHash),
+            command: requireCommand(placed?.command)
+        })),
+        afterEveryCommit:
+            commands.afterEveryCommit === null ? null : requireCommand(commands.afterEveryCommit)
+    }
+}
+
+export function requireRebaseRequest(value: unknown): RebaseRequest {
+    const request = value as Partial<RebaseRequest> | null
+    if (request === null || typeof request !== 'object') throw new TypeError('Expected a rebase request')
+    if (!Array.isArray(request.lines)) throw new TypeError('Expected a list of rebase lines')
+    const keepsMerges = requireBoolean(request.keepsMerges)
+    const onto =
+        request.onto === null
+            ? null
+            : {
+                  ...requireRebasePlace(request.onto),
+                  commitHash: requireCommitHash(request.onto?.commitHash),
+                  oldestHash:
+                      request.onto?.oldestHash === null ? null : requireCommitHash(request.onto?.oldestHash)
+              }
+    if (onto === null && !keepsMerges)
+        throw new TypeError('Merges can only be left out of a rebase onto another place')
+    return {
+        onto,
+        keepsMerges,
+        headHash: requireCommitHash(request.headHash),
+        baseHash: request.baseHash === null ? null : requireCommitHash(request.baseHash),
+        lines: request.lines.map(requireRebaseLine),
+        movesOtherBranches: requireBoolean(request.movesOtherBranches),
+        ...(request.commands === undefined ? {} : { commands: requireRebaseCommands(request.commands) })
+    }
+}
+
+function requireRemainingLine(value: unknown): RemainingLine {
+    const line = value as { kind?: unknown; id?: unknown; text?: unknown; command?: unknown } | null
+    if (line?.kind !== 'command') return requireRebaseLine(value)
+    return {
+        kind: 'command',
+        id: requireString(line.id),
+        text: requireString(line.text),
+        ...(line.command === undefined ? {} : { command: requireCommand(line.command) })
+    }
+}
+
+export function requireRemainingCommitsRequest(value: unknown): RemainingCommitsRequest {
+    const request = value as Partial<RemainingCommitsRequest> | null
+    if (request === null || typeof request !== 'object') throw new TypeError('Expected a rebase request')
+    if (!Array.isArray(request.stretches)) throw new TypeError('Expected a list of stretches')
+    return {
+        listId: requireString(request.listId),
+        stoppedMessage: request.stoppedMessage === null ? null : requireCommitMessage(request.stoppedMessage),
+        stretches: request.stretches.map((stretch) => {
+            if (!Array.isArray(stretch)) throw new TypeError('Expected a list of rebase lines')
+            return stretch.map(requireRemainingLine)
+        })
+    }
+}
+
+function requireRebasePlace(value: unknown): RebasePlace {
+    const place = value as Partial<RebasePlace> | null
+    switch (place?.kind) {
+        case 'branch':
+        case 'remoteBranch':
+            return { kind: place.kind, name: requireBranchName(place.name) }
+        case 'tag':
+            return { kind: place.kind, name: requireTagName(place.name) }
+        case 'commit':
+            return { kind: place.kind, name: requireCommitHash(place.name) }
+        default:
+            throw new TypeError('Expected where to rebase onto')
+    }
+}
+
+// A commit to look up can be named by the first characters of its hash, as someone types them.
+export function requireNamedPlace(value: unknown): RebasePlace {
+    const place = value as Partial<RebasePlace> | null
+    if (place?.kind !== 'commit') return requireRebasePlace(value)
+    if (typeof place.name !== 'string' || !/^[0-9a-f]{4,64}$/i.test(place.name)) {
+        throw new TypeError('Expected a commit hash')
+    }
+    return { kind: place.kind, name: place.name }
+}
+
+export function requireRebaseListFrom(value: unknown): RebaseListFrom {
+    const from = value as Partial<
+        Record<'oldestHash' | 'count' | 'unpushed' | 'onto' | 'keepsMerges', unknown>
+    > | null
+    if (from === null || typeof from !== 'object') throw new TypeError('Expected where a list starts')
+    if (from.onto !== undefined) {
+        return {
+            onto: requireRebasePlace(from.onto),
+            keepsMerges: from.keepsMerges === null ? null : requireBoolean(from.keepsMerges),
+            ...(from.oldestHash === undefined ? {} : { oldestHash: requireCommitHash(from.oldestHash) })
+        }
+    }
+    if (from.oldestHash !== undefined) return { oldestHash: requireCommitHash(from.oldestHash) }
+    if (from.unpushed === true) return { unpushed: true }
+    const count = requireCount(from.count)
+    if (count === 0) throw new TypeError('Expected a count')
+    return { count }
+}
+
+export function requireRewriteRequest(value: unknown): RewriteRequest {
+    const request = requireDropRequest(value)
+    return { ...request, message: requireCommitMessage((value as Partial<RewriteRequest>).message) }
 }
 
 export function requireCommitRequest(value: unknown): CommitRequest {

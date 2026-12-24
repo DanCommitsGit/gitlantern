@@ -15,6 +15,22 @@ export const GLOSSARY = {
         explanation:
             'A rebase replays your commits on top of another branch, so ours is that branch and theirs is your own commit.'
     },
+    interactiveRebase: {
+        term: 'Interactive rebase',
+        explanation:
+            'Git is making commits again, one at a time, to change some of them. It waits here until you continue or abort.',
+        command: 'git rebase -i'
+    },
+    sidesInInteractiveRebase: {
+        term: 'Ours and theirs in a rebase',
+        explanation:
+            'Git makes the commits again one at a time, so ours is what comes before the commit it stopped at, and theirs is that commit.'
+    },
+    sidesInInteractiveRebaseMerge: {
+        term: 'Ours and theirs in a rebase',
+        explanation:
+            'Git makes the commits again one at a time, so ours is what comes before the merge it stopped at, and theirs is the branch or commit being merged.'
+    },
     unstaged: {
         term: 'Unstaged',
         explanation: "Changes on your disk that you haven't picked for the next commit.",

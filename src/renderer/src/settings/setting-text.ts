@@ -153,6 +153,25 @@ export const SETTING_TEXT = {
             { value: 'git', label: "Git's squash message, with each commit in full" }
         ]
     },
+    rebaseListOrder: {
+        label: 'Order in the rebase list',
+        choices: [
+            { value: 'newest-first', label: 'Newest first' },
+            { value: 'oldest-first', label: 'Oldest first' }
+        ]
+    },
+    commandOutput: {
+        label: 'Show command output',
+        choices: [
+            { value: 'on-failure', label: 'When a command fails' },
+            { value: 'while-running', label: 'While it runs' },
+            { value: 'when-asked', label: 'Only when asked' }
+        ]
+    },
+    commandNotifications: {
+        label: 'Notify when commands end',
+        description: "A system notification when a rebase's commands end, while GitLantern isn't focused."
+    },
     stashListStyle: {
         label: 'Stash list',
         choices: [

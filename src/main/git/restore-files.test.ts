@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, readFileSync, renameSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { RepositoryStatus } from '../../shared/repository-types'
@@ -117,6 +117,30 @@ describe('restoreFiles', () => {
         expect(record?.exitCode).not.toBe(0)
         expect(trashedPaths).toEqual([])
         expect(existsSync(join(repository.path, 'new.txt'))).toBe(true)
+    })
+
+    it('moves a file with only its name in the index to the trash and out of the index', async () => {
+        commitFile('a.txt', 'a\n')
+        repository.writeFile('new.txt', 'new\n')
+        repository.git('add', '--intent-to-add', '--', 'new.txt')
+
+        const record = await restore(['new.txt'])
+
+        expect(record?.exitCode).toBe(0)
+        expect(trashedPaths).toEqual([join(repository.path, 'new.txt')])
+        expect(repository.git('status', '--porcelain')).toBe('')
+    })
+
+    it('brings back the old path of a renamed file that is not staged', async () => {
+        commitFile('old.txt', 'contents\n')
+        renameSync(join(repository.path, 'old.txt'), join(repository.path, 'new.txt'))
+        repository.git('add', '--intent-to-add', '--', 'new.txt')
+
+        const record = await restore(['new.txt'])
+
+        expect(record?.exitCode).toBe(0)
+        expect(contentsOf('old.txt')).toBe('contents\n')
+        expect(repository.git('status', '--porcelain')).toBe('')
     })
 
     it('names the file it could not move to the trash', async () => {

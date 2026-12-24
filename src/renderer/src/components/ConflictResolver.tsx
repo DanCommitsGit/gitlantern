@@ -10,7 +10,7 @@ import { stageFilesAction } from '../../../shared/git-actions'
 import type { ConflictFile } from '../../../shared/repository-types'
 import { previewAction } from '../command-preview'
 import type { ConflictSides } from '../conflict-sides'
-import { GLOSSARY } from '../glossary'
+import { GLOSSARY, type GlossaryEntry } from '../glossary'
 import { useSettings } from '../settings/settings-context'
 import { useStaging } from '../use-staging'
 import { CommandButton } from './CommandButton'
@@ -67,7 +67,7 @@ function TextConflictResolver({
                 <FilePath path={path} className="font-mono text-code" />
                 {sides.isRebase && (
                     <span className="text-small font-normal text-ink-3">
-                        <Hint entry={GLOSSARY.sidesInRebase}>Ours and theirs in a rebase</Hint>
+                        <Hint entry={rebaseSidesEntry(sides)}>Ours and theirs in a rebase</Hint>
                     </span>
                 )}
                 <span className="text-small font-normal text-ink-3">
@@ -99,13 +99,23 @@ function TextConflictResolver({
     )
 }
 
+function rebaseSidesEntry(sides: ConflictSides): GlossaryEntry {
+    if (sides.isMerge) return GLOSSARY.sidesInInteractiveRebaseMerge
+    return sides.isInPlace ? GLOSSARY.sidesInInteractiveRebase : GLOSSARY.sidesInRebase
+}
+
 /** Takes the place of the diff for a file with a conflict. */
 export function ConflictResolver(props: ConflictResolverProps): React.JSX.Element {
     const { path, conflict } = props
     return (
         <section className="pane min-w-0 flex-1">
             {conflict.kind === 'text' ? (
-                <TextConflictResolver key={path} {...props} conflict={conflict} />
+                // A rebase can stop again on the same file, where edits to the earlier conflict don't belong.
+                <TextConflictResolver
+                    key={JSON.stringify([path, conflict.ours, conflict.theirs])}
+                    {...props}
+                    conflict={conflict}
+                />
             ) : (
                 <>
                     <div className="pane-head">

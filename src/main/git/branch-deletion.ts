@@ -1,15 +1,7 @@
 import type { BranchDeletion } from '../../shared/gitlantern-api'
 import { readUpstream } from './branches'
+import { isAncestor } from './is-ancestor'
 import { runGit, type GitRepository } from './run-git'
-
-async function isAncestor(repository: GitRepository, commit: string, descendant: string): Promise<boolean> {
-    const result = await runGit({
-        ...repository,
-        gitArguments: ['merge-base', '--is-ancestor', commit, descendant]
-    })
-    if (result.exitCode === 0 || result.exitCode === 1) return result.exitCode === 0
-    throw new Error(result.stderr.toString().trim())
-}
 
 // The commits reachable from the first of `deletedRefs` that no other ref or HEAD reaches. A commit only a stash keeps
 // still counts as lost.

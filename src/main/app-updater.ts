@@ -42,7 +42,7 @@ export function createAppUpdater(settingsStore: SettingsStore): Updater {
         install: () => {
             const { state } = updater.status()
             if (state.kind === 'ready') logInfo(`Installing update ${state.version} now`)
-            updater.install()
+            return updater.install()
         }
     }
 }

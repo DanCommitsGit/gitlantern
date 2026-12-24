@@ -76,6 +76,8 @@ describe('patchOperationsOf', () => {
     it('offers unstage for staged changes, and restore only for tracked unstaged ones', () => {
         expect(patchOperationsOf({ change: a, staged: true })).toEqual(['unstage', 'stash-staged'])
         expect(patchOperationsOf({ change: a, staged: false })).toEqual(['stage', 'stash', 'restore'])
+        expect(patchOperationsOf({ change: { ...a, status: 'A' }, staged: false })).toEqual(['stage'])
+        expect(patchOperationsOf({ change: { ...a, status: 'R' }, staged: false })).toEqual([])
         expect(patchOperationsOf({ change: { path: 'n', status: '?' }, staged: false })).toEqual(['stage'])
         expect(patchOperationsOf({ change: { path: 'c', status: 'U' }, staged: false })).toEqual([])
     })

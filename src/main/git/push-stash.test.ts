@@ -169,7 +169,7 @@ describe('pushStash', () => {
         const current = await readRepositoryStatus(target())
         const affects = (operation: 'merge' | 'rebase', files: StashRequest['files']): boolean => {
             const request = { message: '', files, keepStaged: false }
-            return stashAffectsOperation(operation, planStash(request, current), request, current)
+            return stashAffectsOperation({ kind: operation }, planStash(request, current), request, current)
         }
 
         expect(affects('merge', 'staged')).toBe(true)
@@ -178,11 +178,27 @@ describe('pushStash', () => {
         expect(affects('rebase', ['a.txt'])).toBe(true)
         expect(affects('rebase', ['b.txt'])).toBe(false)
 
+        const everything: StashRequest = { message: '', files: 'staged', keepStaged: false }
+        const pause = {
+            why: 'edit' as const,
+            isUntouched: true,
+            canSplit: true,
+            headMessage: { summary: '', description: '' }
+        }
+        expect(
+            stashAffectsOperation(
+                { kind: 'rebase', pause },
+                planStash(everything, current),
+                everything,
+                current
+            )
+        ).toBe(false)
+
         repository.git('reset', '-q')
         const unstagedOnly = await readRepositoryStatus(target())
         const request = { message: '', files: ['a.txt'], keepStaged: false }
-        expect(stashAffectsOperation('rebase', planStash(request, unstagedOnly), request, unstagedOnly)).toBe(
-            false
-        )
+        expect(
+            stashAffectsOperation({ kind: 'rebase' }, planStash(request, unstagedOnly), request, unstagedOnly)
+        ).toBe(false)
     })
 })

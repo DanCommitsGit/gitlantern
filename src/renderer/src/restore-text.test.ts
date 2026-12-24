@@ -20,6 +20,17 @@ describe('restoreTextOf', () => {
         })
     })
 
+    it('says a renamed file that is not staged goes back to the old path', () => {
+        const renamed = { path: 'new.txt', originalPath: 'old.txt', status: 'R' as const }
+
+        expect(restoreTextOf([renamed], 'Trash')).toEqual({
+            title: 'Discard new.txt?',
+            buttonLabel: 'Discard',
+            description: 'This new file will be moved to the Trash. old.txt will be restored.',
+            trackedPaths: ['old.txt']
+        })
+    })
+
     it('counts changed and new files apart', () => {
         const changes = [
             { path: 'a.txt', status: 'M' as const },

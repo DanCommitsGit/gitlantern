@@ -8,6 +8,8 @@ export interface PopupMenuItem {
     // The command the item runs, shown in the command strip; null when there is none to show.
     preview: CommandPreview | null
     disabled?: boolean
+    // The key that does the same while the menu is closed, shown after the label.
+    shortcut?: string
     // Draws a line above the item, unless it is the first.
     startsGroup?: boolean
     // Text shown to the right of the item on hover or highlight. With a preview and command cards turned on, it

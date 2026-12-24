@@ -5,6 +5,12 @@ import {
     requireBranchAtRequest,
     requireCommitMessage,
     requireCommitReplay,
+    requireRewriteKind,
+    requireRebaseListFrom,
+    requireRemainingCommitsRequest,
+    requireNamedPlace,
+    requireRebaseRequest,
+    requireRewriteRequest,
     requireResetRequest,
     requireCommitHash,
     requireCount,
@@ -142,6 +148,17 @@ describe('IPC validation', () => {
         ['a reset to a short hash', () => requireResetRequest({ mode: 'soft', commitHash: 'abc1234' })],
         ['a commit message without a description', () => requireCommitMessage({ summary: 'Fix' })],
         ['an unknown commit replay', () => requireCommitReplay('rebase')],
+        ['an unknown rewrite kind', () => requireRewriteKind('amend')],
+        [
+            'a rewrite request without a yes or no for moving branches',
+            () =>
+                requireRewriteRequest({
+                    commitHash: 'a'.repeat(40),
+                    headHash: 'b'.repeat(40),
+                    message: { summary: 'Fix', description: '' },
+                    movesOtherBranches: 'yes'
+                })
+        ],
         ['an unknown log scope', () => requireLogScope('everything')],
         ['an unknown severity', () => requireSeverity('info')],
         ['an empty string as a non-empty string', () => requireNonEmptyString('')],
@@ -338,5 +355,93 @@ describe('requireGitConfigChanges', () => {
         expect(() => requireGitConfigChanges([])).toThrow()
         expect(() => requireGitConfigChanges(change)).toThrow()
         expect(() => requireGitConfigChanges([change, {}])).toThrow()
+    })
+})
+
+describe('interactive rebase arguments', () => {
+    const commitHash = 'a'.repeat(40)
+    const request = {
+        headHash: commitHash,
+        baseHash: null,
+        lines: [
+            { kind: 'commit', action: 'pick', commitHash, message: null },
+            { kind: 'merge', commitHash }
+        ],
+        movesOtherBranches: false,
+        onto: null,
+        keepsMerges: true
+    }
+
+    it('takes a request and each way to say where a list starts', () => {
+        expect(requireRebaseRequest(request)).toEqual(request)
+        const onto = {
+            ...request,
+            onto: { kind: 'tag', name: 'v1', commitHash: request.headHash, oldestHash: null },
+            keepsMerges: false
+        }
+        expect(requireRebaseRequest(onto)).toEqual(onto)
+        expect(() => requireRebaseRequest({ ...request, keepsMerges: false })).toThrow(TypeError)
+        for (const from of [
+            { oldestHash: commitHash },
+            { count: 3 },
+            { unpushed: true },
+            { onto: { kind: 'branch', name: 'main' }, keepsMerges: null, oldestHash: commitHash }
+        ]) {
+            expect(requireRebaseListFrom(from)).toEqual(from)
+        }
+    })
+
+    it.each([
+        ['an unknown action', { kind: 'commit', action: 'exec', commitHash, message: null }],
+        ['a line without a message', { kind: 'commit', action: 'pick', commitHash }],
+        ['an option for a hash', { kind: 'merge', commitHash: '--exec=x' }]
+    ])('refuses %s', (_name, line) => {
+        expect(() => requireRebaseRequest({ ...request, lines: [line] })).toThrow(TypeError)
+    })
+
+    it('refuses a list of no commits', () => {
+        expect(() => requireRebaseListFrom({ count: 0 })).toThrow(TypeError)
+    })
+})
+
+describe('requireNamedPlace', () => {
+    it('takes a branch, or the first characters of a commit hash', () => {
+        for (const place of [
+            { kind: 'branch', name: 'main' },
+            { kind: 'commit', name: 'abCD' }
+        ]) {
+            expect(requireNamedPlace(place)).toEqual(place)
+        }
+    })
+
+    it.each(['abc', 'HEAD', '--all', 'a'.repeat(65)])('refuses the commit %s', (name) => {
+        expect(() => requireNamedPlace({ kind: 'commit', name })).toThrow(TypeError)
+    })
+})
+
+describe('requireRemainingCommitsRequest', () => {
+    const request = {
+        listId: 'abc',
+        stoppedMessage: null,
+        stretches: [
+            [
+                { kind: 'commit', action: 'pick', commitHash: 'a'.repeat(40), message: null },
+                { kind: 'command', id: 'command-1', text: 'exec npm test' }
+            ]
+        ]
+    }
+
+    it('accepts commit, merge and command lines', () => {
+        expect(requireRemainingCommitsRequest(request)).toEqual(request)
+    })
+
+    it.each([
+        null,
+        { ...request, listId: 1 },
+        { ...request, stretches: [{}] },
+        { ...request, stretches: [[{ kind: 'command', id: 'command-1' }]] },
+        { ...request, stretches: [[{ kind: 'commit', action: 'pick', commitHash: 'HEAD', message: null }]] }
+    ])('refuses %j', (value) => {
+        expect(() => requireRemainingCommitsRequest(value)).toThrow(TypeError)
     })
 })

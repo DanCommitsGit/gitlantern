@@ -7,6 +7,7 @@ import { dropAllStashesPreview } from '../stash-previews'
 import { ShortcutTooltip } from './ShortcutTooltip'
 import { SidebarSection } from './SidebarSection'
 import { StashRow } from './StashRow'
+import { RepositoryChangeButton } from './RepositoryChangeButton'
 
 interface StashListProps {
     stashes: Stash[]
@@ -84,16 +85,15 @@ export function StashList({
             }
             actions={
                 <ShortcutTooltip command="stash">
-                    <button
+                    <RepositoryChangeButton
                         className="button button-quiet min-h-6 px-1.5"
-                        type="button"
                         aria-label="New stash"
                         disabled={!canStash || isRunning}
                         onClick={onNew}
                     >
                         <Plus className="size-4" aria-hidden="true" />
                         <span className="centered-label">New</span>
-                    </button>
+                    </RepositoryChangeButton>
                 </ShortcutTooltip>
             }
         >

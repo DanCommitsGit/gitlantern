@@ -60,6 +60,24 @@ export function continueOperationAction(kind: OperationKind): GitAction {
     }
 }
 
+// An amend that would only remake the same commit is left out.
+export function isAmendNeeded(request: CommitRequest, stagedCount: number): boolean {
+    return stagedCount > 0 || !request.keepMessage || request.options.length > 0
+}
+
+export function amendAndContinueActions(request: CommitRequest, stagedCount: number): GitAction[] {
+    const amend = isAmendNeeded(request, stagedCount) ? [commitAction(request)] : []
+    return [...amend, continueOperationAction('rebase')]
+}
+
+export function skipOperationAction(): GitAction {
+    return {
+        typedArguments: ['rebase', '--skip'],
+        gitArguments: ['rebase', '--skip'],
+        environment: { GIT_EDITOR: 'true' }
+    }
+}
+
 export function abortOperationAction(kind: OperationKind): GitAction {
     return { typedArguments: [kind, '--abort'], gitArguments: [kind, '--abort'] }
 }
@@ -574,6 +592,21 @@ export function commitReplayAction(replay: CommitReplay, commitHash: string): Gi
 export function softResetLastCommitAction(): GitAction {
     const gitArguments = ['reset', '--soft', 'HEAD~1']
     return { typedArguments: gitArguments, gitArguments }
+}
+
+// -N keeps the commit's new files tracked, so git refuses to continue a rebase while one is uncommitted.
+export function splitCommitAction(): GitAction {
+    const gitArguments = ['reset', '-N', 'HEAD~1']
+    return { typedArguments: gitArguments, gitArguments }
+}
+
+/** Puts the names of these files in the index without their contents. --force also adds files .gitignore matches. */
+export function trackNamesAction(paths: string[]): GitAction {
+    return {
+        typedArguments: ['add', '--intent-to-add', '--force', '--', ...paths],
+        gitArguments: [LITERAL_PATHS, 'add', '--intent-to-add', '--force', ...PATHS_FROM_STDIN],
+        stdin: paths.map((path) => `${path}\0`).join('')
+    }
 }
 
 export const RESET_MODES = ['keep', 'soft', 'mixed', 'hard'] as const
