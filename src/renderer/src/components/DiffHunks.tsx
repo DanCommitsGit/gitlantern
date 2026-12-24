@@ -59,8 +59,6 @@ export const DiffHunks = memo(function DiffHunks({
     wrapLines,
     onReveal
 }: DiffHunksProps): React.JSX.Element {
-    const picking = useHunkPick(hunks)
-    const { pick } = picking
     const scrollRef = useRef<HTMLDivElement>(null)
     // Without wrapping, each side of Split scrolls in its own pane.
     const hasSplitPanes = mode === 'split' && !wrapLines
@@ -68,6 +66,8 @@ export const DiffHunks = memo(function DiffHunks({
     const isPickedByKeyboard = useRef(false)
     const shownHunks = reachesEndOfFile ? withEndOfFileLine(hunks) : hunks
     const alignedHunks = alignDiff(shownHunks)
+    const picking = useHunkPick(hunks, alignedHunks)
+    const { pick } = picking
     const alignedContext = useMemo(
         () =>
             new Map(
@@ -96,7 +96,7 @@ export const DiffHunks = memo(function DiffHunks({
 
     function apply(operation: PatchOperation, hunkIndex: number): void {
         const isThisHunk = pick?.hunkIndex === hunkIndex
-        hunkActions?.onApply(operation, hunks[hunkIndex], isThisHunk ? pickedLineIndexes(hunks, pick) : null)
+        hunkActions?.onApply(operation, hunks[hunkIndex], isThisHunk ? pickedLineIndexes(pick) : null)
     }
 
     function linePickingOf(hunkIndex: number): LinePicking | null {
@@ -106,7 +106,7 @@ export const DiffHunks = memo(function DiffHunks({
         const indexOf = (line: DiffLine): number => indexes.get(line) ?? -1
         return {
             isPicked: (line) => isLinePicked(hunks, pick, hunkIndex, indexOf(line)),
-            start: (line, extend) => picking.startLinePick(hunkIndex, indexOf(line), extend),
+            start: (line, gesture) => picking.startLinePick(hunkIndex, indexOf(line), gesture),
             dragOver: (line) => picking.dragOverLine(hunkIndex, indexOf(line)),
             keyOf: (line) => `${hunkIndex}-${indexOf(line)}`
         }
@@ -157,7 +157,7 @@ export const DiffHunks = memo(function DiffHunks({
             const index = piece.hunkIndex
             const hunk = shownHunks[index]
             const isPicked = pick?.hunkIndex === index
-            const lineCount = isPicked ? (pickedLineIndexes(hunks, pick)?.length ?? null) : null
+            const lineCount = isPicked ? (pickedLineIndexes(pick)?.length ?? null) : null
             return (
                 <div
                     key={hunk.header}

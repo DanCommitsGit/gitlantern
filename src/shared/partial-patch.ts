@@ -1,5 +1,8 @@
 // Builds a patch for `git apply` from one hunk of a diff, or from some of its changed lines.
 
+import { orderPickedLines } from './picked-line-order'
+import type { DiffLine } from './repository-types'
+
 /**
  * forward applies the patch to the old side of the diff, as `git apply --cached` stages part of an unstaged diff.
  * reverse applies it to the new side, as `git apply -R` restores part of an unstaged diff or `git apply --cached -R`
@@ -62,6 +65,12 @@ function readLines(hunk: PatchHunk): { line: PatchLine; index: number }[] {
     return read
 }
 
+const LINE_KINDS: Record<PatchLine['marker'], DiffLine['kind']> = {
+    ' ': 'context',
+    '-': 'removed',
+    '+': 'added'
+}
+
 function asContext(line: PatchLine, side: 'old' | 'new'): PatchLine {
     const endsWithoutLineBreak = side === 'old' ? line.oldEndsWithoutLineBreak : line.newEndsWithoutLineBreak
     return {
@@ -80,8 +89,16 @@ function pickLines(
     direction: PatchDirection
 ): PatchLine[] {
     const keptMarker = direction === 'forward' ? '-' : '+'
+    const ordered =
+        picked === null
+            ? read
+            : orderPickedLines(
+                  read,
+                  ({ line }) => LINE_KINDS[line.marker],
+                  ({ index }) => picked.has(index)
+              )
     const result: PatchLine[] = []
-    for (const { line, index } of read) {
+    for (const { line, index } of ordered) {
         if (line.marker === ' ' || picked === null || picked.has(index)) result.push(line)
         else if (line.marker === keptMarker)
             result.push(asContext(line, direction === 'forward' ? 'old' : 'new'))

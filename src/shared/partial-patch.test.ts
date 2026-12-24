@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildPatch, type PatchFile, type PatchHunk } from './partial-patch'
+import { buildPatch, type PatchDirection, type PatchFile, type PatchHunk } from './partial-patch'
 
 const FILE: PatchFile = { path: 'src/a.txt', mode: '100644', isNew: false, isDeleted: false }
 const HEADER = 'diff --git a/src/a.txt b/src/a.txt\n--- a/src/a.txt\n+++ b/src/a.txt\n'
@@ -22,7 +22,7 @@ describe('buildPatch', () => {
 
     it('keeps an unpicked removal as context and leaves out an unpicked addition when staging', () => {
         expect(buildPatch(FILE, HUNK, new Set([2]), 'forward')).toBe(
-            `${HEADER}@@ -10,3 +10,4 @@\n keep\n old\n+new 1\n end\n`
+            `${HEADER}@@ -10,3 +10,4 @@\n keep\n+new 1\n old\n end\n`
         )
         expect(buildPatch(FILE, HUNK, new Set([1]), 'forward')).toBe(
             `${HEADER}@@ -10,3 +10,2 @@\n keep\n-old\n end\n`
@@ -76,6 +76,61 @@ describe('buildPatch', () => {
         expect(buildPatch({ ...FILE, path: 'ünïcode.txt' }, HUNK, null, 'forward')).toMatch(
             /^diff --git a\/ünïcode.txt b\/ünïcode.txt\n/
         )
+    })
+
+    describe('the order of picked lines', () => {
+        // Two lines replaced by two.
+        const PAIRS: PatchHunk = {
+            oldStart: 1,
+            oldCount: 2,
+            newStart: 1,
+            newCount: 2,
+            lines: ['-2', '-3', '+two', '+three']
+        }
+        // Two lines replaced by three.
+        const UNEVEN: PatchHunk = {
+            oldStart: 1,
+            oldCount: 2,
+            newStart: 1,
+            newCount: 3,
+            lines: ['-total', '-save', '+taxed total', '+log', '+save user']
+        }
+        const written = (hunk: PatchHunk, picked: number[], direction: PatchDirection): string =>
+            buildPatch(FILE, hunk, new Set(picked), direction)!.split('@@\n')[1]
+
+        // Three lines replaced by four.
+        const GROWN: PatchHunk = {
+            oldStart: 1,
+            oldCount: 3,
+            newStart: 1,
+            newCount: 4,
+            lines: ['-1', '-2', '-3', '+one', '+x', '+two', '+three']
+        }
+
+        it('keeps a later new line below the unpicked lines', () => {
+            expect(written(GROWN, [0, 3, 6], 'forward')).toBe('-1\n+one\n 2\n 3\n+three\n')
+            expect(written(GROWN, [0, 3, 6], 'reverse')).toBe('-1\n+one\n x\n two\n+three\n')
+        })
+
+        it('puts a picked pair where the old line was', () => {
+            expect(written(PAIRS, [0, 2], 'forward')).toBe('-2\n+two\n 3\n')
+            expect(written(PAIRS, [1, 3], 'reverse')).toBe(' two\n-3\n+three\n')
+        })
+
+        it('puts a line picked without its partner above the partner', () => {
+            expect(written(PAIRS, [2], 'forward')).toBe('+two\n 2\n 3\n')
+            expect(written(PAIRS, [1], 'reverse')).toBe(' two\n-3\n three\n')
+        })
+
+        it('keeps git order when a whole side is picked', () => {
+            expect(written(PAIRS, [2, 3], 'forward')).toBe(' 2\n 3\n+two\n+three\n')
+            expect(written(PAIRS, [0, 1], 'reverse')).toBe('-2\n-3\n two\n three\n')
+        })
+
+        it('pairs picked lines top to bottom when the counts differ', () => {
+            expect(written(UNEVEN, [0, 2], 'forward')).toBe('-total\n+taxed total\n save\n')
+            expect(written(UNEVEN, [1, 4], 'reverse')).toBe(' taxed total\n log\n-save\n+save user\n')
+        })
     })
 
     describe('no newline at end of file', () => {

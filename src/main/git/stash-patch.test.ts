@@ -98,6 +98,32 @@ describe('stashPatch', () => {
         expect(stashed()).toBe(contents({ 2: '2\nbeta' }))
     })
 
+    // Lines 2 and 3 become two and three. `left` is what stays in the file.
+    it.each([
+        { picked: ['2', 'two'], inStash: '1 two 3 4', left: '1 2 three 4' },
+        { picked: ['3', 'three'], inStash: '1 2 three 4', left: '1 two 3 4' },
+        { picked: ['two'], inStash: '1 two 2 3 4', left: '1 three 4' },
+        { picked: ['3'], inStash: '1 2 4', left: '1 two 3 three 4' }
+    ])('keeps lines in order when stashing $picked', async ({ picked, inStash, left }) => {
+        const asLines = (text: string): string => `${text.split(' ').join('\n')}\n`
+        repository.writeFile('a.txt', asLines('1 2 3 4'))
+        repository.git('commit', '-q', '-a', '-m', 'Four lines')
+
+        for (const isStaged of [false, true]) {
+            repository.writeFile('a.txt', asLines('1 two three 4'))
+            if (isStaged) repository.git('add', '.')
+
+            const record = await stash(isStaged, picked)
+
+            expect(record.exitCode, record.output).toBe(0)
+            expect(stashed()).toBe(asLines(inStash))
+            expect(working()).toBe(asLines(left))
+            expect(staged()).toBe(asLines(isStaged ? left : '1 2 3 4'))
+            repository.git('reset', '-q', '--hard')
+            repository.git('stash', 'clear')
+        }
+    })
+
     it('keeps staged changes elsewhere in the file staged and out of the stash', async () => {
         write({ 11: 'eleven' })
         repository.git('add', '.')

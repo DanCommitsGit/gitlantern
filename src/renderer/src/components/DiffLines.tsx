@@ -2,6 +2,7 @@ import { useContext } from 'react'
 import type { DiffLine } from '../../../shared/repository-types'
 import type { DiffViewMode } from '../../../shared/settings'
 import type { AlignedHunk, WordSegment } from '../diff-alignment'
+import type { PickGesture } from '../hunk-picking'
 import { splitRows, unifiedLines, wordLines, type MarkedLine, type WordLine } from '../diff-rows'
 import { segmentSpans, wordLineSpans, type SegmentSpans } from '../diff-highlight'
 import { LineTokensContext } from '../use-diff-highlight'
@@ -60,7 +61,7 @@ const WORD_CLASSES: Record<WordLine['segments'][number]['kind'], string> = {
 // Picking lines of one hunk by their line numbers.
 export interface LinePicking {
     isPicked(line: DiffLine): boolean
-    start(line: DiffLine, extend: boolean): void
+    start(line: DiffLine, gesture: PickGesture): void
     dragOver(line: DiffLine): void
     // The data-pick-line key that keyboard picks scroll to.
     keyOf(line: DiffLine): string
@@ -73,12 +74,17 @@ interface LineNumberProps {
     picking: LinePicking | null
 }
 
+const isChange = (kind: DiffLine['kind']): boolean => kind === 'added' || kind === 'removed'
+
 function LineNumber({ kind, number, line, picking }: LineNumberProps): React.JSX.Element {
-    const isPickable = picking !== null && (kind === 'added' || kind === 'removed')
+    // Git's kind decides: Split can draw a line git changed as unchanged, and the reverse.
+    const isPickable = picking !== null && isChange(line.kind)
     if (!isPickable) {
         return <span className={`pr-2 text-right select-none ${LINE_NUMBER_COLORS[kind]}`}>{number}</span>
     }
-    const color = picking.isPicked(line) ? 'bg-lamp-fill text-lamp-on' : LINE_NUMBER_COLORS[kind]
+    const color = picking.isPicked(line)
+        ? 'bg-lamp-fill text-lamp-on'
+        : `group-hover/numbers:bg-lamp-tint hover:bg-lamp-tint ${LINE_NUMBER_COLORS[kind]}`
     return (
         <span
             className={`cursor-pointer pr-2 text-right select-none ${color}`}
@@ -86,7 +92,8 @@ function LineNumber({ kind, number, line, picking }: LineNumberProps): React.JSX
             onMouseDown={(event) => {
                 if (event.button !== 0) return
                 event.preventDefault()
-                picking.start(line, event.shiftKey)
+                const isToggle = event.ctrlKey || event.metaKey
+                picking.start(line, isToggle ? 'toggle' : event.shiftKey ? 'extend' : 'replace')
             }}
             onMouseEnter={() => picking.dragOver(line)}
         >
@@ -142,8 +149,11 @@ function UnifiedLine({
     const { line, kind } = marked
     return (
         <div className={`${UNIFIED_LINE_CLASS} ${LINE_CLASSES[kind]}`}>
-            <LineNumber kind={kind} number={line.oldLineNumber} line={line} picking={picking} />
-            <LineNumber kind={kind} number={line.newLineNumber} line={line} picking={picking} />
+            {/* Hovering over either number tints both, as picking the line does. */}
+            <span className="group/numbers col-span-2 grid grid-cols-subgrid">
+                <LineNumber kind={kind} number={line.oldLineNumber} line={line} picking={picking} />
+                <LineNumber kind={kind} number={line.newLineNumber} line={line} picking={picking} />
+            </span>
             <span>{LINE_MARKERS[kind]}</span>
             <LineText marked={marked} />
         </div>
