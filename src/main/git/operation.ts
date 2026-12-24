@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Operation, OperationKind } from '../../shared/repository-types'
 import { shortHashOf } from '../../shared/short-hash'
+import { withoutGitComments, withoutMergeComments } from './git-comments'
 import { readGitFolders } from './git-folders'
 import { isAncestor } from './is-ancestor'
 import { splitCommitMessage } from '../../shared/commit-message'
@@ -39,15 +40,12 @@ export function messageFileOf(kind: OperationKind): string {
     return kind === 'rebase' ? join('rebase-merge', 'message') : 'MERGE_MSG'
 }
 
-// shortcut: assumes core.commentChar is "#", read it with `git config core.commentChar` if someone changes it.
 async function readMessage(gitFolder: string, kind: OperationKind): Promise<Operation['message']> {
     const message = (await readGitFile(gitFolder, messageFileOf(kind))) ?? ''
-    return splitCommitMessage(
-        message
-            .split('\n')
-            .filter((line) => !line.startsWith('#'))
-            .join('\n')
-    )
+    if (kind === 'merge') return splitCommitMessage(withoutMergeComments(message))
+    // Git keeps current-fixups while a rebase is in the middle of squash or fixup lines.
+    const isSquashing = existsSync(join(gitFolder, 'rebase-merge', 'current-fixups'))
+    return splitCommitMessage(withoutGitComments(message, isSquashing))
 }
 
 async function countChangedFiles(repository: GitRepository, tree: string): Promise<number> {

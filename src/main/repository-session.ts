@@ -156,6 +156,7 @@ import type { OldStashes, Reflog, ReflogEntryReference, ReflogSource } from '../
 import { readOldStashes } from './git/old-stashes'
 import { deleteReflogEntries, readReflogMoves } from './git/reflog'
 import { readGitFolders } from './git/git-folders'
+import { continueKeepingComments } from './git/continue-keeping-comments'
 import { keepSplitFilesTracked } from './git/keep-split-files-tracked'
 import { messageFileOf, readStop } from './git/operation'
 import { readCommitFileDiff, readComparedFileDiff, readFileDiff } from './git/file-diff'
@@ -1132,7 +1133,7 @@ export class RepositorySession {
             await writeFile(join(gitFolder, messageFileOf(kind)), message)
             if (kind === 'rebase') await saveWaitingMessage(gitFolder, message)
         }
-        return this.resumeOperation(operation, continueOperationAction(kind))
+        return this.resumeOperation(operation, 'continue')
     }
 
     async amendAndContinue(request: CommitRequest): Promise<AmendAndContinueResult> {
@@ -1164,7 +1165,7 @@ export class RepositorySession {
         const result =
             pause.why === 'command' && (pause.outcome === 'failed' || pause.outcome === 'stopped')
                 ? await this.runAgain(operation, pause.command)
-                : await this.resumeOperation(operation, continueOperationAction(operation.kind))
+                : await this.resumeOperation(operation, 'continue')
         return { ...result, isAmended: true, amendRecord }
     }
 
@@ -1180,7 +1181,7 @@ export class RepositorySession {
         const repository = this.requireRepository()
         const [gitFolder] = await readGitFolders(repository)
         await queueCommand(repository, gitFolder, command)
-        return this.resumeOperation(operation, continueOperationAction(operation.kind))
+        return this.resumeOperation(operation, 'continue')
     }
 
     async skipOperation(): Promise<ContinueResult> {
@@ -1192,10 +1193,10 @@ export class RepositorySession {
             if (block !== null) throw new Error(block)
             await keepQueuedSquash(repository, null, 'skipped')
         }
-        return this.resumeOperation(operation, skipOperationAction())
+        return this.resumeOperation(operation, 'skip')
     }
 
-    private async resumeOperation(operation: Operation, action: GitAction): Promise<ContinueResult> {
+    private async resumeOperation(operation: Operation, how: 'continue' | 'skip'): Promise<ContinueResult> {
         const repository = this.requireRepository()
         // An `exec` line in the rebase's list can take any length of time.
         const hasCommandsLeft = operation.kind === 'rebase' && (await hasExecLeft(repository))
@@ -1203,23 +1204,27 @@ export class RepositorySession {
         const [gitFolder] = await readGitFolders(repository)
         // GitLantern's own list needs its messages and settings on every step.
         const folder = await readRebaseFolder(gitFolder)
-        const environment =
-            folder === null
-                ? {}
-                : { GIT_EDITOR: MESSAGE_EDITOR, ...commandEnvironment(folder, doneFileOf(gitFolder)) }
-        const resume = (): Promise<CommandRecord> =>
-            folder !== null
-                ? runAction(
-                      repository,
-                      {
-                          ...action,
-                          gitArguments: [...MESSAGE_SETTINGS, ...action.gitArguments],
-                          environment: undefined,
-                          differsFromTyped: true
-                      },
-                      { ...options, environment }
-                  )
-                : runAction(repository, action, options)
+        const action = how === 'skip' ? skipOperationAction() : continueOperationAction(operation.kind)
+        const resume = (): Promise<CommandRecord> => {
+            if (folder !== null) {
+                const environment = {
+                    GIT_EDITOR: MESSAGE_EDITOR,
+                    ...commandEnvironment(folder, doneFileOf(gitFolder))
+                }
+                return runAction(
+                    repository,
+                    {
+                        ...action,
+                        gitArguments: [...MESSAGE_SETTINGS, ...action.gitArguments],
+                        environment: undefined,
+                        differsFromTyped: true
+                    },
+                    { ...options, environment }
+                )
+            }
+            if (how === 'skip') return runAction(repository, action, options)
+            return continueKeepingComments(repository, operation.kind, action, options)
+        }
         const resumeWithCommands = (): Promise<CommandRecord> =>
             folder !== null && hasCommandsLeft ? whileGroupingCommands(folder, resume) : resume()
         const run = async (): Promise<CommandRecord> => {

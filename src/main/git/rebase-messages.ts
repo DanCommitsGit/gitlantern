@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { KEEP_COMMENT_LINES_SETTINGS, withoutGitComments } from './git-comments'
 import { readGitFile } from './read-git-file'
 import { readTodo, type TodoLine } from './rebase-todo'
 import { readGitOutput, type GitRepository } from './run-git'
@@ -21,14 +22,7 @@ export const ADOPTED_FILE = 'adopted'
  * Settings that keep a message as it is written, lines starting with "#" included, without git's notes. Needed when the
  * rebase starts and on every step after.
  */
-export const MESSAGE_SETTINGS = [
-    '-c',
-    'commit.cleanup=whitespace',
-    '-c',
-    'commit.status=false',
-    '-c',
-    'i18n.commitEncoding=UTF-8'
-]
+export const MESSAGE_SETTINGS = [...KEEP_COMMENT_LINES_SETTINGS, '-c', 'i18n.commitEncoding=UTF-8']
 
 // Git runs these with its shell as `sh -c '<script> "$@"' <script> <file>`. Only shell builtins, because the shell
 // that comes with git may have no other programs on PATH. The git folder comes from the file's path.
@@ -136,9 +130,6 @@ async function readStoppedRun(gitFolder: string): Promise<{ stopped: TodoLine; r
     return { stopped, run }
 }
 
-// git ends the message of a commit that conflicted with a list of the files, as comments.
-const CONFLICT_NOTE = /\n# Conflicts:\n(#\t.*\n?)*\s*$/
-
 /**
  * The message a stopped rebase with GitLantern's list commits next, lines starting with "#" included, or null for any
  * other rebase. That is the new message waiting for the commit or the run it is part of, or else the one it has.
@@ -164,7 +155,7 @@ export async function readStoppedMessage(
     const message =
         (await readGitFile(gitFolder, join('rebase-merge', 'message'))) ??
         (await readGitFile(gitFolder, 'MERGE_MSG'))
-    return message === null ? null : message.replace(CONFLICT_NOTE, '')
+    return message === null ? null : withoutGitComments(message)
 }
 
 /**
