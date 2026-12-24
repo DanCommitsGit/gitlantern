@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { FileDiff } from '../../shared/repository-types'
 import { readCommitFiles } from './commit-files'
-import { parseRefs, readCommitLog } from './commit-log'
+import { parseRefs, readCommitLog, readRevisionCommit } from './commit-log'
 import { readCommitFileDiff } from './file-diff'
 import {
     createTestRepository,
@@ -85,6 +85,27 @@ describe('commit history', () => {
                 authorEmail: 'author@example.com'
             }
         ])
+    })
+
+    it('reads the commit a revision names, and nothing for other text', async () => {
+        const subject = async (revision: string): Promise<string | undefined> =>
+            (await readRevisionCommit(location(), revision))?.subject
+        expect(await subject('HEAD')).toBeUndefined()
+
+        const first = commitFile('a.txt', 'a\n')
+        repository.git('tag', '-am', 'Release', 'v1')
+        repository.git('update-ref', 'refs/remotes/origin/main', first)
+        repository.git('branch', 'fix/login')
+        commitFile('b.txt', 'b\n')
+
+        expect(await subject('HEAD')).toBe('Add b.txt')
+        expect(await subject('@')).toBe('Add b.txt')
+        for (const revision of ['HEAD~1', 'fix/login', 'origin/main', 'v1', first.slice(0, 8)]) {
+            expect(await subject(revision)).toBe('Add a.txt')
+        }
+        for (const revision of ['gone', 'HEAD~99', '--all', '-1']) {
+            expect(await subject(revision)).toBeUndefined()
+        }
     })
 
     it('limits the log by scope', async () => {

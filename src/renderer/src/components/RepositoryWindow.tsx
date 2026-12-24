@@ -18,6 +18,13 @@ import { copyText } from '../clipboard'
 import { SetCommandPreviewContext, type CommandPreview } from '../command-preview'
 import { OpenFileHistoryContext, type FileHistoryRequest } from '../file-history'
 import type { CommitFormRequest } from '../commit-form-request'
+import { softResetAction } from '../command-search/changes-actions'
+import { useBranchSearchActions } from '../command-search/use-branch-search-actions'
+import { useCommitSearchActions } from '../command-search/use-commit-search-actions'
+import { useRemoteSearchActions } from '../command-search/use-remote-search-actions'
+import { useSearchActions } from '../command-search/use-search-actions'
+import { useStashSearchActions } from '../command-search/use-stash-search-actions'
+import { useTagSearchActions } from '../command-search/use-tag-search-actions'
 import type { CommitMenuActions } from '../commit-menu-items'
 import { abortReplayPreview } from '../commit-previews'
 import { replayTitle } from '../operation-text'
@@ -35,6 +42,7 @@ import { COMMAND_RUNNING_REASON, RepositoryLockContext } from '../repository-loc
 import { editedStoppedMessage } from '../remaining-commits-state'
 import type { GitSettingRequest } from '../git-settings/git-setting-request'
 import { useOperationSteps } from '../use-operation-steps'
+import { useHasHeadParent } from '../use-has-head-parent'
 import { useMenuCommand } from '../use-menu-command'
 import { useUndo } from '../use-undo'
 import { useRemoteActions } from '../use-remote-actions'
@@ -383,6 +391,67 @@ export function RepositoryWindow({
     const openNewStash = (): void => stashActions.openNew({ kind: 'files', paths: null })
     const isRunningCommand = status?.operation?.running !== undefined
     useMenuCommand('stash', canStash && !stashActions.isRunning && !isRunningCommand ? openNewStash : null)
+    const hasHeadParent = useHasHeadParent(status?.headHash ?? null)
+    useSearchActions(
+        status === null
+            ? []
+            : [
+                  softResetAction(
+                      hasHeadParent,
+                      isRunningCommand ? COMMAND_RUNNING_REASON : null,
+                      commitActions.softResetLastCommit
+                  )
+              ]
+    )
+
+    const searchLockReason = isRunningCommand ? COMMAND_RUNNING_REASON : null
+    useCommitSearchActions(
+        status?.hasCommits && historyActions
+            ? {
+                  actions: historyActions,
+                  branchName: status.branchName,
+                  lockReason: searchLockReason,
+                  showCommit,
+                  onRecord
+              }
+            : null
+    )
+    useBranchSearchActions(
+        branchMenu && {
+            menu: branchMenu,
+            remotes: state.remotes,
+            lockReason: searchLockReason,
+            compareWith,
+            createBranch: branchSwitching.createBranch
+        }
+    )
+    useTagSearchActions(
+        status && {
+            tags: state.tags,
+            remote: tagRemote,
+            isRunning: tagActions.isRunning,
+            lockReason: searchLockReason,
+            showCommit,
+            push: tagActions.pushTag,
+            openDelete: tagActions.openDeleteTag
+        }
+    )
+    useStashSearchActions(
+        status && {
+            stashes: state.stashes,
+            actions: stashActions,
+            lockReason: searchLockReason,
+            show: showStash
+        }
+    )
+    useRemoteSearchActions(
+        status && {
+            remotes: state.remotes,
+            actions: remoteActions,
+            lockReason: searchLockReason
+        }
+    )
+
     useMenuCommand('showChanges', status && (() => showView('changes')))
     useMenuCommand('showHistory', status && (() => showView('history')))
     useMenuCommand('showReflog', status?.hasCommits ? openReflog : null)
@@ -554,6 +623,10 @@ export function RepositoryWindow({
                                                 state={state}
                                                 identity={identity}
                                                 commitFormRequest={commitFormRequest}
+                                                onOpenCommitForm={(request) => {
+                                                    setCommitFormRequest(request)
+                                                    showView('changes')
+                                                }}
                                                 onSaveIdentity={(name, email) =>
                                                     void saveIdentity(name, email)
                                                 }

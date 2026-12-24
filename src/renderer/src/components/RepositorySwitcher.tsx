@@ -13,6 +13,8 @@ import { SearchHighlight } from '../search/SearchHighlight'
 import { useSearchFocus } from '../search/use-search-focus'
 import { useRecentRepositories } from '../use-recent-repositories'
 import type { SwitcherPlacement } from './BranchSwitcher'
+import { cloneAction } from '../command-search/repository-actions'
+import { useSearchActions } from '../command-search/use-search-actions'
 import { CloneDialog } from './CloneDialog'
 import { CommandControl } from './CommandControl'
 import { EditorRecentsMenu } from './EditorRecentsMenu'
@@ -49,6 +51,7 @@ export function RepositorySwitcher({
     const isOpen = placement !== null
     const [query, setQuery] = useState('')
     const [isCloneDialogOpen, setIsCloneDialogOpen] = useState(false)
+    useSearchActions([cloneAction(() => setIsCloneDialogOpen(true))])
     const [missingPath, setMissingPath] = useState<string | null>(null)
     const {
         repositories: recentRepositories,

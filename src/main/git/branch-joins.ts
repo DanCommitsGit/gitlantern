@@ -9,8 +9,21 @@ import { readGitFolders } from './git-folders'
 import { splitCommitMessage } from '../../shared/commit-message'
 import { readGitOutput, runGit, type GitRepository } from './run-git'
 
-function branchRef(branchName: string): string {
-    return `refs/heads/${branchName}`
+interface BranchRef {
+    ref: string
+    isRemote: boolean
+}
+
+// A local branch wins over a remote branch of the same name, as in git.
+async function readBranchRef(repository: GitRepository, branchName: string): Promise<BranchRef> {
+    const local = `refs/heads/${branchName}`
+    const localResult = await runGit({
+        ...repository,
+        gitArguments: ['show-ref', '--verify', '--quiet', local]
+    })
+    return localResult.exitCode === 0
+        ? { ref: local, isRemote: false }
+        : { ref: `refs/remotes/${branchName}`, isRemote: true }
 }
 
 async function isAncestor(repository: GitRepository, ancestor: string, descendant: string): Promise<boolean> {
@@ -41,18 +54,10 @@ function parseConflictingFolders(fields: string[]): string[] {
 // git merge-tree exits with 0 for a clean merge and 1 for conflicts, and lists the conflicting files after the tree it
 // wrote, then an empty field and its messages. Other exit codes, as for branches with no common history, mean it
 // couldn't tell.
-async function readConflictingPaths(repository: GitRepository, branchName: string): Promise<string[] | null> {
+async function readConflictingPaths(repository: GitRepository, ref: string): Promise<string[] | null> {
     const result = await runGit({
         ...repository,
-        gitArguments: [
-            'merge-tree',
-            '--write-tree',
-            '-z',
-            '--name-only',
-            '--messages',
-            'HEAD',
-            branchRef(branchName)
-        ]
+        gitArguments: ['merge-tree', '--write-tree', '-z', '--name-only', '--messages', 'HEAD', ref]
     })
     if (result.exitCode === 0) return []
     if (result.exitCode !== 1) return null
@@ -64,14 +69,17 @@ async function readConflictingPaths(repository: GitRepository, branchName: strin
 }
 
 // The message git merge would write, from git fmt-merge-msg so merge.suppressDest and merge.log apply.
-async function readMergeMessage(repository: GitRepository, branchName: string): Promise<string> {
-    const commitHash = (
-        await readGitOutput(repository, ['rev-parse', '--verify', `${branchRef(branchName)}^{commit}`])
-    ).trim()
+async function readMergeMessage(
+    repository: GitRepository,
+    branchName: string,
+    { ref, isRemote }: BranchRef
+): Promise<string> {
+    const commitHash = (await readGitOutput(repository, ['rev-parse', '--verify', `${ref}^{commit}`])).trim()
+    const kind = isRemote ? 'remote-tracking branch' : 'branch'
     const result = await runGit({
         ...repository,
         gitArguments: ['fmt-merge-msg'],
-        stdin: `${commitHash}\t\tbranch '${branchName}'\n`
+        stdin: `${commitHash}\t\t${kind} '${branchName}'\n`
     })
     if (result.exitCode !== 0) throw new Error(result.stderr.toString().trim())
     return result.stdout.toString().trimEnd()
@@ -86,14 +94,15 @@ export function fastForwardModeOf(entries: readonly ConfigListEntry[]): FastForw
 }
 
 export async function readMergePreview(repository: GitRepository, branchName: string): Promise<MergePreview> {
-    const ref = branchRef(branchName)
+    const branch = await readBranchRef(repository, branchName)
+    const { ref } = branch
     const isMerged = await isAncestor(repository, ref, 'HEAD')
     return {
-        message: await readMergeMessage(repository, branchName),
+        message: await readMergeMessage(repository, branchName, branch),
         isMerged,
         canFastForward: !isMerged && (await isAncestor(repository, 'HEAD', ref)),
         fastForward: fastForwardModeOf(await readConfigList(repository, repository.repositoryPath)),
-        conflictingPaths: isMerged ? [] : await readConflictingPaths(repository, branchName)
+        conflictingPaths: isMerged ? [] : await readConflictingPaths(repository, ref)
     }
 }
 
@@ -107,12 +116,13 @@ export async function readSquashMessage(
         const [gitFolder] = await readGitFolders(repository)
         return splitCommitMessage(await readFile(join(gitFolder, 'SQUASH_MSG'), 'utf8'))
     }
+    const { ref } = await readBranchRef(repository, branchName)
     const subjects = await readGitOutput(repository, [
         'log',
         '--no-show-signature',
         '--reverse',
         '--format=%s',
-        `HEAD..${branchRef(branchName)}`
+        `HEAD..${ref}`
     ])
     return {
         summary: branchName,

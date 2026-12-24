@@ -6,7 +6,7 @@ const REF_FOLDERS = { branch: 'refs/heads/', remoteBranch: 'refs/remotes/', tag:
 const PLACE_WORDS = { branch: 'branch', remoteBranch: 'branch', tag: 'tag', commit: 'commit' }
 
 // A full ref name, so that nothing else with the same short name can be taken for the place.
-async function readPlaceCommit(
+export async function readPlaceCommit(
     repository: GitRepository,
     { kind, name }: RebasePlace
 ): Promise<string | null> {

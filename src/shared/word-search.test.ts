@@ -86,3 +86,10 @@ describe('matchRanges of words', () => {
         expect(matchRanges('Light', 'night', 'words')).toEqual([])
     })
 })
+
+describe('searchByWords word starts', () => {
+    it('ranks a match at the start of a word above one in the middle of a word', () => {
+        const rows = [{ visible: ['Stage all'] }, { visible: ['New tag…'] }]
+        expect(searchByWords(rows, 'tag', (item) => item).items).toEqual([rows[1], rows[0]])
+    })
+})

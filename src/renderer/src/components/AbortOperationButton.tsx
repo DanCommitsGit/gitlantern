@@ -2,8 +2,11 @@ import { useState } from 'react'
 import type { CommandRecord } from '../../../shared/command-record'
 import { abortOperationAction } from '../../../shared/git-actions'
 import type { Operation } from '../../../shared/repository-types'
-import { previewAction } from '../command-preview'
+import { abortRow } from '../command-search/operation-search-actions'
+import { useSearchActions } from '../command-search/use-search-actions'
 import { abortOperation } from '../operation-actions'
+import { abortOperationPreview } from '../operation-previews'
+import { useLockReason } from '../repository-lock'
 import { abortLossText, keepGoingLabel } from '../operation-text'
 import { CommandButton } from './CommandButton'
 import { ConfirmOperationDialog } from './ConfirmOperationDialog'
@@ -17,6 +20,8 @@ interface AbortOperationButtonProps {
     // Git is about to move on from this stop.
     onStep(): void
     runCommand(command: () => Promise<CommandRecord>): Promise<CommandRecord | null>
+    // Set to also list the button in Search commands, under this heading.
+    searchHeading?: string
 }
 
 /** Aborts the stopped operation, asking first when that would lose something. */
@@ -26,7 +31,8 @@ export function AbortOperationButton({
     blockedReason,
     disabled,
     onStep,
-    runCommand
+    runCommand,
+    searchHeading
 }: AbortOperationButtonProps): React.JSX.Element {
     const [isConfirming, setIsConfirming] = useState(false)
 
@@ -34,6 +40,30 @@ export function AbortOperationButton({
         onStep()
         void abortOperation(runCommand)
     }
+
+    function askOrAbort(): void {
+        if (blockedReason !== null) return
+        if (operation.changedSinceStopCount === 0 && !operation.hasEarlierWork) abort()
+        else setIsConfirming(true)
+    }
+
+    const preview = abortOperationPreview(operation)
+    const lockReason = useLockReason(preview.typedCommand)
+    useSearchActions(
+        searchHeading === undefined
+            ? []
+            : [
+                  abortRow(
+                      searchHeading,
+                      operation,
+                      {
+                          isDisabled: disabled || blockedReason !== null || lockReason !== null,
+                          note: lockReason ?? blockedReason
+                      },
+                      askOrAbort
+                  )
+              ]
+    )
 
     return (
         <>
@@ -43,15 +73,8 @@ export function AbortOperationButton({
                 note={blockedReason ?? undefined}
                 className="button flex-none"
                 disabled={disabled}
-                preview={previewAction(
-                    abortOperationAction(operation.kind),
-                    `Stops the ${operation.kind} and puts everything back as it was before`
-                )}
-                onClick={() => {
-                    if (blockedReason !== null) return
-                    if (operation.changedSinceStopCount === 0 && !operation.hasEarlierWork) abort()
-                    else setIsConfirming(true)
-                }}
+                preview={preview}
+                onClick={askOrAbort}
             >
                 {label}
             </CommandButton>

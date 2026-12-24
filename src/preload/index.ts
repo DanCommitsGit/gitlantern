@@ -65,6 +65,7 @@ const api: GitlanternApi = {
     saveTagListCollapsed: (isCollapsed) => ipcRenderer.invoke(IPC_CHANNELS.saveTagListCollapsed, isCollapsed),
     readDiff: (change, staged, showLarge, ignoreWhitespace) =>
         ipcRenderer.invoke(IPC_CHANNELS.readDiff, change, staged, showLarge, ignoreWhitespace),
+    readRevisionCommit: (revision) => ipcRenderer.invoke(IPC_CHANNELS.readRevisionCommit, revision),
     readCommitLog: (scope, search, skip, minimumCount) =>
         ipcRenderer.invoke(IPC_CHANNELS.readCommitLog, scope, search, skip, minimumCount),
     readCommitFiles: (commitHash) => ipcRenderer.invoke(IPC_CHANNELS.readCommitFiles, commitHash),

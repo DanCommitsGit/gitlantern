@@ -24,6 +24,7 @@ const NAMES: ChannelName[] = [
     'isValidTagName',
     'readDiff',
     'readCommitLog',
+    'readRevisionCommit',
     'readCommitFiles',
     'readFileLog',
     'readReflog',

@@ -1,19 +1,24 @@
-import { useState } from 'react'
+import { useContext, useState } from 'react'
 import type { CommandRecord } from '../../../shared/command-record'
-import { continueOperationAction, skipOperationAction } from '../../../shared/git-actions'
+import { skipOperationAction } from '../../../shared/git-actions'
 import type { RepositoryStatus } from '../../../shared/repository-types'
-import { previewAction } from '../command-preview'
+import {
+    continueRow,
+    remainingCommitsRow,
+    showOutputRow,
+    skipRow
+} from '../command-search/operation-search-actions'
+import { useSearchActions } from '../command-search/use-search-actions'
 import { GLOSSARY } from '../glossary'
 import { canContinue } from '../can-continue'
 import { countTrackedChanges } from '../changed-files'
 import { keepGoingLabel, operationBannerText, skipText, skipLossText } from '../operation-text'
-import {
-    EDIT_LIST_COMMAND,
-    OPEN_REMAINING_EXPLANATION,
-    REMAINING_COMMITS_LABEL
-} from '../remaining-commits-text'
+import { continuePreview, REMAINING_COMMITS_PREVIEW, skipPreview } from '../operation-previews'
+import { REMAINING_COMMITS_LABEL } from '../remaining-commits-text'
+import { RepositoryLockContext } from '../repository-lock'
 import type { CommitMessage } from '../use-amend'
 import type { OperationSteps } from '../use-operation-steps'
+import type { SearchAction } from '../command-search/search-action'
 import { AbortOperationButton } from './AbortOperationButton'
 import { CommandButton } from './CommandButton'
 import { ConfirmOperationDialog } from './ConfirmOperationDialog'
@@ -54,7 +59,6 @@ export function OperationBanner({
     const { operation } = status
     const changedCount = countTrackedChanges(status)
     const text = operationBannerText(operation, conflictCount, changedCount)
-    if (text === null) return null
     const skippedHash = operation?.canSkip ? operation.stoppedAt?.shortHash : undefined
     const isRunning = steps.runningStep !== null
     const isBlocked = stepBlockedReason !== null
@@ -70,6 +74,59 @@ export function OperationBanner({
     }
 
     const commandPause = operation?.pause?.why === 'command' ? operation.pause : null
+    const isContinueDisabled =
+        !isBlocked && (isRunning || operation === null || !canContinue(status, message))
+
+    function askOrSkip(): void {
+        if (isBlocked || operation === null || skippedHash === undefined) return
+        if (operation.changedSinceStopCount !== 0) setConfirmingSkipOf(skippedHash)
+        else skip()
+    }
+
+    function continueStopped(): void {
+        if (isBlocked) return
+        onStep()
+        void steps.continueOperation(message)
+    }
+
+    const lockReason = useContext(RepositoryLockContext)
+
+    function searchRows(): SearchAction[] {
+        if (text === null || !operation) return []
+        const heading = text.title
+        const hasShowOutput =
+            operation.running !== undefined || (commandPause !== null && commandPause.outcome !== 'unknown')
+        const showOutput = hasShowOutput ? [showOutputRow(heading, onShowOutput)] : []
+        if (operation.running !== undefined) return showOutput
+        const stepState = {
+            isDisabled: isBlocked || isRunning || lockReason !== null,
+            note: lockReason ?? stepBlockedReason
+        }
+        return [
+            ...showOutput,
+            ...(operation.kind === 'rebase' && operation.hasRemainingCommits
+                ? [remainingCommitsRow(heading, isRunning || lockReason !== null, onShowRemaining)]
+                : []),
+            ...(skippedHash === undefined
+                ? []
+                : [skipRow(heading, skippedHash, operation, stepState, askOrSkip)]),
+            ...(commandPause?.isRescheduled
+                ? []
+                : [
+                      continueRow(
+                          heading,
+                          operation,
+                          {
+                              isDisabled: isBlocked || isContinueDisabled || lockReason !== null,
+                              note: stepState.note
+                          },
+                          continueStopped
+                      )
+                  ])
+        ]
+    }
+    useSearchActions(searchRows())
+    if (text === null) return null
 
     if (operation?.running !== undefined) {
         return (
@@ -79,7 +136,7 @@ export function OperationBanner({
                     {text.details.map((detail) => ` · ${detail}`)}
                 </span>
                 <ShowOutputButton onClick={onShowOutput} />
-                <StopCommandButton />
+                <StopCommandButton searchHeading={text.title} />
             </div>
         )
     }
@@ -102,10 +159,7 @@ export function OperationBanner({
                         <CommandButton
                             className="button flex-none"
                             disabled={isRunning}
-                            preview={{
-                                typedCommand: EDIT_LIST_COMMAND,
-                                explanation: OPEN_REMAINING_EXPLANATION
-                            }}
+                            preview={REMAINING_COMMITS_PREVIEW}
                             onClick={onShowRemaining}
                         >
                             {REMAINING_COMMITS_LABEL}
@@ -118,6 +172,7 @@ export function OperationBanner({
                         disabled={isRunning}
                         onStep={onStep}
                         runCommand={runCommand}
+                        searchHeading={text.title}
                     />
                     {commandPause && (
                         <>
@@ -131,6 +186,7 @@ export function OperationBanner({
                                     steps={steps}
                                     stepBlockedReason={stepBlockedReason}
                                     onRun={onStep}
+                                    searchHeading={text.title}
                                 />
                             )}
                         </>
@@ -141,15 +197,8 @@ export function OperationBanner({
                             className="button flex-none disabled:data-running:cursor-progress disabled:data-running:opacity-100"
                             data-running={steps.runningStep === 'skip' || undefined}
                             disabled={isRunning}
-                            preview={previewAction(
-                                skipOperationAction(),
-                                skipText(skippedHash, operation).hover
-                            )}
-                            onClick={() => {
-                                if (isBlocked) return
-                                if (operation.changedSinceStopCount !== 0) setConfirmingSkipOf(skippedHash)
-                                else skip()
-                            }}
+                            preview={skipPreview(skippedHash, operation)}
+                            onClick={askOrSkip}
                         >
                             {steps.runningStep === 'skip' ? (
                                 <RunningLabel label="Skipping…" />
@@ -164,18 +213,9 @@ export function OperationBanner({
                             className="button flex-none disabled:data-running:cursor-progress disabled:data-running:opacity-100"
                             data-running={steps.runningStep === 'continue' || undefined}
                             // A disabled button shows no hover note.
-                            disabled={!isBlocked && (isRunning || !canContinue(status, message))}
-                            preview={previewAction(
-                                continueOperationAction(operation.kind),
-                                operation.pause === undefined
-                                    ? `Commits with the message in the commit form and continues the ${operation.kind}`
-                                    : `Continues the ${operation.kind}`
-                            )}
-                            onClick={() => {
-                                if (isBlocked) return
-                                onStep()
-                                void steps.continueOperation(message)
-                            }}
+                            disabled={isContinueDisabled}
+                            preview={continuePreview(operation)}
+                            onClick={continueStopped}
                         >
                             {steps.runningStep === 'continue' ? (
                                 <RunningLabel label="Continuing…" />
