@@ -116,6 +116,50 @@ describe('applyPatch', () => {
         expect(workingContents('a.txt')).toBe('a\nB\nc\n')
     })
 
+    it('keeps a later new line below the unpicked lines', async () => {
+        commitFile('a.txt', withLines(['1', '2', '3']))
+        repository.writeFile('a.txt', withLines(['one', 'x', 'two', 'three']))
+
+        await apply('a.txt', 'stage', 0, ['1', 'one', 'three'])
+
+        expect(stagedContents('a.txt')).toBe(withLines(['one', '2', '3', 'three']))
+    })
+
+    // Lines 2 and 3 become two and three, so each old line has a new one in the same position.
+    it.each([
+        { picked: ['2', 'two'], staged: '1 two 3 4', unstaged: '1 2 three 4' },
+        { picked: ['3', 'three'], staged: '1 2 three 4', unstaged: '1 two 3 4' },
+        { picked: ['two'], staged: '1 two 2 3 4', unstaged: '1 three 4' },
+        { picked: ['3'], staged: '1 2 4', unstaged: '1 two 3 three 4' }
+    ])('keeps lines in order when $picked is picked', async ({ picked, staged, unstaged }) => {
+        const asLines = (text: string): string => withLines(text.split(' '))
+        commitFile('a.txt', asLines('1 2 3 4'))
+        repository.writeFile('a.txt', asLines('1 two three 4'))
+
+        await apply('a.txt', 'stage', 0, picked)
+        expect(stagedContents('a.txt')).toBe(asLines(staged))
+
+        repository.git('add', '--', 'a.txt')
+        await apply('a.txt', 'unstage', 0, picked)
+        expect(stagedContents('a.txt')).toBe(asLines(unstaged))
+
+        repository.git('reset', '-q')
+        await apply('a.txt', 'restore', 0, picked)
+        expect(workingContents('a.txt')).toBe(asLines(unstaged))
+    })
+
+    it('keeps lines in order when the last lines have no line break', async () => {
+        commitFile('a.txt', '1\n2\n3')
+        repository.writeFile('a.txt', '1\ntwo\nthree')
+
+        await apply('a.txt', 'stage', 0, ['two'])
+        expect(stagedContents('a.txt')).toBe('1\ntwo\n2\n3')
+
+        repository.git('reset', '-q')
+        await apply('a.txt', 'restore', 0, ['3'])
+        expect(workingContents('a.txt')).toBe('1\ntwo\n3\nthree')
+    })
+
     it('stages lines of a file with Windows line endings', async () => {
         commitFile('a.txt', 'a\r\nb\r\n')
         repository.writeFile('a.txt', 'a\r\nb\r\nc\r\nd\r\n')
