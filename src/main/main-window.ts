@@ -1,6 +1,7 @@
-import { BrowserWindow, nativeTheme } from 'electron'
+import { BrowserWindow, nativeTheme, screen } from 'electron'
 import { join } from 'node:path'
 import icon from '../../resources/icon.png?asset'
+import { usableBounds, type Rectangle, type WindowPlacement } from './window-placement'
 
 const TITLE_BAR_HEIGHT = 32
 
@@ -56,12 +57,23 @@ export function setDialogOpen(window: BrowserWindow, open: boolean): void {
     window.setTitleBarOverlay(titleBarOverlay(window))
 }
 
-export function createMainWindow(rendererUrl: string): BrowserWindow {
+function boundsOnScreens(placement: WindowPlacement): Rectangle {
+    const primary = screen.getPrimaryDisplay()
+    const others = screen.getAllDisplays().filter((display) => display.id !== primary.id)
+    return usableBounds(
+        placement,
+        [primary, ...others].map((display) => display.workArea)
+    )
+}
+
+export function createMainWindow(rendererUrl: string, placement?: WindowPlacement): BrowserWindow {
     const usesOverlay = process.platform !== 'darwin'
+    const bounds = placement === undefined ? undefined : boundsOnScreens(placement)
 
     const window = new BrowserWindow({
         width: 1360,
         height: 840,
+        ...bounds,
         minWidth: 960,
         minHeight: 600,
         show: false,
@@ -83,6 +95,10 @@ export function createMainWindow(rendererUrl: string): BrowserWindow {
     nativeTheme.on('updated', applyTheme)
     window.on('closed', () => nativeTheme.off('updated', applyTheme))
 
+    // Constructor bounds can come out wrong on a second screen with a different scaling.
+    if (bounds !== undefined) window.setBounds(bounds)
+    // Maximizing shows a hidden window, so it waits for the first paint.
+    if (placement?.isMaximized) window.once('ready-to-show', () => window.maximize())
     window.on('ready-to-show', () => window.show())
     window.loadURL(rendererUrl)
 

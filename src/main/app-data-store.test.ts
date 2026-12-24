@@ -84,7 +84,12 @@ describe('createAppDataStore', () => {
                     'C:\\work\\site': { summary: 'Fix', description: '' },
                     'C:\\work\\other': { summary: 3 }
                 },
-                pushFailures: { 'C:\\work\\site': "Couldn't push main", 'C:\\work\\other': 4 }
+                pushFailures: { 'C:\\work\\site': "Couldn't push main", 'C:\\work\\other': 4 },
+                windowPlacements: {
+                    'C:\\work\\site': { x: -8, y: 0, width: 1000, height: 700, isMaximized: true },
+                    'C:\\work\\other': { x: 0, y: 0, width: 0, height: 700, isMaximized: false }
+                },
+                lastWindowPlacement: { x: 0, y: 0, width: 1000, height: 700 }
             })
         )
 
@@ -99,6 +104,10 @@ describe('createAppDataStore', () => {
         expect(store.get('collapsedStashLists')).toEqual(['C:\\work\\site'])
         expect(store.get('commitDrafts')).toEqual({ 'C:\\work\\site': { summary: 'Fix', description: '' } })
         expect(store.get('pushFailures')).toEqual({ 'C:\\work\\site': "Couldn't push main" })
+        expect(store.get('windowPlacements')).toEqual({
+            'C:\\work\\site': { x: -8, y: 0, width: 1000, height: 700, isMaximized: true }
+        })
+        expect(store.get('lastWindowPlacement')).toBeNull()
     })
 
     it.each([

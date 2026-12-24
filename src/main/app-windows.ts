@@ -5,7 +5,7 @@ import { runAsAdministrator } from './administrator/run-as-administrator'
 import { createBackgroundPushes } from './background-push/background-pushes'
 import { showNotification } from './background-push/push-notifications'
 import { notifyCommandEnd } from './command-notification'
-import { basename } from 'node:path'
+import { basename, resolve } from 'node:path'
 import { createPushPopups } from './background-push/push-popups'
 import type { PushTracker } from './background-push/push-tracker'
 import { askBeforeClosing, hasCloseQuestion } from './close-questions'
@@ -20,6 +20,8 @@ import {
     type WindowLink
 } from './repository-session'
 import type { SettingsStore } from './settings'
+import type { WindowPlacement } from './window-placement'
+import { savePlacementOf } from './window-placement-saving'
 import { WindowSessions } from './window-sessions'
 
 export interface AppWindows {
@@ -37,7 +39,8 @@ export interface AppWindows {
     openFolder(folder: string): Promise<void>
     /**
      * Opens the windows the app starts with: one on `launchFolder` when it isn't null, or else those open at the last
-     * quit, or one on the welcome screen.
+     * quit, or one on the welcome screen. Each window takes the saved placement of its repository, or else that of
+     * the last used window.
      */
     openStartupWindows(launchFolder: string | null): void
     /**
@@ -67,6 +70,9 @@ export function createAppWindows(
     let isQuitConfirmed = false
     // A quit is waiting for running pushes to end, with every window hidden.
     let isQuitPending = false
+    let isQuitting = false
+    // Saves a window's placement without waiting, by window id.
+    const placementSavers = new Map<number, () => void>()
 
     const popups = createPushPopups(rendererUrl)
     const backgroundPushes = createBackgroundPushes({
@@ -100,6 +106,7 @@ export function createAppWindows(
 
     function withdrawQuitConfirmation(): void {
         isQuitConfirmed = false
+        isQuitting = false
     }
 
     function cancelPendingQuit(): void {
@@ -150,10 +157,11 @@ export function createAppWindows(
         if (isQuitPending) app.quit()
     })
 
-    function open(startupRepository: string | null = null): BrowserWindow {
+    function open(startupRepository: string | null = null, placement?: WindowPlacement): BrowserWindow {
         cancelPendingQuit()
-        const window = createMainWindow(rendererUrl)
+        const window = createMainWindow(rendererUrl, placement)
         const windowId = window.webContents.id
+        const link = withSavedPushFailures(sessions.linkFor(windowId, showWindow), windowId)
         const session = new RepositorySession(
             store,
             settingsStore,
@@ -176,13 +184,27 @@ export function createAppWindows(
             },
             (path) => shell.trashItem(path),
             gitInUse,
-            withSavedPushFailures(sessions.linkFor(windowId, showWindow), windowId),
+            {
+                ...link,
+                onRepositoryChanged: () => {
+                    link.onRepositoryChanged()
+                    savePlacement()
+                }
+            },
             runAsAdministrator
         )
         sessions.add(windowId, session, startupRepository)
+        const savePlacement = savePlacementOf(
+            window,
+            store,
+            () => session.openRepositoryPath(),
+            () => isQuitting || isQuitPending
+        )
+        placementSavers.set(windowId, savePlacement)
 
         let isCloseConfirmed = false
         window.on('close', (event) => {
+            savePlacement()
             if (!isCloseConfirmed && !isQuitConfirmed && hasCloseQuestion(window, ...runningIn(session))) {
                 event.preventDefault()
                 void ask(window).then((shouldClose) => {
@@ -199,6 +221,7 @@ export function createAppWindows(
             }
         })
         window.on('closed', () => {
+            placementSavers.delete(windowId)
             backgroundPushes.markShown(windowId)
             sessions.remove(windowId)
             notifications.removeWindow(windowId)
@@ -261,6 +284,8 @@ export function createAppWindows(
     }
 
     app.on('before-quit', (event) => {
+        // A quit with a running push hides the windows without closing them.
+        for (const savePlacement of placementSavers.values()) savePlacement()
         if (!isQuitConfirmed && windowsToAsk().length > 0) {
             event.preventDefault()
             void confirmQuit().then((shouldQuit) => {
@@ -271,6 +296,7 @@ export function createAppWindows(
             isQuitPending = true
             for (const windowId of sessions.windowIds()) hideUntilPushEnds(windowId)
         } else {
+            isQuitting = true
             sessions.startQuitting()
         }
     })
@@ -286,21 +312,27 @@ export function createAppWindows(
         sessions,
         pushes,
         showHiddenWindows,
-        open,
+        open: (startupRepository) => open(startupRepository),
         confirmQuit,
         withdrawQuitConfirmation,
         openFolder,
         openStartupWindows: (launchFolder) => {
+            // Read before any window opens, because a window saves its own placement once focused.
+            const placements = store.get('windowPlacements')
+            const lastPlacement = store.get('lastWindowPlacement') ?? undefined
             if (launchFolder !== null) {
-                open(launchFolder)
+                // `resolve` gives the form repository paths are saved in.
+                open(launchFolder, placements[resolve(launchFolder)] ?? lastPlacement)
                 return
             }
             const startupRepositories =
                 settingsStore.get('startupPlace') === 'last-repository'
                     ? [...new Set(store.get('openRepositories'))]
                     : []
-            if (startupRepositories.length === 0) open()
-            for (const repositoryPath of startupRepositories) open(repositoryPath)
+            if (startupRepositories.length === 0) open(null, lastPlacement)
+            for (const repositoryPath of startupRepositories) {
+                open(repositoryPath, placements[repositoryPath] ?? lastPlacement)
+            }
         }
     }
 }

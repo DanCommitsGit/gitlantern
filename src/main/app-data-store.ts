@@ -5,6 +5,7 @@ import { logError } from './log'
 import { createRepairedStore } from './repaired-store'
 import type { AppData, AppDataStore } from './repository-session'
 import { isPlainObject, type StoredDataChange, type StoredDataRepairs } from './stored-data'
+import { isWindowPlacement } from './window-placement'
 
 const APP_DATA_REPAIRS: StoredDataRepairs<AppData> = {
     recentRepositories: (value) =>
@@ -68,7 +69,14 @@ const APP_DATA_REPAIRS: StoredDataRepairs<AppData> = {
                           Array.isArray(commands) && commands.every((command) => typeof command === 'string')
                   )
               ) as AppData['recentCommands'])
-            : undefined
+            : undefined,
+    windowPlacements: (value) =>
+        isPlainObject(value)
+            ? (Object.fromEntries(
+                  Object.entries(value).filter(([, placement]) => isWindowPlacement(placement))
+              ) as AppData['windowPlacements'])
+            : undefined,
+    lastWindowPlacement: (value) => (value === null || isWindowPlacement(value) ? value : undefined)
 }
 
 const APP_DATA_FORMAT_CHANGES: StoredDataChange[] = [
@@ -98,7 +106,9 @@ function createAppDataDefaults(): { [Key in keyof AppData]: AppData[Key] } {
         collapsedRemoteLists: [],
         commitDrafts: {},
         pushFailures: {},
-        recentCommands: {}
+        recentCommands: {},
+        windowPlacements: {},
+        lastWindowPlacement: null
     }
 }
 
@@ -125,7 +135,9 @@ function moveToMemoryWhenFileFails(fileStore: AppDataStore, onNotSaved: () => vo
         collapsedRemoteLists: fileStore.get('collapsedRemoteLists'),
         commitDrafts: fileStore.get('commitDrafts'),
         pushFailures: fileStore.get('pushFailures'),
-        recentCommands: fileStore.get('recentCommands')
+        recentCommands: fileStore.get('recentCommands'),
+        windowPlacements: fileStore.get('windowPlacements'),
+        lastWindowPlacement: fileStore.get('lastWindowPlacement')
     }
     let memoryStore: AppDataStore | null = null
 

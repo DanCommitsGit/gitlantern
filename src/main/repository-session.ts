@@ -242,6 +242,7 @@ import type {
     RebaseResult
 } from '../shared/rebase-list'
 import type { NamedCommit } from '../shared/gitlantern-api'
+import type { WindowPlacement } from './window-placement'
 
 const MAX_RECENT_REPOSITORIES = 20
 const MAX_RECENT_COMMANDS = 10
@@ -273,6 +274,10 @@ export interface AppData {
     pushFailures: Record<string, string>
     // Repository path to the commands run there during a rebase, newest first.
     recentCommands: Record<string, string[]>
+    // Repository path to where its window last was.
+    windowPlacements: Record<string, WindowPlacement>
+    // Where the last used window was.
+    lastWindowPlacement: WindowPlacement | null
 }
 
 export interface AppDataStore {
