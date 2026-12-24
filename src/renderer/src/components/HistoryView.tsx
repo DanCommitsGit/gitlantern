@@ -221,6 +221,7 @@ function CommitHistory({
 
     const commitLog = (
         <CommitLog
+            isShown={isShown}
             log={log}
             selectedHash={
                 shownStash === undefined && !isUncommittedSelected ? (selectedCommit?.hash ?? null) : null

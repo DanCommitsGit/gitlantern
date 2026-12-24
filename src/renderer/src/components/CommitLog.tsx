@@ -5,6 +5,7 @@ import type { BranchMenu } from '../branch-menu-items'
 import type { CommitLog as CommitLogState } from '../use-commit-log'
 import type { CommitMenuActions } from '../commit-menu-items'
 import { useSearchFocus } from '../search/use-search-focus'
+import { useFindCommand } from '../use-find-command'
 import { CommitTable, type UncommittedChanges } from './CommitTable'
 import { DiffMessage } from './DiffMessage'
 import { ShortcutTooltip } from './ShortcutTooltip'
@@ -16,6 +17,7 @@ const SCOPE_LABELS: Record<LogScope, string> = {
 }
 
 interface CommitLogProps {
+    isShown: boolean
     log: CommitLogState
     selectedHash: string | null
     // null leaves the row out.
@@ -34,6 +36,7 @@ interface CommitLogProps {
 }
 
 export function CommitLog({
+    isShown,
     log,
     selectedHash,
     uncommitted,
@@ -47,6 +50,7 @@ export function CommitLog({
     onOpenReflog
 }: CommitLogProps): React.JSX.Element {
     const searchId = useId()
+    const searchRef = useFindCommand(isShown)
     const { isSearchFocused, focusHandlers } = useSearchFocus()
     // Lines between search results would join commits that aren't parent and child.
     const isGraphShown = showGraph && log.appliedSearch === ''
@@ -70,6 +74,7 @@ export function CommitLog({
                 <label className="flex w-65 max-w-full items-center gap-2" htmlFor={searchId}>
                     <span className="text-small text-ink-2">Search</span>
                     <input
+                        ref={searchRef}
                         className="input"
                         id={searchId}
                         type="search"

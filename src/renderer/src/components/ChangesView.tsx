@@ -30,6 +30,7 @@ import { ResizableSplit } from './ResizableSplit'
 import { RestorePatchDialog } from './RestorePatchDialog'
 
 interface ChangesViewProps {
+    isShown: boolean
     repositoryPath: string
     status: RepositoryStatus
     state: RepositoryState
@@ -49,6 +50,7 @@ interface ChangesViewProps {
 }
 
 export function ChangesView({
+    isShown,
     repositoryPath,
     status,
     state,
@@ -117,6 +119,7 @@ export function ChangesView({
                             />
                         )}
                         <FileList
+                            isShown={isShown}
                             status={statusWithoutConflicts}
                             selected={selected}
                             onSelect={state.select}

@@ -67,6 +67,7 @@ export const MENU_COMMANDS = {
         searchWords: ['explorer', 'finder', 'file manager', 'reveal', 'directory']
     },
     gitSettings: { label: 'Git settings…', searchWords: ['gitconfig', 'configuration'] },
+    find: { label: 'Find', accelerator: 'CommandOrControl+F' },
     undo: { label: 'Undo', accelerator: 'CommandOrControl+Z', searchWords: ['go back'] },
     redo: { label: 'Redo', accelerator: 'Shift+CommandOrControl+Z' }
 } as const satisfies Record<string, { label: string; accelerator?: string; searchWords?: readonly string[] }>
@@ -240,7 +241,9 @@ export function appMenus(platform: string, isDevelopment: boolean): AppMenu[] {
             role('cut', 'Cut', 'CommandOrControl+X'),
             role('copy', 'Copy', 'CommandOrControl+C'),
             role('paste', 'Paste', 'CommandOrControl+V'),
-            role('selectAll', 'Select all', 'CommandOrControl+A', ['highlight all'])
+            role('selectAll', 'Select all', 'CommandOrControl+A', ['highlight all']),
+            SEPARATOR,
+            command('find')
         ]
     }
     const viewMenu: AppMenu = {

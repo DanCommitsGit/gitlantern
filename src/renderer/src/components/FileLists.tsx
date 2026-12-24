@@ -32,6 +32,7 @@ import { Hint } from './Hint'
 import { RepositoryChangeButton } from './RepositoryChangeButton'
 
 interface FileListsProps {
+    isShown: boolean
     status: RepositoryStatus
     selected: SelectedChange | null
     onSelect(selection: FileSelection): void
@@ -42,6 +43,7 @@ interface FileListsProps {
 }
 
 export function FileLists({
+    isShown,
     status,
     selected,
     onSelect,
@@ -220,6 +222,7 @@ export function FileLists({
         <>
             {hasFiles && (
                 <FileSearch
+                    isShown={isShown}
                     fileSearch={fileSearch}
                     hasNoMatch={isSearching && shownUnstaged.length + shownStaged.length === 0}
                 />

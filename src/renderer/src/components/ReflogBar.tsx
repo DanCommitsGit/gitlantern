@@ -3,11 +3,13 @@ import { useId } from 'react'
 import type { ReflogSource } from '../../../shared/reflog-types'
 import { GLOSSARY } from '../glossary'
 import type { ReflogFilter } from '../reflog-filter'
+import { useFindCommand } from '../use-find-command'
 import { DismissButton } from './DismissButton'
 import { Hint } from './Hint'
 import { ReflogSourcePicker } from './ReflogSourcePicker'
 
 interface ReflogBarProps {
+    isShown: boolean
     branchNames: readonly string[]
     remoteBranchNames: readonly string[]
     source: ReflogSource
@@ -21,6 +23,7 @@ interface ReflogBarProps {
 }
 
 export function ReflogBar({
+    isShown,
     branchNames,
     remoteBranchNames,
     source,
@@ -33,6 +36,7 @@ export function ReflogBar({
     onClose
 }: ReflogBarProps): React.JSX.Element {
     const searchId = useId()
+    const searchRef = useFindCommand(isShown)
     return (
         <div className="flex flex-none flex-wrap items-center gap-2 border-b border-line p-3">
             <h2 className="font-semibold">
@@ -68,6 +72,7 @@ export function ReflogBar({
             <label className="flex w-65 max-w-full items-center gap-2" htmlFor={searchId}>
                 <span className="text-small text-ink-2">Search</span>
                 <input
+                    ref={searchRef}
                     className="input"
                     id={searchId}
                     type="search"

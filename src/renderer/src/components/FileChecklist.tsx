@@ -32,6 +32,7 @@ import { StatusBadge } from './StatusBadge'
 import { RepositoryChangeButton } from './RepositoryChangeButton'
 
 interface FileChecklistProps {
+    isShown: boolean
     status: RepositoryStatus
     selected: SelectedChange | null
     onSelect(selection: FileSelection): void
@@ -42,6 +43,7 @@ interface FileChecklistProps {
 }
 
 export function FileChecklist({
+    isShown,
     status,
     selected,
     onSelect,
@@ -244,7 +246,11 @@ export function FileChecklist({
     return (
         <>
             {files.length > 0 && (
-                <FileSearch fileSearch={fileSearch} hasNoMatch={isSearching && shownFiles.length === 0} />
+                <FileSearch
+                    isShown={isShown}
+                    fileSearch={fileSearch}
+                    hasNoMatch={isSearching && shownFiles.length === 0}
+                />
             )}
             <SearchHighlight query={search} mode="fuzzy" isSearchFocused={fileSearch.isSearchFocused}>
                 {list}

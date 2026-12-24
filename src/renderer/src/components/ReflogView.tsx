@@ -199,6 +199,7 @@ export function ReflogView({
     const list = (
         <>
             <ReflogBar
+                isShown={isShown}
                 branchNames={branchNames}
                 remoteBranchNames={remoteBranchNames}
                 source={source}

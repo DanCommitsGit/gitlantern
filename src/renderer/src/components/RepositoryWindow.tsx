@@ -548,6 +548,7 @@ export function RepositoryWindow({
                                         {/* Both views stay mounted, so a half-written commit message survives a look at History. */}
                                         <div className={viewClassName(view === 'changes')}>
                                             <ChangesView
+                                                isShown={view === 'changes'}
                                                 repositoryPath={repository.path}
                                                 status={status}
                                                 state={state}
