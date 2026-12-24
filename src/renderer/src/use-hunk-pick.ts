@@ -1,13 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { DiffHunk } from '../../shared/repository-types'
+import type { AlignedHunk } from './diff-alignment'
 import {
     extendPick,
     pickLine,
     pickNextHunk,
     type HunkPick,
+    type OldPartnerOf,
     type PickGesture,
     type PickStep
 } from './hunk-picking'
+import { oldPartners } from './line-partners'
 
 export interface HunkPicking {
     pick: HunkPick | null
@@ -20,7 +23,11 @@ export interface HunkPicking {
 }
 
 /** Keeps what is picked in a diff, until the diff's contents change. */
-export function useHunkPick(hunks: DiffHunk[]): HunkPicking {
+export function useHunkPick(hunks: DiffHunk[], alignedHunks: AlignedHunk[]): HunkPicking {
+    const oldPartnerOf = useMemo<OldPartnerOf>(() => {
+        const partners = alignedHunks.map(oldPartners)
+        return (hunkIndex, lineIndex) => partners[hunkIndex].get(lineIndex)
+    }, [alignedHunks])
     // Compared as text because a refresh reads the diff again into new objects.
     const contents = useMemo(() => JSON.stringify(hunks), [hunks])
     const [picked, setPicked] = useState<{ contents: string; pick: HunkPick | null }>({
@@ -52,19 +59,19 @@ export function useHunkPick(hunks: DiffHunk[]): HunkPicking {
             pick,
             startLinePick: (hunkIndex, lineIndex, gesture) => {
                 isDragging.current = gesture !== 'toggle'
-                update((current) => pickLine(hunks, current, hunkIndex, lineIndex, gesture))
+                update((current) => pickLine(hunks, current, hunkIndex, lineIndex, gesture, oldPartnerOf))
             },
             dragOverLine: (hunkIndex, lineIndex) => {
                 if (!isDragging.current) return
                 update((current) =>
                     current?.hunkIndex === hunkIndex && current.lines !== null
-                        ? pickLine(hunks, current, hunkIndex, lineIndex, 'extend')
+                        ? pickLine(hunks, current, hunkIndex, lineIndex, 'extend', oldPartnerOf)
                         : current
                 )
             },
             pickNextHunk: (step) => update((current) => pickNextHunk(hunks, current, step)),
-            extendPick: (step) => update((current) => extendPick(hunks, current, step))
+            extendPick: (step) => update((current) => extendPick(hunks, current, step, oldPartnerOf))
         }),
-        [pick, hunks, update]
+        [pick, hunks, oldPartnerOf, update]
     )
 }

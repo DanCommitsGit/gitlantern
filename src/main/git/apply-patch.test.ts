@@ -148,6 +148,26 @@ describe('applyPatch', () => {
         expect(workingContents('a.txt')).toBe(asLines(unstaged))
     })
 
+    it('keeps lines in order in a change with more new lines than old', async () => {
+        const committed = withLines(['total', 'save', 'end'])
+        const edited = withLines(['total with tax', 'log', 'save for user', 'end'])
+        const picked = ['save', 'save for user']
+        const partlyReverted = withLines(['total with tax', 'log', 'save', 'end'])
+        commitFile('a.txt', committed)
+        repository.writeFile('a.txt', edited)
+
+        await apply('a.txt', 'stage', 0, picked)
+        expect(stagedContents('a.txt')).toBe(withLines(['total', 'save for user', 'end']))
+
+        repository.git('add', '--', 'a.txt')
+        await apply('a.txt', 'unstage', 0, picked)
+        expect(stagedContents('a.txt')).toBe(partlyReverted)
+
+        repository.git('reset', '-q')
+        await apply('a.txt', 'restore', 0, picked)
+        expect(workingContents('a.txt')).toBe(partlyReverted)
+    })
+
     it('keeps lines in order when the last lines have no line break', async () => {
         commitFile('a.txt', '1\n2\n3')
         repository.writeFile('a.txt', '1\ntwo\nthree')

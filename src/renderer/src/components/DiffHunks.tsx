@@ -59,8 +59,6 @@ export const DiffHunks = memo(function DiffHunks({
     wrapLines,
     onReveal
 }: DiffHunksProps): React.JSX.Element {
-    const picking = useHunkPick(hunks)
-    const { pick } = picking
     const scrollRef = useRef<HTMLDivElement>(null)
     // Without wrapping, each side of Split scrolls in its own pane.
     const hasSplitPanes = mode === 'split' && !wrapLines
@@ -68,6 +66,8 @@ export const DiffHunks = memo(function DiffHunks({
     const isPickedByKeyboard = useRef(false)
     const shownHunks = reachesEndOfFile ? withEndOfFileLine(hunks) : hunks
     const alignedHunks = alignDiff(shownHunks)
+    const picking = useHunkPick(hunks, alignedHunks)
+    const { pick } = picking
     const alignedContext = useMemo(
         () =>
             new Map(
