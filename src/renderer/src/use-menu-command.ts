@@ -23,3 +23,5 @@ export function useMenuCommand(command: MenuCommand, run: (() => void) | null): 
 export function useRunnableMenuCommands(): readonly MenuCommand[] {
     return useSyncExternalStore(registry.subscribe, registry.runnableCommands)
 }
+
+export const runnableMenuCommands = registry.runnableCommands

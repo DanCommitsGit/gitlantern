@@ -1,9 +1,13 @@
 import { CircleCheck } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useContext, useMemo, useState } from 'react'
 import type { PatchRequest } from '../../../shared/git-actions'
 import type { Identity } from '../../../shared/gitlantern-api'
 import type { FileChange, RepositoryStatus } from '../../../shared/repository-types'
 import type { CommitFormRequest } from '../commit-form-request'
+import { missingIdentityAction, stagingActions } from '../command-search/changes-actions'
+import { useSearchActions } from '../command-search/use-search-actions'
+import { restorableChangesOf } from '../changed-files'
+import { RepositoryLockContext } from '../repository-lock'
 import { conflictSidesOf } from '../conflict-sides'
 import { useOpenFileHistory } from '../file-history'
 import { changesFileMenuItems } from '../file-menu-items'
@@ -36,6 +40,8 @@ interface ChangesViewProps {
     state: RepositoryState
     identity: Identity
     commitFormRequest: CommitFormRequest | null
+    // Shows Changes and passes the request to the commit form.
+    onOpenCommitForm(request: CommitFormRequest): void
     commitMessage: CommitMessage
     operationSteps: OperationSteps
     // Why the commit form's button can't move a stopped rebase on, or null.
@@ -56,6 +62,7 @@ export function ChangesView({
     state,
     identity,
     commitFormRequest,
+    onOpenCommitForm,
     commitMessage,
     operationSteps,
     stepBlockedReason,
@@ -79,6 +86,17 @@ export function ChangesView({
         () => ({ ...status, unstaged: status.unstaged.filter((change) => change.status !== 'U') }),
         [status]
     )
+    const isMissingIdentity = identity.name === null || identity.email === null
+    useSearchActions([
+        ...(isMissingIdentity ? [missingIdentityAction(() => onOpenCommitForm({ kind: 'focus' }))] : []),
+        ...stagingActions({
+            status: statusWithoutConflicts,
+            lockReason: useContext(RepositoryLockContext),
+            stageAll: () => stagingState.staging.stageAll(),
+            unstageAll: () => void state.runCommand(() => window.api.unstageAll()),
+            restoreAll: () => setChangesToRestore(restorableChangesOf(statusWithoutConflicts))
+        })
+    ])
     // The hunk or lines RestorePatchDialog is open for, or null when it's closed.
     const [patchToRestore, setPatchToRestore] = useState<PatchRequest | null>(null)
     const { runCommand } = state
@@ -127,7 +145,7 @@ export function ChangesView({
                             onRestore={setChangesToRestore}
                             onStash={status.hasCommits ? onStash : null}
                         />
-                        {identity.name === null || identity.email === null ? (
+                        {isMissingIdentity ? (
                             <IdentityForm identity={identity} onSave={onSaveIdentity} />
                         ) : (
                             <CommitForm
@@ -139,6 +157,7 @@ export function ChangesView({
                                 hasCommits={status.hasCommits}
                                 identity={identity}
                                 formRequest={commitFormRequest}
+                                onOpenForm={onOpenCommitForm}
                                 message={commitMessage}
                                 onMessageChange={onCommitMessageChange}
                                 operation={status.operation}

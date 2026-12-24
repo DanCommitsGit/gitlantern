@@ -1,63 +1,126 @@
 import { Autocomplete } from '@base-ui/react/autocomplete'
 import { Popover } from '@base-ui/react/popover'
-import { useMemo, useRef, useState, type RefObject } from 'react'
-import { searchableMenuItems, type SearchableMenuItem } from '../../../shared/app-menus'
-import { searchByWords, type SearchTexts } from '../../../shared/word-search'
-import { HighlightedText, SearchHighlight } from '../search/SearchHighlight'
+import { Search } from 'lucide-react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type RefObject } from 'react'
+import { useSetCommandPreview } from '../command-preview'
+import { groupByHeading, matchActions } from '../command-search/match-actions'
+import { readSearchActions } from '../command-search/read-search-actions'
+import type { SearchAction } from '../command-search/search-action'
+import { menuPreviews, searchActions } from '../command-search/use-search-actions'
+import { isDialogOpen } from '../open-dialogs'
+import { SearchHighlight } from '../search/SearchHighlight'
 import { useSearchFocus } from '../search/use-search-focus'
-import { shortcutText } from '../shortcut-text'
-import { useMenuCommand, useRunnableMenuCommands } from '../use-menu-command'
+import { useSettings } from '../settings/settings-context'
+import { useMenuCommand } from '../use-menu-command'
+import { CommandSearchList } from './CommandSearchList'
+import { ExplanationLine } from './ExplanationLine'
 import { PopoverPositioner } from './popup-positioners'
+import { ShortcutTooltip } from './ShortcutTooltip'
 
-const ITEMS = searchableMenuItems(window.api.platform)
-
-const textsOfItem = ({ label, searchWords }: SearchableMenuItem): SearchTexts => ({
-    visible: [label],
-    searchWords
-})
-
-/** The Search commands box, which drops from the bottom edge of `anchor`. */
+/** The Search commands button, and the box it opens, which drops from the bottom edge of `anchor`. */
 export function CommandSearch({ anchor }: { anchor: RefObject<HTMLElement | null> }): React.JSX.Element {
     const [isOpen, setIsOpen] = useState(false)
     const [query, setQuery] = useState('')
-    const runnableCommands = useRunnableMenuCommands()
+    // Read when the box opens, and again only when a component with rows mounts or unmounts, so a change of status
+    // doesn't move the rows under the highlight.
+    const [actions, setActions] = useState<SearchAction[]>([])
+    const [highlighted, setHighlighted] = useState<SearchAction | null>(null)
     const { isSearchFocused, focusHandlers } = useSearchFocus()
+    const setStripPreview = useSetCommandPreview()
+    const { commandCard } = useSettings().settings
+    const explanationId = useId()
     // Edit items such as Paste act on the focused element, so a chosen item runs once focus is back where it was.
     const focusBeforeSearch = useRef<HTMLElement | null>(null)
-    const chosenItemId = useRef<string | null>(null)
-    // Memoized, because Autocomplete highlights the first item again whenever the `items` prop changes.
-    const { items, matchMode } = useMemo(() => searchByWords(ITEMS, query, textsOfItem), [query])
+    const chosenActionId = useRef<string | null>(null)
 
-    useMenuCommand('searchCommands', () => {
+    // Memoized, because Autocomplete highlights the first item again whenever the `items` prop changes.
+    const { groups, matchMode, highlightQuery } = useMemo(() => {
+        const matches = matchActions(actions, query)
+        return { ...matches, groups: groupByHeading(matches.actions) }
+    }, [actions, query])
+    // Nothing typed and loose matches start with no row highlighted. Autocomplete keeps its highlighted position when
+    // autoHighlight turns off or the rows change, and drops the position for an empty list, so those rows are listed
+    // one render later.
+    const isUnpicked = query.trim() === '' || matchMode === 'fuzzy'
+    const [listed, setListed] = useState<{ actions: SearchAction[]; isUnpicked: boolean } | null>(null)
+    if (!isUnpicked && listed?.isUnpicked) setListed({ ...listed, isUnpicked })
+    const isDroppingHighlight = listed?.actions !== actions || (isUnpicked && !listed.isUnpicked)
+    const listRows = useCallback(
+        (marker: HTMLElement | null) => {
+            if (marker !== null) setListed({ actions, isUnpicked })
+        },
+        [actions, isUnpicked]
+    )
+    const noItems = useMemo(() => [], [])
+
+    useEffect(() => {
+        if (!isOpen) return
+        const readAgain = (): void => setActions(readSearchActions())
+        const unsubscribeActions = searchActions.subscribe(readAgain)
+        const unsubscribePreviews = menuPreviews.subscribe(readAgain)
+        return () => {
+            unsubscribeActions()
+            unsubscribePreviews()
+        }
+    }, [isOpen])
+
+    function open(): void {
+        // The shortcut while the box is open would remember the search field as the focus to go back to.
+        if (isOpen) return
         const focused = document.activeElement
         focusBeforeSearch.current =
             focused instanceof HTMLElement && focused !== document.body ? focused : null
+        setActions(readSearchActions())
         setIsOpen(true)
-    })
+    }
+
+    useMenuCommand('searchCommands', open)
 
     const focusTarget = (): HTMLElement | null =>
         focusBeforeSearch.current?.isConnected ? focusBeforeSearch.current : null
-    const canRun = (item: SearchableMenuItem): boolean =>
-        item.command === undefined || runnableCommands.includes(item.command)
 
-    function choose(item: SearchableMenuItem): void {
-        if (!canRun(item)) return
-        chosenItemId.current = item.id
+    function close(): void {
+        setStripPreview(null)
         setIsOpen(false)
     }
 
-    function runChosenItem(open: boolean): void {
-        if (open) return
+    function choose(action: SearchAction): void {
+        if (action.disabled) return
+        chosenActionId.current = action.id
+        close()
+    }
+
+    function runChosenAction(isStillOpen: boolean): void {
+        if (isStillOpen) return
         setQuery('')
-        const id = chosenItemId.current
+        setHighlighted(null)
+        const id = chosenActionId.current
         if (id === null) return
-        chosenItemId.current = null
-        focusTarget()?.focus()
-        void window.api.runMenuItem(id)
+        chosenActionId.current = null
+        // After the popover has given focus back, so it can't take focus from what the action opens.
+        setTimeout(() => {
+            focusTarget()?.focus()
+            const action = readSearchActions().find((current) => current.id === id)
+            if (action && !action.disabled && !isDialogOpen()) action.onSelect()
+        })
     }
 
     return (
-        <Popover.Root open={isOpen} onOpenChange={setIsOpen} onOpenChangeComplete={runChosenItem}>
+        <Popover.Root
+            open={isOpen}
+            onOpenChange={(nextOpen) => (nextOpen ? open() : close())}
+            onOpenChangeComplete={runChosenAction}
+        >
+            <ShortcutTooltip command="searchCommands">
+                <Popover.Trigger
+                    className="button button-quiet button-icon flex-none"
+                    aria-label="Search commands"
+                    // Keeps focus where it is, for Paste and the other Edit items.
+                    onMouseDown={(event) => event.preventDefault()}
+                >
+                    <Search className="size-4" aria-hidden="true" />
+                </Popover.Trigger>
+            </ShortcutTooltip>
             <Popover.Portal>
                 <PopoverPositioner anchor={anchor} side="bottom" align="center" sideOffset={6}>
                     <Popover.Popup
@@ -67,49 +130,47 @@ export function CommandSearch({ anchor }: { anchor: RefObject<HTMLElement | null
                         <Autocomplete.Root
                             inline
                             open
-                            items={items}
+                            items={isDroppingHighlight ? noItems : groups}
                             filter={null}
                             value={query}
                             onValueChange={setQuery}
-                            autoHighlight="always"
+                            autoHighlight={isUnpicked ? false : 'always'}
+                            onItemHighlighted={(action: SearchAction | undefined) => {
+                                setHighlighted(action ?? null)
+                                setStripPreview(action?.preview ?? null)
+                            }}
                         >
                             <Autocomplete.Input
                                 className="input"
                                 aria-label="Search commands"
+                                aria-describedby={explanationId}
                                 placeholder="Search commands"
                                 {...focusHandlers}
                             />
-                            <SearchHighlight query={query} mode={matchMode} isSearchFocused={isSearchFocused}>
-                                <Autocomplete.List className="max-h-96 overflow-auto">
-                                    {(item: SearchableMenuItem) => (
-                                        <Autocomplete.Item
-                                            key={item.id}
-                                            value={item}
-                                            disabled={!canRun(item)}
-                                            className="menu-item justify-between gap-6 data-disabled:cursor-default data-disabled:text-ink-3"
-                                            onClick={() => choose(item)}
-                                        >
-                                            <span>
-                                                <HighlightedText text={item.label} />
-                                                <span className="ml-2 text-small text-ink-3">
-                                                    {item.menuLabel}
-                                                </span>
-                                            </span>
-                                            {item.accelerator && (
-                                                <span className="font-mono text-small text-ink-3">
-                                                    {shortcutText(item.accelerator, window.api.platform)}
-                                                </span>
-                                            )}
-                                        </Autocomplete.Item>
-                                    )}
-                                </Autocomplete.List>
+                            <SearchHighlight
+                                query={highlightQuery}
+                                mode={matchMode}
+                                isSearchFocused={isSearchFocused}
+                            >
+                                <CommandSearchList onChoose={choose} />
                             </SearchHighlight>
-                            {items.length === 0 && (
+                            {isDroppingHighlight && <span hidden ref={listRows} />}
+                            {groups.length === 0 && (
                                 <p className="px-2 py-3 text-center text-small text-ink-3">
                                     No matching commands
                                 </p>
                             )}
                         </Autocomplete.Root>
+                        <ExplanationLine
+                            id={explanationId}
+                            text={
+                                (highlighted?.disabled ? highlighted.note : undefined) ??
+                                highlighted?.preview?.explanation ??
+                                highlighted?.explanation
+                            }
+                            command={highlighted?.preview?.typedCommand}
+                            showsCommand={commandCard}
+                        />
                     </Popover.Popup>
                 </PopoverPositioner>
             </Popover.Portal>

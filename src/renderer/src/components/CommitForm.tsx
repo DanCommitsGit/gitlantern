@@ -1,12 +1,23 @@
 import { FileText, TriangleAlert } from 'lucide-react'
-import { useEffect, useEffectEvent, useRef, useState, type ClipboardEvent, type KeyboardEvent } from 'react'
+import {
+    useContext,
+    useEffect,
+    useEffectEvent,
+    useRef,
+    useState,
+    type ClipboardEvent,
+    type KeyboardEvent
+} from 'react'
 import type { CommandRecord } from '../../../shared/command-record'
 import { pasteIntoSummary } from '../../../shared/commit-message'
 import { hasCommitOption, isDryRun, type CommitRequest } from '../../../shared/commit-options'
 import type { Identity } from '../../../shared/gitlantern-api'
 import type { Operation } from '../../../shared/repository-types'
 import type { CommitFormRequest, FixupTarget } from '../commit-form-request'
+import { commitFormActions } from '../command-search/changes-actions'
+import { useSearchActions } from '../command-search/use-search-actions'
 import { commitButtonOf } from '../commit-button'
+import { RepositoryLockContext } from '../repository-lock'
 import { errorMessage } from '../error-message'
 import { useSettings } from '../settings/settings-context'
 import { GLOSSARY } from '../glossary'
@@ -49,6 +60,8 @@ interface CommitFormProps {
     operation: Operation | null
     conflictCount: number
     formRequest: CommitFormRequest | null
+    // Shows the form and passes it the request.
+    onOpenForm(request: CommitFormRequest): void
     steps: OperationSteps
     // Why the button can't be used while git is stopped in a rebase, or null.
     stepBlockedReason: string | null
@@ -75,6 +88,7 @@ export function CommitForm({
     operation,
     conflictCount,
     formRequest,
+    onOpenForm,
     steps,
     stepBlockedReason,
     onStep,
@@ -156,6 +170,20 @@ export function CommitForm({
         (steps.runningStep === 'continue' || steps.runningStep === 'amend-and-continue') &&
         button.kind !== 'commit'
 
+    useSearchActions(
+        commitFormActions({
+            button,
+            hasSomethingToCommit,
+            conflictCount,
+            isStepRunning: isRunning,
+            stepBlockedReason,
+            lockReason: useContext(RepositoryLockContext),
+            isAmendDisabled: !hasCommits || isAwaitingContinue || activeFixup !== null,
+            focusSummary: () => onOpenForm({ kind: 'focus' }),
+            amend: () => onOpenForm({ kind: 'amend' })
+        })
+    )
+
     async function commit(): Promise<void> {
         if (button.isDisabled || isRunning || stepBlockedReason !== null) return
         // A dry run leaves git where it is.
@@ -218,7 +246,9 @@ export function CommitForm({
     useEffect(() => {
         if (formRequest === null || formRequest === handledFormRequest.current) return
         handledFormRequest.current = formRequest
-        if (formRequest.kind === 'amend') {
+        if (formRequest.kind === 'focus') {
+            summaryField.current?.focus()
+        } else if (formRequest.kind === 'amend') {
             if (!amend) setAmend(true)
         } else if (formRequest.kind === 'fixup') {
             // A fixup can't start while git is stopped, so Amend stays as it is.
@@ -234,6 +264,7 @@ export function CommitForm({
         }
     })
 
+    const summaryField = useRef<HTMLTextAreaElement>(null)
     const descriptionField = useRef<HTMLTextAreaElement>(null)
 
     // Enter moves to the description. Shift+Enter adds a summary line.
@@ -287,6 +318,7 @@ export function CommitForm({
                 )}
             </div>
             <textarea
+                ref={summaryField}
                 className="input block field-sizing-content max-h-[calc(3lh+10px)] resize-none"
                 id="commit-summary"
                 rows={1}

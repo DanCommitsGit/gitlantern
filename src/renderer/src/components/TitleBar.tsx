@@ -38,6 +38,7 @@ export function TitleBar({ runCommand, gitSettingRequest }: TitleBarProps): Reac
                 </>
             )}
             <span className="min-w-0 flex-1" />
+            <CommandSearch anchor={titleBarRef} />
             <NotificationButton />
             <SettingsDialog onOpenGitSettings={() => setGitSettings({})} />
             {gitSettings !== null && (
@@ -47,7 +48,6 @@ export function TitleBar({ runCommand, gitSettingRequest }: TitleBarProps): Reac
                     onClose={() => setGitSettings(null)}
                 />
             )}
-            <CommandSearch anchor={titleBarRef} />
         </header>
     )
 }

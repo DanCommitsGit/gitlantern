@@ -19,6 +19,7 @@ import {
     pushToRemotePreview
 } from '../sync-previews'
 import { syncStateOf } from '../sync-state'
+import { useMenuPreviews } from '../command-search/use-search-actions'
 import { useAutoFetch } from '../use-auto-fetch'
 import { useMenuCommand } from '../use-menu-command'
 import { CommandButton } from './CommandButton'
@@ -210,6 +211,11 @@ export function SyncButtons({
     useMenuCommand('fetch', canFetch && !isLocked ? fetch : null)
     useMenuCommand('pull', canPull && !isLocked ? () => pull() : null)
     useMenuCommand('push', canPush && !isLocked ? () => void push() : null)
+    useMenuPreviews([
+        ['fetch', fetchPreview()],
+        ['pull', pullPreview()],
+        ['push', pushPreview(sync.publishTarget)]
+    ])
 
     const hasRemoteChoice = status.remotes.length >= 2
     function openMenuOnRightClick(

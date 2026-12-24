@@ -1,9 +1,11 @@
 import { Autocomplete } from '@base-ui/react/autocomplete'
 import { Popover } from '@base-ui/react/popover'
-import { useState, type ReactElement, type ReactNode } from 'react'
+import { useId, useState, type ReactElement, type ReactNode } from 'react'
 import { useSetCommandPreview, type CommandPreview } from '../command-preview'
 import { SearchHighlight } from '../search/SearchHighlight'
 import { useSearchFocus } from '../search/use-search-focus'
+import { useSettings } from '../settings/settings-context'
+import { ExplanationLine } from './ExplanationLine'
 import { PopoverPositioner } from './popup-positioners'
 
 export interface RefPickerGroup<Item> {
@@ -39,7 +41,7 @@ interface RefPickerProps<Item> {
     onClose(): void
 }
 
-/** A popup with a search field over grouped branches and the like, and the highlighted item's command, if it has one, under it. */
+/** A popup with a search field over grouped branches and the like, and a line under it that explains the highlighted item. */
 export function RefPicker<Item>({
     placement,
     label,
@@ -57,6 +59,9 @@ export function RefPicker<Item>({
     const [highlighted, setHighlighted] = useState<Item | null>(null)
     const setStripPreview = useSetCommandPreview()
     const { isSearchFocused, focusHandlers } = useSearchFocus()
+    const { commandCard } = useSettings().settings
+    const explanationId = useId()
+    const highlightedPreview = highlighted === null ? undefined : previewOf?.(highlighted)
 
     return (
         <Popover.Root open={placement !== null} onOpenChange={(open) => !open && onClose()}>
@@ -83,7 +88,11 @@ export function RefPicker<Item>({
                         >
                             <label className="flex flex-col gap-1 px-2 pt-1.5">
                                 <span className="text-label text-ink-2">{label}</span>
-                                <Autocomplete.Input className="input font-mono" {...focusHandlers} />
+                                <Autocomplete.Input
+                                    className="input font-mono"
+                                    aria-describedby={highlightedPreview && explanationId}
+                                    {...focusHandlers}
+                                />
                             </label>
                             {emptyText !== undefined && (
                                 <Autocomplete.Empty>
@@ -120,10 +129,13 @@ export function RefPicker<Item>({
                                 </Autocomplete.List>
                             </SearchHighlight>
                         </Autocomplete.Root>
-                        {highlighted !== null && previewOf && (
-                            <div className="border-t border-line px-2 pt-1.5 pb-1">
-                                <span className="command">{previewOf(highlighted).typedCommand}</span>
-                            </div>
+                        {highlightedPreview && (
+                            <ExplanationLine
+                                id={explanationId}
+                                text={highlightedPreview.explanation}
+                                command={highlightedPreview.typedCommand}
+                                showsCommand={commandCard}
+                            />
                         )}
                     </Popover.Popup>
                 </PopoverPositioner>

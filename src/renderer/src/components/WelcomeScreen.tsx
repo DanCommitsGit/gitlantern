@@ -3,6 +3,8 @@ import type { CommandRecord } from '../../../shared/command-record'
 import type { OpenResult } from '../../../shared/gitlantern-api'
 import { recentRepositoryMenuItems } from '../recent-repository-menu'
 import { useRecentRepositories } from '../use-recent-repositories'
+import { cloneAction } from '../command-search/repository-actions'
+import { useSearchActions } from '../command-search/use-search-actions'
 import { CloneDialog } from './CloneDialog'
 import { EditorRecentsMenu } from './EditorRecentsMenu'
 import { MissingRepositoryDialog } from './MissingRepositoryDialog'
@@ -37,6 +39,7 @@ export function WelcomeScreen({
     onFailure
 }: WelcomeScreenProps): React.JSX.Element {
     const [isCloneDialogOpen, setIsCloneDialogOpen] = useState(false)
+    useSearchActions([cloneAction(() => setIsCloneDialogOpen(true))])
     const [missingPath, setMissingPath] = useState<string | null>(null)
     const {
         repositories: recentRepositories,

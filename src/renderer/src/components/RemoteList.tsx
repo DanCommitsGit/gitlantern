@@ -1,6 +1,9 @@
 import { Cloud, Plus } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useContext, useMemo, useState } from 'react'
 import type { Remote } from '../../../shared/repository-types'
+import { addRemoteAction } from '../command-search/repository-actions'
+import { useSearchActions } from '../command-search/use-search-actions'
+import { RepositoryLockContext } from '../repository-lock'
 import { shortRemoteUrls } from '../remote-urls/short-remote-urls'
 import { useSettings } from '../settings/settings-context'
 import { RemoteRow } from './RemoteRow'
@@ -33,6 +36,8 @@ export function RemoteList({
     const [expandedRemoteNames, setExpandedRemoteNames] = useState<string[]>([])
     const { remoteUrlStyle, remoteUrlRules } = useSettings().settings
     const shortUrls = useMemo(() => shortRemoteUrls(remotes, remoteUrlRules), [remotes, remoteUrlRules])
+
+    useSearchActions([addRemoteAction(isRunning, useContext(RepositoryLockContext), onAdd)])
 
     function toggleRemote(remoteName: string): void {
         setExpandedRemoteNames(
