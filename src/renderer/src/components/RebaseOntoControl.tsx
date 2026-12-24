@@ -134,7 +134,7 @@ export function RebaseOntoControl({
     return (
         <span className="flex max-w-full min-w-0 items-center gap-2">
             <span className="flex-none text-ink-3">onto</span>
-            {hoverText === null ? button : <TextTooltip text={hoverText}>{button}</TextTooltip>}
+            <TextTooltip text={hoverText}>{button}</TextTooltip>
             <RefPicker
                 placement={anchor === null ? null : { anchor, align: 'start' }}
                 label="Branch, tag or commit hash"
