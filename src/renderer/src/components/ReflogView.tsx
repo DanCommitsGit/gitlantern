@@ -75,8 +75,11 @@ export function ReflogView({
     const appliedSearch = useDeferredValue(search.trim())
     const { isSearchFocused, focusHandlers } = useSearchFocus()
 
-    const branchNames = branches.map((branch) => branch.name)
-    const remoteBranchNames = remotes.flatMap((remote) => remote.branches.map((branch) => branch.name))
+    const branchNames = useMemo(() => branches.map((branch) => branch.name), [branches])
+    const remoteBranchNames = useMemo(
+        () => remotes.flatMap((remote) => remote.branches.map((branch) => branch.name)),
+        [remotes]
+    )
     const namesOfKind = pickedSource.kind === 'remote' ? remoteBranchNames : branchNames
     // A deleted branch has no reflog, so the list goes back to HEAD's.
     const kind = pickedSource.kind

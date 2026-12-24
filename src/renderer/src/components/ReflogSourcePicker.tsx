@@ -1,29 +1,9 @@
-import { Select } from '@base-ui/react/select'
 import { Check, ChevronDown } from 'lucide-react'
+import { useMemo, useState } from 'react'
 import type { ReflogSource } from '../../../shared/reflog-types'
-import { SelectPositioner } from './popup-positioners'
-
-// A local branch can be named like a remote branch, so the value holds the kind too.
-function valueOf(source: ReflogSource): string {
-    return source.kind === 'head' ? 'head' : `${source.kind}:${source.name}`
-}
-
-function labelOf(source: ReflogSource): string {
-    return source.kind === 'head' ? 'HEAD' : source.name
-}
-
-function SourceItem({ source }: { source: ReflogSource }): React.JSX.Element {
-    return (
-        <Select.Item value={valueOf(source)} className="menu-item pl-1.5">
-            <span className="flex size-4 flex-none items-center">
-                <Select.ItemIndicator>
-                    <Check className="size-4" />
-                </Select.ItemIndicator>
-            </span>
-            <Select.ItemText className="min-w-0 wrap-anywhere">{labelOf(source)}</Select.ItemText>
-        </Select.Item>
-    )
-}
+import { reflogSourceGroups, reflogSourceKey, reflogSourceLabel } from '../reflog-source-items'
+import { HighlightedText } from '../search/SearchHighlight'
+import { RefPicker } from './RefPicker'
 
 interface ReflogSourcePickerProps {
     branchNames: readonly string[]
@@ -32,59 +12,67 @@ interface ReflogSourcePickerProps {
     onChoose(source: ReflogSource): void
 }
 
-/** The dropdown that picks whose reflog shows. */
+/** The button that names whose reflog shows, with the picker it opens. */
 export function ReflogSourcePicker({
     branchNames,
     remoteBranchNames,
     source,
     onChoose
 }: ReflogSourcePickerProps): React.JSX.Element {
-    const head: ReflogSource = { kind: 'head' }
-    const groups = [
-        { label: 'Branches', sources: branchNames.map((name): ReflogSource => ({ kind: 'branch', name })) },
-        {
-            label: 'Remote branches',
-            sources: remoteBranchNames.map((name): ReflogSource => ({ kind: 'remote', name }))
-        }
-    ].filter((group) => group.sources.length > 0)
-    const sources = [head, ...groups.flatMap((group) => group.sources)]
+    const [anchor, setAnchor] = useState<HTMLElement | null>(null)
+    const [query, setQuery] = useState('')
+    // Memoized, because Autocomplete highlights the first item again whenever the `items` prop changes.
+    const groups = useMemo(
+        () => reflogSourceGroups(query, branchNames, remoteBranchNames),
+        [query, branchNames, remoteBranchNames]
+    )
+    const label = reflogSourceLabel(source)
+    const pickedKey = reflogSourceKey({ source, label })
+
+    function close(): void {
+        setQuery('')
+        setAnchor(null)
+    }
 
     return (
-        <Select.Root
-            value={valueOf(source)}
-            onValueChange={(value) => {
-                const chosen = sources.find((candidate) => valueOf(candidate) === value)
-                if (chosen !== undefined) onChoose(chosen)
-            }}
-        >
-            <Select.Trigger
+        <>
+            <button
                 className="button max-w-60 min-w-0 justify-between font-normal"
-                aria-label="Reflog of"
+                type="button"
+                aria-label={`Reflog of ${label}`}
+                onClick={(event) => setAnchor(event.currentTarget)}
             >
-                <Select.Value className="min-w-0 truncate">{() => labelOf(source)}</Select.Value>
-                <Select.Icon>
-                    <ChevronDown className="size-4 flex-none text-ink-3" />
-                </Select.Icon>
-            </Select.Trigger>
-            <Select.Portal>
-                <SelectPositioner sideOffset={4} align="start">
-                    <Select.Popup className="popover-card w-auto max-w-120 min-w-(--anchor-width) gap-0 p-1">
-                        <Select.List className="min-h-0 overflow-y-auto">
-                            <SourceItem source={head} />
-                            {groups.map((group) => (
-                                <Select.Group key={group.label}>
-                                    <Select.GroupLabel className="menu-group-label">
-                                        {group.label}
-                                    </Select.GroupLabel>
-                                    {group.sources.map((candidate) => (
-                                        <SourceItem key={valueOf(candidate)} source={candidate} />
-                                    ))}
-                                </Select.Group>
-                            ))}
-                        </Select.List>
-                    </Select.Popup>
-                </SelectPositioner>
-            </Select.Portal>
-        </Select.Root>
+                <span className="truncate">{label}</span>
+                <ChevronDown className="size-4 flex-none text-ink-3" aria-hidden="true" />
+            </button>
+            <RefPicker
+                placement={anchor === null ? null : { anchor, align: 'start' }}
+                label="Reflog of"
+                emptyText="No matching branch"
+                query={query}
+                onQueryChange={setQuery}
+                groups={groups}
+                keyOf={reflogSourceKey}
+                onPick={(item) => {
+                    close()
+                    onChoose(item.source)
+                }}
+                onClose={close}
+                renderItem={(item) => (
+                    <>
+                        <span className="flex size-4 flex-none items-center">
+                            {reflogSourceKey(item) === pickedKey && (
+                                <Check className="size-4" role="img" aria-label="Picked" />
+                            )}
+                        </span>
+                        <span
+                            className={`min-w-0 grow wrap-anywhere ${item.source.kind === 'remote' ? 'text-ink-2' : ''}`}
+                        >
+                            <HighlightedText text={item.label} />
+                        </span>
+                    </>
+                )}
+            />
+        </>
     )
 }

@@ -31,12 +31,15 @@ interface RefPickerProps<Item> {
     renderItem(item: Item): ReactNode
     // Puts something around an item's row, such as a context menu.
     wrapItem?(item: Item, row: ReactElement, key: string): ReactElement
-    previewOf(item: Item): CommandPreview
+    // Without it, the picker shows no command.
+    previewOf?(item: Item): CommandPreview
+    // Shown when nothing matches the typed text.
+    emptyText?: string
     onPick(item: Item): void
     onClose(): void
 }
 
-/** A popup with a search field over grouped branches and the like, and the highlighted item's command under it. */
+/** A popup with a search field over grouped branches and the like, and the highlighted item's command, if it has one, under it. */
 export function RefPicker<Item>({
     placement,
     label,
@@ -47,6 +50,7 @@ export function RefPicker<Item>({
     renderItem,
     wrapItem,
     previewOf,
+    emptyText,
     onPick,
     onClose
 }: RefPickerProps<Item>): React.JSX.Element {
@@ -74,13 +78,18 @@ export function RefPicker<Item>({
                             autoHighlight="always"
                             onItemHighlighted={(item: Item | undefined) => {
                                 setHighlighted(item ?? null)
-                                setStripPreview(item === undefined ? null : previewOf(item))
+                                setStripPreview(item === undefined ? null : (previewOf?.(item) ?? null))
                             }}
                         >
                             <label className="flex flex-col gap-1 px-2 pt-1.5">
                                 <span className="text-label text-ink-2">{label}</span>
                                 <Autocomplete.Input className="input font-mono" {...focusHandlers} />
                             </label>
+                            {emptyText !== undefined && (
+                                <Autocomplete.Empty>
+                                    <div className="px-2 py-1.5 text-small text-ink-3">{emptyText}</div>
+                                </Autocomplete.Empty>
+                            )}
                             <SearchHighlight query={query} mode="fuzzy" isSearchFocused={isSearchFocused}>
                                 <Autocomplete.List className="max-h-80 overflow-auto">
                                     {(group: RefPickerGroup<Item>) => (
@@ -111,7 +120,7 @@ export function RefPicker<Item>({
                                 </Autocomplete.List>
                             </SearchHighlight>
                         </Autocomplete.Root>
-                        {highlighted !== null && (
+                        {highlighted !== null && previewOf && (
                             <div className="border-t border-line px-2 pt-1.5 pb-1">
                                 <span className="command">{previewOf(highlighted).typedCommand}</span>
                             </div>
