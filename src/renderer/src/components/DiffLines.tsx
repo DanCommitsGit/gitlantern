@@ -73,8 +73,11 @@ interface LineNumberProps {
     picking: LinePicking | null
 }
 
+const isChange = (kind: DiffLine['kind']): boolean => kind === 'added' || kind === 'removed'
+
 function LineNumber({ kind, number, line, picking }: LineNumberProps): React.JSX.Element {
-    const isPickable = picking !== null && (kind === 'added' || kind === 'removed')
+    // Git's kind decides: Split can draw a line git changed as unchanged, and the reverse.
+    const isPickable = picking !== null && isChange(line.kind)
     if (!isPickable) {
         return <span className={`pr-2 text-right select-none ${LINE_NUMBER_COLORS[kind]}`}>{number}</span>
     }
