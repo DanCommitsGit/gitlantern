@@ -4,6 +4,7 @@ import type { CommandPreview } from '../command-preview'
 import type { PopupMenuItem } from '../popup-menu-item'
 import { CommandControl } from './CommandControl'
 import { ITEM_CLASS, PopupMenuItems } from './PopupMenuItems'
+import { MenuPositioner } from './popup-positioners'
 
 export interface SyncMenuRow {
     // The remote's name.
@@ -58,7 +59,7 @@ export function SyncRemoteMenu({
                 <ChevronDown className="size-4" aria-hidden="true" />
             </Menu.Trigger>
             <Menu.Portal>
-                <Menu.Positioner side="bottom" align="end" sideOffset={4}>
+                <MenuPositioner side="bottom" align="end" sideOffset={4}>
                     <Menu.Popup className="popover-card menu-popup max-w-80">
                         <Menu.Group>
                             <Menu.GroupLabel className="menu-group-label">{heading}</Menu.GroupLabel>
@@ -91,7 +92,7 @@ export function SyncRemoteMenu({
                                 <ChevronRight className="size-4 flex-none text-ink-3" aria-hidden="true" />
                             </Menu.SubmenuTrigger>
                             <Menu.Portal>
-                                <Menu.Positioner>
+                                <MenuPositioner>
                                     <Menu.Popup className="popover-card menu-popup max-w-80">
                                         {summary.map((line) => (
                                             <div
@@ -103,11 +104,11 @@ export function SyncRemoteMenu({
                                             </div>
                                         ))}
                                     </Menu.Popup>
-                                </Menu.Positioner>
+                                </MenuPositioner>
                             </Menu.Portal>
                         </Menu.SubmenuRoot>
                     </Menu.Popup>
-                </Menu.Positioner>
+                </MenuPositioner>
             </Menu.Portal>
         </Menu.Root>
     )

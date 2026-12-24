@@ -1,5 +1,6 @@
 import { Popover } from '@base-ui/react/popover'
 import { ChevronDown } from 'lucide-react'
+import { PopoverPositioner } from './popup-positioners'
 
 interface StashOptionsProps {
     keepStaged: boolean
@@ -21,7 +22,7 @@ export function StashOptions({
                 <ChevronDown className="size-4" aria-hidden="true" />
             </Popover.Trigger>
             <Popover.Portal>
-                <Popover.Positioner sideOffset={6} align="start">
+                <PopoverPositioner sideOffset={6} align="start">
                     <Popover.Popup className="popover-card">
                         <label className="flex items-center gap-2">
                             <input
@@ -42,7 +43,7 @@ export function StashOptions({
                             Show ignored files
                         </label>
                     </Popover.Popup>
-                </Popover.Positioner>
+                </PopoverPositioner>
             </Popover.Portal>
         </Popover.Root>
     )

@@ -37,17 +37,29 @@
         box-shadow: var(--shadow-popover);
     }
 
+    /* On every popup's positioner, so that the popup is no larger than the room around its anchor. */
+    .popup-positioner {
+        display: flex;
+        flex-direction: column;
+        max-width: var(--available-width);
+        max-height: var(--available-height);
+    }
+
+    .popup-positioner > .popover-card {
+        max-width: 100%;
+        min-height: 0;
+        overflow: auto;
+    }
+
     /* Added to a popover-card that holds menu items. */
     .menu-popup {
         gap: 0;
         width: auto;
         min-width: 10rem;
-        max-height: var(--available-height);
         padding: 4px;
-        overflow-y: auto;
     }
 
-    /* Flex items shrink before a max-height container scrolls, which overlaps two-line rows. */
+    /* Flex items shrink before a height-limited container scrolls, which overlaps two-line rows. */
     .menu-popup > * {
         flex-shrink: 0;
     }

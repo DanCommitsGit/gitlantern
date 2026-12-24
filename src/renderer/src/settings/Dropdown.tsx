@@ -1,6 +1,7 @@
 import { Select } from '@base-ui/react/select'
 import { Check, ChevronDown } from 'lucide-react'
 import { HighlightedText } from '../search/SearchHighlight'
+import { SelectPositioner } from '../components/popup-positioners'
 
 interface DropdownProps {
     choices: readonly { value: string; label: string }[]
@@ -41,9 +42,9 @@ export function Dropdown({
                 </Select.Icon>
             </Select.Trigger>
             <Select.Portal>
-                <Select.Positioner sideOffset={4}>
-                    <Select.Popup className="popover-card w-auto max-w-(--available-width) min-w-(--anchor-width) gap-0 p-1">
-                        <Select.List className="max-h-(--available-height) overflow-y-auto">
+                <SelectPositioner sideOffset={4} align="end">
+                    <Select.Popup className="popover-card w-auto min-w-(--anchor-width) gap-0 p-1">
+                        <Select.List className="min-h-0 overflow-y-auto">
                             {choices.map((choice) => (
                                 <Select.Item
                                     key={choice.value}
@@ -62,7 +63,7 @@ export function Dropdown({
                             ))}
                         </Select.List>
                     </Select.Popup>
-                </Select.Positioner>
+                </SelectPositioner>
             </Select.Portal>
         </Select.Root>
     )

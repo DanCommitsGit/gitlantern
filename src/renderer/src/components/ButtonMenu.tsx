@@ -2,6 +2,7 @@ import { Menu } from '@base-ui/react/menu'
 import type { ComponentProps, ReactNode } from 'react'
 import { popupClassNameOf, type PopupMenuItem } from '../popup-menu-item'
 import { PopupMenuItems } from './PopupMenuItems'
+import { MenuPositioner } from './popup-positioners'
 
 interface ButtonMenuProps {
     items: PopupMenuItem[]
@@ -37,11 +38,11 @@ export function ButtonMenu({
                 {children}
             </Menu.Trigger>
             <Menu.Portal>
-                <Menu.Positioner side={side} align={align} sideOffset={4}>
+                <MenuPositioner side={side} align={align} sideOffset={4}>
                     <Menu.Popup className={popupClassNameOf(popupClassName)} finalFocus={finalFocus}>
                         <PopupMenuItems items={items} submenuPopupClassName={popupClassName} />
                     </Menu.Popup>
-                </Menu.Positioner>
+                </MenuPositioner>
             </Menu.Portal>
         </Menu.Root>
     )

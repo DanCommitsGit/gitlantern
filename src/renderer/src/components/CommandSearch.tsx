@@ -7,6 +7,7 @@ import { HighlightedText, SearchHighlight } from '../search/SearchHighlight'
 import { useSearchFocus } from '../search/use-search-focus'
 import { shortcutText } from '../shortcut-text'
 import { useMenuCommand, useRunnableMenuCommands } from '../use-menu-command'
+import { PopoverPositioner } from './popup-positioners'
 
 const ITEMS = searchableMenuItems(window.api.platform)
 
@@ -53,7 +54,7 @@ export function CommandSearch({ anchor }: { anchor: RefObject<HTMLElement | null
     return (
         <Popover.Root open={isOpen} onOpenChange={setIsOpen} onOpenChangeComplete={runChosenItem}>
             <Popover.Portal>
-                <Popover.Positioner anchor={anchor} side="bottom" align="center" sideOffset={6}>
+                <PopoverPositioner anchor={anchor} side="bottom" align="center" sideOffset={6}>
                     <Popover.Popup
                         className="popover-card w-110 gap-1 p-1"
                         finalFocus={() => focusTarget() ?? false}
@@ -105,7 +106,7 @@ export function CommandSearch({ anchor }: { anchor: RefObject<HTMLElement | null
                             )}
                         </Autocomplete.Root>
                     </Popover.Popup>
-                </Popover.Positioner>
+                </PopoverPositioner>
             </Popover.Portal>
         </Popover.Root>
     )

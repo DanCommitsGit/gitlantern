@@ -4,6 +4,7 @@ import { useState, type ReactElement, type ReactNode } from 'react'
 import { useSetCommandPreview, type CommandPreview } from '../command-preview'
 import { SearchHighlight } from '../search/SearchHighlight'
 import { useSearchFocus } from '../search/use-search-focus'
+import { PopoverPositioner } from './popup-positioners'
 
 export interface RefPickerGroup<Item> {
     // The heading over the group; empty for a group without one.
@@ -56,7 +57,7 @@ export function RefPicker<Item>({
     return (
         <Popover.Root open={placement !== null} onOpenChange={(open) => !open && onClose()}>
             <Popover.Portal>
-                <Popover.Positioner
+                <PopoverPositioner
                     anchor={placement?.anchor}
                     side="bottom"
                     align={placement?.align ?? 'start'}
@@ -116,7 +117,7 @@ export function RefPicker<Item>({
                             </div>
                         )}
                     </Popover.Popup>
-                </Popover.Positioner>
+                </PopoverPositioner>
             </Popover.Portal>
         </Popover.Root>
     )

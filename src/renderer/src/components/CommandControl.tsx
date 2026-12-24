@@ -5,6 +5,7 @@ import { useSetCommandPreview, type CommandPreview } from '../command-preview'
 import { useLockReason } from '../repository-lock'
 import { useSettings } from '../settings/settings-context'
 import { ShortcutLine, ShortcutText } from './ShortcutTooltip'
+import { TooltipPositioner } from './popup-positioners'
 
 interface CommandControlProps {
     preview: CommandPreview
@@ -55,7 +56,7 @@ export function CommandControl({
         <Tooltip.Root>
             <Tooltip.Trigger render={control} />
             <Tooltip.Portal>
-                <Tooltip.Positioner side={shownNote === undefined ? 'bottom' : 'right'} sideOffset={6}>
+                <TooltipPositioner side={shownNote === undefined ? 'bottom' : 'right'} sideOffset={6}>
                     <Tooltip.Popup
                         className={settings.commandCard ? 'popover-card' : 'popover-card w-auto max-w-80'}
                     >
@@ -78,7 +79,7 @@ export function CommandControl({
                         )}
                         {shownNote !== undefined && <span>{shownNote}</span>}
                     </Tooltip.Popup>
-                </Tooltip.Positioner>
+                </TooltipPositioner>
             </Tooltip.Portal>
         </Tooltip.Root>
     )

@@ -52,9 +52,18 @@ export default defineConfig(
                         "JSXElement:has(> JSXOpeningElement:has(> JSXAttribute[name.name='className']:has(:matches(Literal[value=/(^|\\s)button(\\s|$)/], TemplateElement[value.raw=/(^|\\s)button(\\s|$)/])))):has(> JSXElement):has(> JSXText[value=/\\S/])",
                     message:
                         'Wrap the text in <span className="centered-label"> so it is centered on the icon beside it.'
+                },
+                {
+                    selector: "JSXOpeningElement > JSXMemberExpression[property.name='Positioner']",
+                    message:
+                        'Use the positioner from components/popup-positioners, which keeps the popup inside the window.'
                 }
             ]
         }
+    },
+    {
+        files: ['src/renderer/src/components/popup-positioners.tsx'],
+        rules: { 'no-restricted-syntax': 'off' }
     },
     eslintConfigPrettier
 )

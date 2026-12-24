@@ -1,5 +1,6 @@
 import { Tooltip } from '@base-ui/react/tooltip'
 import type { HTMLAttributes, ReactElement } from 'react'
+import { TooltipPositioner } from './popup-positioners'
 
 // Other props go to the element, so a ContextMenu can wrap a TextTooltip.
 interface TextTooltipProps extends Omit<HTMLAttributes<HTMLElement>, 'children'> {
@@ -20,11 +21,11 @@ export function TextTooltip({
         <Tooltip.Root>
             <Tooltip.Trigger {...elementProps} render={children} />
             <Tooltip.Portal>
-                <Tooltip.Positioner side={side} sideOffset={6} align="start">
-                    <Tooltip.Popup className="popover-card w-auto max-w-120 whitespace-pre-wrap">
+                <TooltipPositioner side={side} sideOffset={6} align="start">
+                    <Tooltip.Popup className="popover-card w-auto max-w-[min(30rem,var(--available-width))] whitespace-pre-wrap">
                         {text}
                     </Tooltip.Popup>
-                </Tooltip.Positioner>
+                </TooltipPositioner>
             </Tooltip.Portal>
         </Tooltip.Root>
     )

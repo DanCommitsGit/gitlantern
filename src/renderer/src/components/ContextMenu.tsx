@@ -2,6 +2,7 @@ import { ContextMenu as BaseContextMenu } from '@base-ui/react/context-menu'
 import type { ComponentProps, ReactElement } from 'react'
 import type { PopupMenuItem } from '../popup-menu-item'
 import { PopupMenuItems } from './PopupMenuItems'
+import { ContextMenuPositioner } from './popup-positioners'
 
 interface ContextMenuProps {
     // With no items the children are shown as they are and right-clicking them does nothing.
@@ -20,11 +21,11 @@ export function ContextMenu({ items, children, onOpen, finalFocus }: ContextMenu
         <BaseContextMenu.Root onOpenChange={(open) => open && onOpen?.()}>
             <BaseContextMenu.Trigger render={children} />
             <BaseContextMenu.Portal>
-                <BaseContextMenu.Positioner>
+                <ContextMenuPositioner>
                     <BaseContextMenu.Popup className="popover-card menu-popup" finalFocus={finalFocus}>
                         <PopupMenuItems items={items} />
                     </BaseContextMenu.Popup>
-                </BaseContextMenu.Positioner>
+                </ContextMenuPositioner>
             </BaseContextMenu.Portal>
         </BaseContextMenu.Root>
     )

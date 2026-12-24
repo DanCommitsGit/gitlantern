@@ -1,6 +1,7 @@
 import { Select } from '@base-ui/react/select'
 import { Check, ChevronDown } from 'lucide-react'
 import type { ReflogSource } from '../../../shared/reflog-types'
+import { SelectPositioner } from './popup-positioners'
 
 // A local branch can be named like a remote branch, so the value holds the kind too.
 function valueOf(source: ReflogSource): string {
@@ -66,9 +67,9 @@ export function ReflogSourcePicker({
                 </Select.Icon>
             </Select.Trigger>
             <Select.Portal>
-                <Select.Positioner sideOffset={4}>
+                <SelectPositioner sideOffset={4} align="start">
                     <Select.Popup className="popover-card w-auto max-w-120 min-w-(--anchor-width) gap-0 p-1">
-                        <Select.List className="max-h-(--available-height) overflow-y-auto">
+                        <Select.List className="min-h-0 overflow-y-auto">
                             <SourceItem source={head} />
                             {groups.map((group) => (
                                 <Select.Group key={group.label}>
@@ -82,7 +83,7 @@ export function ReflogSourcePicker({
                             ))}
                         </Select.List>
                     </Select.Popup>
-                </Select.Positioner>
+                </SelectPositioner>
             </Select.Portal>
         </Select.Root>
     )

@@ -3,6 +3,7 @@ import { Bell } from 'lucide-react'
 import { worstSeverity } from '../../../shared/notifications'
 import { useNotifications } from '../notifications/use-notifications'
 import { NotificationList } from './NotificationList'
+import { PopoverPositioner } from './popup-positioners'
 
 const MAX_SHOWN_COUNT = 99
 
@@ -29,11 +30,11 @@ export function NotificationButton(): React.JSX.Element {
                 )}
             </Popover.Trigger>
             <Popover.Portal>
-                <Popover.Positioner sideOffset={6} align="end">
+                <PopoverPositioner sideOffset={6} align="end">
                     <Popover.Popup className="popover-card max-h-96 overflow-auto">
                         <NotificationList notifications={notifications} />
                     </Popover.Popup>
-                </Popover.Positioner>
+                </PopoverPositioner>
             </Popover.Portal>
         </Popover.Root>
     )

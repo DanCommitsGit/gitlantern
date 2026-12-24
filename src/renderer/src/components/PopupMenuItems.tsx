@@ -5,6 +5,7 @@ import { popupClassNameOf, type PopupMenuItem } from '../popup-menu-item'
 import { useLockReason } from '../repository-lock'
 import { CommandControl } from './CommandControl'
 import { TextTooltip } from './TextTooltip'
+import { MenuPositioner } from './popup-positioners'
 
 export const ITEM_CLASS = 'menu-item data-disabled:cursor-default data-disabled:text-ink-3'
 
@@ -63,14 +64,14 @@ function MenuEntry({
                     <ChevronRight className="size-4 flex-none text-ink-3" />
                 </Menu.SubmenuTrigger>
                 <Menu.Portal>
-                    <Menu.Positioner>
+                    <MenuPositioner>
                         <Menu.Popup className={popupClassNameOf(submenuPopupClassName)}>
                             <PopupMenuItems
                                 items={item.submenu}
                                 submenuPopupClassName={submenuPopupClassName}
                             />
                         </Menu.Popup>
-                    </Menu.Positioner>
+                    </MenuPositioner>
                 </Menu.Portal>
             </Menu.SubmenuRoot>
         )

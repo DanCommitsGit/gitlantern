@@ -2,6 +2,7 @@ import { Autocomplete } from '@base-ui/react/autocomplete'
 import { useId, useState, type ClipboardEvent } from 'react'
 import { commandProblem } from '../../../shared/rebase-command'
 import { ONE_LINE_TEXT } from '../run-command-text'
+import { ComboboxPositioner } from './popup-positioners'
 
 interface CommandFieldProps {
     value: string
@@ -69,7 +70,7 @@ export function CommandField({
                     >
                         <Autocomplete.Input {...inputProps} />
                         <Autocomplete.Portal>
-                            <Autocomplete.Positioner sideOffset={4}>
+                            <ComboboxPositioner sideOffset={4}>
                                 <Autocomplete.Popup className="popover-card menu-popup w-(--anchor-width)">
                                     <Autocomplete.List>
                                         {(command: string) => (
@@ -83,7 +84,7 @@ export function CommandField({
                                         )}
                                     </Autocomplete.List>
                                 </Autocomplete.Popup>
-                            </Autocomplete.Positioner>
+                            </ComboboxPositioner>
                         </Autocomplete.Portal>
                     </Autocomplete.Root>
                 )}

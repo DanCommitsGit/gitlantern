@@ -10,6 +10,7 @@ import {
 import { HighlightedText, SearchHighlight } from '../search/SearchHighlight'
 import { fuzzyFilter } from '../../../shared/text-search'
 import { useSearchFocus } from '../search/use-search-focus'
+import { ComboboxPositioner } from './popup-positioners'
 
 interface OptionGroup {
     value: string
@@ -61,7 +62,7 @@ export function CommitOptionMenu({ addedNames, onAdd }: CommitOptionMenuProps): 
                 <span className="centered-label">Option</span>
             </Combobox.Trigger>
             <Combobox.Portal>
-                <Combobox.Positioner sideOffset={6} align="end">
+                <ComboboxPositioner sideOffset={6} align="end">
                     <Combobox.Popup
                         className="popover-card max-h-96 gap-1 p-1"
                         finalFocus={() => {
@@ -116,7 +117,7 @@ export function CommitOptionMenu({ addedNames, onAdd }: CommitOptionMenuProps): 
                             </Combobox.List>
                         </SearchHighlight>
                     </Combobox.Popup>
-                </Combobox.Positioner>
+                </ComboboxPositioner>
             </Combobox.Portal>
         </Combobox.Root>
     )

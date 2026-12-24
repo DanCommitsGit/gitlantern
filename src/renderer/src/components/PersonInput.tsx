@@ -3,6 +3,7 @@ import { splitPerson } from '../../../shared/person'
 import { HighlightedText, SearchHighlight } from '../search/SearchHighlight'
 import { fuzzyFilter } from '../../../shared/text-search'
 import { useSearchFocus } from '../search/use-search-focus'
+import { ComboboxPositioner } from './popup-positioners'
 
 interface PersonInputProps {
     id: string
@@ -30,8 +31,8 @@ export function PersonInput({
         >
             <Autocomplete.Input className="input" id={id} placeholder={placeholder} {...focusHandlers} />
             <Autocomplete.Portal>
-                <Autocomplete.Positioner sideOffset={4} align="start">
-                    <Autocomplete.Popup className="popover-card max-h-72 w-(--anchor-width) gap-0 overflow-auto p-1 empty:hidden">
+                <ComboboxPositioner sideOffset={4} align="start">
+                    <Autocomplete.Popup className="popover-card max-h-72 w-(--anchor-width) min-w-60 gap-0 overflow-auto p-1 empty:hidden">
                         <SearchHighlight query={value} mode="fuzzy" isSearchFocused={isSearchFocused}>
                             <Autocomplete.List>
                                 {(person: string) => {
@@ -54,7 +55,7 @@ export function PersonInput({
                             </Autocomplete.List>
                         </SearchHighlight>
                     </Autocomplete.Popup>
-                </Autocomplete.Positioner>
+                </ComboboxPositioner>
             </Autocomplete.Portal>
         </Autocomplete.Root>
     )

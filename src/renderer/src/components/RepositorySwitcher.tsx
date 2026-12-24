@@ -19,6 +19,7 @@ import { EditorRecentsMenu } from './EditorRecentsMenu'
 import { MissingRepositoryDialog } from './MissingRepositoryDialog'
 import { RecentRepositoryRow } from './RecentRepositoryRow'
 import { ContextMenu } from './ContextMenu'
+import { PopoverPositioner } from './popup-positioners'
 
 const INIT_PREVIEW = previewAction(initAction(), 'Makes a new repository in a folder you choose.')
 
@@ -97,7 +98,7 @@ export function RepositorySwitcher({
         <>
             <Popover.Root open={isOpen} onOpenChange={(open) => !open && close()}>
                 <Popover.Portal>
-                    <Popover.Positioner
+                    <PopoverPositioner
                         anchor={placement?.anchor}
                         side="bottom"
                         align={placement?.align ?? 'start'}
@@ -199,7 +200,7 @@ export function RepositorySwitcher({
                                 </button>
                             </div>
                         </Popover.Popup>
-                    </Popover.Positioner>
+                    </PopoverPositioner>
                 </Popover.Portal>
             </Popover.Root>
             {missingPath !== null && (

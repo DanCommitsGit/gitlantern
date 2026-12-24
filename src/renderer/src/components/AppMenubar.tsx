@@ -11,6 +11,7 @@ import {
 import { shortcutText } from '../shortcut-text'
 import { useMenuBarKeys } from '../use-menu-bar-keys'
 import { useRunnableMenuCommands } from '../use-menu-command'
+import { MenuPositioner } from './popup-positioners'
 
 // Reload and Developer tools stay out of the title bar menus, though their shortcuts still work.
 const MENUS = appMenus(window.api.platform, false)
@@ -72,7 +73,7 @@ export function AppMenubar(): React.JSX.Element {
                                 {menu.label}
                             </Menu.Trigger>
                             <Menu.Portal>
-                                <Menu.Positioner sideOffset={4} align="start">
+                                <MenuPositioner sideOffset={4} align="start">
                                     <Menu.Popup
                                         className="popover-card menu-popup min-w-56"
                                         finalFocus={finalFocus}
@@ -90,7 +91,7 @@ export function AppMenubar(): React.JSX.Element {
                                             />
                                         ))}
                                     </Menu.Popup>
-                                </Menu.Positioner>
+                                </MenuPositioner>
                             </Menu.Portal>
                         </Menu.Root>
                     )

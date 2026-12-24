@@ -2,6 +2,7 @@ import { Tooltip } from '@base-ui/react/tooltip'
 import { useId, type ReactNode } from 'react'
 import type { GlossaryEntry } from '../glossary'
 import { useSettings } from '../settings/settings-context'
+import { TooltipPositioner } from './popup-positioners'
 
 export function Hint({
     entry,
@@ -35,13 +36,13 @@ export function Hint({
                 {entry.explanation}
             </span>
             <Tooltip.Portal>
-                <Tooltip.Positioner sideOffset={6} align="start">
+                <TooltipPositioner sideOffset={6} align="start">
                     <Tooltip.Popup className="popover-card">
                         <strong>{entry.term}</strong>
                         <span className="text-ink-2">{entry.explanation}</span>
                         {entry.command && <span className="command">{entry.command}</span>}
                     </Tooltip.Popup>
-                </Tooltip.Positioner>
+                </TooltipPositioner>
             </Tooltip.Portal>
         </Tooltip.Root>
     )

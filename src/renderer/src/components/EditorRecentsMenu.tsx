@@ -48,7 +48,7 @@ export function EditorRecentsMenu({ onOpen }: EditorRecentsMenuProps): React.JSX
             buttonClassName="button button-quiet self-start"
             side="right"
             align="start"
-            popupClassName="max-w-120"
+            popupClassName="max-w-[min(30rem,var(--available-width))]"
             items={items}
         >
             <span className="centered-label">Open from another app</span>

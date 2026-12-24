@@ -3,6 +3,7 @@ import { useState, type ReactElement } from 'react'
 import { ConfigDescription } from './ConfigDescription'
 import { GIT_CONFIG_DOCUMENTATION_URL } from './config-text'
 import { useConfigDescription } from './use-config-description'
+import { TooltipPositioner } from '../components/popup-positioners'
 
 interface ConfigKeyHelpProps {
     /** The key whose description is shown, such as `remote.<name>.url`. */
@@ -19,7 +20,7 @@ export function ConfigKeyHelp({ keyName, children }: ConfigKeyHelpProps): React.
         <Tooltip.Root onOpenChange={(open) => open && setIsWanted(true)}>
             <Tooltip.Trigger render={children} />
             <Tooltip.Portal>
-                <Tooltip.Positioner side="bottom" align="start" sideOffset={6}>
+                <TooltipPositioner side="bottom" align="start" sideOffset={6}>
                     <Tooltip.Popup className="popover-card max-h-[min(360px,60vh)] w-120 max-w-[calc(100vw-48px)] overflow-auto">
                         {typeof description === 'string' && <ConfigDescription text={description} />}
                         <a
@@ -31,7 +32,7 @@ export function ConfigKeyHelp({ keyName, children }: ConfigKeyHelpProps): React.
                             git&apos;s documentation
                         </a>
                     </Tooltip.Popup>
-                </Tooltip.Positioner>
+                </TooltipPositioner>
             </Tooltip.Portal>
         </Tooltip.Root>
     )

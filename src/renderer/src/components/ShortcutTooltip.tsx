@@ -2,6 +2,7 @@ import { Tooltip } from '@base-ui/react/tooltip'
 import type { ReactElement } from 'react'
 import { commandAccelerator, MENU_COMMANDS, type MenuCommand } from '../../../shared/app-menus'
 import { shortcutText } from '../shortcut-text'
+import { TooltipPositioner } from './popup-positioners'
 
 /** The key that runs `command`, written the way this platform shows shortcuts, or an empty text for a command with no key. */
 function commandShortcut(command: MenuCommand): string {
@@ -42,11 +43,11 @@ export function ShortcutTooltip({ command, children }: ShortcutTooltipProps): Re
         <Tooltip.Root>
             <Tooltip.Trigger render={children} />
             <Tooltip.Portal>
-                <Tooltip.Positioner side="bottom" sideOffset={6}>
+                <TooltipPositioner side="bottom" sideOffset={6}>
                     <Tooltip.Popup className="popover-card w-auto">
                         <ShortcutLine command={command} />
                     </Tooltip.Popup>
-                </Tooltip.Positioner>
+                </TooltipPositioner>
             </Tooltip.Portal>
         </Tooltip.Root>
     )
