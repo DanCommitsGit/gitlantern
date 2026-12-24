@@ -15,8 +15,12 @@ export function changesRepository(typedCommand: string): boolean {
 /** Why the repository can't be changed now, or null when it can. */
 export const RepositoryLockContext = createContext<string | null>(null)
 
+/** `reason` when `typedCommand` would change the repository, or else null. */
+export function lockReasonOf(reason: string | null, typedCommand: string | null): string | null {
+    return typedCommand !== null && changesRepository(typedCommand) ? reason : null
+}
+
 /** Why a control that shows `typedCommand` can't be used now, or null when it can. */
 export function useLockReason(typedCommand: string | null): string | null {
-    const reason = useContext(RepositoryLockContext)
-    return typedCommand !== null && changesRepository(typedCommand) ? reason : null
+    return lockReasonOf(useContext(RepositoryLockContext), typedCommand)
 }

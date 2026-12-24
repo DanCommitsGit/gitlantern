@@ -41,7 +41,7 @@ function actionsWhile(operationKind: Operation['kind'] | null): SearchAction[] {
     const menuItems = menuActions({
         platform: 'win32',
         runnableCommands: [],
-        previews: new Map(),
+        details: new Map(),
         runMenuItem: vi.fn()
     })
     const operation = { kind: operationKind } as Operation

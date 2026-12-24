@@ -19,39 +19,52 @@ export function isJoinDisabled(menu: BranchJoinMenu): boolean {
     return menu.isRunning || menu.currentBranchName === null || !menu.hasCommits
 }
 
-// The current branch's own row gets none. Compare is greyed out only while the current branch has no commits.
-export function branchJoinMenuItems(branchName: string, menu: BranchJoinMenu): PopupMenuItem[] {
-    if (branchName === menu.currentBranchName) return []
+export interface BranchJoinItems {
+    merge: PopupMenuItem
+    rebase: PopupMenuItem
+    squash: PopupMenuItem
+    compare: PopupMenuItem
+}
+
+// The items that act on `branchName` and the current branch. Compare is greyed out only while the current branch has
+// no commits.
+export function branchJoinItems(branchName: string, menu: BranchJoinMenu): BranchJoinItems {
     const currentName = currentBranchLabel(menu.currentBranchName)
     const disabled = isJoinDisabled(menu)
-    return [
-        {
+    return {
+        merge: {
             label: `Merge into ${currentName}…`,
             icon: GitMerge,
             preview: null,
             disabled,
             onSelect: () => menu.onMerge(branchName)
         },
-        {
+        rebase: {
             label: `Rebase ${currentName} onto ${branchName}`,
             icon: ArrowUpToLine,
             preview: rebasePreview(branchName, currentName),
             disabled,
             onSelect: () => menu.onRebase(branchName)
         },
-        {
+        squash: {
             label: `Squash into ${currentName}`,
             icon: Combine,
             preview: squashPreview(branchName, currentName),
             disabled,
             onSelect: () => menu.onSquash(branchName)
         },
-        {
+        compare: {
             label: `Compare with ${currentName}`,
             icon: GitCompare,
             preview: null,
             disabled: !menu.hasCommits,
             onSelect: () => menu.onCompare(branchName)
         }
-    ]
+    }
+}
+
+// The current branch's own row gets none.
+export function branchJoinMenuItems(branchName: string, menu: BranchJoinMenu): PopupMenuItem[] {
+    if (branchName === menu.currentBranchName) return []
+    return Object.values(branchJoinItems(branchName, menu))
 }

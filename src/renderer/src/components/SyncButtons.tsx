@@ -19,7 +19,8 @@ import {
     pushToRemotePreview
 } from '../sync-previews'
 import { syncStateOf } from '../sync-state'
-import { useMenuPreviews } from '../command-search/use-search-actions'
+import { pushDetails, syncSearchActions } from '../command-search/sync-actions'
+import { useMenuDetails, useSearchActions } from '../command-search/use-search-actions'
 import { useAutoFetch } from '../use-auto-fetch'
 import { useMenuCommand } from '../use-menu-command'
 import { CommandButton } from './CommandButton'
@@ -92,7 +93,8 @@ export function SyncButtons({
     // The last pull git refused because both sides have changes, and the remote that pull named.
     const [refusedPull, setRefusedPull] = useState<{ diverged: DivergedPull; remote?: string } | null>(null)
     const sync = syncStateOf(status, branches)
-    const isLocked = useContext(RepositoryLockContext) !== null
+    const lockReason = useContext(RepositoryLockContext)
+    const isLocked = lockReason !== null
     const canFetch = !isRunning && sync.hasRemote
     const autoFetch = useAutoFetch({
         repositoryPath,
@@ -211,11 +213,24 @@ export function SyncButtons({
     useMenuCommand('fetch', canFetch && !isLocked ? fetch : null)
     useMenuCommand('pull', canPull && !isLocked ? () => pull() : null)
     useMenuCommand('push', canPush && !isLocked ? () => void push() : null)
-    useMenuPreviews([
-        ['fetch', fetchPreview()],
-        ['pull', pullPreview()],
-        ['push', pushPreview(sync.publishTarget)]
+    useMenuDetails([
+        ['fetch', { preview: fetchPreview() }],
+        ['pull', { preview: pullPreview(), ownName: sync.pullRemote }],
+        ['push', pushDetails(sync, status.upstream)]
     ])
+    useSearchActions(() =>
+        syncSearchActions({
+            status,
+            sync,
+            canFetch,
+            canPull,
+            canPush,
+            lockReason,
+            fetchFrom,
+            pullFrom,
+            pushTo
+        })
+    )
 
     const hasRemoteChoice = status.remotes.length >= 2
     function openMenuOnRightClick(

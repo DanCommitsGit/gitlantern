@@ -1,6 +1,18 @@
 import { searchableMenuItems, type MenuCommand } from '../../../shared/app-menus'
 import type { CommandPreview } from '../command-preview'
-import type { SearchAction } from './search-action'
+import type { ChoiceAction, SearchAction } from './search-action'
+
+/** What the button behind a menu item adds to its row. */
+export interface MenuDetails {
+    preview?: CommandPreview
+    // Added to the item's own.
+    searchWords?: readonly string[]
+    choices?: readonly ChoiceAction[]
+    isDefaultForName?: boolean
+    contextName?: string | null
+    // A name that finds the row together with a word of its label, such as the remote Push sends to.
+    ownName?: string | null
+}
 
 interface MenuCommandDetails {
     explanation: string
@@ -16,20 +28,23 @@ const COMMAND_DETAILS: Record<MenuCommand, MenuCommandDetails> = {
     showChanges: { explanation: 'Shows the files you changed', gitCommands: ['git status'] },
     showHistory: { explanation: 'Shows the commits', gitCommands: ['git log'] },
     showReflog: { explanation: 'Shows where HEAD and branches have been, to get lost commits back' },
-    fetch: { explanation: 'Downloads new commits and changes no files', gitCommands: ['git fetch --all'] },
-    pull: { explanation: 'Brings new commits from the remote into this branch' },
-    push: { explanation: 'Uploads your new commits to the remote' },
+    fetch: {
+        explanation: 'Downloads new commits and changes no files',
+        gitCommands: ['git fetch', 'git fetch --all']
+    },
+    pull: { explanation: 'Brings new commits from the remote into this branch', gitCommands: ['git pull'] },
+    push: { explanation: 'Uploads your new commits to the remote', gitCommands: ['git push'] },
     switchBranch: {
         explanation: 'Opens the list of branches to switch to',
         gitCommands: ['git checkout', 'git switch']
     },
-    newBranch: { explanation: 'Opens the list of branches to create a new one' },
-    newTag: { explanation: 'Names the current commit, such as for a release' },
+    newBranch: { explanation: 'Opens the list of branches to create a new one', gitCommands: ['git branch'] },
+    newTag: { explanation: 'Names the current commit, such as for a release', gitCommands: ['git tag'] },
     interactiveRebase: {
         explanation: 'Reorders, rewords, combines or drops commits',
         gitCommands: ['git rebase -i', 'git rebase --interactive']
     },
-    stash: { explanation: 'Sets your changes aside to bring back later' },
+    stash: { explanation: 'Sets your changes aside to bring back later', gitCommands: ['git stash'] },
     openFolder: { explanation: "Opens the repository's folder in your file manager" },
     gitSettings: { explanation: "Changes git's configuration", gitCommands: ['git config'] },
     find: { explanation: 'Searches the commits, reflog moves or files on screen' },
@@ -40,7 +55,7 @@ const COMMAND_DETAILS: Record<MenuCommand, MenuCommandDetails> = {
 interface MenuActionsState {
     platform: string
     runnableCommands: readonly MenuCommand[]
-    previews: ReadonlyMap<MenuCommand, CommandPreview>
+    details: ReadonlyMap<MenuCommand, MenuDetails>
     runMenuItem(id: string): void
 }
 
@@ -48,24 +63,37 @@ interface MenuActionsState {
 export function menuActions({
     platform,
     runnableCommands,
-    previews,
+    details: buttonDetails,
     runMenuItem
 }: MenuActionsState): SearchAction[] {
     return searchableMenuItems(platform).map(
         ({ id, label, menuLabel, accelerator, command, searchWords }) => {
             const details = command === undefined ? undefined : COMMAND_DETAILS[command]
-            return {
+            const {
+                preview,
+                ownName,
+                searchWords: buttonWords,
+                ...fromButton
+            } = (command !== undefined && buttonDetails.get(command)) || {}
+            const row: SearchAction = {
                 id,
                 label,
                 heading: menuLabel,
                 accelerator,
-                searchWords: [...(searchWords ?? []), ...(details?.gitCommands ?? [])],
-                preview: (command !== undefined && previews.get(command)) || null,
+                searchWords: [
+                    ...(searchWords ?? []),
+                    ...(details?.gitCommands ?? []),
+                    ...(buttonWords ?? [])
+                ],
+                preview: preview ?? null,
                 explanation:
                     id === 'new-window' ? 'Opens another window on the welcome screen' : details?.explanation,
                 disabled: command !== undefined && !runnableCommands.includes(command),
-                onSelect: () => runMenuItem(id)
+                onSelect: () => runMenuItem(id),
+                ...fromButton
             }
+            if (ownName) row.choices = [{ ...row, directLabel: label, names: [ownName] }]
+            return row
         }
     )
 }

@@ -1,6 +1,8 @@
 import type { MatchMode } from '../../../shared/text-search'
 import { searchByWords } from '../../../shared/word-search'
 import { orderByHeading } from './action-order'
+import { commandRows, namedRows, startsAWord, typedTextRows } from './named-rows'
+import { runsOption } from './option-words'
 import type { SearchAction } from './search-action'
 
 export interface ActionMatches {
@@ -14,12 +16,6 @@ export interface ActionMatches {
 export interface ActionGroup {
     value: string
     items: SearchAction[]
-}
-
-function runsOption(action: SearchAction, option: string, isStillTyped: boolean): boolean {
-    return (action.searchWords ?? []).some((phrase) =>
-        phrase.split(' ').some((word) => (isStillTyped ? word.startsWith(option) : word === option))
-    )
 }
 
 // 0 for a row with the typed git command as a phrase, 1 for a phrase starting with it, and 2 otherwise.
@@ -36,7 +32,8 @@ function phraseRank(action: SearchAction, typedCommand: string): number {
 export function matchActions(actions: readonly SearchAction[], query: string): ActionMatches {
     const tokens = query.split(/\s+/).filter((token) => token !== '')
     if (tokens.length === 0) {
-        return { actions: orderByHeading(actions), matchMode: 'words', highlightQuery: '' }
+        const listed = actions.filter((action) => !action.unlisted)
+        return { actions: orderByHeading(listed), matchMode: 'words', highlightQuery: '' }
     }
     const isGitCommand = tokens.length > 1 && tokens[0].toLowerCase() === 'git'
     const typed = isGitCommand ? tokens.slice(1) : tokens
@@ -44,13 +41,13 @@ export function matchActions(actions: readonly SearchAction[], query: string): A
     const words = typed.filter((token) => !token.startsWith('-')).join(' ')
     const isLastTokenOpen = !/\s$/.test(query)
 
-    const eligible = actions.filter((action) =>
+    const runsOptions = (action: SearchAction): boolean =>
         options.every((option) => {
             const isStillTyped =
                 option === '-' || option === '--' || (isLastTokenOpen && option === typed.at(-1))
             return runsOption(action, option, isStillTyped)
         })
-    )
+    const eligible = actions.filter((action) => !action.unlisted && runsOptions(action))
     const result = searchByWords(eligible, words, ({ label, searchWords }) => ({
         visible: [label],
         searchWords
@@ -73,7 +70,37 @@ export function matchActions(actions: readonly SearchAction[], query: string): A
             matchMode = 'words'
         }
     }
-    return { actions: matched, matchMode, highlightQuery: words }
+
+    const lowerCaseWords = words
+        .toLowerCase()
+        .split(' ')
+        .filter((word) => word !== '')
+    const first = [
+        ...typedTextRows(actions, tokens, typed),
+        ...commandRows(actions, typed.join(' ').toLowerCase())
+    ]
+    const named = namedRows(actions, lowerCaseWords, runsOptions)
+    if (first.length + named.length === 0) return { actions: matched, matchMode, highlightQuery: words }
+
+    const plain = matchMode === 'fuzzy' ? [] : matched
+    // Rows that show every word, or run the typed git command, go above the choices.
+    const typedCommand = tokens.join(' ').toLowerCase()
+    const isShown = (action: SearchAction): boolean =>
+        lowerCaseWords.every((word) => startsAWord(action.label.toLowerCase(), word)) ||
+        (isGitCommand && phraseRank(action, typedCommand) < 2)
+    const rows = [...first, ...plain.filter(isShown), ...named, ...plain.filter((action) => !isShown(action))]
+    const unique = rows.filter((row, index) => rows.findIndex((other) => other.id === row.id) === index)
+    return { actions: unique, matchMode: 'words', highlightQuery: words }
+}
+
+/** The choices of a row that match what was typed, by the name each one shows. */
+export function matchChoices(step: SearchAction, query: string): ActionMatches {
+    const { items, matchMode } = searchByWords(step.choices ?? [], query, ({ label }) => ({
+        visible: [label]
+    }))
+    const branchHeading = query.trim() === '' ? 'Branches' : 'Matching'
+    const heading = step.choicesAreBranches ? branchHeading : ''
+    return { actions: items.map((item) => ({ ...item, heading })), matchMode, highlightQuery: query }
 }
 
 /** The rows under their headings, in the order each heading first appears. */

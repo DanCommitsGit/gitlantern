@@ -14,20 +14,38 @@ export interface BranchMenu extends BranchJoinMenu, BranchSyncMenu {
     onDelete(branchName: string): void
 }
 
+// Also used for a remote branch, which switches to a local branch that follows it.
+export function switchBranchItem(target: SwitchTarget, menu: BranchMenu): PopupMenuItem {
+    return {
+        label: `Switch to ${target.name}`,
+        icon: ArrowRightLeft,
+        preview: switchPreview(target),
+        disabled: (!target.isRemote && target.name === menu.currentBranchName) || menu.isSwitching,
+        startsGroup: true,
+        onSelect: () => menu.onSwitch(target)
+    }
+}
+
+export function renameBranchItem(branchName: string, menu: BranchMenu): PopupMenuItem {
+    return { label: 'Rename…', icon: Pencil, preview: null, onSelect: () => menu.onRename(branchName) }
+}
+
+export function deleteBranchItem(branchName: string, menu: BranchMenu): PopupMenuItem {
+    return {
+        label: 'Delete…',
+        icon: Trash2,
+        preview: null,
+        disabled: branchName === menu.currentBranchName,
+        startsGroup: true,
+        onSelect: () => menu.onDelete(branchName)
+    }
+}
+
 // The right-click menu of a local branch.
 export function branchMenuItems(branchName: string, menu: BranchMenu): PopupMenuItem[] {
-    const isCurrent = branchName === menu.currentBranchName
-    const switchTarget = { name: branchName, isRemote: false }
     return [
         ...branchSyncMenuItems(branchName, menu),
-        {
-            label: `Switch to ${branchName}`,
-            icon: ArrowRightLeft,
-            preview: switchPreview(switchTarget),
-            disabled: isCurrent || menu.isSwitching,
-            startsGroup: true,
-            onSelect: () => menu.onSwitch(switchTarget)
-        },
+        switchBranchItem({ name: branchName, isRemote: false }, menu),
         ...branchJoinMenuItems(branchName, menu),
         {
             label: `Create branch from ${branchName}…`,
@@ -35,15 +53,8 @@ export function branchMenuItems(branchName: string, menu: BranchMenu): PopupMenu
             preview: null,
             onSelect: () => menu.onCreateFrom(branchName)
         },
-        { label: 'Rename…', icon: Pencil, preview: null, onSelect: () => menu.onRename(branchName) },
+        renameBranchItem(branchName, menu),
         { label: 'Copy name', icon: Copy, preview: null, onSelect: () => copyText(branchName) },
-        {
-            label: 'Delete…',
-            icon: Trash2,
-            preview: null,
-            disabled: isCurrent,
-            startsGroup: true,
-            onSelect: () => menu.onDelete(branchName)
-        }
+        deleteBranchItem(branchName, menu)
     ]
 }

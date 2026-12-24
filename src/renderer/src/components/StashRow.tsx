@@ -1,16 +1,10 @@
-import { ArchiveRestore, ClipboardPaste, GitBranchPlus, Trash2 } from 'lucide-react'
 import type { Stash } from '../../../shared/repository-types'
-import {
-    applyStashPreview,
-    branchFromStashPreview,
-    dropStashPreview,
-    popStashPreview
-} from '../stash-previews'
+import { stashItems } from '../stash-menu-items'
+import { popStashPreview } from '../stash-previews'
 import { useNow } from '../use-now'
 import { CommandButton } from './CommandButton'
 import { RelativeTime } from './RelativeTime'
 import { ContextMenu } from './ContextMenu'
-import type { PopupMenuItem } from '../popup-menu-item'
 import { useSettings } from '../settings/settings-context'
 
 interface StashRowProps {
@@ -39,36 +33,9 @@ export function StashRow({
     // The commands shown have --index when the app will run them with it.
     const restages = useSettings().settings.restageStashedChanges || stash.gitRestages
     const age = <RelativeTime timestamp={Date.parse(stash.authorDate)} now={now} />
-    const menuItems: PopupMenuItem[] = [
-        {
-            label: 'Apply',
-            icon: ClipboardPaste,
-            preview: applyStashPreview(stash.index, restages),
-            disabled: isRunning,
-            onSelect: onApply
-        },
-        {
-            label: 'Pop',
-            icon: ArchiveRestore,
-            preview: popStashPreview(stash.index, restages),
-            disabled: isRunning,
-            onSelect: onPop
-        },
-        {
-            label: 'Create branch from stash…',
-            icon: GitBranchPlus,
-            preview: branchFromStashPreview('<name>', stash.index),
-            disabled: isRunning,
-            onSelect: onCreateBranch
-        },
-        {
-            label: 'Drop…',
-            icon: Trash2,
-            preview: dropStashPreview(stash.index),
-            disabled: isRunning,
-            onSelect: onDrop
-        }
-    ]
+    const menuItems = Object.values(
+        stashItems(stash, { restages, isRunning, onApply, onPop, onCreateBranch, onDrop })
+    )
 
     return (
         <ContextMenu items={menuItems}>

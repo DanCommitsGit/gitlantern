@@ -1,9 +1,9 @@
-import { Archive, ChevronDown, ChevronRight, Plus, Trash2 } from 'lucide-react'
+import { Archive, ChevronDown, ChevronRight, Plus } from 'lucide-react'
 import { useState } from 'react'
 import type { Stash } from '../../../shared/repository-types'
 import { useSettings } from '../settings/settings-context'
 import { groupStashes } from '../stash-groups'
-import { dropAllStashesPreview } from '../stash-previews'
+import { dropAllStashesItem } from '../stash-menu-items'
 import { ShortcutTooltip } from './ShortcutTooltip'
 import { SidebarSection } from './SidebarSection'
 import { StashRow } from './StashRow'
@@ -70,19 +70,7 @@ export function StashList({
             icon={Archive}
             initialIsCollapsed={initialIsCollapsed}
             saveCollapsed={window.api.saveStashListCollapsed}
-            menuItems={
-                stashes.length === 0
-                    ? []
-                    : [
-                          {
-                              label: 'Drop all stashes…',
-                              icon: Trash2,
-                              preview: dropAllStashesPreview(),
-                              disabled: isRunning,
-                              onSelect: onDropAll
-                          }
-                      ]
-            }
+            menuItems={stashes.length === 0 ? [] : [dropAllStashesItem(isRunning, onDropAll)]}
             actions={
                 <ShortcutTooltip command="stash">
                     <RepositoryChangeButton

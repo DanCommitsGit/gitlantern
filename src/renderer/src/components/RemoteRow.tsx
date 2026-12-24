@@ -1,10 +1,8 @@
-import { ChevronDown, ChevronRight, Copy, Pencil, RefreshCw, Trash2 } from 'lucide-react'
+import { ChevronDown, ChevronRight } from 'lucide-react'
 import type { Remote } from '../../../shared/repository-types'
 import { withoutUrlCredentials } from '../../../shared/url-credentials'
-import { copyText } from '../clipboard'
-import { editRemotePreview, fetchRemotePreview, removeRemotePreview } from '../remote-previews'
+import { remoteItems } from '../remote-menu-items'
 import { ContextMenu } from './ContextMenu'
-import type { PopupMenuItem } from '../popup-menu-item'
 import { TextTooltip } from './TextTooltip'
 
 interface RemoteRowProps {
@@ -33,35 +31,7 @@ export function RemoteRow({
 }: RemoteRowProps): React.JSX.Element {
     const shownUrl = withoutUrlCredentials(remote.url)
     const Chevron = isExpanded ? ChevronDown : ChevronRight
-    const menuItems: PopupMenuItem[] = [
-        {
-            label: 'Fetch',
-            icon: RefreshCw,
-            preview: fetchRemotePreview(remote.name),
-            disabled: isRunning,
-            onSelect: onFetch
-        },
-        {
-            label: 'Copy URL',
-            icon: Copy,
-            preview: null,
-            onSelect: () => copyText(remote.url, shownUrl)
-        },
-        {
-            label: 'Edit…',
-            icon: Pencil,
-            preview: editRemotePreview(remote),
-            disabled: isRunning,
-            onSelect: onEdit
-        },
-        {
-            label: 'Remove…',
-            icon: Trash2,
-            preview: removeRemotePreview(remote.name),
-            disabled: isRunning,
-            onSelect: onRemove
-        }
-    ]
+    const menuItems = Object.values(remoteItems(remote, { isRunning, onFetch, onEdit, onRemove }))
 
     return (
         <>

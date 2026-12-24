@@ -10,9 +10,11 @@ export function CommandSearchList({ onChoose }: { onChoose(action: SearchAction)
         <Autocomplete.List className="max-h-96 overflow-auto">
             {(group: ActionGroup) => (
                 <Autocomplete.Group key={group.value} items={group.items}>
-                    <Autocomplete.GroupLabel className="menu-group-label truncate">
-                        {group.value}
-                    </Autocomplete.GroupLabel>
+                    {group.value !== '' && (
+                        <Autocomplete.GroupLabel className="menu-group-label truncate">
+                            {group.value}
+                        </Autocomplete.GroupLabel>
+                    )}
                     <Autocomplete.Collection>
                         {(action: SearchAction) => (
                             <Autocomplete.Item

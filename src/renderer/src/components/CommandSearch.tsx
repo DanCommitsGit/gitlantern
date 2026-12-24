@@ -1,17 +1,19 @@
 import { Autocomplete } from '@base-ui/react/autocomplete'
 import { Popover } from '@base-ui/react/popover'
-import { Search } from 'lucide-react'
+import { ArrowLeft, Search } from 'lucide-react'
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type RefObject } from 'react'
 import { useSetCommandPreview } from '../command-preview'
-import { groupByHeading, matchActions } from '../command-search/match-actions'
+import { findAction } from '../command-search/find-action'
+import { groupByHeading, matchActions, matchChoices } from '../command-search/match-actions'
 import { readSearchActions } from '../command-search/read-search-actions'
 import type { SearchAction } from '../command-search/search-action'
-import { menuPreviews, searchActions } from '../command-search/use-search-actions'
+import { menuDetails, searchActions } from '../command-search/use-search-actions'
 import { isDialogOpen } from '../open-dialogs'
 import { SearchHighlight } from '../search/SearchHighlight'
 import { useSearchFocus } from '../search/use-search-focus'
 import { useSettings } from '../settings/settings-context'
 import { useMenuCommand } from '../use-menu-command'
+import { useNameValidity } from '../use-name-validity'
 import { CommandSearchList } from './CommandSearchList'
 import { ExplanationLine } from './ExplanationLine'
 import { PopoverPositioner } from './popup-positioners'
@@ -25,6 +27,9 @@ export function CommandSearch({ anchor }: { anchor: RefObject<HTMLElement | null
     // doesn't move the rows under the highlight.
     const [actions, setActions] = useState<SearchAction[]>([])
     const [highlighted, setHighlighted] = useState<SearchAction | null>(null)
+    // The row whose choices are listed in place of the commands.
+    const [stepId, setStepId] = useState<string | null>(null)
+    const inputRef = useRef<HTMLInputElement>(null)
     const { isSearchFocused, focusHandlers } = useSearchFocus()
     const setStripPreview = useSetCommandPreview()
     const { commandCard } = useSettings().settings
@@ -33,23 +38,33 @@ export function CommandSearch({ anchor }: { anchor: RefObject<HTMLElement | null
     const focusBeforeSearch = useRef<HTMLElement | null>(null)
     const chosenActionId = useRef<string | null>(null)
 
+    const step = actions.find((action) => action.id === stepId)
+    const rows = step?.choices ?? actions
     // Memoized, because Autocomplete highlights the first item again whenever the `items` prop changes.
-    const { groups, matchMode, highlightQuery } = useMemo(() => {
-        const matches = matchActions(actions, query)
-        return { ...matches, groups: groupByHeading(matches.actions) }
-    }, [actions, query])
+    const matches = useMemo(
+        () => (step ? matchChoices(step, query) : matchActions(rows, query)),
+        [step, rows, query]
+    )
+    const newBranchName = matches.actions.find((action) => action.newBranchName)?.newBranchName ?? ''
+    // The create row stays while git is asked, so the highlight doesn't move to another row and back.
+    const isNameRefused = useNameValidity(newBranchName, window.api.isValidBranchName) === false
+    const groups = useMemo(
+        () => groupByHeading(matches.actions.filter((action) => !(isNameRefused && action.newBranchName))),
+        [matches, isNameRefused]
+    )
+    const { matchMode, highlightQuery } = matches
     // Nothing typed and loose matches start with no row highlighted. Autocomplete keeps its highlighted position when
     // autoHighlight turns off or the rows change, and drops the position for an empty list, so those rows are listed
     // one render later.
     const isUnpicked = query.trim() === '' || matchMode === 'fuzzy'
-    const [listed, setListed] = useState<{ actions: SearchAction[]; isUnpicked: boolean } | null>(null)
+    const [listed, setListed] = useState<{ rows: readonly SearchAction[]; isUnpicked: boolean } | null>(null)
     if (!isUnpicked && listed?.isUnpicked) setListed({ ...listed, isUnpicked })
-    const isDroppingHighlight = listed?.actions !== actions || (isUnpicked && !listed.isUnpicked)
+    const isDroppingHighlight = listed?.rows !== rows || (isUnpicked && !listed.isUnpicked)
     const listRows = useCallback(
         (marker: HTMLElement | null) => {
-            if (marker !== null) setListed({ actions, isUnpicked })
+            if (marker !== null) setListed({ rows, isUnpicked })
         },
-        [actions, isUnpicked]
+        [rows, isUnpicked]
     )
     const noItems = useMemo(() => [], [])
 
@@ -57,10 +72,10 @@ export function CommandSearch({ anchor }: { anchor: RefObject<HTMLElement | null
         if (!isOpen) return
         const readAgain = (): void => setActions(readSearchActions())
         const unsubscribeActions = searchActions.subscribe(readAgain)
-        const unsubscribePreviews = menuPreviews.subscribe(readAgain)
+        const unsubscribeDetails = menuDetails.subscribe(readAgain)
         return () => {
             unsubscribeActions()
-            unsubscribePreviews()
+            unsubscribeDetails()
         }
     }, [isOpen])
 
@@ -84,8 +99,21 @@ export function CommandSearch({ anchor }: { anchor: RefObject<HTMLElement | null
         setIsOpen(false)
     }
 
+    // Lists the choices of a row, or the commands again.
+    function showStep(id: string | null): void {
+        setStepId(id)
+        setQuery('')
+        setHighlighted(null)
+        setStripPreview(null)
+        inputRef.current?.focus()
+    }
+
     function choose(action: SearchAction): void {
         if (action.disabled) return
+        if (action.choicePlaceholder !== undefined) {
+            showStep(action.id)
+            return
+        }
         chosenActionId.current = action.id
         close()
     }
@@ -94,14 +122,15 @@ export function CommandSearch({ anchor }: { anchor: RefObject<HTMLElement | null
         if (isStillOpen) return
         setQuery('')
         setHighlighted(null)
+        setStepId(null)
         const id = chosenActionId.current
         if (id === null) return
         chosenActionId.current = null
         // After the popover has given focus back, so it can't take focus from what the action opens.
         setTimeout(() => {
             focusTarget()?.focus()
-            const action = readSearchActions().find((current) => current.id === id)
-            if (action && !action.disabled && !isDialogOpen()) action.onSelect()
+            const action = findAction(readSearchActions(), id)
+            if (action && !action.disabled && !isDialogOpen()) action.onSelect?.()
         })
     }
 
@@ -133,20 +162,37 @@ export function CommandSearch({ anchor }: { anchor: RefObject<HTMLElement | null
                             items={isDroppingHighlight ? noItems : groups}
                             filter={null}
                             value={query}
-                            onValueChange={setQuery}
+                            // Choosing a row writes its label into the input otherwise.
+                            onValueChange={(value, { reason }) => reason !== 'item-press' && setQuery(value)}
                             autoHighlight={isUnpicked ? false : 'always'}
                             onItemHighlighted={(action: SearchAction | undefined) => {
                                 setHighlighted(action ?? null)
                                 setStripPreview(action?.preview ?? null)
                             }}
                         >
-                            <Autocomplete.Input
-                                className="input"
-                                aria-label="Search commands"
-                                aria-describedby={explanationId}
-                                placeholder="Search commands"
-                                {...focusHandlers}
-                            />
+                            <div className="flex items-center gap-1">
+                                {step && (
+                                    <button
+                                        className="button button-quiet button-icon flex-none"
+                                        type="button"
+                                        aria-label="Back to commands"
+                                        onClick={() => showStep(null)}
+                                    >
+                                        <ArrowLeft className="size-4" aria-hidden="true" />
+                                    </button>
+                                )}
+                                <Autocomplete.Input
+                                    ref={inputRef}
+                                    className="input min-w-0 flex-1"
+                                    aria-label={step?.choicePlaceholder ?? 'Search commands'}
+                                    aria-describedby={explanationId}
+                                    placeholder={step?.choicePlaceholder ?? 'Search commands'}
+                                    onKeyDown={(event) => {
+                                        if (event.key === 'Backspace' && step && query === '') showStep(null)
+                                    }}
+                                    {...focusHandlers}
+                                />
+                            </div>
                             <SearchHighlight
                                 query={highlightQuery}
                                 mode={matchMode}
@@ -157,7 +203,7 @@ export function CommandSearch({ anchor }: { anchor: RefObject<HTMLElement | null
                             {isDroppingHighlight && <span hidden ref={listRows} />}
                             {groups.length === 0 && (
                                 <p className="px-2 py-3 text-center text-small text-ink-3">
-                                    No matching commands
+                                    {step ? 'No matches' : 'No matching commands'}
                                 </p>
                             )}
                         </Autocomplete.Root>

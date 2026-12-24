@@ -19,7 +19,11 @@ import { SetCommandPreviewContext, type CommandPreview } from '../command-previe
 import { OpenFileHistoryContext, type FileHistoryRequest } from '../file-history'
 import type { CommitFormRequest } from '../commit-form-request'
 import { softResetAction } from '../command-search/changes-actions'
+import { useBranchSearchActions } from '../command-search/use-branch-search-actions'
+import { useRemoteSearchActions } from '../command-search/use-remote-search-actions'
 import { useSearchActions } from '../command-search/use-search-actions'
+import { useStashSearchActions } from '../command-search/use-stash-search-actions'
+import { useTagSearchActions } from '../command-search/use-tag-search-actions'
 import type { CommitMenuActions } from '../commit-menu-items'
 import { abortReplayPreview } from '../commit-previews'
 import { replayTitle } from '../operation-text'
@@ -397,6 +401,43 @@ export function RepositoryWindow({
                       commitActions.softResetLastCommit
                   )
               ]
+    )
+
+    const searchLockReason = isRunningCommand ? COMMAND_RUNNING_REASON : null
+    useBranchSearchActions(
+        branchMenu && {
+            menu: branchMenu,
+            remotes: state.remotes,
+            lockReason: searchLockReason,
+            compareWith,
+            createBranch: branchSwitching.createBranch
+        }
+    )
+    useTagSearchActions(
+        status && {
+            tags: state.tags,
+            remote: tagRemote,
+            isRunning: tagActions.isRunning,
+            lockReason: searchLockReason,
+            showCommit,
+            push: tagActions.pushTag,
+            openDelete: tagActions.openDeleteTag
+        }
+    )
+    useStashSearchActions(
+        status && {
+            stashes: state.stashes,
+            actions: stashActions,
+            lockReason: searchLockReason,
+            show: showStash
+        }
+    )
+    useRemoteSearchActions(
+        status && {
+            remotes: state.remotes,
+            actions: remoteActions,
+            lockReason: searchLockReason
+        }
     )
 
     useMenuCommand('showChanges', status && (() => showView('changes')))
