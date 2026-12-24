@@ -12,6 +12,7 @@ import { askBeforeClosing, hasCloseQuestion } from './close-questions'
 import { logError } from './log'
 import { createMainWindow } from './main-window'
 import type { Notifications } from './notifications'
+import { updateRecentRepositoryMenus } from './recent-repository-menus'
 import {
     readRepositoryTop,
     RepositorySession,
@@ -189,7 +190,8 @@ export function createAppWindows(
                 onRepositoryChanged: () => {
                     link.onRepositoryChanged()
                     savePlacement()
-                }
+                },
+                onRecentRepositoriesChanged: updateRecentMenus
             },
             runAsAdministrator
         )
@@ -251,6 +253,10 @@ export function createAppWindows(
         else showWindow(shownWindowId)
     }
 
+    function updateRecentMenus(): void {
+        updateRecentRepositoryMenus(store, openFolder)
+    }
+
     // What closing the session's window would end: a clone, and a command of a rebase.
     function runningIn(session: RepositorySession): [isCloning: boolean, isRunningCommand: boolean] {
         return [session.isCloning(), session.isRunningCommand()]
@@ -307,6 +313,8 @@ export function createAppWindows(
         event.preventDefault()
         void Promise.all(cloneCleanups).then(() => app.quit())
     })
+
+    updateRecentMenus()
 
     return {
         sessions,

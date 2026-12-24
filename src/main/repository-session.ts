@@ -305,6 +305,8 @@ export interface WindowLink {
     showInOtherWindow(repositoryPath: string): boolean
     /** Runs after this session opens or closes a repository. */
     onRepositoryChanged(): void
+    /** Runs after this session saves the recent list. */
+    onRecentRepositoriesChanged?(): void
 }
 
 /** The top folder of the repository containing `path` (a folder or file), or why there is none. */
@@ -505,6 +507,7 @@ export class RepositorySession {
                 })
             )
         )
+        this.windowLink?.onRecentRepositoriesChanged?.()
     }
 
     private isTrusted(repositoryPath: string, programs: RepositoryProgram[]): boolean {
