@@ -164,7 +164,7 @@
 - A line of git's list that isn't a commit has a terminal icon and can't be moved, and other rows can pass it. An `exec` line shows Run and the command. Selecting it shows the command in a field where the commit details go, and × removes the line. A line such as `break` shows git's text in gray and can't be selected or changed.
 - A row can't pass a merge, or a `reset` line of git's list, which isn't shown.
 - While the list has changes, Abort, Skip commit, Continue, Split commit and the commit form's button are greyed out and say "Save or cancel your changes in Remaining commits first" on hover. With no changes they work and close the list, and a dry run leaves the list open.
-- Save and Cancel return to the view Remaining commits… was clicked in. Cancel or Escape on a changed list asks "Discard your changes to the remaining commits?" with "The rebase keeps the commits as they were.", Keep editing and Discard. The same question comes wherever the rebase list asks its own.
+- Save and Cancel return to the view Remaining commits… was clicked in. Cancel or Escape on a changed list asks "Discard your changes to the remaining commits?" with "Your changes to the list haven't been saved.", Keep editing and Discard. The same question comes wherever the rebase list asks its own.
 - A list with no changes follows git's: it is read again when git's list changes, and closes when the rebase is over. A changed list stays, and once git's list has changed, Save fails with "This list is out of date, so press Cancel and open it again."
 
 ## Commands during a rebase

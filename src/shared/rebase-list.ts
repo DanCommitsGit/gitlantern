@@ -120,7 +120,7 @@ export const DISCARD_REBASE_QUESTION = {
 
 export const DISCARD_REMAINING_QUESTION = {
     title: 'Discard your changes to the remaining commits?',
-    detail: 'The rebase keeps the commits as they were.'
+    detail: "Your changes to the list haven't been saved."
 }
 
 // The list of commits that closing a window would lose changes to.
