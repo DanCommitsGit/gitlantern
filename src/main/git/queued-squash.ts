@@ -5,6 +5,7 @@ import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { CommitMessage } from '../../shared/commit-message'
 import { readGitFolders } from './git-folders'
+import { readHandChangeLines } from './hand-changes'
 import { readRemainingState, leadingFolds, type RemainingState } from './read-remaining-commits'
 import { readGitFile } from './read-git-file'
 import { readRebaseFolder } from './rebase-messages'
@@ -32,12 +33,22 @@ export async function readSkipBlock(repository: GitRepository): Promise<string |
     return head === onto ? SKIP_BLOCK : null
 }
 
-// The rebase's state while a squash or fixup is still to run and GitLantern has a folder for it, otherwise null.
+// The rebase's state while a squash or fixup of the list is still to run and GitLantern has a folder for it, otherwise
+// null.
 async function readQueued(repository: GitRepository): Promise<RemainingState | null> {
     const [gitFolder] = await readGitFolders(repository)
     if ((await readRebaseFolder(gitFolder)) === null) return null
     const left = await readTodo(gitFolder, 'git-rebase-todo')
-    return left.some((line) => isFoldCommand(line.command)) ? readRemainingState(repository) : null
+    const folds = left.filter((line) => isFoldCommand(line.command))
+    if (folds.length === 0) return null
+    // A line that brings back a merge's hand changes isn't a squash or fixup anyone chose.
+    const handChanges = await readHandChangeLines(repository, [
+        ...(await readTodo(gitFolder, 'done')),
+        ...left
+    ])
+    return folds.some((line) => !handChanges.has(line.commitHash ?? ''))
+        ? readRemainingState(repository)
+        : null
 }
 
 async function readCommitMessage(repository: GitRepository, revision: string): Promise<CommitMessage> {

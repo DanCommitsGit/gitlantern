@@ -122,9 +122,24 @@ export function abortLossText(operation: Operation): string {
     return `The ${count} files you changed since git stopped go back to how they were ${before}.`
 }
 
-export function skipHoverText(shortHash: string, mergedName: string | undefined): string {
+/** The words for skipping at a stop. At a merge's edits only the edits are left out, and the new merge stays. */
+export function skipText(
+    shortHash: string,
+    { isAtMergeEdits, mergedName }: Pick<Operation, 'isAtMergeEdits' | 'mergedName'>
+): { label: string; hover: string; question: string } {
+    if (isAtMergeEdits) {
+        return {
+            label: 'Skip edits',
+            hover: `Keeps the new merge without the edits from ${shortHash}, and continues the rebase`,
+            question: `Skip the edits from ${shortHash}?`
+        }
+    }
     const merge = mergedName === undefined ? '' : `, so nothing from ${mergedName} is merged,`
-    return `Leaves out ${shortHash}${merge} and continues the rebase`
+    return {
+        label: 'Skip commit',
+        hover: `Leaves out ${shortHash}${merge} and continues the rebase`,
+        question: `Skip ${shortHash}?`
+    }
 }
 
 /** What skipping throws away, for a count of changed files that is unknown (null) or more than 0. */

@@ -28,6 +28,11 @@ async function nameOfCommit(repository: GitRepository, commitHash: string): Prom
     return output.split('\n').find((name) => name !== '') ?? shortHashOf(commitHash)
 }
 
+async function isMergeCommit(repository: GitRepository, revision: string): Promise<boolean> {
+    const parents = await readGitOutput(repository, ['rev-parse', `${revision}^@`])
+    return parents.trim().split('\n').length > 1
+}
+
 // The name of the branch or commit that `mergeHash` merged in, or undefined when it isn't a merge.
 async function nameOfMergedCommit(repository: GitRepository, mergeHash: string): Promise<string | undefined> {
     const parents = await readGitOutput(repository, ['rev-parse', `${mergeHash}^@`])
@@ -116,7 +121,11 @@ export async function readOperation(
         const handChanges = await readHandChangeLines(repository, [...done, ...left])
         const lastHash = done.at(-1)?.commitHash
         const merge = lastHash && handChanges.get(lastHash)
-        if (merge && stoppedHash !== null && lastHash.startsWith(stoppedHash)) stoppedHash = merge
+        const isAtHandChanges = merge && stoppedHash !== null && lastHash.startsWith(stoppedHash)
+        if (isAtHandChanges) stoppedHash = merge
+        // When git skipped the merge, the hand changes go into a commit of their own or into the commit before.
+        const isAtMergeEdits =
+            isAtHandChanges && done.at(-1)?.command === 'fixup' && (await isMergeCommit(repository, 'HEAD'))
         const listed = left.filter((line) => !handChanges.has(line.commitHash ?? ''))
         const stopped = await operationOf(
             'rebase',
@@ -137,6 +146,7 @@ export async function readOperation(
             // Remaining commits… also lists an `exec` line that has no commit after it.
             hasRemainingCommits: listed.some((line) => namesCommit(line) || line.command === 'exec'),
             stepsDone: done.length,
+            ...(isAtMergeEdits ? { isAtMergeEdits } : {}),
             mergedName:
                 isMerging && stoppedHash !== null
                     ? await nameOfMergedCommit(repository, stoppedHash)

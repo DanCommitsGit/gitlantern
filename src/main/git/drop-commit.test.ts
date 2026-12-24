@@ -236,16 +236,13 @@ describe.each(['installed', 'included'])('dropping a commit with the %s git', (s
         repository.git('commit', '-qm', 'Merge side')
 
         expect((await readDropPreview(inRepository(), hashOf('HEAD^1'))).expectedConflicts).toEqual(['b.txt'])
-        await expectRebased('HEAD^1')
+        expect(await drop('HEAD^1')).toMatchObject({ isStopped: true, hasConflicts: true })
 
-        expect(fileAt('HEAD', 'b.txt')).toBe(lines({ 1: 'side' }))
+        const offered = repository.git('diff', '--name-only', '--diff-filter=U')
+        expect(offered).toBe('b.txt\n')
+        expect(repository.git('show', ':2:b.txt')).toBe(lines({ 1: 'side' }))
+        expect(repository.git('show', ':3:b.txt')).toBe(lines({ 1: 'x' }))
     })
-
-    async function expectRebased(revision: string): Promise<void> {
-        const result = await drop(revision)
-        expect(result).toMatchObject({ isStopped: false, record: { exitCode: 0 } })
-        expect(result.record.exactCommand).toContain(' rebase ')
-    }
 
     // git exits with 1 and lists no file when one side moves a folder's files evenly into two folders and the other
     // adds a file to that folder.

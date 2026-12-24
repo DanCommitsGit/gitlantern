@@ -6,7 +6,7 @@ import { previewAction } from '../command-preview'
 import { GLOSSARY } from '../glossary'
 import { canContinue } from '../can-continue'
 import { countTrackedChanges } from '../changed-files'
-import { keepGoingLabel, operationBannerText, skipHoverText, skipLossText } from '../operation-text'
+import { keepGoingLabel, operationBannerText, skipText, skipLossText } from '../operation-text'
 import {
     EDIT_LIST_COMMAND,
     OPEN_REMAINING_EXPLANATION,
@@ -143,7 +143,7 @@ export function OperationBanner({
                             disabled={isRunning}
                             preview={previewAction(
                                 skipOperationAction(),
-                                skipHoverText(skippedHash, operation.mergedName)
+                                skipText(skippedHash, operation).hover
                             )}
                             onClick={() => {
                                 if (isBlocked) return
@@ -154,7 +154,7 @@ export function OperationBanner({
                             {steps.runningStep === 'skip' ? (
                                 <RunningLabel label="Skipping…" />
                             ) : (
-                                'Skip commit'
+                                skipText(skippedHash, operation).label
                             )}
                         </CommandButton>
                     )}
@@ -188,11 +188,11 @@ export function OperationBanner({
             )}
             {operation && skippedHash !== undefined && confirmingSkipOf === skippedHash && (
                 <ConfirmOperationDialog
-                    title={`Skip ${skippedHash}?`}
+                    title={skipText(skippedHash, operation).question}
                     description={skipLossText(operation.changedSinceStopCount)}
                     action={skipOperationAction()}
                     keepLabel={keepGoingLabel(operation.kind)}
-                    confirmLabel="Skip commit"
+                    confirmLabel={skipText(skippedHash, operation).label}
                     onKeepGoing={() => setConfirmingSkipOf(null)}
                     onConfirm={() => {
                         setConfirmingSkipOf(null)

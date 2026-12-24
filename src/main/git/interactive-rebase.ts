@@ -90,6 +90,7 @@ export async function rebaseWithout(
                 GIT_SEQUENCE_EDITOR: TODO_EDITOR,
                 GITLANTERN_DROPPED_COMMIT: droppedHash,
                 GITLANTERN_KEPT_REFS: keptRefs.join('\n'),
+                // shortcut: Windows allows 32,767 characters, about 360 merges. Past that, pass them in a file.
                 GITLANTERN_HAND_CHANGES: handChanges
                     .map(({ mergeHash, command, commitHash }) => `${mergeHash}:${command}:${commitHash}`)
                     .join(' ')

@@ -6,36 +6,71 @@ import type { RawCommit } from './raw-commit'
 import type { TodoLine } from './rebase-todo'
 import { readGitOutput, runGit, type GitRepository } from './run-git'
 import { writeTrees, type PendingTree } from './tree-changes'
-import { importCommits } from './write-commits'
+import { importCommits, type TreeEntry } from './write-commits'
 
 const MERGES_AT_A_TIME = 16
 
 /**
  * For each merge with changes beyond what merging its parents gives, a commit of those changes, by the merge's hash.
- * Octopus merges and merges of unrelated histories have none. Conflicted files are left out, because git stops at the
- * merge for them. The files in `settledConflicts` no longer conflict there, so they are kept, and git stops when it
- * applies the commit.
+ * Octopus merges and merges of unrelated histories have none. A file that conflicted in the merge is left out when
+ * `leavesOutConflict` says so, which suits a file git stops at the merge for. With a conflicted file that is kept, git
+ * stops when it applies the commit of hand changes, unless the new merge gives the same result.
  * A merge in `neededEmpty` gets a commit even with no changes.
  */
 export async function writeHandChanges(
     repository: GitRepository,
     commits: Iterable<RawCommit>,
-    settledConflicts: ReadonlyMap<string, ReadonlySet<string>> = new Map(),
+    // `path` is the latin1 reading of the file's path, as `conflictPath` gives it.
+    leavesOutConflict: (merge: RawCommit, path: string) => boolean,
     neededEmpty: ReadonlySet<string> = new Set()
 ): Promise<Map<string, string>> {
-    // The tree the merge's parents give by themselves, with the conflicted files as the merge has them.
+    const writtenBlobs = new Map<string, Promise<string>>()
+    function writeBlob(contents: string): Promise<string> {
+        let written = writtenBlobs.get(contents)
+        if (written === undefined) {
+            written = runGit({
+                ...repository,
+                gitArguments: ['hash-object', '-w', '--stdin'],
+                stdin: contents
+            }).then((result) => {
+                if (result.exitCode !== 0) throw new Error(result.stderr.toString().trim())
+                return result.stdout.toString().trim()
+            })
+            writtenBlobs.set(contents, written)
+        }
+        return written
+    }
+
+    // An entry unlike `resolved` and unlike any likely new result, so that git stops unless the new result is `resolved`.
+    async function standInFor(merge: RawCommit, resolved: TreeEntry | null): Promise<TreeEntry> {
+        // git compares a submodule only by hash, and no submodule is at the merge's own.
+        if (resolved?.mode === '160000') return { mode: resolved.mode, hash: merge.hash }
+        const emptyBlob = await writeBlob('')
+        const hash = resolved?.hash === emptyBlob ? await writeBlob('stand-in\n') : emptyBlob
+        return { mode: resolved?.mode ?? '100644', hash }
+    }
+
+    // The tree the merge's parents give by themselves, with the left-out files as the merge has them.
     async function readBase(merge: RawCommit): Promise<{ merge: RawCommit; base: PendingTree } | null> {
         const [first, second] = merge.parentHashes
         if ((await readMergeBases(repository, first, second)).length === 0) return null
         const automatic = await mergeCommits(repository, first, second)
-        const settled = settledConflicts.get(merge.hash)
-        const conflictedPaths = [...new Set(automatic.conflicts.map(conflictPath))].filter(
-            (path) => !settled?.has(path)
-        )
-        const changes =
-            conflictedPaths.length === 0
-                ? undefined
-                : await readEntries(repository, merge.hash, conflictedPaths)
+        const conflictedPaths = [...new Set(automatic.conflicts.map(conflictPath))]
+        if (conflictedPaths.length === 0) return { merge, base: { base: automatic.tree } }
+        const changes = await readEntries(repository, merge.hash, conflictedPaths)
+        const keptPaths = conflictedPaths.filter((path) => !leavesOutConflict(merge, path))
+        if (keptPaths.length > 0) {
+            const automaticEntries = await readEntries(repository, automatic.tree, keptPaths)
+            for (const path of keptPaths) {
+                const resolved = changes.get(path)!.entry
+                const unresolved = automaticEntries.get(path)!.entry
+                const isSame = resolved?.hash === unresolved?.hash && resolved?.mode === unresolved?.mode
+                // A stand-in at a folder's path would replace the whole folder.
+                if (isSame && resolved?.mode !== '040000') {
+                    changes.set(path, { status: 'M', entry: await standInFor(merge, resolved) })
+                } else changes.delete(path)
+            }
+        }
         return { merge, base: { base: automatic.tree, changes } }
     }
 

@@ -22,8 +22,8 @@ export type ListPlan = {
     // The first merge git's rebase would stop at because it was resolved by hand, and the files.
     resolvedMerge: Conflict | null
     // As in `HistoryReplay`, up to the first conflict.
-    settledConflicts: ReadonlyMap<string, ReadonlySet<string>>
     skippedMerges: ReadonlySet<string>
+    mergesOnPickedPlace: ReadonlySet<string>
     // Up to the first conflict, the commits that change nothing at the start of a new history, so that no commit is made
     // for them.
     rootlessHashes: ReadonlySet<string>
@@ -170,14 +170,14 @@ export async function planRebaseList(
     const asText = (paths: string[]): string[] => paths.map((path) => Buffer.from(path, 'latin1').toString())
     const found = (): Pick<
         ListPlan,
-        'redundantHashes' | 'resolvedMerge' | 'settledConflicts' | 'skippedMerges' | 'rootlessHashes'
+        'redundantHashes' | 'resolvedMerge' | 'skippedMerges' | 'mergesOnPickedPlace' | 'rootlessHashes'
     > => {
         const merge = replay.resolvedMerge
         return {
             redundantHashes,
             resolvedMerge: merge && { ...merge, paths: asText(merge.paths) },
-            settledConflicts: replay.settledConflicts,
             skippedMerges: replay.skippedMerges,
+            mergesOnPickedPlace: replay.mergesOnPickedPlace,
             rootlessHashes: new Set(
                 [...replay.places].flatMap(([hash, place]) => (place.parent === null ? [hash] : []))
             )

@@ -120,7 +120,7 @@ async function readOntoRows(
 
     // A merge of commits the place has is left out, unless someone changed something in it by hand.
     const merged = range.rows.filter((row) => range.mergedFromOnto.has(row.hash))
-    const handChanges = await writeHandChanges(repository, merged)
+    const handChanges = await writeHandChanges(repository, merged, () => true)
     for (const { hash } of merged) if (!handChanges.has(hash)) range.leftOut.set(hash, 'merge')
 
     const newestFirst = range.rows.map((row) => row.hash).reverse()

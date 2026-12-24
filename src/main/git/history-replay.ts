@@ -93,11 +93,11 @@ export class HistoryReplay {
     readonly commits: PlannedCommit[] = []
     // The first merge made again that was resolved by hand, with the files. git's rebase stops at such a merge.
     resolvedMerge: { commitHash: string; paths: string[] } | null = null
-    // Files of a merge that were resolved by hand and no longer conflict when it is made again, by the merge's hash.
-    readonly settledConflicts = new Map<string, Set<string>>()
     // Merges made again with one parent left, which git's rebase skips. A replay stops at its first conflict, so
     // merges after that one are missing.
     readonly skippedMerges = new Set<string>()
+    // The ones among `skippedMerges` whose merged commits the commit being rebased onto already has.
+    readonly mergesOnPickedPlace = new Set<string>()
     private readonly oldTrees = new Map<string, string>()
 
     constructor(
@@ -277,6 +277,18 @@ export class HistoryReplay {
             }
         }
 
+        const parents: Place[] = []
+        if (first.parent !== null) parents.push(first)
+        if (
+            second.parent !== null &&
+            second.parent !== first.parent &&
+            (first.parent === null || !(await this.isNewAncestor(second.parent, first.parent)))
+        ) {
+            parents.push(second)
+        }
+        // Known before any conflict is found, because the list for git's rebase depends on it.
+        if (first.parent !== null && parents.length === 1) this.skippedMerges.add(commit.hash)
+
         // What git makes of the old parents and of the new ones, before anyone resolved anything.
         const oldMerge = await this.merger.mergeParents(
             { hash: firstHash, tree: await this.oldTreeOf(firstHash) },
@@ -295,9 +307,6 @@ export class HistoryReplay {
                 ...oldConflicts.filter((conflict) => !newConflicts.includes(conflict)),
                 ...newConflicts.filter((conflict) => !oldConflicts.includes(conflict))
             ]
-            const stillConflicted = new Set(newConflicts.map(conflictPath))
-            const settled = oldConflicts.map(conflictPath).filter((path) => !stillConflicted.has(path))
-            if (settled.length > 0) this.settledConflicts.set(commit.hash, new Set(settled))
             throw new NeedsRebase([...new Set(differing.map(conflictPath))])
         }
 
@@ -317,16 +326,6 @@ export class HistoryReplay {
             this.resolvedMerge ??= { commitHash: commit.hash, paths: conflictedPaths }
         }
 
-        const parents: Place[] = []
-        if (first.parent !== null) parents.push(first)
-        if (
-            second.parent !== null &&
-            second.parent !== first.parent &&
-            (first.parent === null || !(await this.isNewAncestor(second.parent, first.parent)))
-        ) {
-            parents.push(second)
-        }
-        if (first.parent !== null && parents.length === 1) this.skippedMerges.add(commit.hash)
         return { state: { tree }, parents }
     }
 
@@ -346,6 +345,7 @@ export class HistoryReplay {
         first: Place
     ): Promise<{ state: TreeState; parents: Place[] }> {
         this.skippedMerges.add(commit.hash)
+        this.mergesOnPickedPlace.add(commit.hash)
         const [firstHash, secondHash] = commit.parentHashes
         // What git makes of the old parents before anyone changed anything, with the conflicted files as resolved.
         const automatic = await mergeCommits(this.repository, firstHash, secondHash)

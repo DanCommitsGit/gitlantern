@@ -185,6 +185,7 @@ import {
 } from './git/rebase-messages'
 import { readRebasePreview, runRebaseList } from './git/run-rebase-list'
 import { runRebaseStep } from './git/rebase-step'
+import { renewStoppedHandChanges, takeOutStoppedHandChanges } from './git/stopped-merge'
 import { hasExecLeft, readTodo } from './git/rebase-todo'
 import { whileGroupingCommands } from './git/command-groups'
 import { commandEnvironment, stopCommand, withShownCommands } from './git/rebase-command'
@@ -1143,7 +1144,11 @@ export class RepositorySession {
             const [gitFolder] = await readGitFolders(repository)
             const message = commitMessageText(summary, description)
             await writeFile(join(gitFolder, messageFileOf(kind)), message)
-            if (kind === 'rebase') await saveWaitingMessage(gitFolder, message)
+            if (kind === 'rebase') {
+                await saveWaitingMessage(gitFolder, message)
+                // At a stop reached from a terminal, the merge's hand changes still have the files that conflict.
+                await renewStoppedHandChanges(repository)
+            }
         }
         return this.resumeOperation(operation, 'continue')
     }
@@ -1199,13 +1204,19 @@ export class RepositorySession {
     async skipOperation(): Promise<ContinueResult> {
         const operation = await this.requireOperation()
         if (!operation.canSkip) throw new Error('There is no commit to skip')
-        if (operation.kind === 'rebase') {
-            const repository = this.requireRepository()
+        if (operation.kind !== 'rebase') return this.resumeOperation(operation, 'skip')
+        const repository = this.requireRepository()
+        // Skipping a merge leaves its hand changes out too, or git would fold them into the commit before.
+        const putBack = await takeOutStoppedHandChanges(repository)
+        try {
             const block = await readSkipBlock(repository)
             if (block !== null) throw new Error(block)
             await keepQueuedSquash(repository, null, 'skipped')
+            return await this.resumeOperation(operation, 'skip')
+        } finally {
+            // Does nothing once git has left the merge.
+            await putBack?.()
         }
-        return this.resumeOperation(operation, 'skip')
     }
 
     private async resumeOperation(operation: Operation, how: 'continue' | 'skip'): Promise<ContinueResult> {
@@ -1274,7 +1285,9 @@ export class RepositorySession {
         const after = record.exitCode === 0 ? null : await this.readStatus()
         const hasNewConflicts =
             after !== null &&
-            after.operation?.stoppedAt?.shortHash !== operation.stoppedAt?.shortHash &&
+            // A merge can stop on its own conflicts and then on the edits from the old merge commit.
+            (after.operation?.stoppedAt?.shortHash !== operation.stoppedAt?.shortHash ||
+                after.operation?.isAtMergeEdits !== operation.isAtMergeEdits) &&
             after.unstaged.some((change) => change.status === 'U')
         return {
             record: { ...record, output: withShownCommands(record.output) },

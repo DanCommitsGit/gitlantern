@@ -16,7 +16,16 @@ export async function mergeCommits(
 ): Promise<TreeMerge> {
     const result = await runGit({
         ...repository,
-        gitArguments: ['merge-tree', '--write-tree', '-z', '--no-messages', oursCommit, theirsCommit]
+        gitArguments: [
+            'merge-tree',
+            '--write-tree',
+            '-z',
+            '--no-messages',
+            // git's rebase can merge two commits that share no history, once it has made both again.
+            '--allow-unrelated-histories',
+            oursCommit,
+            theirsCommit
+        ]
     })
     // 1 means conflicts.
     if (result.exitCode > 1) throw new Error(result.stderr.toString().trim())

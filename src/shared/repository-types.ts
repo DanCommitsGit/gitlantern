@@ -55,6 +55,9 @@ export interface Operation {
     inPlace?: { branchName: string | null }
     // The branch or commit being merged, set when a rebase stopped on a merge.
     mergedName?: string
+    // Set when a rebase has made the `stoppedAt` merge again and stopped on the edits from the old merge commit.
+    // Skipping there keeps the new merge.
+    isAtMergeEdits?: true
     // Set when a rebase stopped with no commit waiting and no conflict, so the commit form makes new commits.
     pause?: Pause
     // How many lines of a rebase's list still make or change a commit. Missing for a rebase with no list.

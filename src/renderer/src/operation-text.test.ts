@@ -1,12 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Operation, Pause } from '../../shared/repository-types'
-import {
-    abortLossText,
-    operationBannerText,
-    skipHoverText,
-    skipLossText,
-    stashLossText
-} from './operation-text'
+import { abortLossText, operationBannerText, skipText, skipLossText, stashLossText } from './operation-text'
 
 const rebase: Operation = {
     kind: 'rebase',
@@ -80,12 +74,24 @@ describe('stashLossText', () => {
     })
 })
 
-describe('skipHoverText', () => {
+describe('skipText', () => {
     it('names the commit left out, and the merged branch on a merge', () => {
-        expect(skipHoverText('034eac8', undefined)).toBe('Leaves out 034eac8 and continues the rebase')
-        expect(skipHoverText('034eac8', 'side')).toBe(
+        expect(skipText('034eac8', {})).toEqual({
+            label: 'Skip commit',
+            hover: 'Leaves out 034eac8 and continues the rebase',
+            question: 'Skip 034eac8?'
+        })
+        expect(skipText('034eac8', { mergedName: 'side' }).hover).toBe(
             'Leaves out 034eac8, so nothing from side is merged, and continues the rebase'
         )
+    })
+
+    it("says at a merge's edits that the merge stays", () => {
+        expect(skipText('034eac8', { isAtMergeEdits: true })).toEqual({
+            label: 'Skip edits',
+            hover: 'Keeps the new merge without the edits from 034eac8, and continues the rebase',
+            question: 'Skip the edits from 034eac8?'
+        })
     })
 })
 

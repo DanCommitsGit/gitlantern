@@ -195,6 +195,31 @@ describe.each(['installed', 'included'])('running a rebase list with the %s git'
                 }
             )
 
+            it('leaves out how a conflict with main was resolved', async () => {
+                repository.git('switch', '-q', '-c', 'feature')
+                repository.commitFile('notes.txt', tenLines({ 5: 'feature' }), 'F')
+                repository.git('switch', '-q', 'main')
+                repository.commitFile('notes.txt', tenLines({ 5: 'main' }), 'M1')
+                repository.git('switch', '-q', 'feature')
+                expect(() => repository.git('merge', '-q', 'main')).toThrow()
+                repository.writeFile('notes.txt', tenLines({ 5: 'by hand' }))
+                repository.writeFile('HAND', 'hand\n')
+                repository.git('add', 'notes.txt', 'HAND')
+                repository.git('commit', '-qm', 'Merge main')
+                repository.git('switch', '-q', 'main')
+                repository.commitFile('notes.txt', tenLines(), 'M2')
+                repository.git('switch', '-q', 'feature')
+
+                await runOneWay(way, [
+                    ['pick', 'F'],
+                    ['merge', 'Merge main']
+                ])
+
+                expect(repository.git('status', '--porcelain')).toBe('')
+                expect(files()).toContain('HAND')
+                expect(repository.read('notes.txt')).toBe(tenLines({ 5: 'feature' }))
+            })
+
             it('keeps a merge of main that was changed by hand as a line', async () => {
                 mergeMainByHand()
 
@@ -245,6 +270,24 @@ describe.each(['installed', 'included'])('running a rebase list with the %s git'
                 ['G', null]
             ])
             expect(list.movableBranches).toEqual({ [list.rows[0].hash]: ['at-merge'] })
+        })
+
+        it('leaves out a merge of main where only a conflict was resolved', async () => {
+            repository.git('switch', '-q', '-c', 'feature')
+            repository.commitFile('notes.txt', tenLines({ 5: 'feature' }), 'F')
+            repository.git('switch', '-q', 'main')
+            repository.commitFile('notes.txt', tenLines({ 5: 'main' }), 'M1')
+            repository.git('switch', '-q', 'feature')
+            expect(() => repository.git('merge', '-q', 'main')).toThrow()
+            repository.writeFile('notes.txt', tenLines({ 5: 'by hand' }))
+            repository.git('commit', '-qam', 'Merge main')
+
+            const list = await readRebaseList(inRepository(), { onto, keepsMerges: true })
+
+            expect(list.rows.map((row) => [row.subject, row.leftOut])).toEqual([
+                ['Merge main', 'merge'],
+                ['F', null]
+            ])
         })
 
         it('leaves a side branch forked below the merge base where it is', async () => {

@@ -6,6 +6,7 @@ import { readGitFolders } from './git-folders'
 import { hasStopFiles, readStop } from './operation'
 import { runAction } from './run-action'
 import type { GitRepository } from './run-git'
+import { renewStoppedHandChanges } from './stopped-merge'
 import { stageAgain, type StagedChanges } from './staged-changes'
 import { readStashTip } from './stashes'
 
@@ -48,6 +49,8 @@ export async function runRebaseStep(
     if (record.exitCode !== 0) await putBackUnstartedAutostash(repository)
     // A rebase that stops can exit with 0.
     if (await hasStopFiles(repository)) {
+        // Done at the stop, so that `git rebase --continue` in a terminal asks about each file once too.
+        await renewStoppedHandChanges(repository)
         const { hasConflicts } = await readStop(repository)
         return { record, isStopped: true, hasConflicts, hasStashConflict: false }
     }

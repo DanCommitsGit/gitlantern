@@ -99,7 +99,7 @@ async function dropByRebasing(repository: GitRepository, drop: Drop): Promise<Dr
         'refs/heads'
     ])
     const handChanges = await Promise.all(
-        [...(await writeHandChanges(repository, later))].map(async ([mergeHash, commitHash]) => {
+        [...(await writeHandChanges(repository, later, () => false))].map(async ([mergeHash, commitHash]) => {
             const [first, second] = later.find((commit) => commit.hash === mergeHash)!.parentHashes
             // git skips a merge of a branch that has nothing left, so the hand changes need a commit of their own.
             const isSkipped =

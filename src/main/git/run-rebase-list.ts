@@ -256,16 +256,17 @@ async function isStoppedAtEdit(step: RebaseStep, gitFolder: string): Promise<boo
 export async function rebaseWithGit(
     repository: GitRepository,
     rebase: ListRebase,
-    plan: Pick<ListPlan, 'redundantHashes' | 'settledConflicts' | 'skippedMerges' | 'rootlessHashes'>
+    plan: Pick<ListPlan, 'redundantHashes' | 'skippedMerges' | 'mergesOnPickedPlace' | 'rootlessHashes'>
 ): Promise<RebaseResult> {
-    const { redundantHashes, settledConflicts } = plan
+    const { redundantHashes } = plan
     const { request, listed, messages, movedBranches } = rebase
     const ontoHash = request.onto?.commitHash ?? null
     // The plan stops at its first conflict. The rows that merge what `onto` has are known without the plan.
-    const skippedMerges = new Set([
-        ...plan.skippedMerges,
+    const mergesOnPickedPlace = new Set([
+        ...plan.mergesOnPickedPlace,
         ...(ontoHash === null ? [] : rowsSkippedOnto(listed, request))
     ])
+    const skippedMerges = new Set([...plan.skippedMerges, ...mergesOnPickedPlace])
     const movableBranches = new Map<string, string[]>()
     for (const { name, movesWithHash } of movedBranches) {
         movableBranches.set(movesWithHash, [...(movableBranches.get(movesWithHash) ?? []), name])
@@ -295,7 +296,8 @@ export async function rebaseWithGit(
         handChanges: await writeHandChanges(
             repository,
             mergesThatCanChange(listed, request),
-            settledConflicts,
+            // git skips a merge of commits the picked place already has, so its resolved conflicts aren't needed.
+            (merge) => mergesOnPickedPlace.has(merge.hash),
             new Set(foldedIntoSkipped)
         ),
         skippedMerges
