@@ -159,6 +159,7 @@ const api: GitlanternApi = {
     readAuthors: () => ipcRenderer.invoke(IPC_CHANNELS.readAuthors),
     saveStashListCollapsed: (isCollapsed) =>
         ipcRenderer.invoke(IPC_CHANNELS.saveStashListCollapsed, isCollapsed),
+    saveLogScope: (scope) => ipcRenderer.invoke(IPC_CHANNELS.saveLogScope, scope),
     readStashes: () => ipcRenderer.invoke(IPC_CHANNELS.readStashes),
     readRemotes: () => ipcRenderer.invoke(IPC_CHANNELS.readRemotes),
     isValidRemoteName: (remoteName) => ipcRenderer.invoke(IPC_CHANNELS.isValidRemoteName, remoteName),

@@ -2,6 +2,7 @@ import { app } from 'electron'
 import { existsSync, renameSync } from 'node:fs'
 import { join } from 'node:path'
 import { logError } from './log'
+import { LOG_SCOPES } from '../shared/history-types'
 import { createRepairedStore } from './repaired-store'
 import type { AppData, AppDataStore } from './repository-session'
 import { isPlainObject, type StoredDataChange, type StoredDataRepairs } from './stored-data'
@@ -76,7 +77,15 @@ const APP_DATA_REPAIRS: StoredDataRepairs<AppData> = {
                   Object.entries(value).filter(([, placement]) => isWindowPlacement(placement))
               ) as AppData['windowPlacements'])
             : undefined,
-    lastWindowPlacement: (value) => (value === null || isWindowPlacement(value) ? value : undefined)
+    lastWindowPlacement: (value) => (value === null || isWindowPlacement(value) ? value : undefined),
+    logScopes: (value) =>
+        isPlainObject(value)
+            ? (Object.fromEntries(
+                  Object.entries(value).filter(([, scope]) =>
+                      (LOG_SCOPES as readonly unknown[]).includes(scope)
+                  )
+              ) as AppData['logScopes'])
+            : undefined
 }
 
 const APP_DATA_FORMAT_CHANGES: StoredDataChange[] = [
@@ -108,7 +117,8 @@ function createAppDataDefaults(): { [Key in keyof AppData]: AppData[Key] } {
         pushFailures: {},
         recentCommands: {},
         windowPlacements: {},
-        lastWindowPlacement: null
+        lastWindowPlacement: null,
+        logScopes: {}
     }
 }
 
@@ -137,7 +147,8 @@ function moveToMemoryWhenFileFails(fileStore: AppDataStore, onNotSaved: () => vo
         pushFailures: fileStore.get('pushFailures'),
         recentCommands: fileStore.get('recentCommands'),
         windowPlacements: fileStore.get('windowPlacements'),
-        lastWindowPlacement: fileStore.get('lastWindowPlacement')
+        lastWindowPlacement: fileStore.get('lastWindowPlacement'),
+        logScopes: fileStore.get('logScopes')
     }
     let memoryStore: AppDataStore | null = null
 

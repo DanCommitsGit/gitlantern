@@ -259,6 +259,7 @@ export function registerIpcHandlers(
     handle(IPC_CHANNELS.saveStashListCollapsed, ({ session }, isCollapsed) =>
         session.saveStashListCollapsed(requireBoolean(isCollapsed))
     )
+    handle(IPC_CHANNELS.saveLogScope, ({ session }, scope) => session.saveLogScope(requireLogScope(scope)))
     handle(IPC_CHANNELS.readStashes, ({ session }) => session.readStashes())
     handle(IPC_CHANNELS.readRemotes, ({ session }) => session.readRemotes())
     handle(IPC_CHANNELS.isValidRemoteName, ({ session }, remoteName) =>

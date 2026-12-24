@@ -278,6 +278,8 @@ export interface AppData {
     windowPlacements: Record<string, WindowPlacement>
     // Where the last used window was.
     lastWindowPlacement: WindowPlacement | null
+    // Repository path to the commits History shows there, when not those of all branches.
+    logScopes: Record<string, LogScope>
 }
 
 export interface AppDataStore {
@@ -783,6 +785,14 @@ export class RepositorySession {
         const { repositoryPath } = this.requireRepository()
         const otherPaths = this.store.get('collapsedTagLists').filter((path) => path !== repositoryPath)
         this.store.set('collapsedTagLists', isCollapsed ? [...otherPaths, repositoryPath] : otherPaths)
+    }
+
+    saveLogScope(scope: LogScope): void {
+        const { repositoryPath } = this.requireRepository()
+        const logScopes = { ...this.store.get('logScopes') }
+        if (scope === 'all-branches') delete logScopes[repositoryPath]
+        else logScopes[repositoryPath] = scope
+        this.store.set('logScopes', logScopes)
     }
 
     saveStashListCollapsed(isCollapsed: boolean): void {
@@ -2016,6 +2026,7 @@ export class RepositorySession {
                 isTagListCollapsed: this.store.get('collapsedTagLists').includes(repositoryPath),
                 isStashListCollapsed: this.store.get('collapsedStashLists').includes(repositoryPath),
                 isRemoteListCollapsed: this.store.get('collapsedRemoteLists').includes(repositoryPath),
+                logScope: this.store.get('logScopes')[repositoryPath] ?? 'all-branches',
                 commitDraft: this.store.get('commitDrafts')[repositoryPath] ?? {
                     summary: '',
                     description: ''

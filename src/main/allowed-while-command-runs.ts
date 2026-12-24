@@ -74,6 +74,7 @@ const NAMES: ChannelName[] = [
     'saveBranchListCollapsed',
     'saveTagListCollapsed',
     'saveStashListCollapsed',
+    'saveLogScope',
     'saveRemoteListCollapsed',
     'saveCommitDraft',
     'setDialogOpen',

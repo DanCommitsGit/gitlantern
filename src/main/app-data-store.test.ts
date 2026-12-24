@@ -89,7 +89,8 @@ describe('createAppDataStore', () => {
                     'C:\\work\\site': { x: -8, y: 0, width: 1000, height: 700, isMaximized: true },
                     'C:\\work\\other': { x: 0, y: 0, width: 0, height: 700, isMaximized: false }
                 },
-                lastWindowPlacement: { x: 0, y: 0, width: 1000, height: 700 }
+                lastWindowPlacement: { x: 0, y: 0, width: 1000, height: 700 },
+                logScopes: { 'C:\\work\\site': 'first-parent', 'C:\\work\\other': 'everything' }
             })
         )
 
@@ -108,6 +109,7 @@ describe('createAppDataStore', () => {
             'C:\\work\\site': { x: -8, y: 0, width: 1000, height: 700, isMaximized: true }
         })
         expect(store.get('lastWindowPlacement')).toBeNull()
+        expect(store.get('logScopes')).toEqual({ 'C:\\work\\site': 'first-parent' })
     })
 
     it.each([

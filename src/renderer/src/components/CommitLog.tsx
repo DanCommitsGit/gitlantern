@@ -60,7 +60,7 @@ export function CommitLog({
                             key={logScope}
                             type="button"
                             aria-pressed={logScope === log.scope}
-                            onClick={() => log.setScope(logScope)}
+                            onClick={() => log.chooseScope(logScope)}
                         >
                             {SCOPE_LABELS[logScope]}
                         </button>

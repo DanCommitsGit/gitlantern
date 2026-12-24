@@ -147,6 +147,20 @@ describe('RepositorySession', () => {
         expect(store.get('collapsedTagLists')).toEqual([])
     })
 
+    it('remembers which commits History shows in the repository', async () => {
+        await session.checkGit()
+        await session.open(repository.path)
+        session.saveLogScope('first-parent')
+
+        expect(await session.open(repository.path)).toMatchObject({
+            repository: { logScope: 'first-parent' }
+        })
+
+        session.saveLogScope('all-branches')
+
+        expect(store.get('logScopes')).toEqual({})
+    })
+
     it('remembers a collapsed Stashes section for each repository', async () => {
         await session.checkGit()
         await session.open(repository.path)

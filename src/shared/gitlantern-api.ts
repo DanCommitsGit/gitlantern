@@ -88,6 +88,7 @@ export interface OpenedRepository {
     isTagListCollapsed: boolean
     isStashListCollapsed: boolean
     isRemoteListCollapsed: boolean
+    logScope: LogScope
     commitDraft: CommitMessage
 }
 
@@ -307,6 +308,8 @@ export interface GitlanternApi {
     /** Newest first. */
     readStashes(): Promise<Stash[]>
     saveStashListCollapsed(isCollapsed: boolean): Promise<void>
+    /** Remembers which commits History shows in the open repository. */
+    saveLogScope(scope: LogScope): Promise<void>
     /** The ignored files, with a wholly ignored folder as one path ending in a slash. */
     readIgnoredPaths(): Promise<string[]>
     /**
@@ -623,6 +626,7 @@ export const IPC_CHANNELS = {
     saveRemoteListCollapsed: 'repository:save-remote-list-collapsed',
     readStashes: 'repository:stashes',
     saveStashListCollapsed: 'repository:save-stash-list-collapsed',
+    saveLogScope: 'repository:save-log-scope',
     readIgnoredPaths: 'repository:read-ignored-paths',
     pushStash: 'repository:push-stash',
     applyStash: 'repository:apply-stash',

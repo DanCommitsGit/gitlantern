@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import type { CommitMessage } from '../../../shared/commit-message'
 import type { CommandRecord } from '../../../shared/command-record'
 import type { SwitchTarget } from '../../../shared/git-actions'
-import type { Commit } from '../../../shared/history-types'
+import type { Commit, LogScope } from '../../../shared/history-types'
 import type { Branch, Remote, RepositoryStatus, Stash, Tag } from '../../../shared/repository-types'
 import type { BranchMenu } from '../branch-menu-items'
 import { currentBranchLabel } from '../branch-join-text'
@@ -58,6 +58,8 @@ function commitOfStash(stash: Stash): Commit {
 interface HistoryViewProps {
     isShown: boolean
     status: RepositoryStatus
+    /** The commits History shows when the repository opens. */
+    initialLogScope: LogScope
     /** History reads the log again each time this changes. */
     refreshCount: number
     commitToShow: CommitToShow | null
@@ -109,6 +111,7 @@ type CommitHistoryProps = Pick<
     HistoryViewProps,
     | 'isShown'
     | 'status'
+    | 'initialLogScope'
     | 'refreshCount'
     | 'commitToShow'
     | 'commitToSelect'
@@ -128,6 +131,7 @@ type CommitHistoryProps = Pick<
 function CommitHistory({
     isShown,
     status,
+    initialLogScope,
     refreshCount,
     commitToShow,
     commitToSelect,
@@ -143,7 +147,7 @@ function CommitHistory({
     onCompare,
     onOpenReflog
 }: CommitHistoryProps): React.JSX.Element {
-    const log = useCommitLog(isShown, refreshCount, onRecord)
+    const log = useCommitLog(initialLogScope, isShown, refreshCount, onRecord)
     // The commit picked in the log; null selects the uncommitted changes row while it shows, or else the newest commit.
     const [selectedHash, setSelectedHash] = useState<string | null>(null)
     // The last commitToShow acted on.

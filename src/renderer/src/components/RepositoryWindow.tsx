@@ -574,6 +574,7 @@ export function RepositoryWindow({
                                                 <HistoryView
                                                     isShown={view === 'history'}
                                                     status={status}
+                                                    initialLogScope={repository.logScope}
                                                     refreshCount={state.refreshCount}
                                                     commitToShow={commitToShow}
                                                     newHashes={rewrite.newHashes}
