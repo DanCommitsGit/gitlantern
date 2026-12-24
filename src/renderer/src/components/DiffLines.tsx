@@ -82,7 +82,9 @@ function LineNumber({ kind, number, line, picking }: LineNumberProps): React.JSX
     if (!isPickable) {
         return <span className={`pr-2 text-right select-none ${LINE_NUMBER_COLORS[kind]}`}>{number}</span>
     }
-    const color = picking.isPicked(line) ? 'bg-lamp-fill text-lamp-on' : LINE_NUMBER_COLORS[kind]
+    const color = picking.isPicked(line)
+        ? 'bg-lamp-fill text-lamp-on'
+        : `group-hover/numbers:bg-lamp-tint hover:bg-lamp-tint ${LINE_NUMBER_COLORS[kind]}`
     return (
         <span
             className={`cursor-pointer pr-2 text-right select-none ${color}`}
@@ -147,8 +149,11 @@ function UnifiedLine({
     const { line, kind } = marked
     return (
         <div className={`${UNIFIED_LINE_CLASS} ${LINE_CLASSES[kind]}`}>
-            <LineNumber kind={kind} number={line.oldLineNumber} line={line} picking={picking} />
-            <LineNumber kind={kind} number={line.newLineNumber} line={line} picking={picking} />
+            {/* Hovering over either number tints both, as picking the line does. */}
+            <span className="group/numbers col-span-2 grid grid-cols-subgrid">
+                <LineNumber kind={kind} number={line.oldLineNumber} line={line} picking={picking} />
+                <LineNumber kind={kind} number={line.newLineNumber} line={line} picking={picking} />
+            </span>
             <span>{LINE_MARKERS[kind]}</span>
             <LineText marked={marked} />
         </div>
