@@ -158,6 +158,7 @@ import { deleteReflogEntries, readReflogMoves } from './git/reflog'
 import { readGitFolders } from './git/git-folders'
 import { continueKeepingComments } from './git/continue-keeping-comments'
 import { keepSplitFilesTracked } from './git/keep-split-files-tracked'
+import { readIgnoredNames, withoutNamesInIndex } from './git/names-in-index'
 import { messageFileOf, readStop } from './git/operation'
 import { readCommitFileDiff, readComparedFileDiff, readFileDiff } from './git/file-diff'
 import { readAuthors } from './git/authors'
@@ -832,7 +833,7 @@ export class RepositorySession {
     async pushStash(request: StashRequest): Promise<CommandRecord[]> {
         const repository = this.requireRepository()
         const status = await this.readStatus()
-        const plan = planStash(request, status)
+        const plan = planStash(request, status, await readIgnoredNames(repository))
         // The files the stash removes that git doesn't track, which Undo has to save first.
         let removedPaths: string[] = []
         if (request.files !== 'staged') {
@@ -844,9 +845,12 @@ export class RepositorySession {
                 ...(ignored.length > 0 ? await readIgnoredFilesUnder(repository, ignored) : [])
             ]
         }
-        return this.recorded({ label: 'stash changes', scope: everythingScope(removedPaths) }, (target) =>
-            pushStash(target, plan)
-        )
+        const options = { label: 'stash changes', scope: everythingScope(removedPaths) }
+        return this.recorded(options, async (target) => {
+            const records = await pushStash(target, plan)
+            await keepSplitFilesTracked(target)
+            return records
+        })
     }
 
     async readIgnoredPaths(): Promise<string[]> {
@@ -858,7 +862,7 @@ export class RepositorySession {
         const scope = everythingScope(await readStashUntrackedPaths(repository, stash.hash))
         const restages = await this.restagesStashes(repository)
         return this.recorded({ label: 'apply stash', scope }, async () =>
-            withRestageHelp(await runAction(repository, applyStashAction(stash.index, restages)))
+            withRestageHelp(await this.takeFromStash(applyStashAction(stash.index, restages)))
         )
     }
 
@@ -867,7 +871,7 @@ export class RepositorySession {
         const scope = everythingScope(await readStashUntrackedPaths(repository, stash.hash))
         const restages = await this.restagesStashes(repository)
         return this.recorded({ label: 'pop stash', scope }, async () =>
-            withRestageHelp(await runAction(repository, popStashAction(stash.index, restages)))
+            withRestageHelp(await this.takeFromStash(popStashAction(stash.index, restages)))
         )
     }
 
@@ -901,8 +905,16 @@ export class RepositorySession {
         const repository = await this.requireUnchangedStash(stash)
         const scope = everythingScope(await readStashUntrackedPaths(repository, stash.hash))
         return this.recorded({ label: `create branch ${branchName} from stash`, scope }, () =>
-            runAction(repository, branchFromStashAction(branchName, stash.index))
+            this.takeFromStash(branchFromStashAction(branchName, stash.index))
         )
+    }
+
+    // Applies, pops or branches from a stash, also while files have only their name in the index.
+    private async takeFromStash(action: GitAction): Promise<CommandRecord> {
+        const repository = this.requireRepository()
+        const record = await withoutNamesInIndex(repository, () => runAction(repository, action))
+        await keepSplitFilesTracked(repository)
+        return record
     }
 
     async isValidBranchName(branchName: string): Promise<boolean> {
@@ -1336,9 +1348,11 @@ export class RepositorySession {
         const label = `${operation} ${part} in ${change.path}`
         if (operation === 'stash' || operation === 'stash-staged') {
             const stashLabel = `stash ${part} in ${change.path}`
-            return this.recorded({ label: stashLabel, scope: everythingScope() }, (repository) =>
-                stashPatch(repository, request)
-            )
+            return this.recorded({ label: stashLabel, scope: everythingScope() }, async (repository) => {
+                const record = await stashPatch(repository, request)
+                await keepSplitFilesTracked(repository)
+                return record
+            })
         }
         const scope = operation === 'restore' ? filesScope([change.path]) : STAGING_SCOPE
         return this.recorded({ label, scope }, async (repository) => {
@@ -1511,7 +1525,12 @@ export class RepositorySession {
     ): Promise<{ records: CommandRecord[]; result: BranchJoinResult | null }> {
         const repository = this.requireRepository()
         const status = await this.readStatus()
-        return this.recorded(await this.joinRecordOptions(request, overwrittenPaths), async () => {
+        // `git rebase --continue` refuses while a file has only its name in the index.
+        let isRebaseStopped = false
+        const stashAndJoin = async (): Promise<{
+            records: CommandRecord[]
+            result: BranchJoinResult | null
+        }> => {
             const stashTipBefore = await readStashTip(repository)
             const records = [
                 await runAction(repository, stashBeforeJoinAction(status, overwrittenPaths, request.join))
@@ -1520,11 +1539,15 @@ export class RepositorySession {
             // With nothing to save, git makes no stash, and popping would apply an older one.
             const madeStash = (await readStashTip(repository)) !== stashTipBefore
             const result = await this.runBranchJoin(request)
+            isRebaseStopped = request.join === 'rebase' && result.isStopped
             records.push(result.record)
             if (result.record.exitCode !== 0 && !result.isStopped && madeStash)
                 records.push(await runAction(repository, popStashAction()))
             return { records, result }
-        })
+        }
+        return this.recorded(await this.joinRecordOptions(request, overwrittenPaths), () =>
+            withoutNamesInIndex(repository, stashAndJoin, () => isRebaseStopped)
+        )
     }
 
     async abortBranchJoin(join: BranchJoin): Promise<CommandRecord> {
@@ -1607,7 +1630,7 @@ export class RepositorySession {
             label: `switch to ${switchTargetLabel(target)}`,
             scope: everythingScope(overwrittenPaths)
         }
-        return this.recorded(options, async () => {
+        const stashAndSwitch = async (): Promise<CommandRecord[]> => {
             const stashTipBefore = await readStashTip(repository)
             const records = [await runAction(repository, stashBeforeSwitchAction(status, overwrittenPaths))]
             if (records[0].exitCode !== 0) return records
@@ -1618,7 +1641,8 @@ export class RepositorySession {
             if (switchRecord.exitCode !== 0 && madeStash)
                 records.push(await runAction(repository, popStashAction()))
             return records
-        })
+        }
+        return this.recorded(options, () => withoutNamesInIndex(repository, stashAndSwitch))
     }
 
     async createBranch(branchName: string): Promise<CommandRecord> {

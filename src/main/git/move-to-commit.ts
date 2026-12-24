@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { popStashAction, stashAction, type GitAction } from '../../shared/git-actions'
 import type { CommandRecord } from '../../shared/command-record'
+import { withoutNamesInIndex } from './names-in-index'
 import { runAction } from './run-action'
 import { readGitOutput, runGit, type GitRepository } from './run-git'
 import { readStashTip } from './stashes'
@@ -79,36 +80,40 @@ export async function moveToCommit(
         })
     const refused = (record: CommandRecord): Move => ({ record, hasMoved: false, hasStashConflict: false })
 
+    // Moves the refs once the files are at the new commit, or puts the files back.
+    const finishMove = async (moved: CommandRecord): Promise<CommandRecord> => {
+        if (moved.exitCode !== 0) return moved
+        const record = await runAction(repository, moveRefs)
+        if (record.exitCode !== 0) await readTree(newHeadHash, oldHeadHash)
+        return record
+    }
+
     await refreshIndex(repository)
-    let moved = await readTree(oldHeadHash, newHeadHash)
-    let stashHash = ''
-    if (moved.exitCode !== 0) {
-        if (await isUntrackedInTheWay(repository, oldHeadHash, newHeadHash)) return refused(moved)
+    const moved = await readTree(oldHeadHash, newHeadHash)
+    if (moved.exitCode === 0) {
+        const record = await finishMove(moved)
+        return { record, hasMoved: record.exitCode === 0, hasStashConflict: false }
+    }
+    if (await isUntrackedInTheWay(repository, oldHeadHash, newHeadHash)) return refused(moved)
+
+    return withoutNamesInIndex(repository, async () => {
         const tipBefore = await readStashTip(repository)
         const stashed = await runAction(repository, stashAction('', false))
         if (stashed.exitCode !== 0) return refused(stashed)
-        const tipAfter = await readStashTip(repository)
+        const stashHash = await readStashTip(repository)
         // With nothing to save, git makes no stash, and popping would apply an older one.
-        if (tipAfter === tipBefore) return refused(moved)
-        stashHash = tipAfter
-        moved = await readTree(oldHeadHash, newHeadHash)
-    }
+        if (stashHash === tipBefore) return refused(moved)
 
-    let record = moved
-    if (moved.exitCode === 0) {
-        record = await runAction(repository, moveRefs)
-        if (record.exitCode !== 0) await readTree(newHeadHash, oldHeadHash)
-    }
-    if (stashHash !== '') {
+        const record = await finishMove(await readTree(oldHeadHash, newHeadHash))
         const restored = await runAction(repository, {
             typedArguments: ['stash', 'pop', '--index'],
             gitArguments: ['stash', 'pop', '--index']
         })
         if (restored.exitCode !== 0) await runAction(repository, popStashAction())
-    }
-    return {
-        record,
-        hasMoved: record.exitCode === 0,
-        hasStashConflict: stashHash !== '' && (await readStashTip(repository)) === stashHash
-    }
+        return {
+            record,
+            hasMoved: record.exitCode === 0,
+            hasStashConflict: (await readStashTip(repository)) === stashHash
+        }
+    })
 }

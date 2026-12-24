@@ -1,8 +1,6 @@
-import { lstatSync } from 'node:fs'
 import { readFile, stat } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
-import { trackNamesAction } from '../../shared/git-actions'
-import { runAction } from './run-action'
+import { trackUntrackedNames } from './names-in-index'
 import { readGitOutput, type GitRepository } from './run-git'
 
 // Read without running git, because this is looked up after every unstage.
@@ -44,14 +42,5 @@ export async function keepSplitFilesTracked(repository: GitRepository): Promise<
             commitHash
         ])
     )
-    const tracked = new Set(pathsOf(await readGitOutput(repository, ['ls-files', '-z'])))
-    const { repositoryPath } = repository
-    const untracked = added.filter(
-        (path) =>
-            !tracked.has(path) &&
-            lstatSync(join(repositoryPath, path), { throwIfNoEntry: false }) !== undefined
-    )
-    if (untracked.length === 0) return
-    const { exitCode, output } = await runAction(repository, trackNamesAction(untracked))
-    if (exitCode !== 0) throw new Error(output)
+    await trackUntrackedNames(repository, added)
 }
