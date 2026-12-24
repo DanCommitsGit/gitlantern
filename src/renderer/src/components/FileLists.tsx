@@ -1,24 +1,33 @@
 import { Minus, Plus } from 'lucide-react'
+import { useMemo } from 'react'
 import type { CommandRecord } from '../../../shared/command-record'
 import type { FileChange, RepositoryStatus } from '../../../shared/repository-types'
+import { fuzzyFilter } from '../../../shared/text-search'
 import { restorableChangesOf } from '../changed-files'
 import {
     pathsOf,
     stageAllPreview,
     stageFilePreview,
+    stageShownPreview,
     unstageAllPreview,
-    unstageFilePreview
+    unstageFilePreview,
+    unstageShownPreview
 } from '../file-action-previews'
 import { useOpenFileHistory } from '../file-history'
 import { changesFileMenuItems, pickedFilesMenuItems, type PickedFilesActions } from '../file-menu-items'
+import { pickedFilesAmong } from '../list-picking'
 import type { PopupMenuItem } from '../popup-menu-item'
 import { useFilePicking } from '../use-file-picking'
+import { useFileSearch } from '../use-file-search'
 import { GLOSSARY } from '../glossary'
 import { useStaging } from '../use-staging'
 import type { FileSelection, SelectedChange } from '../selected-change'
 import type { StashDialogState } from '../use-stash-actions'
+import { SearchHighlight } from '../search/SearchHighlight'
 import { CommandButton } from './CommandButton'
+import { FileListHeader } from './FileListHeader'
 import { FileRow } from './FileRow'
+import { FileSearch } from './FileSearch'
 import { Hint } from './Hint'
 import { RepositoryChangeButton } from './RepositoryChangeButton'
 
@@ -42,19 +51,30 @@ export function FileLists({
 }: FileListsProps): React.JSX.Element {
     const staging = useStaging()
     const openFileHistory = useOpenFileHistory()
-    const restorableChanges = restorableChangesOf(status)
+    const hasFiles = status.unstaged.length + status.staged.length > 0
+    const fileSearch = useFileSearch(hasFiles)
+    const { search, isSearching } = fileSearch
+    // The files the search shows. Staging, restoring and picking use only these.
+    const shownUnstaged = useMemo(
+        () => fuzzyFilter(status.unstaged, search, ['path']),
+        [status.unstaged, search]
+    )
+    const shownStaged = useMemo(() => fuzzyFilter(status.staged, search, ['path']), [status.staged, search])
+    const countText = (shownCount: number, count: number): string =>
+        isSearching && count > 0 ? `${shownCount} of ${count}` : `${count}`
+    const restorableChanges = restorableChangesOf({ ...status, unstaged: shownUnstaged })
     const unstagedPicking = useFilePicking(
-        status.unstaged.map((change) => change.path),
+        shownUnstaged.map((change) => change.path),
         selected !== null && !selected.staged ? selected.change.path : null,
         (path) => onSelect({ path, staged: false })
     )
     const stagedPicking = useFilePicking(
-        status.staged.map((change) => change.path),
+        shownStaged.map((change) => change.path),
         selected !== null && selected.staged ? selected.change.path : null,
         (path) => onSelect({ path, staged: true })
     )
-    const pickedUnstaged = status.unstaged.filter((change) => unstagedPicking.isPicked(change.path))
-    const pickedStaged = status.staged.filter((change) => stagedPicking.isPicked(change.path))
+    const pickedUnstaged = pickedFilesAmong(shownUnstaged, unstagedPicking.isPicked)
+    const pickedStaged = pickedFilesAmong(shownStaged, stagedPicking.isPicked)
 
     const stashOf = (paths: string[]): (() => void) | null =>
         onStash && (() => onStash({ kind: 'files', paths }))
@@ -91,33 +111,40 @@ export function FileLists({
               )
             : changesFileMenuItems(change, null, stashOf([change.path]), openFileHistory)
 
-    return (
+    const lists = (
         <div className="list-scroll">
-            <div className="pane-head">
-                <span className="min-w-0 flex-1">
-                    <Hint entry={GLOSSARY.unstaged}>Unstaged</Hint>
-                </span>
-                <span className="text-small text-ink-3">{status.unstaged.length}</span>
+            <FileListHeader
+                label={<Hint entry={GLOSSARY.unstaged}>Unstaged</Hint>}
+                countText={countText(shownUnstaged.length, status.unstaged.length)}
+            >
                 {restorableChanges.length > 0 && (
                     <RepositoryChangeButton
                         className="button button-quiet"
                         onClick={() => onRestore(restorableChanges)}
                     >
-                        Restore all
+                        {isSearching ? 'Restore shown' : 'Restore all'}
                     </RepositoryChangeButton>
                 )}
-                {status.unstaged.length > 0 && (
+                {shownUnstaged.length > 0 && (
                     <CommandButton
                         className="button button-quiet"
-                        preview={stageAllPreview()}
-                        onClick={() => staging.stageAll()}
+                        preview={
+                            isSearching
+                                ? stageShownPreview(shownUnstaged.map(({ path }) => path))
+                                : stageAllPreview()
+                        }
+                        onClick={() =>
+                            isSearching
+                                ? staging.stageFiles(shownUnstaged.map(({ path }) => path))
+                                : staging.stageAll()
+                        }
                     >
-                        Stage all
+                        {isSearching ? 'Stage shown' : 'Stage all'}
                     </CommandButton>
                 )}
-            </div>
+            </FileListHeader>
             <ul>
-                {status.unstaged.map((change) => {
+                {shownUnstaged.map((change) => {
                     const restore = change.status === 'U' ? undefined : () => onRestore([change])
                     return (
                         <FileRow
@@ -137,11 +164,11 @@ export function FileLists({
                 })}
             </ul>
 
-            <div className="pane-head border-t border-line">
-                <span className="min-w-0 flex-1">
-                    <Hint entry={GLOSSARY.staged}>Staged</Hint>
-                </span>
-                <span className="text-small text-ink-3">{status.staged.length}</span>
+            <FileListHeader
+                label={<Hint entry={GLOSSARY.staged}>Staged</Hint>}
+                countText={countText(shownStaged.length, status.staged.length)}
+                className="border-t border-line"
+            >
                 {status.staged.length > 0 && onStash && (
                     <RepositoryChangeButton
                         className="button button-quiet"
@@ -150,18 +177,28 @@ export function FileLists({
                         Stash staged…
                     </RepositoryChangeButton>
                 )}
-                {status.staged.length > 0 && (
+                {shownStaged.length > 0 && (
                     <CommandButton
                         className="button button-quiet"
-                        preview={unstageAllPreview(status.hasCommits)}
-                        onClick={() => runCommand(() => window.api.unstageAll())}
+                        preview={
+                            isSearching
+                                ? unstageShownPreview(shownStaged, status.hasCommits)
+                                : unstageAllPreview(status.hasCommits)
+                        }
+                        onClick={() =>
+                            runCommand(() =>
+                                isSearching
+                                    ? window.api.unstageFiles(shownStaged.flatMap(pathsOf))
+                                    : window.api.unstageAll()
+                            )
+                        }
                     >
-                        Unstage all
+                        {isSearching ? 'Unstage shown' : 'Unstage all'}
                     </CommandButton>
                 )}
-            </div>
+            </FileListHeader>
             <ul>
-                {status.staged.map((change) => (
+                {shownStaged.map((change) => (
                     <FileRow
                         key={change.path}
                         change={change}
@@ -177,5 +214,19 @@ export function FileLists({
                 ))}
             </ul>
         </div>
+    )
+
+    return (
+        <>
+            {hasFiles && (
+                <FileSearch
+                    fileSearch={fileSearch}
+                    hasNoMatch={isSearching && shownUnstaged.length + shownStaged.length === 0}
+                />
+            )}
+            <SearchHighlight query={search} mode="fuzzy" isSearchFocused={fileSearch.isSearchFocused}>
+                {lists}
+            </SearchHighlight>
+        </>
     )
 }

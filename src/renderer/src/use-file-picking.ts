@@ -1,5 +1,5 @@
 import { useState, type KeyboardEvent, type MouseEvent } from 'react'
-import { pickListItem, type ListPick, type PickModifiers } from './list-picking'
+import { pickedAmong, pickListItem, type ListPick, type PickModifiers } from './list-picking'
 
 export interface FilePicking {
     // In the order the list shows them. Empty when the shown diff belongs to another list.
@@ -24,7 +24,7 @@ export function useFilePicking(
         shownPath !== null && stored.items.has(shownPath)
             ? stored
             : { items: new Set(shownPath === null ? [] : [shownPath]), anchor: shownPath }
-    const pickedPaths = orderedPaths.filter((path) => current.items.has(path))
+    const pickedPaths = pickedAmong(orderedPaths, current.items)
 
     function pick(path: string, modifiers: PickModifiers): void {
         const result = pickListItem(orderedPaths, current, path, modifiers)

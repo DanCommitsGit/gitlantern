@@ -4,6 +4,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import {
     commitAction,
     formatCommand,
+    restoreFilesAction,
     stageAllAction,
     stageFilesAction,
     unstageAllAction,
@@ -67,6 +68,40 @@ describe('git actions', () => {
 
         expect(record.exitCode).toBe(0)
         expect((await status()).staged).toEqual([{ path: '--force', status: 'A' }])
+    })
+
+    it('stages, unstages and restores more paths than a command line holds', async () => {
+        const paths = Array.from({ length: 400 }, (_, index) => `${'long-name-'.repeat(9)}${index}.txt`)
+        expect(paths.join(' ').length).toBeGreaterThan(32_767)
+        for (const path of paths) repository.writeFile(path, 'a\n')
+
+        // Without a commit, unstaging runs git rm --cached.
+        expect((await run(stageFilesAction(paths))).exitCode).toBe(0)
+        expect((await status()).staged).toHaveLength(paths.length)
+        expect((await run(unstageFilesAction(paths, false))).exitCode).toBe(0)
+        expect((await status()).staged).toEqual([])
+
+        await run(stageFilesAction(paths))
+        repository.git('commit', '-qm', 'Add the files')
+        for (const path of paths) repository.writeFile(path, 'b\n')
+        await run(stageFilesAction(paths))
+        expect((await run(unstageFilesAction(paths, true))).exitCode).toBe(0)
+        expect((await status()).staged).toEqual([])
+        expect((await run(restoreFilesAction(paths))).exitCode).toBe(0)
+        expect((await status()).unstaged).toEqual([])
+    })
+
+    it('acts on no files when given no paths', async () => {
+        commitFile('a.txt', 'a\n')
+        repository.writeFile('a.txt', 'b\n')
+        repository.writeFile('new.txt', 'a\n')
+        const before = await status()
+
+        await run(stageFilesAction([]))
+        await run(unstageFilesAction([], true))
+        await run(restoreFilesAction([]))
+
+        expect(await status()).toEqual(before)
     })
 
     it('stages a deleted file', async () => {

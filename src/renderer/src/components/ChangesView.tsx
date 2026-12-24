@@ -73,10 +73,10 @@ export function ChangesView({
     const conflicts = status.unstaged.filter((change) => change.status === 'U')
     const sides = conflictSidesOf(status)
     // Conflicted files have their own list, so the file lists leave them out.
-    const statusWithoutConflicts = {
-        ...status,
-        unstaged: status.unstaged.filter((change) => change.status !== 'U')
-    }
+    const statusWithoutConflicts = useMemo(
+        () => ({ ...status, unstaged: status.unstaged.filter((change) => change.status !== 'U') }),
+        [status]
+    )
     // The hunk or lines RestorePatchDialog is open for, or null when it's closed.
     const [patchToRestore, setPatchToRestore] = useState<PatchRequest | null>(null)
     const { runCommand } = state

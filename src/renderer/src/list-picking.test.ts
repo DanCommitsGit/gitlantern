@@ -1,5 +1,7 @@
-import { describe, expect, it } from 'vitest'
-import { pickListItem, type ListPick } from './list-picking'
+import { describe, expect, it, vi } from 'vitest'
+import { fuzzyFilter } from '../../shared/text-search'
+import { pickedFilesMenuItems } from './file-menu-items'
+import { pickedAmong, pickedFilesAmong, pickListItem, type ListPick } from './list-picking'
 
 const FILES = ['a', 'b', 'c', 'd']
 
@@ -48,5 +50,39 @@ describe('pickListItem', () => {
 
     it('picks one file when the anchor has left the list', () => {
         expect(pathsOf(pickListItem(FILES, picked(['gone']), 'c', RANGE))).toEqual(['c'])
+    })
+})
+
+describe('a pick while a search hides files', () => {
+    const files = ['readme.md', 'app.ts'].map((path) => ({ path }))
+    const shown = fuzzyFilter(files, 'readme', ['path']).map(({ path }) => path)
+    const both = picked(['readme.md', 'app.ts'])
+
+    it('covers only the shown files', () => {
+        expect(pickedAmong(shown, both.items)).toEqual(['readme.md'])
+    })
+
+    it('gives a menu that acts on the shown file only', () => {
+        const picks = pickedFilesAmong(
+            shown.map((path) => ({ path })),
+            (path) => both.items.has(path)
+        )
+        const stage = vi.fn()
+        const menu = pickedFilesMenuItems(
+            picks.map(({ path }) => path),
+            { stage: { fileCount: picks.length, run: () => stage(picks.map(({ path }) => path)) } }
+        )
+
+        const stageItem = menu.find((item) => item.label === 'Stage 1 file')
+        stageItem?.onSelect?.()
+
+        expect(stage).toHaveBeenCalledWith(['readme.md'])
+    })
+
+    it('drops the hidden files on the next click', () => {
+        const result = pickListItem(shown, both, 'readme.md', TOGGLE)
+
+        expect(pathsOf(result)).toEqual(['readme.md'])
+        expect(result.shownItem).toBe('readme.md')
     })
 })

@@ -23,10 +23,16 @@ export interface GitAction {
 const LITERAL_PATHS = '--literal-pathspecs'
 export const PATHS_FROM_STDIN = ['--pathspec-from-file=-', '--pathspec-file-nul']
 
+// The stdin for PATHS_FROM_STDIN. Unlike the command line, stdin has no length limit.
+function pathsInput(paths: string[]): string {
+    return paths.map((path) => `${path}\0`).join('')
+}
+
 export function stageFilesAction(paths: string[]): GitAction {
     return {
         typedArguments: ['add', ...paths],
-        gitArguments: [LITERAL_PATHS, 'add', '--', ...paths]
+        gitArguments: [LITERAL_PATHS, 'add', ...PATHS_FROM_STDIN],
+        stdin: pathsInput(paths)
     }
 }
 
@@ -87,11 +93,13 @@ export function unstageFilesAction(paths: string[], hasCommits: boolean): GitAct
     return hasCommits
         ? {
               typedArguments: ['restore', '--staged', ...paths],
-              gitArguments: [LITERAL_PATHS, 'restore', '--staged', '--', ...paths]
+              gitArguments: [LITERAL_PATHS, 'restore', '--staged', ...PATHS_FROM_STDIN],
+              stdin: pathsInput(paths)
           }
         : {
               typedArguments: ['rm', '--cached', ...paths],
-              gitArguments: [LITERAL_PATHS, 'rm', '--cached', '--quiet', '--', ...paths]
+              gitArguments: [LITERAL_PATHS, 'rm', '--cached', '--quiet', ...PATHS_FROM_STDIN],
+              stdin: pathsInput(paths)
           }
 }
 
@@ -111,7 +119,8 @@ export function unstageAllAction(hasCommits: boolean): GitAction {
 export function restoreFilesAction(paths: string[]): GitAction {
     return {
         typedArguments: ['restore', ...paths],
-        gitArguments: [LITERAL_PATHS, 'restore', '--', ...paths]
+        gitArguments: [LITERAL_PATHS, 'restore', ...PATHS_FROM_STDIN],
+        stdin: pathsInput(paths)
     }
 }
 
@@ -605,7 +614,7 @@ export function trackNamesAction(paths: string[]): GitAction {
     return {
         typedArguments: ['add', '--intent-to-add', '--force', '--', ...paths],
         gitArguments: [LITERAL_PATHS, 'add', '--intent-to-add', '--force', ...PATHS_FROM_STDIN],
-        stdin: paths.map((path) => `${path}\0`).join('')
+        stdin: pathsInput(paths)
     }
 }
 
@@ -656,7 +665,7 @@ export function stashAction(
         typedArguments: [...stashArguments, '--', ...paths],
         // The paths go through stdin, so a long list never runs past the command line's length limit.
         gitArguments: [LITERAL_PATHS, ...stashArguments, ...PATHS_FROM_STDIN],
-        stdin: paths.map((path) => `${path}\0`).join('')
+        stdin: pathsInput(paths)
     }
 }
 
@@ -665,7 +674,7 @@ export function unstageFromHeadAction(paths: string[]): GitAction {
     return {
         typedArguments: ['restore', '--staged', '--source=HEAD', '--', ...paths],
         gitArguments: [LITERAL_PATHS, 'restore', '--staged', '--source=HEAD', ...PATHS_FROM_STDIN],
-        stdin: paths.map((path) => `${path}\0`).join('')
+        stdin: pathsInput(paths)
     }
 }
 

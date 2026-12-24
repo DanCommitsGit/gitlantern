@@ -1,4 +1,5 @@
 import { fileNameAndFolderOf } from '../changed-files'
+import { HighlightedText } from '../search/SearchHighlight'
 
 type FilePathProps = React.ComponentProps<'span'> & { path: string }
 
@@ -7,11 +8,13 @@ export function FilePath({ path, className = '', children, ...spanProps }: FileP
     const { name, folder } = fileNameAndFolderOf(path)
     return (
         <span {...spanProps} className={`min-w-0 flex-1 truncate ${className}`}>
-            {name}
+            <HighlightedText text={name} />
             {folder !== '' && (
                 <>
                     {' '}
-                    <span className="ml-1 text-ink-3">{folder}</span>
+                    <span className="ml-1 text-ink-3">
+                        <HighlightedText text={folder} />
+                    </span>
                 </>
             )}
             {children}

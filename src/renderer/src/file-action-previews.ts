@@ -39,6 +39,17 @@ export function unstageAllPreview(hasCommits: boolean): CommandPreview {
     )
 }
 
+export function stageShownPreview(paths: string[]): CommandPreview {
+    return previewAction(stageFilesAction(paths), 'Stages every shown change')
+}
+
+export function unstageShownPreview(changes: FileChange[], hasCommits: boolean): CommandPreview {
+    return previewAction(
+        unstageFilesAction(changes.flatMap(pathsOf), hasCommits),
+        'Takes the shown files out of the next commit and keeps your files as they are'
+    )
+}
+
 export function openFileVersionPreview(
     commitHash: string,
     path: string,

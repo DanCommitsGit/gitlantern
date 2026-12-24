@@ -1,5 +1,7 @@
+import { useMemo } from 'react'
 import type { CommandRecord } from '../../../shared/command-record'
 import type { FileChange, RepositoryStatus } from '../../../shared/repository-types'
+import { fuzzyFilter } from '../../../shared/text-search'
 import { displayedChangeOf, listChangedFiles, stagedStateOf, type ChangedFile } from '../changed-files'
 import type { CommandPreview } from '../command-preview'
 import {
@@ -7,18 +9,24 @@ import {
     stageAllPreview,
     stageFilePreview,
     stageRestOfFilePreview,
+    stageShownPreview,
     unstageAllPreview,
-    unstageFilePreview
+    unstageFilePreview,
+    unstageShownPreview
 } from '../file-action-previews'
 import { useOpenFileHistory } from '../file-history'
 import { changesFileMenuItems, pickedFilesMenuItems } from '../file-menu-items'
+import { pickedFilesAmong } from '../list-picking'
 import type { PopupMenuItem } from '../popup-menu-item'
 import type { FileSelection, SelectedChange } from '../selected-change'
 import { useFilePicking } from '../use-file-picking'
+import { useFileSearch } from '../use-file-search'
+import { SearchHighlight } from '../search/SearchHighlight'
 import { useStaging } from '../use-staging'
 import type { StashDialogState } from '../use-stash-actions'
 import { CommandControl } from './CommandControl'
 import { FilePath } from './FilePath'
+import { FileSearch } from './FileSearch'
 import { ContextMenu } from './ContextMenu'
 import { StatusBadge } from './StatusBadge'
 import { RepositoryChangeButton } from './RepositoryChangeButton'
@@ -43,19 +51,43 @@ export function FileChecklist({
 }: FileChecklistProps): React.JSX.Element {
     const staging = useStaging()
     const openFileHistory = useOpenFileHistory()
-    const files = listChangedFiles(status)
-    const stagedCount = files.filter((file) => stagedStateOf(file) === 'staged').length
-    const allStaged = files.length > 0 && stagedCount === files.length
-    const noneStaged = status.staged.length === 0
+    const files = useMemo(() => listChangedFiles(status), [status])
+    const fileSearch = useFileSearch(files.length > 0)
+    const { search, isSearching } = fileSearch
+    // The files the search shows. Staging and picking use only these.
+    const shownFiles = useMemo(() => fuzzyFilter(files, search, ['path']), [files, search])
+    const allStaged = shownFiles.length > 0 && shownFiles.every((file) => stagedStateOf(file) === 'staged')
+    const noneStaged = shownFiles.every((file) => file.staged === undefined)
+    const shownUnstagedPaths = shownFiles.flatMap((file) => (file.unstaged ? [file.path] : []))
+    const shownStaged = shownFiles.flatMap((file) => (file.staged ? [file.staged] : []))
     const picking = useFilePicking(
-        files.map((file) => file.path),
+        shownFiles.map((file) => file.path),
         selected?.change.path ?? null,
         (path) => {
             const file = files.find((listed) => listed.path === path) as ChangedFile
             onSelect({ path, staged: stagedStateOf(file) === 'staged' })
         }
     )
-    const pickedFiles = files.filter((file) => picking.isPicked(file.path))
+    const pickedFiles = pickedFilesAmong(shownFiles, picking.isPicked)
+
+    function headerPreview(): CommandPreview {
+        if (!isSearching) return allStaged ? unstageAllPreview(status.hasCommits) : stageAllPreview()
+        return allStaged
+            ? unstageShownPreview(shownStaged, status.hasCommits)
+            : stageShownPreview(shownUnstagedPaths)
+    }
+
+    function toggleAll(): void {
+        if (allStaged) {
+            runCommand(() =>
+                isSearching ? window.api.unstageFiles(shownStaged.flatMap(pathsOf)) : window.api.unstageAll()
+            )
+        } else if (isSearching) {
+            staging.stageFiles(shownUnstagedPaths)
+        } else {
+            staging.stageAll()
+        }
+    }
 
     function pickedMenuItems(): PopupMenuItem[] {
         const unstaged = pickedFiles.flatMap((file) => (file.unstaged ? [file.unstaged] : []))
@@ -105,29 +137,28 @@ export function FileChecklist({
         }
     }
 
-    return (
+    const list = (
         <div className="list-scroll">
             <div className="pane-head">
-                {files.length > 0 && (
+                {shownFiles.length > 0 && (
                     <CommandControl
-                        preview={allStaged ? unstageAllPreview(status.hasCommits) : stageAllPreview()}
+                        preview={headerPreview()}
                         render={
                             <input
                                 className="flex-none cursor-pointer accent-ink"
                                 type="checkbox"
-                                aria-label="All changed files"
+                                aria-label={isSearching ? 'Shown changed files' : 'All changed files'}
                                 checked={allStaged}
                                 ref={(input) => {
                                     if (input) input.indeterminate = !allStaged && !noneStaged
                                 }}
-                                onChange={() =>
-                                    allStaged ? runCommand(() => window.api.unstageAll()) : staging.stageAll()
-                                }
+                                onChange={toggleAll}
                             />
                         }
                     />
                 )}
                 <span className="min-w-0 flex-1">
+                    {isSearching && `${shownFiles.length} of `}
                     {files.length} changed {files.length === 1 ? 'file' : 'files'}
                 </span>
                 {status.staged.length > 0 && onStash && (
@@ -140,7 +171,7 @@ export function FileChecklist({
                 )}
             </div>
             <ul>
-                {files.map((file) => {
+                {shownFiles.map((file) => {
                     const state = stagedStateOf(file)
                     const change = displayedChangeOf(file)
                     const unstaged = file.unstaged
@@ -208,5 +239,16 @@ export function FileChecklist({
                 })}
             </ul>
         </div>
+    )
+
+    return (
+        <>
+            {files.length > 0 && (
+                <FileSearch fileSearch={fileSearch} hasNoMatch={isSearching && shownFiles.length === 0} />
+            )}
+            <SearchHighlight query={search} mode="fuzzy" isSearchFocused={fileSearch.isSearchFocused}>
+                {list}
+            </SearchHighlight>
+        </>
     )
 }

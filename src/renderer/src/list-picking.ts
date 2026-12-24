@@ -11,6 +11,19 @@ export interface PickModifiers {
     range: boolean
 }
 
+/** The items of `orderedItems` that are picked, in that order. A picked item that isn't listed is left out. */
+export function pickedAmong(orderedItems: readonly string[], items: ReadonlySet<string>): string[] {
+    return orderedItems.filter((orderedItem) => items.has(orderedItem))
+}
+
+/** The picked files of a list, from the files it shows. Menus and actions on a pick take their files from this. */
+export function pickedFilesAmong<File extends { path: string }>(
+    shownFiles: readonly File[],
+    isPicked: (path: string) => boolean
+): File[] {
+    return shownFiles.filter((file) => isPicked(file.path))
+}
+
 /**
  * Picks `item` in a list showing `orderedItems`. `shownItem` in the result is the item whose details to show, which is
  * always one of the picked items.
@@ -31,7 +44,7 @@ export function pickListItem(
     }
     if (!toggle) return { items: new Set([item]), anchor: item, shownItem: item }
 
-    const items = new Set(current.items)
+    const items = new Set(pickedAmong(orderedItems, current.items))
     // The only picked item stays picked, so there are always details to show.
     if (items.has(item) && items.size > 1) {
         items.delete(item)
