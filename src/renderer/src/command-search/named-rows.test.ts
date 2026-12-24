@@ -5,6 +5,7 @@ import { fetchPreview, pullPreview } from '../sync-previews'
 import { syncStateOf } from '../sync-state'
 import { commitButtonOf } from '../commit-button'
 import { orderActions } from './action-order'
+import { commitSearchActions } from './commit-steps'
 import { commitFormActions, softResetAction, stagingActions } from './changes-actions'
 import { addRemoteAction, cloneAction } from './repository-actions'
 import { branchSearchActions, switchDetails, type BranchActionsState } from './branch-actions'
@@ -190,6 +191,27 @@ function allActions(repository: Repository = {}): SearchAction[] {
             openDelete: vi.fn()
         }),
         ...branchSearchActions(state),
+        ...commitSearchActions({
+            actions: {
+                headHash: 'a'.repeat(40),
+                switchTo: vi.fn(),
+                createBranch: vi.fn(),
+                reset: vi.fn(),
+                amend: vi.fn(),
+                softResetLastCommit: vi.fn(),
+                replay: vi.fn(),
+                createTag: vi.fn(),
+                copyText: vi.fn(),
+                useMessage: vi.fn(),
+                startFixup: vi.fn(),
+                rewrite: { blockedReason: () => null, readBlock: vi.fn(), open: vi.fn() },
+                interactiveRebase: vi.fn()
+            },
+            branchName: 'main',
+            lockReason: null,
+            showCommit: vi.fn(),
+            onRecord: vi.fn()
+        }),
         ...branchRemoteActions(state.menu, null),
         ...syncSearchActions({
             status,
@@ -276,7 +298,27 @@ describe('matchActions with branches, remotes, tags and stashes', () => {
         ['git remote remove fork', 'Remove fork…'],
         ['git push --force', 'no rows'],
         ['git merge --squash fix', 'Squash fix/login into main'],
-        ['git merge --no-ff fix', 'no rows']
+        ['git merge --no-ff fix', 'no rows'],
+        ['cherry-pick', 'Cherry-pick a commit…'],
+        ['git cherry-pick', 'Cherry-pick a commit…'],
+        ['cherry-pick login', 'Cherry-pick a commit matching "login"…'],
+        ['git cherry-pick a1b2c3d', 'Cherry-pick a commit matching "a1b2c3d"…'],
+        ['cherry-pick Fix the', 'Cherry-pick a commit matching "Fix the"…'],
+        ['revert', 'Revert a commit…'],
+        ['git revert a1b2c3d', 'Revert a commit matching "a1b2c3d"…'],
+        ['git revert login', 'Revert a commit matching "login"…'],
+        ['git revert --force login', 'no rows'],
+        ['git reset --hard', 'Reset main to a commit…'],
+        ['git reset a1b2c3d', 'Reset main to a commit matching "a1b2c3d"…'],
+        ['git reset --hard a1b2c3d', 'Reset main to a commit matching "a1b2c3d"…'],
+        ['git reset --soft HEAD~1', 'Soft reset last commit'],
+        ['reword', 'Reword a commit…'],
+        ['squash', 'Squash a branch into main…'],
+        ['drop commit', 'Drop a commit…'],
+        ['git show', 'Show a commit…'],
+        ['git show v1.2.0', 'Show v1.2.0'],
+        ['copy hash', "Copy a commit's hash…"],
+        ['fixup', 'Fixup commit for…']
     ])('puts the right row first for %s', (query, expected) => {
         expect(firstRow(query)).toBe(expected)
     })

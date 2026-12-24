@@ -26,7 +26,7 @@ import type {
     SwitchTarget,
     TagRequest
 } from './git-actions'
-import type { CommitLogPage, CommitRef, FileBlame, FileLog, LogScope } from './history-types'
+import type { Commit, CommitLogPage, CommitRef, FileBlame, FileLog, LogScope } from './history-types'
 import type { Notification, Severity } from './notifications'
 import type { OldStashes, Reflog, ReflogEntryReference, ReflogSource } from './reflog-types'
 import type { OpenSourceNotice } from './open-source-notices'
@@ -351,6 +351,8 @@ export interface GitlanternApi {
     ): Promise<FileDiff>
     /** One page of commits from `skip`; `minimumCount` makes the page hold at least that many, 0 for a normal page. */
     readCommitLog(scope: LogScope, search: string, skip: number, minimumCount: number): Promise<CommitLogPage>
+    /** The commit that `revision` names to git, such as HEAD~1 or a branch, or null when it names none. */
+    readRevisionCommit(revision: string): Promise<Commit | null>
     readCommitFiles(commitHash: string): Promise<FileChange[]>
     /** The commits that changed the file, from `fromCommit` when it isn't on the current branch. */
     readFileLog(path: string, fromCommit: string | null): Promise<FileLog>
@@ -648,6 +650,7 @@ export const IPC_CHANNELS = {
     saveTagListCollapsed: 'repository:save-tag-list-collapsed',
     readDiff: 'repository:diff',
     readCommitLog: 'repository:commit-log',
+    readRevisionCommit: 'repository:revision-commit',
     readCommitFiles: 'repository:commit-files',
     readFileLog: 'repository:file-log',
     readReflog: 'repository:reflog',

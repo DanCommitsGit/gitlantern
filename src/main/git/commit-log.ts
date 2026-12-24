@@ -5,6 +5,7 @@ import {
 } from '../../shared/branch-comparison'
 import { formatCommand } from '../../shared/git-actions'
 import type { Commit, CommitLogPage, CommitRef, LogScope } from '../../shared/history-types'
+import { readPlaceCommit } from './rebase-place'
 import { runGit, type GitRepository } from './run-git'
 import { fuzzyFilter } from '../../shared/text-search'
 
@@ -158,6 +159,29 @@ export async function readCommitLog(
         minimumCount,
         hasSides: false
     })
+}
+
+/** The commit that `revision` names to git, such as HEAD~1, a branch or a short hash, or null when it names none. */
+export async function readRevisionCommit(
+    repository: GitRepository,
+    revision: string
+): Promise<Commit | null> {
+    const commitHash = await readPlaceCommit(repository, { kind: 'commit', name: revision })
+    if (commitHash === null) return null
+    const gitArguments = [
+        '--no-optional-locks',
+        'log',
+        '-1',
+        '--decorate=full',
+        '--no-show-signature',
+        `--format=${LOG_FIELDS.join('%x00')}`,
+        '-z',
+        '--end-of-options',
+        commitHash
+    ]
+    const result = await runGit({ ...repository, gitArguments })
+    if (result.exitCode !== 0) throw new Error(result.stderr.toString().trim())
+    return parseLog(result.stdout.toString())[0] ?? null
 }
 
 export async function readComparedCommits(

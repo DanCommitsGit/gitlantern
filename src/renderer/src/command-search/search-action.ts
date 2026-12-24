@@ -1,3 +1,5 @@
+import type { CommandRecord } from '../../../shared/command-record'
+import type { Commit } from '../../../shared/history-types'
 import type { CommandPreview } from '../command-preview'
 
 /** A row of Search commands. */
@@ -32,6 +34,23 @@ export interface SearchAction {
     typedText?: TypedText
     // The name a row made from typed text would create, for checking with git.
     newBranchName?: string
+    // Makes choosing the row list commits in the box.
+    commitPicker?: CommitPicker
+    // What the commit picker is already searched for when the row is chosen.
+    commitSearch?: string
+    // The commit a row of the commit picker acts on.
+    commit?: Commit
+}
+
+export interface CommitPicker {
+    // Words that, followed by part of a message or hash, start the picker searched for that part.
+    commands: readonly string[]
+    matchingLabel(search: string): string
+    onRecord(record: CommandRecord): void
+    // Called for the highlighted commit, so git can be asked whether the action can run on it.
+    highlight(commit: Commit): void
+    // The row for a commit, as things are now.
+    rowFor(commit: Commit): SearchAction
 }
 
 /** A finished choice of a row. Its label is what the list of choices shows. */

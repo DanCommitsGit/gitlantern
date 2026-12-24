@@ -1,6 +1,7 @@
 import type { MatchMode } from '../../../shared/text-search'
 import { searchByWords } from '../../../shared/word-search'
 import { orderByHeading } from './action-order'
+import { commitWordRows } from './commit-word-rows'
 import { commandRows, namedRows, startsAWord, typedTextRows } from './named-rows'
 import { runsOption } from './option-words'
 import type { SearchAction } from './search-action'
@@ -80,15 +81,28 @@ export function matchActions(actions: readonly SearchAction[], query: string): A
         ...commandRows(actions, typed.join(' ').toLowerCase())
     ]
     const named = namedRows(actions, lowerCaseWords, runsOptions)
-    if (first.length + named.length === 0) return { actions: matched, matchMode, highlightQuery: words }
+    const commits = commitWordRows(actions, typed, runsOptions)
+    if (first.length + named.length + commits.length === 0)
+        return { actions: matched, matchMode, highlightQuery: words }
 
     const plain = matchMode === 'fuzzy' ? [] : matched
     // Rows that show every word, or run the typed git command, go above the choices.
     const typedCommand = tokens.join(' ').toLowerCase()
     const isShown = (action: SearchAction): boolean =>
-        lowerCaseWords.every((word) => startsAWord(action.label.toLowerCase(), word)) ||
+        lowerCaseWords.every((word) =>
+            // A commit step needs whole words, so "fix" lists the branch before Fixup commit for….
+            action.commitPicker
+                ? action.label.toLowerCase().split(' ').includes(word)
+                : startsAWord(action.label.toLowerCase(), word)
+        ) ||
         (isGitCommand && phraseRank(action, typedCommand) < 2)
-    const rows = [...first, ...plain.filter(isShown), ...named, ...plain.filter((action) => !isShown(action))]
+    const rows = [
+        ...first,
+        ...plain.filter(isShown),
+        ...named,
+        ...commits,
+        ...plain.filter((action) => !isShown(action))
+    ]
     const unique = rows.filter((row, index) => rows.findIndex((other) => other.id === row.id) === index)
     return { actions: unique, matchMode: 'words', highlightQuery: words }
 }

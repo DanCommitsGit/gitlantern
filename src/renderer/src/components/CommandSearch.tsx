@@ -1,12 +1,20 @@
 import { Autocomplete } from '@base-ui/react/autocomplete'
 import { Popover } from '@base-ui/react/popover'
-import { ArrowLeft, Search } from 'lucide-react'
+import { Search } from 'lucide-react'
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type RefObject } from 'react'
+import type { Commit } from '../../../shared/history-types'
 import { useSetCommandPreview } from '../command-preview'
 import { findAction } from '../command-search/find-action'
-import { groupByHeading, matchActions, matchChoices } from '../command-search/match-actions'
+import {
+    groupByHeading,
+    matchActions,
+    matchChoices,
+    type ActionMatches
+} from '../command-search/match-actions'
 import { readSearchActions } from '../command-search/read-search-actions'
 import type { SearchAction } from '../command-search/search-action'
+import { useCommitPicker } from '../command-search/use-commit-picker'
+import { subscribeToCommitState } from '../command-search/use-commit-search-actions'
 import { menuDetails, searchActions } from '../command-search/use-search-actions'
 import { isDialogOpen } from '../open-dialogs'
 import { SearchHighlight } from '../search/SearchHighlight'
@@ -14,6 +22,7 @@ import { useSearchFocus } from '../search/use-search-focus'
 import { useSettings } from '../settings/settings-context'
 import { useMenuCommand } from '../use-menu-command'
 import { useNameValidity } from '../use-name-validity'
+import { CommandSearchInput } from './CommandSearchInput'
 import { CommandSearchList } from './CommandSearchList'
 import { ExplanationLine } from './ExplanationLine'
 import { PopoverPositioner } from './popup-positioners'
@@ -36,15 +45,26 @@ export function CommandSearch({ anchor }: { anchor: RefObject<HTMLElement | null
     const explanationId = useId()
     // Edit items such as Paste act on the focused element, so a chosen item runs once focus is back where it was.
     const focusBeforeSearch = useRef<HTMLElement | null>(null)
-    const chosenActionId = useRef<string | null>(null)
+    // The row to run once the box has closed, and the commit picked for the row.
+    const chosen = useRef<{ id: string; commit?: Commit } | null>(null)
 
     const step = actions.find((action) => action.id === stepId)
-    const rows = step?.choices ?? actions
-    // Memoized, because Autocomplete highlights the first item again whenever the `items` prop changes.
-    const matches = useMemo(
-        () => (step ? matchChoices(step, query) : matchActions(rows, query)),
-        [step, rows, query]
+    const picker = step?.commitPicker
+    const commits = useCommitPicker(stepId, picker?.onRecord, query)
+    const commitList = commits.list
+    const commitRows = useMemo(
+        () => (picker ? (commitList?.commits.map((commit) => picker.rowFor(commit)) ?? []) : null),
+        [picker, commitList]
     )
+    const rows = commitRows ?? step?.choices ?? actions
+    // Memoized, so the items keep their identity between renders that change nothing in the list.
+    const matches = useMemo((): ActionMatches => {
+        if (commitRows) {
+            const matchMode = commitList?.hasExactMatch === false ? 'fuzzy' : 'words'
+            return { actions: commitRows, matchMode, highlightQuery: commitList?.search ?? '' }
+        }
+        return step ? matchChoices(step, query) : matchActions(rows, query)
+    }, [commitRows, commitList, step, rows, query])
     const newBranchName = matches.actions.find((action) => action.newBranchName)?.newBranchName ?? ''
     // The create row stays while git is asked, so the highlight doesn't move to another row and back.
     const isNameRefused = useNameValidity(newBranchName, window.api.isValidBranchName) === false
@@ -57,14 +77,19 @@ export function CommandSearch({ anchor }: { anchor: RefObject<HTMLElement | null
     // autoHighlight turns off or the rows change, and drops the position for an empty list, so those rows are listed
     // one render later.
     const isUnpicked = query.trim() === '' || matchMode === 'fuzzy'
-    const [listed, setListed] = useState<{ rows: readonly SearchAction[]; isUnpicked: boolean } | null>(null)
+    // The commits of each search are a new list, so a highlighted position never carries over to other commits.
+    const listKey = picker ? `${stepId} ${commitList?.search}` : rows
+    const [listed, setListed] = useState<{
+        key: readonly SearchAction[] | string | null
+        isUnpicked: boolean
+    } | null>(null)
     if (!isUnpicked && listed?.isUnpicked) setListed({ ...listed, isUnpicked })
-    const isDroppingHighlight = listed?.rows !== rows || (isUnpicked && !listed.isUnpicked)
+    const isDroppingHighlight = listed?.key !== listKey || (isUnpicked && !listed.isUnpicked)
     const listRows = useCallback(
         (marker: HTMLElement | null) => {
-            if (marker !== null) setListed({ rows, isUnpicked })
+            if (marker !== null) setListed({ key: listKey, isUnpicked })
         },
-        [rows, isUnpicked]
+        [listKey, isUnpicked]
     )
     const noItems = useMemo(() => [], [])
 
@@ -99,22 +124,35 @@ export function CommandSearch({ anchor }: { anchor: RefObject<HTMLElement | null
         setIsOpen(false)
     }
 
+    // Draws the box again when a commit's row may have changed.
+    const [, setCommitStateCount] = useState(0)
+    useEffect(
+        () => (picker ? subscribeToCommitState(() => setCommitStateCount((count) => count + 1)) : undefined),
+        [picker]
+    )
+
+    // A commit's row as things are now, which the listed row may trail.
+    const currentRow = (action: SearchAction): SearchAction =>
+        picker && action.commit ? picker.rowFor(action.commit) : action
+    const shown = highlighted && currentRow(highlighted)
+
     // Lists the choices of a row, or the commands again.
-    function showStep(id: string | null): void {
+    function showStep(id: string | null, search = ''): void {
         setStepId(id)
-        setQuery('')
+        setQuery(search)
         setHighlighted(null)
         setStripPreview(null)
         inputRef.current?.focus()
     }
 
     function choose(action: SearchAction): void {
-        if (action.disabled) return
+        if (currentRow(action).disabled) return
         if (action.choicePlaceholder !== undefined) {
-            showStep(action.id)
+            showStep(action.id, action.commitSearch)
             return
         }
-        chosenActionId.current = action.id
+        chosen.current =
+            action.commit && stepId !== null ? { id: stepId, commit: action.commit } : { id: action.id }
         close()
     }
 
@@ -123,13 +161,14 @@ export function CommandSearch({ anchor }: { anchor: RefObject<HTMLElement | null
         setQuery('')
         setHighlighted(null)
         setStepId(null)
-        const id = chosenActionId.current
-        if (id === null) return
-        chosenActionId.current = null
+        const picked = chosen.current
+        if (picked === null) return
+        chosen.current = null
         // After the popover has given focus back, so it can't take focus from what the action opens.
         setTimeout(() => {
             focusTarget()?.focus()
-            const action = findAction(readSearchActions(), id)
+            const found = findAction(readSearchActions(), picked.id)
+            const action = picked.commit ? found?.commitPicker?.rowFor(picked.commit) : found
             if (action && !action.disabled && !isDialogOpen()) action.onSelect?.()
         })
     }
@@ -168,40 +207,38 @@ export function CommandSearch({ anchor }: { anchor: RefObject<HTMLElement | null
                             onItemHighlighted={(action: SearchAction | undefined) => {
                                 setHighlighted(action ?? null)
                                 setStripPreview(action?.preview ?? null)
+                                if (action?.commit) picker?.highlight(action.commit)
                             }}
                         >
-                            <div className="flex items-center gap-1">
-                                {step && (
-                                    <button
-                                        className="button button-quiet button-icon flex-none"
-                                        type="button"
-                                        aria-label="Back to commands"
-                                        onClick={() => showStep(null)}
-                                    >
-                                        <ArrowLeft className="size-4" aria-hidden="true" />
-                                    </button>
-                                )}
-                                <Autocomplete.Input
-                                    ref={inputRef}
-                                    className="input min-w-0 flex-1"
-                                    aria-label={step?.choicePlaceholder ?? 'Search commands'}
-                                    aria-describedby={explanationId}
-                                    placeholder={step?.choicePlaceholder ?? 'Search commands'}
-                                    onKeyDown={(event) => {
-                                        if (event.key === 'Backspace' && step && query === '') showStep(null)
-                                    }}
-                                    {...focusHandlers}
-                                />
-                            </div>
+                            <CommandSearchInput
+                                ref={inputRef}
+                                choicePlaceholder={step?.choicePlaceholder}
+                                onBack={step && (() => showStep(null))}
+                                aria-describedby={explanationId}
+                                onKeyDown={(event) => {
+                                    if (event.key === 'Backspace' && step && query === '') showStep(null)
+                                    // Rows of an older search can't be picked or run with the keyboard.
+                                    const isPickingKey = ['Enter', 'ArrowUp', 'ArrowDown'].includes(event.key)
+                                    if (picker && !commits.isCurrent && isPickingKey) {
+                                        event.preventDefault()
+                                        event.preventBaseUIHandler()
+                                        commits.readNow()
+                                    }
+                                }}
+                                {...focusHandlers}
+                            />
                             <SearchHighlight
                                 query={highlightQuery}
                                 mode={matchMode}
                                 isSearchFocused={isSearchFocused}
                             >
-                                <CommandSearchList onChoose={choose} />
+                                <CommandSearchList
+                                    isDisabled={(action) => currentRow(action).disabled}
+                                    onChoose={choose}
+                                />
                             </SearchHighlight>
                             {isDroppingHighlight && <span hidden ref={listRows} />}
-                            {groups.length === 0 && (
+                            {groups.length === 0 && (!picker || commits.isCurrent) && (
                                 <p className="px-2 py-3 text-center text-small text-ink-3">
                                     {step ? 'No matches' : 'No matching commands'}
                                 </p>
@@ -210,11 +247,11 @@ export function CommandSearch({ anchor }: { anchor: RefObject<HTMLElement | null
                         <ExplanationLine
                             id={explanationId}
                             text={
-                                (highlighted?.disabled ? highlighted.note : undefined) ??
-                                highlighted?.preview?.explanation ??
-                                highlighted?.explanation
+                                (shown?.disabled ? shown.note : undefined) ??
+                                shown?.preview?.explanation ??
+                                shown?.explanation
                             }
-                            command={highlighted?.preview?.typedCommand}
+                            command={shown?.preview?.typedCommand}
                             showsCommand={commandCard}
                         />
                     </Popover.Popup>

@@ -333,6 +333,9 @@ export function registerIpcHandlers(
             requireBoolean(ignoreWhitespace)
         )
     )
+    handle(IPC_CHANNELS.readRevisionCommit, ({ session }, revision) =>
+        session.readRevisionCommit(requireString(revision))
+    )
     handle(IPC_CHANNELS.readCommitLog, ({ session }, scope, search, skip, minimumCount) =>
         session.readCommitLog(
             requireLogScope(scope),

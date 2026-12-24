@@ -110,7 +110,7 @@ import type {
     GitConfigSaveResult,
     GitConfigSnapshot
 } from '../shared/git-config'
-import type { CommitLogPage, CommitRef, FileBlame, FileLog, LogScope } from '../shared/history-types'
+import type { Commit, CommitLogPage, CommitRef, FileBlame, FileLog, LogScope } from '../shared/history-types'
 import type {
     Branch,
     FileChange,
@@ -149,7 +149,7 @@ import { readCommitFiles } from './git/commit-files'
 import { readStashFiles } from './git/stash-files'
 import { writeConflictFile } from './git/conflict-file'
 import { findPathsWithConflictMarkers } from './git/conflict-markers'
-import { readCommitLog, readComparedCommits } from './git/commit-log'
+import { readCommitLog, readComparedCommits, readRevisionCommit } from './git/commit-log'
 import { readFileBlame } from './git/file-blame'
 import { readFileLog } from './git/file-log'
 import type { OldStashes, Reflog, ReflogEntryReference, ReflogSource } from '../shared/reflog-types'
@@ -1033,6 +1033,10 @@ export class RepositorySession {
         minimumCount: number
     ): Promise<CommitLogPage> {
         return readCommitLog(this.requireRepository(), scope, search, skip, minimumCount)
+    }
+
+    async readRevisionCommit(revision: string): Promise<Commit | null> {
+        return readRevisionCommit(this.requireRepository(), revision)
     }
 
     async readCommitFiles(commitHash: string): Promise<FileChange[]> {

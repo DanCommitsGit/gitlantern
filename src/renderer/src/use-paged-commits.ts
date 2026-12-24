@@ -21,7 +21,7 @@ export interface PagedCommits<Query> {
     loadMore(): void
 }
 
-function reportReadError(error: unknown): void {
+export function reportReadError(error: unknown): void {
     raiseNotification('error', errorMessage(error), NOTIFICATION_SOURCES.commitLog)
 }
 

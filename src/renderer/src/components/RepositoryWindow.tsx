@@ -20,6 +20,7 @@ import { OpenFileHistoryContext, type FileHistoryRequest } from '../file-history
 import type { CommitFormRequest } from '../commit-form-request'
 import { softResetAction } from '../command-search/changes-actions'
 import { useBranchSearchActions } from '../command-search/use-branch-search-actions'
+import { useCommitSearchActions } from '../command-search/use-commit-search-actions'
 import { useRemoteSearchActions } from '../command-search/use-remote-search-actions'
 import { useSearchActions } from '../command-search/use-search-actions'
 import { useStashSearchActions } from '../command-search/use-stash-search-actions'
@@ -404,6 +405,17 @@ export function RepositoryWindow({
     )
 
     const searchLockReason = isRunningCommand ? COMMAND_RUNNING_REASON : null
+    useCommitSearchActions(
+        status?.hasCommits && historyActions
+            ? {
+                  actions: historyActions,
+                  branchName: status.branchName,
+                  lockReason: searchLockReason,
+                  showCommit,
+                  onRecord
+              }
+            : null
+    )
     useBranchSearchActions(
         branchMenu && {
             menu: branchMenu,
