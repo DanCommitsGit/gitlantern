@@ -1,4 +1,5 @@
 import type { StashRequest } from '../shared/stash-plan'
+import type { GitQuestionAnswer } from '../shared/git-questions'
 import type { ReflogEntryReference, ReflogSource } from '../shared/reflog-types'
 import { MENU_COMMAND_NAMES, type MenuCommand } from '../shared/app-menus'
 import { COMPARED_COMMITS, type BranchComparison, type ComparedCommits } from '../shared/branch-comparison'
@@ -291,6 +292,18 @@ export function requireConflictSide(value: unknown): ConflictSide {
 export function requireSeverity(value: unknown): Severity {
     if (!SEVERITIES.includes(value as Severity)) throw new TypeError('Unknown severity')
     return value as Severity
+}
+
+const MAX_ANSWER_LENGTH = 4096
+
+// An answer goes to git as one line. The errors leave the value out, because it can be a password.
+export function requireGitQuestionAnswer(value: unknown): GitQuestionAnswer | null {
+    if (value === null) return null
+    const { username, secret } = (value ?? {}) as Partial<GitQuestionAnswer>
+    const isLine = (text: unknown): text is string =>
+        typeof text === 'string' && text.length <= MAX_ANSWER_LENGTH && !/[\r\n\0]/.test(text)
+    if (!isLine(username) || !isLine(secret)) throw new TypeError('Expected an answer')
+    return { username, secret }
 }
 
 export function requireNonEmptyString(value: unknown): string {

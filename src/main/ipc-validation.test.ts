@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+    requireGitQuestionAnswer,
     requireBoolean,
     requireBranchJoinRequest,
     requireBranchAtRequest,
@@ -443,5 +444,21 @@ describe('requireRemainingCommitsRequest', () => {
         { ...request, stretches: [[{ kind: 'commit', action: 'pick', commitHash: 'HEAD', message: null }]] }
     ])('refuses %j', (value) => {
         expect(() => requireRemainingCommitsRequest(value)).toThrow(TypeError)
+    })
+})
+
+describe('requireGitQuestionAnswer', () => {
+    it('accepts a cancel or an answer of single lines', () => {
+        expect(requireGitQuestionAnswer(null)).toBeNull()
+        expect(requireGitQuestionAnswer({ username: '', secret: 'a b', extra: 1 })).toEqual({
+            username: '',
+            secret: 'a b'
+        })
+    })
+
+    it('rejects anything else without repeating it', () => {
+        for (const value of [{ username: '', secret: 'hunter2\n' }, { secret: 'x' }, 'yes', undefined]) {
+            expect(() => requireGitQuestionAnswer(value)).toThrow(/^Expected an answer$/)
+        }
     })
 })

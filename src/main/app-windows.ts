@@ -5,10 +5,14 @@ import { runAsAdministrator } from './administrator/run-as-administrator'
 import { createBackgroundPushes } from './background-push/background-pushes'
 import { showNotification } from './background-push/push-notifications'
 import { notifyCommandEnd } from './command-notification'
-import { basename, resolve } from 'node:path'
+import { basename, join, resolve } from 'node:path'
 import { createPushPopups } from './background-push/push-popups'
 import type { PushTracker } from './background-push/push-tracker'
 import { askBeforeClosing, hasCloseQuestion } from './close-questions'
+import { Asker } from './git-questions/asker'
+import { writeAskpassScript } from './git-questions/askpass-script'
+import { QuestionQueue } from './git-questions/question-queue'
+import { QuestionServer } from './git-questions/question-server'
 import { logError } from './log'
 import { createMainWindow } from './main-window'
 import type { Notifications } from './notifications'
@@ -27,6 +31,8 @@ import { WindowSessions } from './window-sessions'
 
 export interface AppWindows {
     sessions: WindowSessions<RepositorySession>
+    /** The questions git is asking in the window with this id. */
+    questionsOf(windowId: number): QuestionQueue
     /** Branch and tag pushes go through this, so a window closed during one stays hidden until the push ends. */
     pushes: PushTracker
     /** Shows the windows that are hidden until their push ends. Returns false when there are none. */
@@ -74,6 +80,20 @@ export function createAppWindows(
     let isQuitting = false
     // Saves a window's placement without waiting, by window id.
     const placementSavers = new Map<number, () => void>()
+    const questionQueues = new Map<number, QuestionQueue>()
+    const questionServer = new QuestionServer()
+    let askpassScript: Promise<string> | null = null
+
+    // Written once for each start of the app, and again after a failure.
+    function askpassScriptPath(): Promise<string> {
+        askpassScript ??= writeAskpassScript(join(app.getPath('userData'), 'askpass')).catch(
+            (error: unknown) => {
+                askpassScript = null
+                throw error
+            }
+        )
+        return askpassScript
+    }
 
     const popups = createPushPopups(rendererUrl)
     const backgroundPushes = createBackgroundPushes({
@@ -137,6 +157,8 @@ export function createAppWindows(
     }
 
     function hideUntilPushEnds(windowId: number): void {
+        // Nobody sees a question in a hidden window. A later question shows the window again.
+        questionQueues.get(windowId)?.cancelAll()
         backgroundPushes.markHidden(windowId)
         windowOf(windowId)?.hide()
     }
@@ -163,6 +185,14 @@ export function createAppWindows(
         const window = createMainWindow(rendererUrl, placement)
         const windowId = window.webContents.id
         const link = withSavedPushFailures(sessions.linkFor(windowId, showWindow), windowId)
+        const questions = new QuestionQueue((question) => {
+            if (window.isDestroyed()) return
+            window.webContents.send(IPC_CHANNELS.gitQuestionChanged, question)
+            if (question !== null && backgroundPushes.hiddenWindowIds().includes(windowId)) {
+                showWindow(windowId)
+            }
+        })
+        questionQueues.set(windowId, questions)
         const session = new RepositorySession(
             store,
             settingsStore,
@@ -193,7 +223,13 @@ export function createAppWindows(
                 },
                 onRecentRepositoriesChanged: updateRecentMenus
             },
-            runAsAdministrator
+            runAsAdministrator,
+            () =>
+                new Asker({
+                    server: questionServer,
+                    scriptPath: askpassScriptPath,
+                    askUser: questions.ask
+                })
         )
         sessions.add(windowId, session, startupRepository)
         const savePlacement = savePlacementOf(
@@ -227,6 +263,8 @@ export function createAppWindows(
             backgroundPushes.markShown(windowId)
             sessions.remove(windowId)
             notifications.removeWindow(windowId)
+            questions.close()
+            questionQueues.delete(windowId)
             const cleanup = session.dispose()
             cloneCleanups.add(cleanup)
             void cleanup.finally(() => cloneCleanups.delete(cleanup))
@@ -318,6 +356,11 @@ export function createAppWindows(
 
     return {
         sessions,
+        questionsOf: (windowId) => {
+            const questions = questionQueues.get(windowId)
+            if (questions === undefined) throw new Error('This window has no questions')
+            return questions
+        },
         pushes,
         showHiddenWindows,
         open: (startupRepository) => open(startupRepository),

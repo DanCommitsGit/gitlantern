@@ -217,6 +217,7 @@ import { readFileSource } from './git/file-contents'
 import { readFileVersion } from './git/file-version'
 import { removeOldVersionCopies, writeVersionCopy } from './version-copies'
 import { runAction } from './git/run-action'
+import { NOT_ASKING, type RemoteCommands } from './git-questions/asker'
 import { includedGit } from './git/included-git'
 import { runGit, type Git, type GitRepository } from './git/run-git'
 import { watchFolders } from './repository-watcher'
@@ -399,7 +400,10 @@ export class RepositorySession {
         }
     })
 
-    /** Without `changeListener`, the open repository is never watched. */
+    /**
+     * Without `changeListener`, the open repository is never watched. Without `createAsker`, git's questions fail the
+     * command that asks them.
+     */
     constructor(
         private readonly store: AppDataStore,
         private readonly settings: Pick<SettingsStore, 'get'>,
@@ -407,7 +411,8 @@ export class RepositorySession {
         private readonly moveToTrash: MoveToTrash = refuseToTrash,
         private readonly gitInUse: GitInUse = { git: null },
         private readonly windowLink?: WindowLink,
-        private readonly runAsAdministrator: RunAsAdministrator = refuseToRunAsAdministrator
+        private readonly runAsAdministrator: RunAsAdministrator = refuseToRunAsAdministrator,
+        private readonly createAsker?: () => RemoteCommands
     ) {}
 
     openRepositoryPath(): string | null {
@@ -579,7 +584,7 @@ export class RepositorySession {
         let record: CommandRecord | null = null
         let notRemovedMessage: string | null = null
         try {
-            record = await runAction(git, cloneAction(url, destination), {
+            record = await this.remoteCommands().run(git, cloneAction(url, destination), {
                 signal: abortController.signal,
                 onProgress,
                 // A large repository can take longer than any fixed limit, and the user can cancel.
@@ -817,8 +822,11 @@ export class RepositorySession {
 
     /** Fetches from one remote, and reads which tags it has when tags are pushed to it. */
     async fetchRemote(remoteName: string): Promise<CommandRecord> {
-        const record = await runAction(this.requireRepository(), fetchRemoteAction(remoteName))
-        return remoteName === tagRemoteOf(await this.readStatus()) ? this.readRemoteTagsAfter(record) : record
+        const commands = this.remoteCommands()
+        const record = await commands.run(this.requireRepository(), fetchRemoteAction(remoteName))
+        return remoteName === tagRemoteOf(await this.readStatus())
+            ? this.readRemoteTagsAfter(record, commands)
+            : record
     }
 
     async addRemote(remoteName: string, url: string): Promise<CommandRecord> {
@@ -965,11 +973,12 @@ export class RepositorySession {
     }
 
     async pushTag(tagName: string): Promise<CommandRecord> {
-        const record = await runAction(
+        const commands = this.remoteCommands()
+        const record = await commands.run(
             this.requireRepository(),
             pushTagAction(await this.requireTagRemote(), tagName)
         )
-        await this.readRemoteTags()
+        await this.readRemoteTags(commands)
         return record
     }
 
@@ -986,12 +995,13 @@ export class RepositorySession {
         }
         const records: CommandRecord[] = []
         if (alsoFromRemote) {
-            const remoteRecord = await runAction(
+            const commands = this.remoteCommands()
+            const remoteRecord = await commands.run(
                 repository,
                 deleteRemoteTagAction(await this.requireTagRemote(), tagName)
             )
             records.push(remoteRecord)
-            await this.readRemoteTags()
+            await this.readRemoteTags(commands)
             if (remoteRecord.exitCode !== 0) return records
         }
         records.push(await runAction(repository, deleteTagAction(tagName)))
@@ -1487,17 +1497,27 @@ export class RepositorySession {
         return readGitDate(this.requireRepository(), text)
     }
 
-    async fetch(): Promise<CommandRecord> {
-        return this.readRemoteTagsAfter(await runAction(this.requireRepository(), fetchAction()))
+    /** `isAskedByUser` is false for an automatic fetch, which never asks the user anything. */
+    async fetch(isAskedByUser = true): Promise<CommandRecord> {
+        const commands = isAskedByUser ? this.remoteCommands() : NOT_ASKING
+        return this.readRemoteTagsAfter(await commands.run(this.requireRepository(), fetchAction()), commands)
     }
 
     // See pullActionOf for where the pull comes from.
     async pull(mode: PullMode | null, remote?: string): Promise<PullResult> {
+        return this.pullWith(this.remoteCommands(), mode, remote)
+    }
+
+    private async pullWith(
+        commands: RemoteCommands,
+        mode: PullMode | null,
+        remote?: string
+    ): Promise<PullResult> {
         const status = await this.readStatus()
         const action = pullActionOf(status, mode, remote)
         return this.recorded(
             { label: 'pull', scope: everythingScope(), isStopped: this.isStopped },
-            (repository) => runPull(repository, action, pulledBranchOf(status, remote))
+            (repository) => runPull(repository, action, pulledBranchOf(status, remote), commands.run)
         )
     }
 
@@ -1614,15 +1634,20 @@ export class RepositorySession {
 
     /** Pulls, then pushes if the pull worked. Returns the commands that ran. */
     async pullThenPush(mode: PullMode): Promise<CommandRecord[]> {
-        const { record: pullRecord } = await this.pull(mode)
+        const commands = this.remoteCommands()
+        const { record: pullRecord } = await this.pullWith(commands, mode)
         if (pullRecord.exitCode !== 0) return [pullRecord]
-        return [pullRecord, await this.push()]
+        return [pullRecord, await this.pushWith(commands)]
     }
 
     // See pushActionOf for where the push goes.
     async push(remote?: string): Promise<CommandRecord> {
+        return this.pushWith(this.remoteCommands(), remote)
+    }
+
+    private async pushWith(commands: RemoteCommands, remote?: string): Promise<CommandRecord> {
         const action = pushActionOf(await this.readStatus(), remote)
-        return this.readRemoteTagsAfter(await runAction(this.requireRepository(), action))
+        return this.readRemoteTagsAfter(await commands.run(this.requireRepository(), action), commands)
     }
 
     /** Makes a plain push of `branchName` go to `remote`. Returns null when its own setting already names it. */
@@ -1734,7 +1759,7 @@ export class RepositorySession {
             // git branch -d and -D refuse a branch another worktree has checked out.
             const worktree = await readWorktreeOf(repository, branchName)
             if (worktree !== null) throw new Error(`${branchName} is checked out in ${worktree}`)
-            const remoteRecord = await runAction(
+            const remoteRecord = await this.remoteCommands().run(
                 repository,
                 deleteRemoteBranchAction(remoteBranch.name, remoteBranch.branchName)
             )
@@ -1896,9 +1921,9 @@ export class RepositorySession {
 
     async forcePush(checkIncludes: boolean): Promise<CommandRecord> {
         const repository = this.requireRepository()
-        return this.readRemoteTagsAfter(
-            await runAction(repository, forcePushAction(await readUpstreamTarget(repository), checkIncludes))
-        )
+        const commands = this.remoteCommands()
+        const action = forcePushAction(await readUpstreamTarget(repository), checkIncludes)
+        return this.readRemoteTagsAfter(await commands.run(repository, action), commands)
     }
 
     async readRemoteOnlyCommits(): Promise<RemoteOnlyCommits> {
@@ -1975,18 +2000,27 @@ export class RepositorySession {
     }
 
     // A failed command most likely couldn't reach the remote either, so the tags known before are kept.
-    private async readRemoteTagsAfter(record: CommandRecord): Promise<CommandRecord> {
-        if (record.exitCode === 0) await this.readRemoteTags()
+    private async readRemoteTagsAfter(
+        record: CommandRecord,
+        commands: RemoteCommands
+    ): Promise<CommandRecord> {
+        if (record.exitCode === 0) await this.readRemoteTags(commands)
         return record
     }
 
-    private async readRemoteTags(): Promise<void> {
+    private async readRemoteTags(commands: RemoteCommands): Promise<void> {
         const remote = tagRemoteOf(await this.readStatus())
         try {
+            const repository = this.requireRepository()
             this.remoteTags =
                 remote === null
                     ? null
-                    : { remote, names: await readRemoteTagNames(this.requireRepository(), remote) }
+                    : {
+                          remote,
+                          names: await commands.runQuietly(repository, (environment, signal) =>
+                              readRemoteTagNames(repository, remote, environment, signal)
+                          )
+                      }
         } catch {
             this.remoteTags = null
         }
@@ -2045,6 +2079,11 @@ export class RepositorySession {
             return result.exitCode === 0 ? result.stdout.toString().trim() : null
         }
         return { name: await readSetting('user.name'), email: await readSetting('user.email') }
+    }
+
+    // Every git command that contacts a remote for one action runs through one of these, which shares the answers.
+    private remoteCommands(): RemoteCommands {
+        return this.createAsker?.() ?? NOT_ASKING
     }
 
     private requireGit(): Git {

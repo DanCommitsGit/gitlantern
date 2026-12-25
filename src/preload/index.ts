@@ -2,6 +2,7 @@ import type { MenuCommand } from '../shared/app-menus'
 import { contextBridge, ipcRenderer, webUtils, type IpcRendererEvent } from 'electron'
 import { IPC_CHANNELS, type GitCheck, type GitlanternApi } from '../shared/gitlantern-api'
 import type { Notification } from '../shared/notifications'
+import type { GitQuestion } from '../shared/git-questions'
 import type { UpdateStatus } from '../shared/update-types'
 
 const api: GitlanternApi = {
@@ -110,7 +111,14 @@ const api: GitlanternApi = {
     readLastCommit: () => ipcRenderer.invoke(IPC_CHANNELS.readLastCommit),
     readCommitTemplate: () => ipcRenderer.invoke(IPC_CHANNELS.readCommitTemplate),
     readDate: (text) => ipcRenderer.invoke(IPC_CHANNELS.readDate, text),
-    fetch: () => ipcRenderer.invoke(IPC_CHANNELS.fetch),
+    fetch: (isAskedByUser) => ipcRenderer.invoke(IPC_CHANNELS.fetch, isAskedByUser),
+    readGitQuestion: () => ipcRenderer.invoke(IPC_CHANNELS.readGitQuestion),
+    answerGitQuestion: (id, answer) => ipcRenderer.invoke(IPC_CHANNELS.answerGitQuestion, id, answer),
+    onGitQuestion: (listener) => {
+        const forward = (_event: IpcRendererEvent, question: GitQuestion | null): void => listener(question)
+        ipcRenderer.on(IPC_CHANNELS.gitQuestionChanged, forward)
+        return () => ipcRenderer.removeListener(IPC_CHANNELS.gitQuestionChanged, forward)
+    },
     pull: (mode, remote) => ipcRenderer.invoke(IPC_CHANNELS.pull, mode, remote),
     readMergePreview: (branchName) => ipcRenderer.invoke(IPC_CHANNELS.readMergePreview, branchName),
     joinBranch: (request) => ipcRenderer.invoke(IPC_CHANNELS.joinBranch, request),

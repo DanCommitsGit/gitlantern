@@ -7,6 +7,9 @@ type ChannelName = keyof typeof IPC_CHANNELS
 const NAMES: ChannelName[] = [
     'stopCommand',
     'readCommandOutput',
+    // Answering a question git is asking changes nothing by itself.
+    'readGitQuestion',
+    'answerGitQuestion',
     'readRecentCommands',
     // Reading the repository.
     'readStatus',

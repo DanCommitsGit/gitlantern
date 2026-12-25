@@ -8,6 +8,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App'
 import { ErrorBoundary } from './components/ErrorBoundary'
+import { GitQuestionDialog } from './components/GitQuestionDialog'
 import { trackKeyboardFocus } from './keyboard-focus'
 import { PushPopup } from './push-popup/PushPopup'
 import { reportErrors } from './report-errors'
@@ -32,6 +33,7 @@ if (window.location.hash === '#push-popup') {
             <ErrorBoundary>
                 <SettingsProvider>
                     <App />
+                    <GitQuestionDialog />
                 </SettingsProvider>
             </ErrorBoundary>
         </StrictMode>

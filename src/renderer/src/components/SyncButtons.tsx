@@ -104,7 +104,7 @@ export function SyncButtons({
             setRunningCommand('fetch')
             // Returning null from the command keeps the automatic fetch out of the command history.
             await runCommand(async () => {
-                record = await window.api.fetch()
+                record = await window.api.fetch(false)
                 return null
             })
             setRunningCommand(null)
@@ -193,7 +193,7 @@ export function SyncButtons({
     }
 
     function fetch(): void {
-        void run('fetch', () => window.api.fetch())
+        void run('fetch', () => window.api.fetch(true))
     }
 
     function fetchFrom(remote: string): void {

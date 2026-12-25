@@ -58,12 +58,18 @@ export function parseRemoteTagNames(output: string): Set<string> {
 }
 
 /** The names of the tags `remote` has. Rejects when the remote can't be reached. */
-export async function readRemoteTagNames(repository: GitRepository, remote: string): Promise<Set<string>> {
+export async function readRemoteTagNames(
+    repository: GitRepository,
+    remote: string,
+    environment?: NodeJS.ProcessEnv,
+    signal?: AbortSignal
+): Promise<Set<string>> {
     const result = await runGit({
         ...repository,
         gitArguments: ['ls-remote', '--tags', '--refs', '--', remote],
         // With no terminal to type into, git fails instead of waiting for a password.
-        environment: { GIT_TERMINAL_PROMPT: '0' }
+        environment: { GIT_TERMINAL_PROMPT: '0', ...environment },
+        signal
     })
     if (result.exitCode !== 0) throw new Error(result.stderr.toString().trim())
 

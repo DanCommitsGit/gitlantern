@@ -24,6 +24,7 @@ import {
     requireBoolean,
     requireChangedList,
     requireGitConfigChange,
+    requireGitQuestionAnswer,
     requireGitConfigChanges,
     requireConfigFileScope,
     requireUndoDirection,
@@ -445,7 +446,11 @@ export function registerIpcHandlers(
     handle(IPC_CHANNELS.setBranchUpstream, ({ session }, branchName, upstream) =>
         session.setBranchUpstream(requireBranchName(branchName), requireBranchName(upstream))
     )
-    handle(IPC_CHANNELS.fetch, ({ session }) => session.fetch())
+    handle(IPC_CHANNELS.fetch, ({ session }, isAskedByUser) => session.fetch(requireBoolean(isAskedByUser)))
+    handle(IPC_CHANNELS.readGitQuestion, ({ windowId }) => windows.questionsOf(windowId).current())
+    handle(IPC_CHANNELS.answerGitQuestion, ({ windowId }, id, answer) =>
+        windows.questionsOf(windowId).answer(requireCount(id), requireGitQuestionAnswer(answer))
+    )
     handle(IPC_CHANNELS.pull, ({ session }, mode, remote) =>
         session.pull(
             mode === null ? null : requirePullMode(mode),

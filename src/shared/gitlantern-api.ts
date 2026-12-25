@@ -2,6 +2,7 @@ import type { StashRequest } from './stash-plan'
 import type { MenuCommand } from './app-menus'
 import type { BranchComparison, ComparedCommits, ComparisonSummary } from './branch-comparison'
 import type { CommandRecord } from './command-record'
+import type { GitQuestion, GitQuestionAnswer } from './git-questions'
 import type { CommitMessage } from './commit-message'
 import type { EditorRecents } from './editor-recents'
 import type {
@@ -419,7 +420,14 @@ export interface GitlanternApi {
     readCommitTemplate(): Promise<CommitMessage | null>
     /** Unix seconds for a date as `git commit --date` reads it, or null when git can't read it. */
     readDate(text: string): Promise<number | null>
-    fetch(): Promise<CommandRecord>
+    /** `isAskedByUser` is false for an automatic fetch, which never asks the user anything. */
+    fetch(isAskedByUser: boolean): Promise<CommandRecord>
+    /** The question git is asking in this window, or null. */
+    readGitQuestion(): Promise<GitQuestion | null>
+    /** Answers the question with this id, or cancels it when `answer` is null. */
+    answerGitQuestion(id: number, answer: GitQuestionAnswer | null): Promise<void>
+    /** Calls `listener` when the question to show changes. Returns a function that removes the listener. */
+    onGitQuestion(listener: (question: GitQuestion | null) => void): () => void
     /** Pulls the upstream. With `remote`, pulls that remote's branch of the same name once and keeps the upstream. */
     pull(mode: PullMode | null, remote?: string): Promise<PullResult>
     /** What merging the local branch into the current one would do, without changing any files. */
@@ -612,6 +620,9 @@ export const IPC_CHANNELS = {
     cloneRepository: 'repository:clone',
     cancelClone: 'repository:cancel-clone',
     cloneProgressChanged: 'repository:clone-progress-changed',
+    gitQuestionChanged: 'git-question:changed',
+    readGitQuestion: 'git-question:read',
+    answerGitQuestion: 'git-question:answer',
     closeRepository: 'repository:close',
     repositoryChanged: 'repository:changed',
     readStatus: 'repository:status',

@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { addOpenDialog } from '../open-dialogs'
+import { addOpenDialog, isDialogOpen } from '../open-dialogs'
 
 /** While mounted, the window controls are tinted like the dialog scrim. */
 export function DimWindowControls(): null {
@@ -8,7 +8,8 @@ export function DimWindowControls(): null {
         void window.api.setDialogOpen(true)
         return () => {
             removeOpenDialog()
-            void window.api.setDialogOpen(false)
+            // Another dialog can still be open under this one.
+            void window.api.setDialogOpen(isDialogOpen())
         }
     }, [])
     return null

@@ -25,9 +25,10 @@ export function isDivergedPullRefusal({
 export async function runPull(
     repository: GitRepository,
     action: GitAction,
-    pulledBranch: string | null
+    pulledBranch: string | null,
+    run: typeof runAction = runAction
 ): Promise<PullResult> {
-    const record = await runAction(repository, action, { environment: PULL_ENVIRONMENT })
+    const record = await run(repository, action, { environment: PULL_ENVIRONMENT })
     if (pulledBranch === null || !isDivergedPullRefusal(record)) return { record, diverged: null }
     // The refused pull has already fetched the branch into FETCH_HEAD.
     const counts = await readGitOutput(repository, [
