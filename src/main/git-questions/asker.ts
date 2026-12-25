@@ -4,6 +4,9 @@ import type { GitQuestionAnswer, NewGitQuestion } from '../../shared/git-questio
 import { ACTION_TIMEOUT_MILLISECONDS, runAction } from '../git/run-action'
 import { runGit, type Git } from '../git/run-git'
 import { askpassVariables } from './askpass-variables'
+import type { EditFile } from './edit-file'
+import { EDIT_PROMPT_KIND } from './askpass-script'
+import { editorVariables } from './editor-variables'
 import { startPausableTimer } from './pausable-timer'
 import type { AskpassHandler, AskpassRequest, QuestionServer } from './question-server'
 import { readPrompt, type ReadPrompt } from './read-prompt'
@@ -15,17 +18,36 @@ export type AskUser = (question: NewGitQuestion, signal: AbortSignal) => Promise
 
 /** Runs the git commands of one action that contacts a remote. */
 export interface RemoteCommands {
+    /** True once the user has cancelled a question, after which nothing more is asked. */
+    readonly hasCancelled?: boolean
     run: typeof runAction
     /** Runs a command that may only use answers already given. */
     runQuietly<Result>(
         repository: Git & { repositoryPath?: string },
         run: (environment: NodeJS.ProcessEnv, signal?: AbortSignal) => Promise<Result>
     ): Promise<Result>
+    /**
+     * Runs a command with no time limit on its questions. With `editFile`, git's editor asks through it too.
+     * `onTouchKeyCancel` is to stop git, which ssh otherwise keeps waiting.
+     */
+    runAsking<Result>(
+        repository: Git & { repositoryPath?: string },
+        options: AskingOptions,
+        run: (environment: NodeJS.ProcessEnv) => Promise<Result>
+    ): Promise<Result>
+}
+
+export interface AskingOptions {
+    editFile?: EditFile
+    onTouchKeyCancel?: () => void
 }
 
 export const NOT_ASKING: RemoteCommands = {
     run: runAction,
-    runQuietly: (_repository, run) => run({})
+    runQuietly: (_repository, run) => run({}),
+    // An editor would wait with nothing on screen.
+    runAsking: (_repository, _options, run) =>
+        run({ GIT_TERMINAL_PROMPT: '0', GIT_EDITOR: 'false', GIT_SEQUENCE_EDITOR: 'false' })
 }
 
 export interface AskerDependencies {
@@ -42,6 +64,10 @@ export class Asker implements RemoteCommands {
     private readonly answers = new Map<string, string>()
     // Once the user cancels, the rest of the action asks nothing.
     private isCancelled = false
+
+    get hasCancelled(): boolean {
+        return this.isCancelled
+    }
 
     constructor(private readonly dependencies: AskerDependencies) {}
 
@@ -107,16 +133,34 @@ export class Asker implements RemoteCommands {
         return this.whileAnswering(repository, null, onCancel, (environment) => run(environment, stop.signal))
     }
 
+    runAsking<Result>(
+        repository: Git & { repositoryPath?: string },
+        { editFile, onTouchKeyCancel }: AskingOptions,
+        run: (environment: NodeJS.ProcessEnv) => Promise<Result>
+    ): Promise<Result> {
+        const onCancel = (question: ReadPrompt): void => {
+            if (question.kind === 'touch-key') onTouchKeyCancel?.()
+        }
+        return this.whileAnswering(repository, this.dependencies.askUser, onCancel, run, editFile)
+    }
+
     // Runs one git command with the variables that make git and ssh ask here.
     private async whileAnswering<Result>(
         repository: Git & { repositoryPath?: string },
         askUser: AskUser | null,
         onCancel: (question: ReadPrompt) => void,
-        run: (environment: NodeJS.ProcessEnv) => Promise<Result>
+        run: (environment: NodeJS.ProcessEnv) => Promise<Result>,
+        editFile?: EditFile
     ): Promise<Result> {
         const askedHere = new Set<string>()
-        const handler: AskpassHandler = (request, signal) =>
-            this.answer(request, signal, askedHere, askUser, onCancel)
+        const handler: AskpassHandler = async (request, signal) => {
+            if (request.promptKind !== EDIT_PROMPT_KIND) {
+                return this.answer(request, signal, askedHere, askUser, onCancel)
+            }
+            // Cancelling an edit fails only the editor, and git's later questions are still asked.
+            if (editFile === undefined || askUser === null) return null
+            return (await editFile(request.prompt, askUser, signal)) ? '' : null
+        }
         const [scriptPath, askPassSetting, registration] = await Promise.all([
             this.dependencies.scriptPath(),
             runGit({ ...repository, gitArguments: ['config', '--get', 'core.askPass'] }),
@@ -127,7 +171,8 @@ export class Asker implements RemoteCommands {
                 ...askpassVariables(process.platform, process.env, scriptPath, askPassSetting.exitCode === 0),
                 GIT_TERMINAL_PROMPT: '0',
                 GITLANTERN_ASK_PORT: String(registration.port),
-                GITLANTERN_ASK_TOKEN: registration.token
+                GITLANTERN_ASK_TOKEN: registration.token,
+                ...(editFile === undefined ? {} : editorVariables(scriptPath))
             })
         } finally {
             registration.unregister()

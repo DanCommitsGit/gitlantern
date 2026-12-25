@@ -4,7 +4,7 @@ import { showNotification } from './background-push/push-notifications'
 
 const TITLE_COMMAND_LENGTH = 40
 
-/** Says that a rebase's commands ended, unless the window is focused or the person stopped the command. */
+/** Says that a command ended, unless the window is focused or the person stopped the command. */
 export function notifyCommandEnd(
     window: BrowserWindow,
     repositoryName: string,

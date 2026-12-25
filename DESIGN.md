@@ -39,16 +39,35 @@
 - Choosing a row that needs a branch, remote, tag or stash lists them in the same box. Branches are under the branch switcher's headings, and other lists have none. The input says what to pick, and a back arrow or Backspace in the empty input goes back.
 - Typing part of a name with words for the action lists the finished action, such as Merge fix/login into main… for "merge fix", up to 8 for each action. A name alone lists only Switch to for a branch, Fetch from for a remote and Show for a tag or stash.
 - "new branch fix", "create branch fix", "git branch fix", "git switch -c fix" and "git checkout -b fix" list Create branch fix, unless git refuses the name or a branch already has the name.
-- "git stash pop", "git stash apply" and "git stash drop" list that action for the newest stash first.
+- "git stash pop", "git stash apply" and "git stash drop" list that action for the newest stash.
 - An action is greyed out while its button is, except that Commit… doesn't need a summary, and actions that ask first open the same dialog. Items that can't run right now stay listed.
 - Before anything is typed, the headings are the stopped operation, Changes, Repository, Branch, Commit, Tags, Stashes, View, File, Edit and Window, with any other menu last. Under Repository and Branch the menu items come first.
 - Typing filters by name and hidden search words, and a match at the start of a word is listed above one in the middle of a word. A finished action for a typed name is listed above actions that match only by hidden search words. Headings follow the best match.
-- A git command finds its action, such as "git log" for History. A leading "git" is ignored when more words follow. A word starting with "-" lists only actions that run that option, so "git push --force" lists nothing. The exception is a diverged branch, where Push asks before pushing: "git push --force", "git push -f", "git push --force-with-lease" and "force push" find Push, and the bottom line names the remote branch with commits this branch doesn't have.
+- A typed word starting with "-" lists only actions that run that option. On a diverged branch, where Push asks before pushing, "force push" finds Push, and the bottom line names the remote branch with commits this branch doesn't have.
 - When nothing is typed, or only loose matches are listed, no row is highlighted, and Enter does nothing until an arrow key or hovering over a row highlights one. Down picks the first row. The same goes for commits, including in a list that opens already searched.
 - While the name and email are still to be set, Commit… shows the form that asks for them, and Amend last commit… is not listed.
 - One line at the bottom explains the highlighted row, or says why the row is greyed out, and stays empty for items such as Copy. With the command card on, a second line shows the git command, and with the command bar on, the command bar shows the command.
 - Enter or a click runs the highlighted row, and Escape closes the search.
 - Commit has no menu item. It stays on Ctrl+Enter in the commit form, and Search commands has Commit….
+
+## Typed git commands
+
+- Text that starts with `git` and a space is a git command. The input is monospace, and Enter runs the typed line, never a button, unless another row is highlighted.
+- A space typed after a second `git`, as in `git git `, leaves `git `, so typing a command in full from habit doesn't double `git`. An alias called git turns this off.
+- The input grows with the lines of the text up to 6, then scrolls. A long line scrolls sideways. Shift+Enter adds a line in a git command only. A pasted line break stays inside quotes, joins pasted commands with `&&`, and is a space elsewhere. Rows, the banner and the output's heading show a line break as ↵.
+- The first row is Run with the typed line and an Enter hint, highlighted from the start and again after each keystroke. Below it are up to 3 buttons that do exactly that command, then suggestions under one heading for each kind, such as Recent, Commands, Options and Branches.
+- Tab fills the highlighted suggestion, or the first one while Run is highlighted, and with nothing to fill does nothing. Shift+Tab moves to the output. Enter or a click on a suggestion fills it and runs nothing. A fill can be undone with Ctrl+Z.
+- With only `git ` typed there is no Run row and nothing is highlighted, so a second Enter after a command never runs it again. A held Enter does nothing.
+- When the word after `git ` is none of git's commands or aliases and the typed line starts an app row's label, as `git se` does, that row is listed with the buttons once 2 letters follow `git `. The whole label, as in `git settings`, leaves out Run and highlights the row, so Enter opens it.
+- A line that can't run keeps its Run row, greyed out, with the reason at the bottom.
+- "Type a git command…" under Repository puts `git ` in the box, and a command's name alone, such as "bisect", lists a row for it when no other row matches closely.
+- The welcome screen runs no git commands. `git clone <url>` opens the Clone dialog with the URL filled in.
+- While a command runs or has ended, the box is wider. It shows the command, "Failed", "Stopped" or "Exit code 1", and the output in git's colors, then a field for answering git while the command runs or the input for the next command. Once git has asked something, the field stays until the command ends, and an answer typed before the next prompt is sent at once. The output of a command that only reads stays at the top, and other output scrolls to the end as text arrives.
+- A question before a command replaces the rows, with Cancel focused. Cancel gives the line back.
+- Closing the box leaves a command that changes something running, with a banner that has Show output and Stop command. A command that only reads is stopped.
+- A command that fails with the box closed opens the box on the output, unless Show command output says not to, a dialog is open or a text field has focus. Then the banner says the command failed.
+- A command that only reads and exits with 1 to say no, such as a `git grep` that finds nothing, shows "Exit code 1" in grey and counts as no failure.
+- A typed command, also one that only reads, sends the Notify when commands end notification. Exit code 1 that says no counts as finished.
 
 ## Commands
 
@@ -271,6 +290,7 @@
 - When git or ssh has a question during Fetch, Pull, Push, Clone, a tag push, or a tag or remote branch deletion, a dialog asks it, above any other dialog. A sign-in asks for the username and password together, with a line about access tokens for github.com. A username written in the remote's URL can't be changed. The other questions are an SSH server password, a key's passphrase, whether to connect to a server for the first time, a security key to touch, and anything else in git's own words with a field that hides what is typed.
 - Escape and Cancel cancel the question, and clicking outside does nothing. The first empty field has focus, or else the main button, and Enter submits. The main button works once the fields are filled, and an answer to a question shown in git's own words may be left empty.
 - An answer is used again for the same question for the rest of the action, so a Push doesn't ask twice. A wrong passphrase or SSH password is asked for again, saying it didn't work. After a cancel, the action asks nothing more, and git's output is replaced by "You cancelled the question, so git stopped."
+- When git wants a file edited for a typed command, a dialog titled for the task, such as Write the commit message or Edit the rebase list, shows the file in one monospace text area with Cancel and Save. A message is shown without git's comment lines, and the rebase list and a hunk keep them. The cursor starts at the top, Enter makes a new line, Ctrl+Enter (Cmd+Enter on macOS) saves, and Escape cancels. Cancelling changed text asks Discard your changes? first. While a message has a line git would drop, a note under the text says which lines git leaves out.
 - Several questions show one after another. A question in a window that was hidden during a push brings the window back, and closing a window cancels its questions. Automatic fetch never asks.
 - Closing a window while it is pushing hides the window until the push ends, and quitting during a push hides every window. Opening GitLantern or that repository again shows the same window, still pushing. A pull that will be followed by a push counts as pushing, and so does pushing a tag.
 - When the push ends and the window is still hidden, the window closes and GitLantern says how the push went, with a system notification or a popup. By default a push that worked shows a notification and a push that failed shows a popup. The When a push finishes after you close the window setting, under Sync in Settings, changes either, and can turn off the message for a push that worked. macOS has no such setting and always shows a popup.

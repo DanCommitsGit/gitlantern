@@ -144,8 +144,10 @@ export interface Settings {
     /** Changes only the order the interactive rebase list shows its rows in. */
     rebaseListOrder: RebaseListOrder
     commandOutput: CommandOutputSetting
-    /** Whether a system notification says that a rebase's commands ended while GitLantern wasn't focused. */
+    /** Whether a system notification says that typed or rebase commands ended while GitLantern wasn't focused. */
     commandNotifications: boolean
+    /** Whether to ask before a typed git command that Undo can't take back, and before other programs it starts. */
+    askBeforeTypedCommands: boolean
     stashListStyle: StashListStyle
     /** Whether the Stash changes dialog opens with untracked files ticked too. */
     stashUntrackedFiles: boolean
@@ -197,6 +199,7 @@ export const DEFAULT_SETTINGS: Settings = {
     rebaseListOrder: 'newest-first',
     commandOutput: 'on-failure',
     commandNotifications: true,
+    askBeforeTypedCommands: true,
     stashListStyle: 'one-list',
     stashUntrackedFiles: false,
     restageStashedChanges: false,

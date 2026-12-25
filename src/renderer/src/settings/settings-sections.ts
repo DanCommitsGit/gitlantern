@@ -92,7 +92,14 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
         name: 'Git',
         group: 'Git',
         icon: GitBranch,
-        settings: ['gitSource', 'squashMessage', 'rebaseListOrder', 'commandOutput', 'commandNotifications']
+        settings: [
+            'gitSource',
+            'squashMessage',
+            'rebaseListOrder',
+            'commandOutput',
+            'commandNotifications',
+            'askBeforeTypedCommands'
+        ]
     }
 ]
 

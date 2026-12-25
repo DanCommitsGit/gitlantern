@@ -26,6 +26,8 @@ export interface RepositoryStatus {
     staged: FileChange[]
     // The merge, rebase, cherry-pick or revert git stopped in the middle of, or null; see readOperation.
     operation: Operation | null
+    // Set while a typed command that changes something runs, when nothing else can be changed.
+    isTypedCommandRunning?: boolean
 }
 
 export const OPERATION_KINDS = ['merge', 'rebase', 'cherry-pick', 'revert'] as const

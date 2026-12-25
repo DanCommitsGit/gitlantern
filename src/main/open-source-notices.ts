@@ -29,7 +29,7 @@ export function readOpenSourceNotices(
                       name: 'Git documentation',
                       version: versions.configDocs.gitVersion,
                       license: 'GPL-2.0-only',
-                      text: `The setting descriptions in Git settings come from Git's documentation at v${versions.configDocs.gitVersion}. The source is at ${versions.configDocs.source}\n\n${gitLicense}`
+                      text: `The setting descriptions in Git settings, and the command and option descriptions in Search commands, come from Git's documentation at v${versions.configDocs.gitVersion}. The source is at ${versions.configDocs.source} and https://github.com/git/git/tree/v${versions.configDocs.gitVersion}/Documentation\n\n${gitLicense}`
                   }
               ]),
         {

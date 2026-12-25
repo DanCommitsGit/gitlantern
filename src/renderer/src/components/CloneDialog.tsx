@@ -8,12 +8,13 @@ import { errorMessage } from '../error-message'
 import { DimWindowControls } from './DimWindowControls'
 
 interface CloneDialogProps {
+    initialUrl?: string
     onCloned(result: OpenResult, record: CommandRecord): void
     onClose(): void
 }
 
-export function CloneDialog({ onCloned, onClose }: CloneDialogProps): React.JSX.Element {
-    const [url, setUrl] = useState('')
+export function CloneDialog({ initialUrl = '', onCloned, onClose }: CloneDialogProps): React.JSX.Element {
+    const [url, setUrl] = useState(initialUrl)
     const [parentFolder, setParentFolder] = useState<string | null>(null)
     const [isCloning, setIsCloning] = useState(false)
     const [progress, setProgress] = useState('')

@@ -71,6 +71,15 @@ const APP_DATA_REPAIRS: StoredDataRepairs<AppData> = {
                   )
               ) as AppData['recentCommands'])
             : undefined,
+    recentTypedCommands: (value) =>
+        isPlainObject(value)
+            ? (Object.fromEntries(
+                  Object.entries(value).filter(
+                      ([, commands]) =>
+                          Array.isArray(commands) && commands.every((command) => typeof command === 'string')
+                  )
+              ) as AppData['recentTypedCommands'])
+            : undefined,
     windowPlacements: (value) =>
         isPlainObject(value)
             ? (Object.fromEntries(
@@ -116,6 +125,7 @@ function createAppDataDefaults(): { [Key in keyof AppData]: AppData[Key] } {
         commitDrafts: {},
         pushFailures: {},
         recentCommands: {},
+        recentTypedCommands: {},
         windowPlacements: {},
         lastWindowPlacement: null,
         logScopes: {}
@@ -146,6 +156,7 @@ function moveToMemoryWhenFileFails(fileStore: AppDataStore, onNotSaved: () => vo
         commitDrafts: fileStore.get('commitDrafts'),
         pushFailures: fileStore.get('pushFailures'),
         recentCommands: fileStore.get('recentCommands'),
+        recentTypedCommands: fileStore.get('recentTypedCommands'),
         windowPlacements: fileStore.get('windowPlacements'),
         lastWindowPlacement: fileStore.get('lastWindowPlacement'),
         logScopes: fileStore.get('logScopes')

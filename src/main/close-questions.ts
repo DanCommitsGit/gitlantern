@@ -41,7 +41,8 @@ async function confirmWarning(
 export async function askBeforeClosing(
     window: BrowserWindow,
     isCloning: boolean,
-    isRunningCommand = false
+    isRunningCommand = false,
+    isRebaseCommand = false
 ): Promise<boolean> {
     if (!hasCloseQuestion(window, isCloning, isRunningCommand)) return true
     // A question on a minimized window can't be seen.
@@ -63,7 +64,7 @@ export async function askBeforeClosing(
         !(await confirmWarning(
             window,
             'A command is still running',
-            'Closing this window stops the command. The rebase stops there.',
+            `Closing this window stops the command.${isRebaseCommand ? ' The rebase stops there.' : ''}`,
             ['Stop command and close', 'Keep window open']
         ))
     ) {

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
     requireGitQuestionAnswer,
+    requireTypedCommandOptions,
+    requireTypedCommandText,
     requireBoolean,
     requireBranchJoinRequest,
     requireBranchAtRequest,
@@ -460,5 +462,19 @@ describe('requireGitQuestionAnswer', () => {
         for (const value of [{ username: '', secret: 'hunter2\n' }, { secret: 'x' }, 'yes', undefined]) {
             expect(() => requireGitQuestionAnswer(value)).toThrow(/^Expected an answer$/)
         }
+    })
+})
+
+describe('typed command requests', () => {
+    it('takes text, also with line breaks', () => {
+        expect(requireTypedCommandText('git commit -m "a\nb"')).toBe('git commit -m "a\nb"')
+        expect(() => requireTypedCommandText(1)).toThrow(TypeError)
+        expect(() => requireTypedCommandText('git\0')).toThrow(TypeError)
+    })
+
+    it('takes only lists of strings as options', () => {
+        const options = { confirmedQuestions: ['a'], trustedFolders: [] }
+        expect(requireTypedCommandOptions(options)).toEqual(options)
+        expect(() => requireTypedCommandOptions({ confirmedQuestions: true })).toThrow(TypeError)
     })
 })

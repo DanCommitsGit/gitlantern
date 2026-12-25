@@ -207,6 +207,16 @@ export function createAppWindows(
                         notifyCommandEnd(window, basename(repositoryPath), command)
                     }
                 },
+                onTypedCommandChanged: (state) => {
+                    if (!window.isDestroyed()) {
+                        window.webContents.send(IPC_CHANNELS.typedCommandChanged, state)
+                    }
+                },
+                onTypedCommandRecord: (record) => {
+                    if (!window.isDestroyed()) {
+                        window.webContents.send(IPC_CHANNELS.typedCommandRecorded, record)
+                    }
+                },
                 onCommandProgress: () => {
                     if (!window.isDestroyed()) {
                         window.webContents.send(IPC_CHANNELS.commandProgressChanged, null)
@@ -295,7 +305,7 @@ export function createAppWindows(
         updateRecentRepositoryMenus(store, openFolder)
     }
 
-    // What closing the session's window would end: a clone, and a command of a rebase.
+    // What closing the session's window would end: a clone, and a command.
     function runningIn(session: RepositorySession): [isCloning: boolean, isRunningCommand: boolean] {
         return [session.isCloning(), session.isRunningCommand()]
     }
@@ -303,7 +313,8 @@ export function createAppWindows(
     // Asks what closing the window would lose, and ends a running command when the window may close.
     async function ask(window: BrowserWindow): Promise<boolean> {
         const session = sessions.get(window.webContents.id)
-        if (!(await askBeforeClosing(window, ...runningIn(session)))) return false
+        const isRebaseCommand = session.isRunningRebaseCommand()
+        if (!(await askBeforeClosing(window, ...runningIn(session), isRebaseCommand))) return false
         await session.endCommandRun().catch((error: unknown) => logError('Could not stop a command', error))
         return true
     }

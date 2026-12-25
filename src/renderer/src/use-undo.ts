@@ -4,6 +4,7 @@ import { NOTIFICATION_SOURCES } from '../../shared/notifications'
 import type { UndoDirection, UndoOutcome, UndoState } from '../../shared/undo'
 import { raiseNotification, resolveNotifications } from './notifications/raise-notification'
 import { showToast } from './toast'
+import { undoneMessage } from './undo-message'
 import { useMenuCommand } from './use-menu-command'
 
 type CommitMessage = { summary: string; description: string }
@@ -36,15 +37,11 @@ function isEditingText(): boolean {
     )
 }
 
-function sentenceCase(text: string): string {
-    return text.charAt(0).toUpperCase() + text.slice(1)
-}
-
 function report(direction: UndoDirection, outcome: UndoOutcome): void {
     if (outcome.kind === 'nothing-to-do') return
     if (outcome.kind === 'done') {
         resolveNotifications(NOTIFICATION_SOURCES.undo)
-        showToast(`${sentenceCase(outcome.label)} ${direction === 'undo' ? 'undone' : 'redone'}`)
+        showToast(undoneMessage(outcome.label, direction, { platform: window.api.platform }))
     } else if (outcome.kind === 'refused') {
         raiseNotification(
             'error',

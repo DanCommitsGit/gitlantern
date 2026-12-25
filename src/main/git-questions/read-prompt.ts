@@ -2,7 +2,7 @@ import type { GitQuestionDetails } from '../../shared/git-questions'
 
 /** A question read from a prompt. git asks for a sign-in's username and password one at a time. */
 export type ReadPrompt =
-    | Exclude<GitQuestionDetails, { kind: 'sign-in' }>
+    | Exclude<GitQuestionDetails, { kind: 'sign-in' | 'edit-file' }>
     | (Extract<GitQuestionDetails, { kind: 'sign-in' }> & { asksFor: 'username' | 'password' })
 
 // Newer versions of git percent-encode the username in prompts, and older ones leave an "@" in it as it is.

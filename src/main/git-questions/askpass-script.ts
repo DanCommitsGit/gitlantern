@@ -14,11 +14,34 @@ printf '%s\\n' "$answer"
 `
 }
 
-/** Writes the askpass script into `folder`, replacing an older one, and returns its path with forward slashes. */
+/** What the askpass script is given as SSH_ASKPASS_PROMPT when git runs it as its editor. */
+export const EDIT_PROMPT_KIND = 'gitlantern-edit'
+
+// git quotes the name of an editor that fails, so git's editor is this script behind a short variable.
+const EDITOR_SCRIPT = `#!/bin/sh
+SSH_ASKPASS_PROMPT=${EDIT_PROMPT_KIND}
+export SSH_ASKPASS_PROMPT
+exec "$(dirname "$0")/askpass.sh" "$@" >/dev/null
+`
+
+/** The script `writeAskpassScript` writes beside the askpass script for git to run as its editor. */
+export function editorScriptPath(askpassScriptPath: string): string {
+    return askpassScriptPath.replace(/askpass\.sh$/, 'editor.sh')
+}
+
+async function writeScript(path: string, contents: string): Promise<void> {
+    await writeFile(path, contents)
+    await chmod(path, 0o700)
+}
+
+/**
+ * Writes the askpass and editor scripts into `folder`, replacing older ones, and returns the askpass script's path with
+ * forward slashes.
+ */
 export async function writeAskpassScript(folder: string): Promise<string> {
     const scriptPath = join(folder, 'askpass.sh')
     await mkdir(folder, { recursive: true })
-    await writeFile(scriptPath, askpassScript(process.platform))
-    await chmod(scriptPath, 0o700)
+    await writeScript(scriptPath, askpassScript(process.platform))
+    await writeScript(editorScriptPath(scriptPath), EDITOR_SCRIPT)
     return scriptPath.replaceAll('\\', '/')
 }

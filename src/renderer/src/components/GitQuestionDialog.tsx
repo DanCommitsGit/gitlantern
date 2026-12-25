@@ -1,18 +1,23 @@
 import { AlertDialog } from '@base-ui/react/alert-dialog'
-import { useEffect, useEffectEvent, useId, useRef, useState, type FormEvent } from 'react'
-import type { GitQuestion, GitQuestionAnswer } from '../../../shared/git-questions'
-import { errorMessage } from '../error-message'
+import { useId, useRef, useState, type FormEvent } from 'react'
+import type { GitQuestion } from '../../../shared/git-questions'
 import { gitQuestionText, isGitHubSignIn, retryTextOf } from '../git-question-text'
-import { raiseNotification } from '../notifications/raise-notification'
+import { focusAfterQuestion, useCancellableAnswer } from '../use-cancellable-answer'
 import { useGitQuestion } from '../use-git-question'
 import { DimWindowControls } from './DimWindowControls'
+import { EditFileForm } from './EditFileForm'
 import { GitQuestionBody } from './GitQuestionBody'
 
 /** Asks the user what git or ssh is asking, above any other dialog. */
 export function GitQuestionDialog(): React.JSX.Element | null {
     const question = useGitQuestion()
+    if (question === null) return null
     // The key gives each question empty fields.
-    return question && <GitQuestionForm key={question.id} question={question} />
+    return question.kind === 'edit-file' ? (
+        <EditFileForm key={question.id} question={question} />
+    ) : (
+        <GitQuestionForm key={question.id} question={question} />
+    )
 }
 
 function GitQuestionForm({ question }: { question: GitQuestion }): React.JSX.Element {
@@ -31,22 +36,7 @@ function GitQuestionForm({ question }: { question: GitQuestion }): React.JSX.Ele
     const canSubmit =
         (!isSignIn || username !== '') && (secretLabel === null || question.kind === 'other' || secret !== '')
 
-    function answer(given: GitQuestionAnswer | null): void {
-        window.api
-            .answerGitQuestion(question.id, given)
-            .catch((error: unknown) => raiseNotification('error', errorMessage(error)))
-    }
-
-    // A dialog under this one, such as Clone, would also act on Escape.
-    const cancelOnEscape = useEffectEvent((event: KeyboardEvent) => {
-        if (event.key !== 'Escape' || event.isComposing) return
-        event.stopImmediatePropagation()
-        answer(null)
-    })
-    useEffect(() => {
-        window.addEventListener('keydown', cancelOnEscape, true)
-        return () => window.removeEventListener('keydown', cancelOnEscape, true)
-    }, [])
+    const answer = useCancellableAnswer(question.id)
 
     function submit(event: FormEvent): void {
         event.preventDefault()
@@ -59,13 +49,6 @@ function GitQuestionForm({ question }: { question: GitQuestion }): React.JSX.Ele
         return secretField.current ?? submitButton.current ?? cancelButton.current
     }
 
-    // The focus before this dialog can be behind a dialog that is still open, such as a Clone button.
-    function finalFocus(): HTMLElement | boolean {
-        // The next question focuses its own field.
-        if (document.querySelector('[data-git-question]:not([data-closed])') !== null) return false
-        return document.querySelector<HTMLElement>('[role="alertdialog"], [role="dialog"]') ?? true
-    }
-
     return (
         <AlertDialog.Root open onOpenChange={(open) => !open && answer(null)}>
             <AlertDialog.Portal>
@@ -75,7 +58,7 @@ function GitQuestionForm({ question }: { question: GitQuestion }): React.JSX.Ele
                     className="dialog"
                     data-git-question
                     initialFocus={firstFocus}
-                    finalFocus={finalFocus}
+                    finalFocus={focusAfterQuestion}
                 >
                     <form className="flex flex-col gap-3.5" onSubmit={submit}>
                         <AlertDialog.Title className="text-title wrap-anywhere">{title}</AlertDialog.Title>

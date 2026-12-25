@@ -35,6 +35,14 @@ export interface SettingText {
     searchWords?: readonly string[]
 }
 
+// A setting that isn't on or off is a dropdown unless it has its own control, so leaving out its choices is a type
+// error.
+type TextOf<Key extends SettingsPageKey> = Settings[Key] extends boolean
+    ? SettingText
+    : Key extends 'remoteUrlRules'
+      ? SettingText
+      : SettingText & Required<Pick<SettingText, 'choices'>>
+
 export const SETTING_TEXT = {
     theme: {
         label: 'Theme',
@@ -192,7 +200,13 @@ export const SETTING_TEXT = {
     commandNotifications: {
         label: 'Notify when commands end',
         searchWords: ['alerts', 'toast', 'finished', 'done'],
-        description: "A system notification when a rebase's commands end, while GitLantern isn't focused."
+        description:
+            "A system notification when a command you typed or a rebase's commands end, while GitLantern isn't focused."
+    },
+    askBeforeTypedCommands: {
+        label: "Ask before commands that Undo can't take back",
+        description: 'Git commands you type in Search commands, and other programs they start.',
+        searchWords: ['confirm', 'warning', 'dangerous', 'force push']
     },
     stashListStyle: {
         label: 'Stash list',
@@ -285,4 +299,4 @@ export const SETTING_TEXT = {
             { value: 'installed', label: 'Installed on this computer' }
         ]
     }
-} as const satisfies Record<SettingsPageKey, SettingText>
+} as const satisfies { [Key in SettingsPageKey]: TextOf<Key> }

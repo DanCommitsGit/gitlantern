@@ -35,6 +35,7 @@ const SETTING_REPAIRS: StoredDataRepairs<Settings> = {
     rebaseListOrder: (value) => (SETTING_CHECKS.rebaseListOrder(value) ? value : undefined),
     commandOutput: (value) => (SETTING_CHECKS.commandOutput(value) ? value : undefined),
     commandNotifications: (value) => (SETTING_CHECKS.commandNotifications(value) ? value : undefined),
+    askBeforeTypedCommands: (value) => (SETTING_CHECKS.askBeforeTypedCommands(value) ? value : undefined),
     stashListStyle: (value) => (SETTING_CHECKS.stashListStyle(value) ? value : undefined),
     stashUntrackedFiles: (value) => (SETTING_CHECKS.stashUntrackedFiles(value) ? value : undefined),
     restageStashedChanges: (value) => (SETTING_CHECKS.restageStashedChanges(value) ? value : undefined),

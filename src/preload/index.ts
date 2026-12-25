@@ -4,6 +4,8 @@ import { IPC_CHANNELS, type GitCheck, type GitlanternApi } from '../shared/gitla
 import type { Notification } from '../shared/notifications'
 import type { GitQuestion } from '../shared/git-questions'
 import type { UpdateStatus } from '../shared/update-types'
+import type { CommandRecord } from '../shared/command-record'
+import type { TypedCommandState } from '../shared/typed-command/typed-command-state'
 
 const api: GitlanternApi = {
     platform: process.platform,
@@ -112,6 +114,27 @@ const api: GitlanternApi = {
     readCommitTemplate: () => ipcRenderer.invoke(IPC_CHANNELS.readCommitTemplate),
     readDate: (text) => ipcRenderer.invoke(IPC_CHANNELS.readDate, text),
     fetch: (isAskedByUser) => ipcRenderer.invoke(IPC_CHANNELS.fetch, isAskedByUser),
+    readTypedCommandContext: () => ipcRenderer.invoke(IPC_CHANNELS.readTypedCommandContext),
+    readTypedCommandNames: () => ipcRenderer.invoke(IPC_CHANNELS.readTypedCommandNames),
+    readTypedCommandFlags: (command, subcommand) =>
+        ipcRenderer.invoke(IPC_CHANNELS.readTypedCommandFlags, command, subcommand),
+    readTypedCommandArguments: () => ipcRenderer.invoke(IPC_CHANNELS.readTypedCommandArguments),
+    runTypedCommand: (text, options) => ipcRenderer.invoke(IPC_CHANNELS.runTypedCommand, text, options),
+    cancelTypedCommandCheck: () => ipcRenderer.invoke(IPC_CHANNELS.cancelTypedCommandCheck),
+    readTypedCommand: () => ipcRenderer.invoke(IPC_CHANNELS.readTypedCommand),
+    answerTypedCommand: (id, text) => ipcRenderer.invoke(IPC_CHANNELS.answerTypedCommand, id, text),
+    endTypedCommandInput: (id) => ipcRenderer.invoke(IPC_CHANNELS.endTypedCommandInput, id),
+    stopTypedCommand: (id) => ipcRenderer.invoke(IPC_CHANNELS.stopTypedCommand, id),
+    onTypedCommandChanged: (listener) => {
+        const forward = (_event: IpcRendererEvent, state: TypedCommandState): void => listener(state)
+        ipcRenderer.on(IPC_CHANNELS.typedCommandChanged, forward)
+        return () => ipcRenderer.removeListener(IPC_CHANNELS.typedCommandChanged, forward)
+    },
+    onTypedCommandRecord: (listener) => {
+        const forward = (_event: IpcRendererEvent, record: CommandRecord): void => listener(record)
+        ipcRenderer.on(IPC_CHANNELS.typedCommandRecorded, forward)
+        return () => ipcRenderer.removeListener(IPC_CHANNELS.typedCommandRecorded, forward)
+    },
     readGitQuestion: () => ipcRenderer.invoke(IPC_CHANNELS.readGitQuestion),
     answerGitQuestion: (id, answer) => ipcRenderer.invoke(IPC_CHANNELS.answerGitQuestion, id, answer),
     onGitQuestion: (listener) => {

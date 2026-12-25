@@ -4,6 +4,7 @@ import type { GitQuestion } from '../../../shared/git-questions'
 export function GitQuestionBody({ question }: { question: GitQuestion }): React.JSX.Element | null {
     switch (question.kind) {
         case 'sign-in':
+        case 'edit-file':
             return null
         case 'server-password':
             return <p className="wrap-anywhere">You&apos;re signing in as {question.user}.</p>

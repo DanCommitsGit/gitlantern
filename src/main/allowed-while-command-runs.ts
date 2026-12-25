@@ -2,15 +2,29 @@ import { IPC_CHANNELS } from '../shared/gitlantern-api'
 
 type ChannelName = keyof typeof IPC_CHANNELS
 
-// The requests that change nothing in the repository a rebase is running a command in. Every other request is refused
+// The requests that change nothing in the repository a command is running in. Every other request is refused
 // until the command ends, so a new one is refused too until it is listed here.
 const NAMES: ChannelName[] = [
     'stopCommand',
+    // A window that reloads gets its open repository back. While a command runs, neither checkGit nor
+    // openStartupRepository switches git or closes the repository.
+    'checkGit',
+    'openStartupRepository',
     'readCommandOutput',
     // Answering a question git is asking changes nothing by itself.
     'readGitQuestion',
     'answerGitQuestion',
     'readRecentCommands',
+    // The typed command that is running, and what the command box reads.
+    'readTypedCommandContext',
+    'readTypedCommandNames',
+    'readTypedCommandFlags',
+    'readTypedCommandArguments',
+    'cancelTypedCommandCheck',
+    'readTypedCommand',
+    'answerTypedCommand',
+    'endTypedCommandInput',
+    'stopTypedCommand',
     // Reading the repository.
     'readStatus',
     'readBranches',

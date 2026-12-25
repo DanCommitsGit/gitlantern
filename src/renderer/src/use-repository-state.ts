@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import type { CommandRecord } from '../../shared/command-record'
 import type { Branch, FileDiff, Remote, RepositoryStatus, Stash, Tag } from '../../shared/repository-types'
 import {
@@ -12,6 +12,7 @@ import { NOTIFICATION_SOURCES } from '../../shared/notifications'
 import { tagsWithRemoteState } from '../../shared/remote-choice'
 import { raiseNotification, resolveNotifications } from './notifications/raise-notification'
 import { useSettings } from './settings/settings-context'
+import type { TypedCommandHold } from './typed-command/typed-command-hold'
 
 export interface RepositoryState {
     status: RepositoryStatus | null
@@ -37,7 +38,10 @@ function reportError(error: unknown, source?: string): void {
     raiseNotification('error', errorMessage(error), source)
 }
 
-export function useRepositoryState(onRecord: (record: CommandRecord) => void): RepositoryState {
+export function useRepositoryState(
+    onRecord: (record: CommandRecord) => void,
+    typedCommandHold: RefObject<TypedCommandHold>
+): RepositoryState {
     const [status, setStatus] = useState<RepositoryStatus | null>(null)
     const [branches, setBranches] = useState<Branch[]>([])
     const [stashes, setStashes] = useState<Stash[]>([])
@@ -81,30 +85,38 @@ export function useRepositoryState(onRecord: (record: CommandRecord) => void): R
     useEffect(() => {
         function refreshOnFocus(): void {
             // A running command's changes are read once it finishes.
-            if (runningCommandCount.current > 0) return
+            if (runningCommandCount.current > 0 || typedCommandHold.current === 'held') return
             const hasWaitingChange = hasChangeWhileUnfocused.current && refreshTrigger === 'repository-change'
             hasChangeWhileUnfocused.current = false
             if (refreshTrigger === 'focus' || hasWaitingChange) void refresh()
         }
         window.addEventListener('focus', refreshOnFocus)
         return () => window.removeEventListener('focus', refreshOnFocus)
-    }, [refresh, refreshTrigger])
+    }, [refresh, refreshTrigger, typedCommandHold])
 
     useEffect(
         () =>
             window.api.onRepositoryChanged(() => {
-                if (runningCommandCount.current > 0) return
-                if (refreshOnlyWhenFocused && !document.hasFocus()) {
+                if (runningCommandCount.current > 0 || typedCommandHold.current === 'held') return
+                const isAfterTypedCommand = typedCommandHold.current === 'read-next'
+                typedCommandHold.current = 'free'
+                if (!isAfterTypedCommand && refreshOnlyWhenFocused && !document.hasFocus()) {
                     hasChangeWhileUnfocused.current = true
                     return
                 }
                 void refresh()
             }),
-        [refresh, refreshOnlyWhenFocused]
+        [refresh, refreshOnlyWhenFocused, typedCommandHold]
     )
 
     // A rebase's commands change git's state while the step that runs them is still waiting.
-    useEffect(() => window.api.onCommandProgress(() => void refresh()), [refresh])
+    useEffect(
+        () =>
+            window.api.onCommandProgress(() => {
+                if (typedCommandHold.current !== 'held') void refresh()
+            }),
+        [refresh, typedCommandHold]
+    )
 
     const selected = useMemo(() => {
         if (status === null) return null

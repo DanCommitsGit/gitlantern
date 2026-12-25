@@ -1,3 +1,5 @@
+import { convertInline, preprocess } from './asciidoc-text.mts'
+
 /** One Documentation/config/*.adoc file, or Documentation/config.adoc. */
 export interface ConfigDocFile {
     name: string
@@ -5,24 +7,6 @@ export interface ConfigDocFile {
 }
 
 const ALLOWED_FROM_MAIN_FILE = new Set(['include.path', 'includeIf.<condition>.path'])
-
-// Attributes the git-config manual defines. An `ifdef` of any attribute is left out, because none are set, and an `ifndef` is kept.
-function withoutConditionals(lines: string[]): string[] {
-    const kept: string[] = []
-    // Each open conditional says whether its lines are kept.
-    const openConditionals: boolean[] = []
-    for (const line of lines) {
-        const conditional = /^(ifdef|ifndef|endif)::[^[]*\[\]\s*$/.exec(line)
-        if (conditional === null) {
-            if (openConditionals.every(Boolean)) kept.push(line)
-        } else if (conditional[1] === 'endif') {
-            openConditionals.pop()
-        } else {
-            openConditionals.push(conditional[1] === 'ifndef')
-        }
-    }
-    return kept
-}
 
 // `key`:: or key::, where the key has a dot and is not one of the includeIf conditions listed in config.adoc.
 function keyOfLine(line: string): string | null {
@@ -33,34 +17,6 @@ function keyOfLine(line: string): string | null {
 // A setting named under a `section.*` key, such as `addEmbeddedRepo::` under `advice.*`.
 function subKeyOfLine(line: string): string | null {
     return /^\t?([A-Za-z][\w-]*):::?\s*$/.exec(line)?.[1] ?? null
-}
-
-const EMPHASIS_AND_BOLD = [
-    /(^|[\s(])'([^'\s][^']*?)'(?=[\s.,;:)]|$)/g,
-    /(^|[\s(])\*([^*\s][^*]*?)\*(?=[\s.,;:)]|$)/g,
-    /(^|[\s(])_([^_\s][^_]*?)_(?=[\s.,;:)]|$)/g
-]
-
-function convertPlainText(text: string): string {
-    let converted = text
-        .replaceAll('{litdd}', '--')
-        .replaceAll('{asterisk}', '*')
-        .replace(/\{see-(?:git-)?([a-z-]+)\}/g, (_match, command: string) => `See \`git ${command}\`.`)
-        .replace(/linkgit:([a-z0-9.-]+)\[\d\]/g, (_match, page: string) => page.replace(/^git-/, 'git '))
-        .replace(/<<[^,>]+,([^>]+)>>/g, '$1')
-        .replace(/<<([^>]+)>>/g, '$1')
-    for (const pattern of EMPHASIS_AND_BOLD) converted = converted.replace(pattern, '$1$2')
-    return converted
-}
-
-// Text between backticks stays as written, and `+x+` is how asciidoc spells a code span with special characters.
-function convertInline(line: string): string {
-    return line
-        .split(/(`[^`]+`)/)
-        .map((part, index) =>
-            index % 2 === 1 ? part.replace(/^`\+(.*)\+`$/, '`$1`') : convertPlainText(part)
-        )
-        .join('')
 }
 
 /**
@@ -96,7 +52,7 @@ export function convertConfigFile(text: string): Record<string, string> {
         isParagraphOpen = true
     }
 
-    for (const rawLine of withoutConditionals(text.split(/\r?\n/))) {
+    for (const rawLine of preprocess(text.split(/\r?\n/))) {
         const key = keyOfLine(rawLine)
         if (key !== null) {
             if (!isReadingKeys) finishKeys()

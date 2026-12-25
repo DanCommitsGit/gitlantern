@@ -6,7 +6,7 @@ import { SettingsDialog } from '../settings/SettingsDialog'
 import { useMenuCommand } from '../use-menu-command'
 import { AppMenubar } from './AppMenubar'
 import { AppName } from './AppName'
-import { CommandSearch } from './CommandSearch'
+import { CommandSearch, type TypedCommandRepository } from './CommandSearch'
 import { LogoMark } from './LogoMark'
 import { NotificationButton } from './NotificationButton'
 
@@ -14,9 +14,11 @@ interface TitleBarProps {
     /** Runs a change to the open repository. Absent when no repository is open. */
     runCommand?: RunCommand
     gitSettingRequest?: GitSettingRequest
+    /** Absent when no repository is open. */
+    typedCommands?: TypedCommandRepository
 }
 
-export function TitleBar({ runCommand, gitSettingRequest }: TitleBarProps): React.JSX.Element {
+export function TitleBar({ runCommand, gitSettingRequest, typedCommands }: TitleBarProps): React.JSX.Element {
     const titleBarRef = useRef<HTMLElement>(null)
     // Null while Git settings is closed. `key` is the setting it opened at, if any.
     const [gitSettings, setGitSettings] = useState<{ key?: string } | null>(null)
@@ -38,7 +40,7 @@ export function TitleBar({ runCommand, gitSettingRequest }: TitleBarProps): Reac
                 </>
             )}
             <span className="min-w-0 flex-1" />
-            <CommandSearch anchor={titleBarRef} />
+            <CommandSearch anchor={titleBarRef} repository={typedCommands} />
             <NotificationButton />
             <SettingsDialog onOpenGitSettings={() => setGitSettings({})} />
             {gitSettings !== null && (

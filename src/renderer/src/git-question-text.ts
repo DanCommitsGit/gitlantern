@@ -1,4 +1,4 @@
-import { serverNameOf, type GitQuestion } from '../../shared/git-questions'
+import { serverNameOf, type EditPurpose, type GitQuestion } from '../../shared/git-questions'
 
 export interface GitQuestionText {
     title: string
@@ -8,8 +8,27 @@ export interface GitQuestionText {
     secretLabel: string | null
 }
 
+const EDIT_TITLES: Record<Exclude<EditPurpose, 'other'>, string> = {
+    'commit-message': 'Write the commit message',
+    'merge-message': 'Write the merge message',
+    'tag-message': 'Write the tag message',
+    note: 'Write the note',
+    'rebase-list': 'Edit the rebase list',
+    hunk: 'Edit the hunk',
+    'branch-description': 'Describe the branch'
+}
+
 export function gitQuestionText(question: GitQuestion): GitQuestionText {
     switch (question.kind) {
+        case 'edit-file':
+            return {
+                title:
+                    question.purpose === 'other'
+                        ? `Edit ${question.fileName}`
+                        : EDIT_TITLES[question.purpose],
+                submitLabel: 'Save',
+                secretLabel: null
+            }
         case 'sign-in':
             return {
                 title: `Sign in to ${serverNameOf(question.address)}`,

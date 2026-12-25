@@ -20,7 +20,7 @@ export function addRemoteAction(
     }
 }
 
-export function cloneAction(clone: () => void): SearchAction {
+export function cloneAction(clone: (url?: string) => void): SearchAction {
     return {
         id: 'clone',
         label: 'Clone…',
@@ -30,6 +30,7 @@ export function cloneAction(clone: () => void): SearchAction {
             explanation: 'Downloads a repository from a URL into a new folder'
         },
         searchWords: ['git clone', 'download repository'],
-        onSelect: clone
+        onSelect: () => clone(),
+        onSelectWithText: clone
     }
 }
