@@ -12,6 +12,7 @@ import {
 } from 'react'
 import type { Commit } from '../../../shared/history-types'
 import type { RepositoryStatus } from '../../../shared/repository-types'
+import type { CommandView } from '../../../shared/typed-command/command-view'
 import { useSetCommandPreview } from '../command-preview'
 import type { SearchAction } from '../command-search/search-action'
 import { useCommandList } from '../command-search/use-command-list'
@@ -21,6 +22,7 @@ import { useSearchFocus } from '../search/use-search-focus'
 import { useSettings } from '../settings/settings-context'
 import { tabSuggestion } from '../typed-command/typed-groups'
 import { isOnlyGit, isTypedCommand } from '../typed-command/typed-line-text'
+import { useCommandView } from '../typed-command/use-command-view'
 import { useRunTypedCommand } from '../typed-command/use-run-typed-command'
 import { useSuggestionData } from '../typed-command/use-suggestion-data'
 import type { TypedCommandSession } from '../typed-command/use-typed-command'
@@ -39,6 +41,8 @@ export interface ChosenRow {
     commit?: Commit
     // For a row run with text from a typed command.
     text?: string
+    // Opens in place of running a row.
+    view?: CommandView
 }
 
 interface CommandSearchBoxProps {
@@ -88,7 +92,9 @@ export function CommandSearchBox({
     const isGitMode = step === undefined && isTypedCommand(query, platform)
     const runner = useRunTypedCommand(() => setQuery('git '))
     const { phase } = runner
+    const commandView = useCommandView(isGitMode && hasRepository ? query : '')
     const typed = useTypedGroups({
+        view: commandView.view,
         query: isGitMode ? query : '',
         cursor,
         actions: list.actions,
@@ -162,13 +168,22 @@ export function CommandSearchBox({
         inputRef.current?.focus()
     }
 
+    function openView(view: CommandView): void {
+        void window.api.rememberTypedCommand(query)
+        onChoose(
+            view.kind === 'clone' ? { id: 'clone', text: view.url } : { id: 'typed-view', view, text: query }
+        )
+    }
+
     function choose(row: SearchAction): void {
+        commandView.cancelHold()
         const action = list.currentRow(row)
         if (action.disabled) return
         const { typedLine, fillText, choicePlaceholder } = action
         if (typedLine?.kind === 'suggestion') {
             insert(typedLine.suggestion.insertText, typed.replaceStart, typed.replaceEnd)
-        } else if (typedLine?.kind === 'run') {
+        } else if (typedLine?.kind === 'view') openView(typedLine.view)
+        else if (typedLine?.kind === 'run') {
             if (dropSecondGit()) return
             if (typed.cloneUrl !== null) onChoose({ id: 'clone', text: typed.cloneUrl })
             else runner.run(query)
@@ -260,12 +275,27 @@ export function CommandSearchBox({
                             if ((event.key === 'Home' || event.key === 'End') && query.includes('\n')) {
                                 event.preventBaseUIHandler()
                             }
+                            let isSecondGit = false
                             const isSpaceOrEnter =
                                 event.key === ' ' || (event.key === 'Enter' && !event.shiftKey)
                             if (isSpaceOrEnter && !isComposing && dropSecondGit()) {
                                 // The space is the one already left after git, and Enter runs nothing.
                                 event.preventDefault()
                                 event.preventBaseUIHandler()
+                                isSecondGit = true
+                            }
+                            // Enter waits to know whether a view can show the line.
+                            const isLineEnter = event.key === 'Enter' && !event.shiftKey && !isComposing
+                            if (
+                                isLineEnter &&
+                                !isSecondGit &&
+                                commandView.isPending &&
+                                phase.kind === 'editing'
+                            ) {
+                                if (current && current.typedLine?.kind === 'run') {
+                                    event.preventBaseUIHandler()
+                                    commandView.holdEnter((view) => (view ? openView(view) : choose(current)))
+                                }
                             }
                             // Tab fills a suggestion in a git command. Moving the focus on would close the box and lose
                             // the line. A question's buttons are reached with Tab.

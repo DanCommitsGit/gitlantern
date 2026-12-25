@@ -44,6 +44,9 @@ import { editedStoppedMessage } from '../remaining-commits-state'
 import type { GitSettingRequest } from '../git-settings/git-setting-request'
 import { useOperationSteps } from '../use-operation-steps'
 import { useHasHeadParent } from '../use-has-head-parent'
+import type { CommandView } from '../../../shared/typed-command/command-view'
+import { selectionOfView } from '../typed-command/changes-view'
+import { typedLogOf, type TypedLogRequest } from '../typed-log-request'
 import { useMenuCommand } from '../use-menu-command'
 import { useUndo } from '../use-undo'
 import { useRemoteActions } from '../use-remote-actions'
@@ -71,7 +74,7 @@ import { DropStashDialog } from './DropStashDialog'
 import { RestoreStashFileDialog } from './RestoreStashFileDialog'
 import { CommandOutputDialog } from './CommandOutputDialog'
 import { CommandStrip } from './CommandStrip'
-import { HistoryView, type CommitToShow, type StashToShow } from './HistoryView'
+import { HistoryView, type CommitToShow, type ScopeToShow, type StashToShow } from './HistoryView'
 import { MergeDialog } from './MergeDialog'
 import { NotificationBanner } from './NotificationBanner'
 import { OperationBanner } from './OperationBanner'
@@ -159,6 +162,8 @@ export function RepositoryWindow({
         showView('changes')
     })
     const [commitToShow, setCommitToShow] = useState<CommitToShow | null>(null)
+    const [scopeToShow, setScopeToShow] = useState<ScopeToShow | null>(null)
+    const [typedLog, setTypedLog] = useState<TypedLogRequest | null>(null)
     const [comparedBranch, setComparedBranch] = useState<SwitchTarget | null>(null)
     const [fileHistory, setFileHistory] = useState<FileHistoryRequest | null>(null)
     const [gitSettingRequest, setGitSettingRequest] = useState<GitSettingRequest>()
@@ -220,49 +225,85 @@ export function RepositoryWindow({
         if (viewName === 'history') setHasOpenedHistory(true)
     }
 
+    // Closes the comparison, file history, reflog and typed commits.
+    function closeLogReplacements(): void {
+        setComparedBranch(null)
+        setFileHistory(null)
+        setIsReflogOpen(false)
+        setTypedLog(null)
+    }
+
     // Showing anything else in History closes the rebase list, after asking when it was changed.
     function showCommit(commitHash: string): void {
         rebaseList.leave(() => {
             showView('history')
-            setComparedBranch(null)
-            setFileHistory(null)
-            setIsReflogOpen(false)
+            closeLogReplacements()
             setCommitToShow({ hash: commitHash })
         })
     }
 
     function compareWith(target: SwitchTarget): void {
         rebaseList.leave(() => {
+            closeLogReplacements()
             setComparedBranch(target)
-            setFileHistory(null)
-            setIsReflogOpen(false)
             showView('history')
         })
     }
 
     function openFileHistory(request: FileHistoryRequest): void {
         rebaseList.leave(() => {
+            closeLogReplacements()
             setFileHistory(request)
-            setComparedBranch(null)
-            setIsReflogOpen(false)
             showView('history')
         })
     }
 
     function openReflog(): void {
         rebaseList.leave(() => {
+            closeLogReplacements()
             setIsReflogOpen(true)
-            setComparedBranch(null)
-            setFileHistory(null)
             showView('history')
         })
     }
 
+    /** Opens the view that shows what a typed command asks for. The Clone dialog opens from its own row. */
+    function openCommandView(view: CommandView, line: string): void {
+        switch (view.kind) {
+            case 'history':
+            case 'commits':
+                rebaseList.leave(() => {
+                    showView('history')
+                    closeLogReplacements()
+                    if (view.kind === 'history') setScopeToShow({ scope: view.scope })
+                    else setTypedLog(typedLogOf(view, line))
+                })
+                break
+            case 'file-history':
+            case 'blame':
+                openFileHistory({
+                    path: view.path,
+                    commitHash: null,
+                    view: view.kind === 'blame' ? 'blame' : 'diff'
+                })
+                break
+            case 'changes': {
+                const selection = status && selectionOfView(view, status)
+                if (selection) state.select(selection)
+                showView('changes')
+                break
+            }
+            case 'reflog':
+                openReflog()
+                break
+            case 'commit':
+                showCommit(view.revision)
+                break
+        }
+    }
+
     // A list takes the log's place, so anything else shown there closes.
     function showListPlace(): void {
-        setComparedBranch(null)
-        setFileHistory(null)
-        setIsReflogOpen(false)
+        closeLogReplacements()
         showView('history')
     }
 
@@ -308,6 +349,7 @@ export function RepositoryWindow({
         rebaseList.leave(() => {
             showView('history')
             setIsReflogOpen(false)
+            setTypedLog(null)
             setStashToShow({ stash })
         })
     }
@@ -475,7 +517,7 @@ export function RepositoryWindow({
                     <TitleBar
                         runCommand={state.runCommand}
                         gitSettingRequest={gitSettingRequest}
-                        typedCommands={{ session: typedCommand, status }}
+                        typedCommands={{ session: typedCommand, status, openView: openCommandView }}
                     />
                     <div
                         ref={toolbarRef}
@@ -661,6 +703,9 @@ export function RepositoryWindow({
                                                     initialLogScope={repository.logScope}
                                                     refreshCount={state.refreshCount}
                                                     commitToShow={commitToShow}
+                                                    scopeToShow={scopeToShow}
+                                                    typedLog={typedLog}
+                                                    onCloseTypedLog={() => setTypedLog(null)}
                                                     newHashes={rewrite.newHashes}
                                                     stashToShow={stashToShow}
                                                     stashes={state.stashes}

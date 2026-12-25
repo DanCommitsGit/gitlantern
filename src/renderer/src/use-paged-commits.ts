@@ -33,7 +33,8 @@ export function usePagedCommits<Query>(
     readPage: ReadCommitPage<Query>,
     isShown: boolean,
     refreshCount: number,
-    onRecord: (record: CommandRecord) => void
+    onRecord: (record: CommandRecord) => void,
+    reportError: (error: unknown) => void = reportReadError
 ): PagedCommits<Query> {
     const [commits, setCommits] = useState<Commit[] | null>(null)
     const [listedQuery, setListedQuery] = useState<Query | null>(null)
@@ -63,10 +64,10 @@ export function usePagedCommits<Query>(
                 recordedQuery.current = query
             },
             (error) => {
-                if (read === latestRead.current) reportReadError(error)
+                if (read === latestRead.current) reportError(error)
             }
         )
-    }, [isShown, refreshCount, query, readPage, onRecord])
+    }, [isShown, refreshCount, query, readPage, onRecord, reportError])
 
     const loadMore = useCallback(() => {
         if (commits === null || !hasMore || isLoadingMore.current) return
@@ -82,13 +83,13 @@ export function usePagedCommits<Query>(
                     resolveNotifications(NOTIFICATION_SOURCES.commitLog)
                 },
                 (error) => {
-                    if (read === latestRead.current) reportReadError(error)
+                    if (read === latestRead.current) reportError(error)
                 }
             )
             .finally(() => {
                 if (read === latestRead.current) isLoadingMore.current = false
             })
-    }, [commits, hasMore, query, readPage])
+    }, [commits, hasMore, query, readPage, reportError])
 
     return { commits, listedQuery, hasMore, loadMore }
 }

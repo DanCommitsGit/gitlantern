@@ -1,3 +1,4 @@
+import type { TypedLogQuery } from '../shared/typed-command/typed-log'
 import type { StashRequest } from '../shared/stash-plan'
 import type { GitQuestionAnswer } from '../shared/git-questions'
 import type { TypedCommandOptions } from '../shared/gitlantern-api'
@@ -313,6 +314,19 @@ export function requireGitQuestionAnswer(value: unknown): GitQuestionAnswer | nu
 }
 
 const MAX_TYPED_LINE_LENGTH = 100_000
+
+// readTypedLog decides which arguments are allowed.
+export function requireTypedLogQuery(value: unknown): TypedLogQuery {
+    const query = value as Partial<TypedLogQuery> | null
+    const listArguments = query?.listArguments
+    if (!query || !Array.isArray(listArguments)) throw new TypeError('Expected a log query')
+    if (listArguments.join(' ').length > MAX_TYPED_LINE_LENGTH) throw new TypeError('Expected a log query')
+    return {
+        listArguments: listArguments.map(requireTypedCommandText),
+        limit: query.limit === null ? null : requireCount(query.limit),
+        showsGraph: requireBoolean(query.showsGraph)
+    }
+}
 
 export function requireTypedCommandText(value: unknown): string {
     if (typeof value !== 'string' || value.length > MAX_TYPED_LINE_LENGTH || value.includes('\0')) {

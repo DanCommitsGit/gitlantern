@@ -50,8 +50,9 @@ export function RepositorySwitcher({
 }: RepositorySwitcherProps): React.JSX.Element {
     const isOpen = placement !== null
     const [query, setQuery] = useState('')
-    const [isCloneDialogOpen, setIsCloneDialogOpen] = useState(false)
-    useSearchActions([cloneAction(() => setIsCloneDialogOpen(true))])
+    // The URL the Clone dialog starts with; null while the dialog is closed.
+    const [cloneUrl, setCloneUrl] = useState<string | null>(null)
+    useSearchActions([cloneAction((url = '') => setCloneUrl(url))])
     const [missingPath, setMissingPath] = useState<string | null>(null)
     const {
         repositories: recentRepositories,
@@ -186,7 +187,7 @@ export function RepositorySwitcher({
                                     type="button"
                                     onClick={() => {
                                         close()
-                                        setIsCloneDialogOpen(true)
+                                        setCloneUrl('')
                                     }}
                                 >
                                     Clone…
@@ -214,13 +215,14 @@ export function RepositorySwitcher({
                     onClose={() => setMissingPath(null)}
                 />
             )}
-            {isCloneDialogOpen && (
+            {cloneUrl !== null && (
                 <CloneDialog
+                    initialUrl={cloneUrl}
                     onCloned={(result, record) => {
-                        setIsCloneDialogOpen(false)
+                        setCloneUrl(null)
                         onCloned(result, record)
                     }}
-                    onClose={() => setIsCloneDialogOpen(false)}
+                    onClose={() => setCloneUrl(null)}
                 />
             )}
         </>

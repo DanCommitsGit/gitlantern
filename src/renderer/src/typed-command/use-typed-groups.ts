@@ -14,6 +14,7 @@ import { RepositoryLockContext } from '../repository-lock'
 import { typedGroups } from './typed-groups'
 import { isOnlyGit, isTypedCommand, NO_REPOSITORY_REASON, problemText } from './typed-line-text'
 import type { FlagsRequest, SuggestionData } from './use-suggestion-data'
+import { isSameAsView } from './view-rows'
 
 interface TypedGroupsRequest {
     query: string
@@ -24,6 +25,8 @@ interface TypedGroupsRequest {
     status: RepositoryStatus | null
     hasRepository: boolean
     isChecking: boolean
+    // The view that shows what the line asks for.
+    view: CommandView | null
 }
 
 export interface TypedGroups {
@@ -45,7 +48,8 @@ export function useTypedGroups({
     data,
     status,
     hasRepository,
-    isChecking
+    isChecking,
+    view
 }: TypedGroupsRequest): TypedGroups {
     const lockReason = useContext(RepositoryLockContext)
     const { context, commands, names, flagsOf, readFlags } = data
@@ -77,8 +81,8 @@ export function useTypedGroups({
         const { replaceStart, replaceEnd, items } = suggestions
         if (!isGitMode) return { groups: [], explanation: null, cloneUrl: null, replaceStart, replaceEnd }
         const typed = readTypedCommand(query, { platform })
-        const view: CommandView | null = typed.kind === 'git' ? commandView(typed) : null
-        const cloneUrl = !hasRepository && view?.kind === 'clone' ? view.url : null
+        const localView = typed.kind === 'git' ? commandView(typed) : null
+        const cloneUrl = !hasRepository && localView?.kind === 'clone' ? localView.url : null
 
         let disabledReason: string | null
         if (typed.kind === 'problem') disabledReason = problemText(typed)
@@ -103,8 +107,11 @@ export function useTypedGroups({
             buttons = named.isWholeLabel ? [named.row, ...others] : [...others, named.row]
         }
 
+        if (view) buttons = buttons.filter((button) => !isSameAsView(view, button.id))
+
         return {
             groups: typedGroups({
+                view,
                 run: isEmpty || named?.isWholeLabel ? null : { line: query, disabledReason, isChecking },
                 buttons,
                 suggestions: items
@@ -124,6 +131,7 @@ export function useTypedGroups({
         status,
         actions,
         isChecking,
+        view,
         suggestions,
         commands
     ])

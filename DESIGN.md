@@ -52,11 +52,13 @@
 
 ## Typed git commands
 
-- Text that starts with `git` and a space is a git command. The input is monospace, and Enter runs the typed line, never a button, unless another row is highlighted.
+- Text that starts with `git` and a space is a git command. The input is monospace, and Enter runs the typed line, never a button, unless another row is highlighted or GitLantern has a view for the line.
+- A command that only shows something, such as `git log --author=Ada` or `git blame app.txt`, or a `git clone` gets a first row that names GitLantern's view of it, with the Enter hint, and Run with the typed line second. A view opens only when it can show everything the command asks for. Otherwise git's text shows, so no flag is ignored silently. Enter pressed before git has said whether there is a view waits up to a second, then runs the line. The button that does what the view does isn't listed.
+- A view of chosen commits lists them in History below a bar with the typed command and × "Close these commits". The graph shows only with `--graph`. `git log` alone, with `--all` or with `--first-parent` picks which commits History shows, without changing the choice remembered for the repository.
 - A space typed after a second `git`, as in `git git `, leaves `git `, so typing a command in full from habit doesn't double `git`. An alias called git turns this off.
 - The input grows with the lines of the text up to 6, then scrolls. A long line scrolls sideways. Shift+Enter adds a line in a git command only. A pasted line break stays inside quotes, joins pasted commands with `&&`, and is a space elsewhere. Rows, the banner and the output's heading show a line break as ↵.
-- The first row is Run with the typed line and an Enter hint, highlighted from the start and again after each keystroke. Below it are up to 3 buttons that do exactly that command, then suggestions under one heading for each kind, such as Recent, Commands, Options and Branches.
-- Tab fills the highlighted suggestion, or the first one while Run is highlighted, and with nothing to fill does nothing. Shift+Tab moves to the output. Enter or a click on a suggestion fills it and runs nothing. A fill can be undone with Ctrl+Z.
+- Without a view, the first row is Run with the typed line and an Enter hint, highlighted from the start and again after each keystroke. Below it are up to 3 buttons that do exactly that command, then suggestions under one heading for each kind, such as Recent, Commands, Options and Branches.
+- Tab fills the highlighted suggestion, or the first one while Run or the view's row is highlighted, and with nothing to fill does nothing. Shift+Tab moves to the output. Enter or a click on a suggestion fills it and runs nothing. A fill can be undone with Ctrl+Z.
 - With only `git ` typed there is no Run row and nothing is highlighted, so a second Enter after a command never runs it again. A held Enter does nothing.
 - When the word after `git ` is none of git's commands or aliases and the typed line starts an app row's label, as `git se` does, that row is listed with the buttons once 2 letters follow `git `. The whole label, as in `git settings`, leaves out Run and highlights the row, so Enter opens it.
 - A line that can't run keeps its Run row, greyed out, with the reason at the bottom.

@@ -11,6 +11,7 @@ const suggestion = (kind: Suggestion['kind'], text: string): Suggestion => ({
 
 const groups = typedGroups({
     run: { line: 'git ch', disabledReason: null, isChecking: false },
+    view: null,
     buttons: [],
     suggestions: [
         suggestion('command', 'checkout'),

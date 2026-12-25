@@ -1,6 +1,8 @@
 import type { CommandQuestion } from './typed-command/command-question'
 import type { CommandFlags, CommandName, SuggestionNames } from './typed-command/suggestion-types'
 import type { TypedCommandProblem } from './typed-command/read-typed-command'
+import type { CommandView } from './typed-command/command-view'
+import type { TypedLogQuery } from './typed-command/typed-log'
 import type { TypedCommandState } from './typed-command/typed-command-state'
 import type { StashRequest } from './stash-plan'
 import type { MenuCommand } from './app-menus'
@@ -460,6 +462,12 @@ export interface GitlanternApi {
     readTypedCommandFlags(command: string, subcommand: string | null): Promise<CommandFlags>
     /** The branches, tags, remotes, stashes and changed files a command can name. */
     readTypedCommandArguments(): Promise<SuggestionNames>
+    /** The view that shows everything a typed line asks for, or null when git's text has to. Runs nothing. */
+    readCommandView(text: string): Promise<CommandView | null>
+    /** A page of the commits of a `commits` view. Fails with git's error, and for options a view can't have. */
+    readTypedLog(query: TypedLogQuery, skip: number, minimumCount: number): Promise<CommitLogPage>
+    /** Lists a line under Recent without running it. A line that holds a secret is left out. */
+    rememberTypedCommand(text: string): Promise<void>
     /** Runs a typed git command, or says what to answer first. Fails while another command or action runs. */
     runTypedCommand(text: string, options: TypedCommandOptions): Promise<TypedCommandResult>
     /**
@@ -684,6 +692,9 @@ export const IPC_CHANNELS = {
     readTypedCommandNames: 'typed-command:names',
     readTypedCommandFlags: 'typed-command:flags',
     readTypedCommandArguments: 'typed-command:arguments',
+    readCommandView: 'typed-command:view',
+    readTypedLog: 'typed-command:log',
+    rememberTypedCommand: 'typed-command:remember',
     runTypedCommand: 'typed-command:run',
     cancelTypedCommandCheck: 'typed-command:cancel-check',
     readTypedCommand: 'typed-command:read',

@@ -2,6 +2,7 @@ import { Popover } from '@base-ui/react/popover'
 import { Search } from 'lucide-react'
 import { useEffect, useEffectEvent, useRef, useState, type RefObject } from 'react'
 import type { RepositoryStatus } from '../../../shared/repository-types'
+import type { CommandView } from '../../../shared/typed-command/command-view'
 import { useSetCommandPreview } from '../command-preview'
 import { findAction } from '../command-search/find-action'
 import { readSearchActions } from '../command-search/read-search-actions'
@@ -18,6 +19,8 @@ import { ShortcutTooltip } from './ShortcutTooltip'
 export interface TypedCommandRepository {
     session: TypedCommandSession
     status: RepositoryStatus | null
+    // `line` is the typed command the view shows.
+    openView(view: CommandView, line: string): void
 }
 
 /** The Search commands button, and the box it opens, which drops from the bottom edge of `anchor`. */
@@ -77,6 +80,10 @@ export function CommandSearch({
         // After the popover has given focus back, so it can't take focus from what the action opens.
         setTimeout(() => {
             focusTarget()?.focus()
+            if (picked.view) {
+                if (!isDialogOpen()) repository?.openView(picked.view, picked.text ?? '')
+                return
+            }
             const found = findAction(readSearchActions(), picked.id)
             const action = picked.commit ? found?.commitPicker?.rowFor(picked.commit) : found
             if (!action || action.disabled || isDialogOpen()) return

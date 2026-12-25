@@ -186,6 +186,18 @@ export class TypedCommands {
         active.abort.abort()
     }
 
+    /** Lists a line under Recent. A line that holds a secret is never written to disk. */
+    remember(text: string, repository: GitRepository = this.host.repository()): void {
+        const line = text.trim()
+        if (maskSecrets(line) !== line) return
+        const all = this.host.store.get('recentTypedCommands')
+        const recent = [...new Set([line, ...(all[repository.repositoryPath] ?? [])])]
+        this.host.store.set('recentTypedCommands', {
+            ...all,
+            [repository.repositoryPath]: recent.slice(0, MAX_RECENT_TYPED_COMMANDS)
+        })
+    }
+
     answer(id: string, text: string): void {
         this.runWith(id)?.answer(text)
     }
@@ -410,7 +422,7 @@ export class TypedCommands {
                     })
                     active.run = run
                     this.publish(active, run.state, onlyReads)
-                    this.remember(plan)
+                    this.remember(plan.text, plan.repository)
                     onStarted(run.state.id)
                     if (active.isStopRequested) this.stopRun(active)
                     await run.finished
@@ -548,17 +560,5 @@ export class TypedCommands {
         if (active.isForgotten) return
         this.state = { ...state, text: maskSecrets(state.text), onlyReads }
         this.host.listener?.onTypedCommandChanged?.(this.state)
-    }
-
-    // A line that holds a secret is never written to disk.
-    private remember({ text, repository }: Plan): void {
-        const line = text.trim()
-        if (maskSecrets(line) !== line) return
-        const all = this.host.store.get('recentTypedCommands')
-        const recent = [...new Set([line, ...(all[repository.repositoryPath] ?? [])])]
-        this.host.store.set('recentTypedCommands', {
-            ...all,
-            [repository.repositoryPath]: recent.slice(0, MAX_RECENT_TYPED_COMMANDS)
-        })
     }
 }

@@ -5,6 +5,10 @@ export interface LogArguments {
     graph: 'shown' | 'hidden' | null
     // The paths after --.
     paths: string[]
+    // The words before -- that aren't flags or their values. git takes each as a revision or a path.
+    operands: string[]
+    // listArguments with each value joined to its flag, so that git can't read a value as an option.
+    gitArguments: string[]
     // The list skips commits between the ones shown, so no graph can be drawn.
     leavesCommitsOut: boolean
 }
@@ -80,6 +84,8 @@ export function readLogArguments(logArguments: string[]): LogArguments | null {
         limit: null,
         graph: null,
         paths: [],
+        operands: [],
+        gitArguments: [],
         leavesCommitsOut: false
     }
     let isFollowing = false
@@ -89,12 +95,17 @@ export function readLogArguments(logArguments: string[]): LogArguments | null {
         const argument = logArguments[index]
         if (argument === '--') {
             read.paths = logArguments.slice(index + 1)
-            if (read.paths.length > 0) read.listArguments.push(...logArguments.slice(index))
+            if (read.paths.length > 0) {
+                read.listArguments.push(...logArguments.slice(index))
+                read.gitArguments.push(...logArguments.slice(index))
+            }
             break
         }
         if (!argument.startsWith('-')) {
             hasRevisionOrPath = true
             read.listArguments.push(argument)
+            read.gitArguments.push(argument)
+            read.operands.push(argument)
             continue
         }
         if (IGNORED.test(argument)) continue
@@ -130,6 +141,11 @@ export function readLogArguments(logArguments: string[]): LogArguments | null {
         } else if (!WITH_OPTIONAL_VALUE.includes(flag)) {
             if (!WITHOUT_VALUE.includes(flag) || hasAttachedValue) return null
         }
+        const [, value] = words
+        // Joined to an empty value, -S or -G would take the next word.
+        if (isPickaxe && value === '') return null
+        if (value === undefined) read.gitArguments.push(argument)
+        else read.gitArguments.push(isPickaxe ? flag + value : `${flag}=${value}`)
         isFollowing ||= flag === '--follow'
         read.leavesCommitsOut ||= LEAVING_COMMITS_OUT.includes(flag)
         read.listArguments.push(...words)

@@ -119,6 +119,10 @@ const api: GitlanternApi = {
     readTypedCommandFlags: (command, subcommand) =>
         ipcRenderer.invoke(IPC_CHANNELS.readTypedCommandFlags, command, subcommand),
     readTypedCommandArguments: () => ipcRenderer.invoke(IPC_CHANNELS.readTypedCommandArguments),
+    readCommandView: (text) => ipcRenderer.invoke(IPC_CHANNELS.readCommandView, text),
+    readTypedLog: (query, skip, minimumCount) =>
+        ipcRenderer.invoke(IPC_CHANNELS.readTypedLog, query, skip, minimumCount),
+    rememberTypedCommand: (text) => ipcRenderer.invoke(IPC_CHANNELS.rememberTypedCommand, text),
     runTypedCommand: (text, options) => ipcRenderer.invoke(IPC_CHANNELS.runTypedCommand, text, options),
     cancelTypedCommandCheck: () => ipcRenderer.invoke(IPC_CHANNELS.cancelTypedCommandCheck),
     readTypedCommand: () => ipcRenderer.invoke(IPC_CHANNELS.readTypedCommand),

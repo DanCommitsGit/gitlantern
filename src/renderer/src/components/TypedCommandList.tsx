@@ -7,7 +7,7 @@ import { RunningLabel } from './RunningLabel'
 
 const KEY_HINT = 'ml-auto flex-none text-small text-ink-3'
 
-/** The rows of git mode: Run, the app's buttons for the same command, and suggestions. */
+/** The rows of git mode: a view, Run, the app's buttons for the same command, and suggestions. */
 export function TypedCommandList({
     tabRow,
     onChoose
@@ -47,6 +47,14 @@ export function TypedCommandList({
 function RowContent({ row, tabRow }: { row: SearchAction; tabRow: Suggestion | null }): React.JSX.Element {
     const { typedLine } = row
     if (typedLine === undefined) return <span className="min-w-0 truncate">{row.label}</span>
+    if (typedLine.kind === 'view') {
+        return (
+            <>
+                <span className="min-w-0 truncate">{row.label}</span>
+                <kbd className={KEY_HINT}>Enter</kbd>
+            </>
+        )
+    }
     if (typedLine.kind === 'run') {
         return (
             <>
@@ -58,7 +66,7 @@ function RowContent({ row, tabRow }: { row: SearchAction; tabRow: Suggestion | n
                     <span className="flex-none font-semibold">Run</span>
                 )}
                 <span className="min-w-0 truncate font-mono text-code">{oneLine(row.label)}</span>
-                <kbd className={KEY_HINT}>Enter</kbd>
+                {typedLine.hasEnterHint && <kbd className={KEY_HINT}>Enter</kbd>}
             </>
         )
     }

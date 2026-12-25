@@ -1,3 +1,4 @@
+import type { CommandView } from '../../../shared/typed-command/command-view'
 import type { CommandRecord } from '../../../shared/command-record'
 import type { Commit } from '../../../shared/history-types'
 import type { Suggestion } from '../../../shared/typed-command/suggestion-types'
@@ -25,7 +26,10 @@ export interface SearchAction {
     // Choosing the row writes this into the box, which stays open.
     fillText?: string
     // Set on the rows listed for a typed git command that aren't buttons of the app.
-    typedLine?: { kind: 'run'; isChecking: boolean } | { kind: 'suggestion'; suggestion: Suggestion }
+    typedLine?:
+        | { kind: 'run'; isChecking: boolean; hasEnterHint: boolean }
+        | { kind: 'view'; view: CommandView }
+        | { kind: 'suggestion'; suggestion: Suggestion }
     // Finished rows for this one, listed when what is typed names one of them.
     choices?: readonly ChoiceAction[]
     // Makes choosing the row list its choices in the box. The text says what to pick.

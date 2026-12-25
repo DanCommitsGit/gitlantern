@@ -26,6 +26,7 @@ import {
     requireGitConfigChange,
     requireGitQuestionAnswer,
     requireTypedCommandOptions,
+    requireTypedLogQuery,
     requireTypedCommandText,
     requireGitConfigChanges,
     requireConfigFileScope,
@@ -78,6 +79,8 @@ import { ALLOWED_WHILE_COMMAND_RUNS } from './allowed-while-command-runs'
 import { COMMAND_IS_RUNNING } from './command-is-running'
 import { createSuggestionSource } from './typed-command/suggestion-source'
 import { setDialogOpen } from './main-window'
+import { readTypedLog } from './git/typed-log'
+import { resolveCommandView } from './typed-command/resolve-command-view'
 import type { Notifications } from './notifications'
 import { describeGitConfigKey, readGitConfigDocs } from './git-config-descriptions'
 import { readOpenSourceNotices } from './open-source-notices'
@@ -469,6 +472,20 @@ export function registerIpcHandlers(
     )
     handle(IPC_CHANNELS.readTypedCommandArguments, ({ session }) =>
         suggestions.readNames(session.typedCommands.repository())
+    )
+    handle(IPC_CHANNELS.readCommandView, ({ session }, text) =>
+        resolveCommandView(session.typedCommands.repository(), requireTypedCommandText(text))
+    )
+    handle(IPC_CHANNELS.readTypedLog, ({ session }, query, skip, minimumCount) =>
+        readTypedLog(
+            session.typedCommands.repository(),
+            requireTypedLogQuery(query),
+            requireCount(skip),
+            requireCount(minimumCount)
+        )
+    )
+    handle(IPC_CHANNELS.rememberTypedCommand, ({ session }, text) =>
+        session.typedCommands.remember(requireTypedCommandText(text))
     )
     handle(IPC_CHANNELS.runTypedCommand, ({ session }, text, options) =>
         session.typedCommands.run(requireTypedCommandText(text), requireTypedCommandOptions(options))

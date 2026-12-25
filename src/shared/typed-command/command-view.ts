@@ -23,7 +23,8 @@ function onlyOperand(words: string[]): string | null {
     return words.length === 1 && !words[0].startsWith('-') ? words[0] : null
 }
 
-function logView(logArguments: string[]): CommandView | null {
+/** The view for the arguments of `git log`. */
+export function logView(logArguments: string[]): CommandView | null {
     const read = readLogArguments(logArguments)
     if (!read) return null
     const { listArguments, limit, graph, paths, leavesCommitsOut } = read

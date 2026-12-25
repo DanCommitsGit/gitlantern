@@ -3,6 +3,7 @@ import {
     requireGitQuestionAnswer,
     requireTypedCommandOptions,
     requireTypedCommandText,
+    requireTypedLogQuery,
     requireBoolean,
     requireBranchJoinRequest,
     requireBranchAtRequest,
@@ -470,6 +471,21 @@ describe('typed command requests', () => {
         expect(requireTypedCommandText('git commit -m "a\nb"')).toBe('git commit -m "a\nb"')
         expect(() => requireTypedCommandText(1)).toThrow(TypeError)
         expect(() => requireTypedCommandText('git\0')).toThrow(TypeError)
+    })
+
+    it('takes a log query with a list of arguments and nothing else', () => {
+        const query = { listArguments: ['--author=Ada'], limit: null, showsGraph: false }
+        expect(requireTypedLogQuery({ ...query, extra: 1 })).toEqual(query)
+        for (const value of [
+            null,
+            { ...query, listArguments: '--all' },
+            { ...query, listArguments: [1] },
+            { ...query, listArguments: ['x'.repeat(100_001)] },
+            { ...query, limit: -1 },
+            { ...query, showsGraph: 'yes' }
+        ]) {
+            expect(() => requireTypedLogQuery(value)).toThrow(TypeError)
+        }
     })
 
     it('takes only lists of strings as options', () => {
