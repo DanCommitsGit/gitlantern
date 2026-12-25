@@ -1,5 +1,5 @@
 import { execa } from 'execa'
-import { prepareGit, type GitRepository } from './run-git'
+import { OUTLIVE_THE_APP, prepareGit, type GitRepository } from './run-git'
 
 // The answer at the start of the output and how many characters it takes up, or null while it is incomplete.
 export type TakeAnswer<Answer> = (output: string) => { answer: Answer; length: number } | null
@@ -20,8 +20,7 @@ export class GitStream {
         this.subprocess = execa(repository.gitPath, fullArguments, {
             env,
             buffer: false,
-            // Keeps execa from stopping git when the app quits.
-            cleanup: false,
+            ...OUTLIVE_THE_APP,
             reject: false
         })
         this.subprocess.stdout.on('data', (chunk: Buffer) => {
