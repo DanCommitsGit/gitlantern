@@ -16,11 +16,11 @@ import { useSettings } from '../settings/settings-context'
 import { useRecordedRead } from '../use-recorded-read'
 import { BlameView } from './BlameView'
 import { CommitDetail } from './CommitDetail'
+import { CommitListSplit } from './CommitListSplit'
 import { CommitTable } from './CommitTable'
 import { DiffMessage } from './DiffMessage'
 import { FileHistoryBar } from './FileHistoryBar'
 import type { PopupMenuItem } from '../popup-menu-item'
-import { ResizableSplit } from './ResizableSplit'
 import { UncommittedDetail } from './UncommittedDetail'
 
 interface FileHistoryViewProps {
@@ -212,36 +212,17 @@ export function FileHistoryView({
         )
     }
 
-    if (commitDetailPlace === 'under') {
-        return (
-            <section className="pane flex-1">
-                <ResizableSplit
-                    sizeSetting="logHeightPercent"
-                    separatorLabel="Resize commit list"
-                    className="min-h-0 flex-1"
-                    first={
-                        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-                            {bar}
-                            {list}
-                        </div>
-                    }
-                    second={detail ?? <section className="pane flex-1" />}
-                />
-            </section>
-        )
-    }
     return (
-        <ResizableSplit
-            sizeSetting="listWidth"
+        <CommitListSplit
+            place={commitDetailPlace}
             separatorLabel="Resize commit list"
-            className="min-w-0 flex-1"
-            first={
-                <section className="pane flex-1">
+            list={
+                <>
                     {bar}
                     {list}
-                </section>
+                </>
             }
-            second={detail ?? <section className="pane flex-1" />}
+            detail={detail ?? <section className="pane flex-1" />}
         />
     )
 }

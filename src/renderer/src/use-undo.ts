@@ -4,6 +4,7 @@ import { NOTIFICATION_SOURCES } from '../../shared/notifications'
 import type { UndoDirection, UndoOutcome, UndoState } from '../../shared/undo'
 import { raiseNotification, resolveNotifications } from './notifications/raise-notification'
 import { showToast } from './toast'
+import { undoneMessage } from './undo-message'
 import { useMenuCommand } from './use-menu-command'
 
 type CommitMessage = { summary: string; description: string }
@@ -11,6 +12,8 @@ type CommitMessage = { summary: string; description: string }
 export interface Undo {
     state: UndoState
     isRunning: boolean
+    // Why Undo and Redo are off, to show on the buttons, or null.
+    offReason: string | null
     run(direction: UndoDirection): void
 }
 
@@ -19,6 +22,8 @@ interface UndoOptions {
     refreshCount: number
     // While git is stopped partway, as on a merge conflict, Undo and Redo can't run.
     isBlocked: boolean
+    // Also turns both off, and says why.
+    offReason: string | null
     runCommand(command: () => Promise<CommandRecord | null>): Promise<CommandRecord | null>
     onRecord(record: CommandRecord): void
     onCommitUndone(message: CommitMessage): void
@@ -36,15 +41,11 @@ function isEditingText(): boolean {
     )
 }
 
-function sentenceCase(text: string): string {
-    return text.charAt(0).toUpperCase() + text.slice(1)
-}
-
 function report(direction: UndoDirection, outcome: UndoOutcome): void {
     if (outcome.kind === 'nothing-to-do') return
     if (outcome.kind === 'done') {
         resolveNotifications(NOTIFICATION_SOURCES.undo)
-        showToast(`${sentenceCase(outcome.label)} ${direction === 'undo' ? 'undone' : 'redone'}`)
+        showToast(undoneMessage(outcome.label, direction, { platform: window.api.platform }))
     } else if (outcome.kind === 'refused') {
         raiseNotification(
             'error',
@@ -68,6 +69,7 @@ function report(direction: UndoDirection, outcome: UndoOutcome): void {
 export function useUndo({
     refreshCount,
     isBlocked,
+    offReason,
     runCommand,
     onRecord,
     onCommitUndone,
@@ -106,7 +108,7 @@ export function useUndo({
     }
 
     const canRun = (direction: UndoDirection): boolean =>
-        !isRunning && !isBlocked && state[direction] !== null
+        !isRunning && !isBlocked && offReason === null && state[direction] !== null
 
     // The shortcuts stay on while nothing can be undone, so they still undo typing in a text field.
     function shortcut(direction: UndoDirection): () => void {
@@ -118,5 +120,5 @@ export function useUndo({
     useMenuCommand('undo', shortcut('undo'))
     useMenuCommand('redo', shortcut('redo'))
 
-    return { state, isRunning: isRunning || isBlocked, run: (direction) => void run(direction) }
+    return { state, offReason, isRunning: isRunning || isBlocked, run: (direction) => void run(direction) }
 }

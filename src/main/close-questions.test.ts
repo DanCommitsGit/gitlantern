@@ -70,3 +70,17 @@ it("asks about the remaining commits' list by its own name", async () => {
     expect(await askBeforeClosing(window, false)).toBe(true)
     expect(asked()).toEqual(['Discard your changes to the remaining commits?'])
 })
+
+it('says where a rebase stops only when closing stops a rebase command', async () => {
+    answer(1, 1)
+    await askBeforeClosing(createWindow(), false, true)
+    await askBeforeClosing(createWindow(), false, true, true)
+
+    const details = vi
+        .mocked(dialog.showMessageBox)
+        .mock.calls.map((call) => ((call as unknown[])[1] as Electron.MessageBoxOptions).detail)
+    expect(details).toEqual([
+        'Closing this window stops the command.',
+        'Closing this window stops the command. The rebase stops there.'
+    ])
+})

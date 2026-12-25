@@ -1,6 +1,7 @@
-import { copyFile, mkdtemp, rm } from 'node:fs/promises'
+import { copyFile, mkdtemp, rm, stat, utimes } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { setTimeout as wait } from 'node:timers/promises'
 import { readGitOutput, runGit, type GitRepository } from './run-git'
 
 // Repository folder to its index file, which stays in the same place while the repository exists.
@@ -33,6 +34,30 @@ export async function runWithIndex(
     return result.stdout.toString()
 }
 
+const COPY_ATTEMPTS = 5
+const COPY_RETRY_MILLISECONDS = 50
+
+async function copyIndex(indexPath: string, indexCopy: string): Promise<void> {
+    for (let attempt = 1; ; attempt++) {
+        try {
+            const { atime, mtimeMs } = await stat(indexPath)
+            await copyFile(indexPath, indexCopy)
+            // git compares the contents of files that are as new as the index, so a newer copy could hide an edit. A
+            // date holds whole milliseconds, so this sets the millisecond before.
+            await utimes(indexCopy, atime, new Date(Math.floor(mtimeMs) - 1))
+            return
+        } catch (error) {
+            const { code } = error as NodeJS.ErrnoException
+            // A repository that has never staged anything has no index file yet.
+            if (code === 'ENOENT') return
+            // Windows refuses to open the index while git replaces it.
+            const isBeingReplaced = code === 'EPERM' || code === 'EBUSY' || code === 'EACCES'
+            if (!isBeingReplaced || attempt === COPY_ATTEMPTS) throw error
+            await wait(COPY_RETRY_MILLISECONDS)
+        }
+    }
+}
+
 /** Calls `work` with a copy of the index, so what it does to the copy never touches the real index. */
 export async function withIndexCopy<Result>(
     repository: GitRepository,
@@ -42,10 +67,7 @@ export async function withIndexCopy<Result>(
     const folder = await mkdtemp(join(tmpdir(), 'gitlantern-index-'))
     const indexCopy = join(folder, 'index')
     try {
-        await copyFile(indexPath, indexCopy).catch((error: NodeJS.ErrnoException) => {
-            // A repository that has never staged anything has no index file yet.
-            if (error.code !== 'ENOENT') throw error
-        })
+        await copyIndex(indexPath, indexCopy)
         return await work(indexCopy)
     } finally {
         await rm(folder, { recursive: true, force: true })

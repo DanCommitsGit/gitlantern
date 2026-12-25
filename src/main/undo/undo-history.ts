@@ -1,6 +1,7 @@
 import type { CommandRecord } from '../../shared/command-record'
 import { formatCommand } from '../../shared/git-actions'
 import type { UndoDirection, UndoOutcome, UndoState, UndoStep } from '../../shared/undo'
+import { hasBisect } from '../git/bisect'
 import { reportGitWarning } from '../git/git-reports'
 import { runAction } from '../git/run-action'
 import type { GitRepository } from '../git/run-git'
@@ -137,6 +138,9 @@ export class UndoHistory {
         const entry = entries.at(-1)
         if (entry === undefined) return { kind: 'nothing-to-do' }
         const { label } = entry
+        if (await hasBisect(repository)) {
+            return { kind: 'refused', label, reason: 'a bisect runs', historyCleared: false }
+        }
 
         let now: Checkpoint
         try {
@@ -200,6 +204,8 @@ export class UndoHistory {
         label: string
     ): Promise<Checkpoint | null> {
         try {
+            // A bisect moves HEAD until it ends, so nothing done during one is recorded.
+            if (await hasBisect(repository)) return null
             return await readCheckpoint(repository, scope)
         } catch (error) {
             reportGitWarning(`Couldn't record ${label} for Undo: ${String(error)}`)

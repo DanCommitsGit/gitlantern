@@ -9,7 +9,7 @@ export function DiffMessage({
 }: {
     icon?: LucideIcon
     title: string
-    message: string
+    message?: string
     details?: string
     children?: React.ReactNode
 }): React.JSX.Element {
@@ -18,7 +18,7 @@ export function DiffMessage({
             <section className="panel message-card">
                 {Icon && <Icon className="size-8" aria-hidden="true" />}
                 <h2 className="text-head">{title}</h2>
-                <p className="text-small text-ink-2">{message}</p>
+                {message && <p className="text-small text-ink-2">{message}</p>}
                 {details && <div className="output">{details}</div>}
                 {children}
             </section>

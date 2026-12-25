@@ -1,0 +1,21 @@
+// What a typed line is checked against.
+import { readGitOutput, runGit, type GitRepository } from '../git/run-git'
+
+export async function readGitCommandNames(repository: GitRepository): Promise<Set<string>> {
+    const output = await readGitOutput(repository, ['--list-cmds=builtins,main'])
+    return new Set(output.split(/\r?\n/).filter((name) => name !== ''))
+}
+
+export async function readIsColorOff(repository: GitRepository): Promise<boolean> {
+    const result = await runGit({ ...repository, gitArguments: ['config', '--get', 'color.ui'] })
+    return /^(false|never|no|off|0)$/i.test(result.stdout.toString().trim())
+}
+
+/** Whether a plain push can overwrite or delete because of the remote's settings. */
+export async function hasPushingSettings(repository: GitRepository): Promise<boolean> {
+    const result = await runGit({
+        ...repository,
+        gitArguments: ['config', '--get-regexp', '^remote\\..*\\.(push|mirror)$']
+    })
+    return result.exitCode === 0
+}

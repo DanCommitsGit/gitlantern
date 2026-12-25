@@ -84,6 +84,11 @@ export function skipOperationAction(): GitAction {
     }
 }
 
+// `word` is one of the bisect's terms, `skip` or `reset`.
+export function bisectAction(word: string): GitAction {
+    return { typedArguments: ['bisect', word], gitArguments: ['bisect', word] }
+}
+
 export function abortOperationAction(kind: OperationKind): GitAction {
     return { typedArguments: [kind, '--abort'], gitArguments: [kind, '--abort'] }
 }

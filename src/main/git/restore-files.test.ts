@@ -167,7 +167,8 @@ describe('restoreFiles', () => {
             allBranchesPushRemote: null,
             unstaged: [{ path: 'conflict.txt', status: 'U' }],
             staged: [{ path: 'other.txt', status: 'M' }],
-            operation: null
+            operation: null,
+            bisect: null
         }
 
         await expect(

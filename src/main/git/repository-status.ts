@@ -1,5 +1,6 @@
 import type { PushRemoteSettings } from '../../shared/push-remote'
 import type { FileChange, FileStatus, RepositoryStatus } from '../../shared/repository-types'
+import { readBisect } from './bisect'
 import { readOperation } from './operation'
 import { runGit, type GitRepository } from './run-git'
 
@@ -21,7 +22,8 @@ export function parseStatus(statusOutput: string): RepositoryStatus {
         allBranchesPushRemote: null,
         unstaged: [],
         staged: [],
-        operation: null
+        operation: null,
+        bisect: null
     }
 
     function addChange(codes: string, change: Omit<FileChange, 'status'>): void {
@@ -144,14 +146,19 @@ export async function readRepositoryStatus(repository: GitRepository): Promise<R
     if (result.exitCode !== 0) throw new Error(result.stderr.toString().trim())
 
     const status = parseStatus(result.stdout.toString())
-    return {
-        ...status,
-        ...parsePushRemotes(pushRemoteConfig, status.branchName),
-        operation: await readOperation(
+    const [operation, bisect] = await Promise.all([
+        readOperation(
             repository,
             status.branchName,
             status.unstaged.some((change) => change.status === 'U')
         ),
+        readBisect(repository)
+    ])
+    return {
+        ...status,
+        ...parsePushRemotes(pushRemoteConfig, status.branchName),
+        operation,
+        bisect,
         remotes
     }
 }

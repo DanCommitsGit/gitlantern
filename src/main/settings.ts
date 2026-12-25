@@ -122,6 +122,7 @@ export const SETTING_CHECKS: { [Key in SettingKey]: (value: unknown) => value is
     commandOutput: (value): value is CommandOutputSetting =>
         COMMAND_OUTPUT_SETTINGS.includes(value as CommandOutputSetting),
     commandNotifications: (value): value is boolean => typeof value === 'boolean',
+    askBeforeTypedCommands: (value): value is boolean => typeof value === 'boolean',
     stashListStyle: (value): value is StashListStyle => STASH_LIST_STYLES.includes(value as StashListStyle),
     stashUntrackedFiles: (value): value is boolean => typeof value === 'boolean',
     restageStashedChanges: (value): value is boolean => typeof value === 'boolean',

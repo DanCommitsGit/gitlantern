@@ -9,6 +9,19 @@ export interface FileChange {
     originalPath?: string
 }
 
+// Where a running `git bisect` stands. The terms are the words it uses for good and bad.
+// `markedAs` is the mark the commit already has.
+export type Bisect = { goodTerm: string; badTerm: string; hasCommitsOnNoBranch: boolean } & (
+    | { step: 'mark'; missing: 'good' | 'bad' | 'both'; commit: ShortCommit; markedAs: 'good' | 'bad' | null }
+    // `commit` is the checked out one, which a mark applies to.
+    | { step: 'test'; commit: ShortCommit; markedAs: 'good' | 'bad' | null; stepsLeft: number }
+    | { step: 'found'; commitHash: string; commit: ShortCommit }
+    // Only skipped commits are left to test.
+    | { step: 'undecided'; commitCount: number }
+    // The marks leave no commit to test or to name.
+    | { step: 'stuck' }
+)
+
 export interface RepositoryStatus {
     // null when not on a branch.
     branchName: string | null
@@ -26,6 +39,9 @@ export interface RepositoryStatus {
     staged: FileChange[]
     // The merge, rebase, cherry-pick or revert git stopped in the middle of, or null; see readOperation.
     operation: Operation | null
+    bisect: Bisect | null
+    // Set while a typed command that changes something runs, when nothing else can be changed.
+    isTypedCommandRunning?: boolean
 }
 
 export const OPERATION_KINDS = ['merge', 'rebase', 'cherry-pick', 'revert'] as const

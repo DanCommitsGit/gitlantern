@@ -1,6 +1,6 @@
 # Run commands the user types during a rebase
 
-Status: Accepted
+Status: Superseded by [run-typed-git-commands.md](run-typed-git-commands.md)
 
 ## Context
 

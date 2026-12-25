@@ -19,7 +19,8 @@ const status: RepositoryStatus = {
     allBranchesPushRemote: null,
     unstaged: [{ path: 'a.txt', status: 'M' }],
     staged: [{ path: 'b.txt', status: 'M' }],
-    operation: null
+    operation: null,
+    bisect: null
 }
 
 const button = commitButtonOf({

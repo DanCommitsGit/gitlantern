@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
+    requireGitQuestionAnswer,
+    requireTypedCommandOptions,
+    requireTypedCommandText,
+    requireTypedLogQuery,
     requireBoolean,
     requireBranchJoinRequest,
     requireBranchAtRequest,
@@ -443,5 +447,50 @@ describe('requireRemainingCommitsRequest', () => {
         { ...request, stretches: [[{ kind: 'commit', action: 'pick', commitHash: 'HEAD', message: null }]] }
     ])('refuses %j', (value) => {
         expect(() => requireRemainingCommitsRequest(value)).toThrow(TypeError)
+    })
+})
+
+describe('requireGitQuestionAnswer', () => {
+    it('accepts a cancel or an answer of single lines', () => {
+        expect(requireGitQuestionAnswer(null)).toBeNull()
+        expect(requireGitQuestionAnswer({ username: '', secret: 'a b', extra: 1 })).toEqual({
+            username: '',
+            secret: 'a b'
+        })
+    })
+
+    it('rejects anything else without repeating it', () => {
+        for (const value of [{ username: '', secret: 'hunter2\n' }, { secret: 'x' }, 'yes', undefined]) {
+            expect(() => requireGitQuestionAnswer(value)).toThrow(/^Expected an answer$/)
+        }
+    })
+})
+
+describe('typed command requests', () => {
+    it('takes text, also with line breaks', () => {
+        expect(requireTypedCommandText('git commit -m "a\nb"')).toBe('git commit -m "a\nb"')
+        expect(() => requireTypedCommandText(1)).toThrow(TypeError)
+        expect(() => requireTypedCommandText('git\0')).toThrow(TypeError)
+    })
+
+    it('takes a log query with a list of arguments and nothing else', () => {
+        const query = { listArguments: ['--author=Ada'], limit: null, showsGraph: false }
+        expect(requireTypedLogQuery({ ...query, extra: 1 })).toEqual(query)
+        for (const value of [
+            null,
+            { ...query, listArguments: '--all' },
+            { ...query, listArguments: [1] },
+            { ...query, listArguments: ['x'.repeat(100_001)] },
+            { ...query, limit: -1 },
+            { ...query, showsGraph: 'yes' }
+        ]) {
+            expect(() => requireTypedLogQuery(value)).toThrow(TypeError)
+        }
+    })
+
+    it('takes only lists of strings as options', () => {
+        const options = { confirmedQuestions: ['a'], trustedFolders: [] }
+        expect(requireTypedCommandOptions(options)).toEqual(options)
+        expect(() => requireTypedCommandOptions({ confirmedQuestions: true })).toThrow(TypeError)
     })
 })

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { CommitMessage } from '../../../shared/commit-message'
 import type { CommandRecord } from '../../../shared/command-record'
 import type { SwitchTarget } from '../../../shared/git-actions'
@@ -10,29 +10,35 @@ import { uncommittedCountsOf } from '../changed-files'
 import type { NewHashes } from '../../../shared/rewrite-types'
 import type { CommitMenuActions } from '../commit-menu-items'
 import type { FileHistoryRequest } from '../file-history'
-import { graphColorRefsOf } from '../graph-color-refs'
 import type { FileSelection } from '../selected-change'
 import type { FormMessage } from '../remaining-commits-state'
 import type { StashActions } from '../use-stash-actions'
 import type { RebaseListPlace } from '../use-rebase-list-place'
 import type { RebaseListOptions } from '../use-rebase-list'
 import { useSettings } from '../settings/settings-context'
-import { useBranchBase } from '../use-branch-base'
+import type { TypedLogRequest } from '../typed-log-request'
+import { useGraphColorRefs } from '../use-graph-color-refs'
 import { useCommitLog } from '../use-commit-log'
 import { BranchComparisonView } from './BranchComparisonView'
 import { CommitDetail } from './CommitDetail'
+import { CommitListSplit } from './CommitListSplit'
 import { CommitLog } from './CommitLog'
 import { DiffMessage } from './DiffMessage'
 import { FileHistoryView } from './FileHistoryView'
 import { RebaseListView } from './RebaseListView'
 import { RemainingCommitsView } from './RemainingCommitsView'
 import { ReflogView } from './ReflogView'
-import { ResizableSplit } from './ResizableSplit'
+import { TypedLogView } from './TypedLogView'
 import { UncommittedDetail } from './UncommittedDetail'
 
 // A commit to select in the log. Each request is a new object, so asking for the same commit again selects it again.
 export interface CommitToShow {
     hash: string
+}
+
+// A scope to show in the log, without remembering it. Each request is a new object.
+export interface ScopeToShow {
+    scope: LogScope
 }
 
 // A stash to show in the commit detail. Each click makes a new object, so clicking the same stash again shows it again.
@@ -63,6 +69,10 @@ interface HistoryViewProps {
     /** History reads the log again each time this changes. */
     refreshCount: number
     commitToShow: CommitToShow | null
+    scopeToShow: ScopeToShow | null
+    // The typed command whose commits show in place of the log; null shows the log.
+    typedLog: TypedLogRequest | null
+    onCloseTypedLog(): void
     // The hashes the last rewrite changed, so a selected commit that was rewritten stays selected.
     newHashes: NewHashes | null
     stashToShow: StashToShow | null
@@ -114,6 +124,7 @@ type CommitHistoryProps = Pick<
     | 'initialLogScope'
     | 'refreshCount'
     | 'commitToShow'
+    | 'scopeToShow'
     | 'commitToSelect'
     | 'newHashes'
     | 'stashToShow'
@@ -134,6 +145,7 @@ function CommitHistory({
     initialLogScope,
     refreshCount,
     commitToShow,
+    scopeToShow,
     commitToSelect,
     newHashes,
     stashToShow,
@@ -152,6 +164,8 @@ function CommitHistory({
     const [selectedHash, setSelectedHash] = useState<string | null>(null)
     // The last commitToShow acted on.
     const [shownRequest, setShownRequest] = useState<CommitToShow | null>(null)
+    // The last scopeToShow acted on.
+    const [shownScope, setShownScope] = useState<ScopeToShow | null>(null)
     // The last newHashes acted on.
     const [followedHashes, setFollowedHashes] = useState<NewHashes | null>(null)
     // The last commitToSelect acted on.
@@ -165,11 +179,7 @@ function CommitHistory({
     const selectedCommit =
         log.commits?.find((commit) => commit.hash === selectedHash) ?? log.commits?.[0] ?? null
     const { commits, listedQuery, hasMore, loadMore } = log
-    const branchBase = useBranchBase(status.branchName)
-    const graphColorRefs = useMemo(
-        () => graphColorRefsOf({ branchName: status.branchName, upstream: status.upstream }, branchBase),
-        [status.branchName, status.upstream, branchBase]
-    )
+    const graphColorRefs = useGraphColorRefs(status)
 
     // All branches and no search, so the log lists every commit a tag can point to.
     if (commitToShow !== shownRequest) {
@@ -178,6 +188,15 @@ function CommitHistory({
             log.setScope('all-branches')
             log.setSearch('')
             setSelectedHash(commitToShow.hash)
+            setIsStashShown(false)
+        }
+    }
+    if (scopeToShow !== shownScope) {
+        setShownScope(scopeToShow)
+        if (scopeToShow !== null) {
+            log.setScope(scopeToShow.scope)
+            log.setSearch('')
+            setSelectedHash(null)
             setIsStashShown(false)
         }
     }
@@ -271,23 +290,12 @@ function CommitHistory({
         )
     )
 
-    return commitDetailPlace === 'under' ? (
-        <section className="pane flex-1">
-            <ResizableSplit
-                sizeSetting="logHeightPercent"
-                separatorLabel="Resize commit log"
-                className="min-h-0 flex-1"
-                first={<div className="flex min-h-0 min-w-0 flex-1 flex-col">{commitLog}</div>}
-                second={commitDetail}
-            />
-        </section>
-    ) : (
-        <ResizableSplit
-            sizeSetting="listWidth"
+    return (
+        <CommitListSplit
+            place={commitDetailPlace}
             separatorLabel="Resize commit log"
-            className="min-w-0 flex-1"
-            first={<section className="pane flex-1">{commitLog}</section>}
-            second={commitDetail ?? <section className="pane flex-1" />}
+            list={commitLog}
+            detail={commitDetail}
         />
     )
 }
@@ -296,6 +304,8 @@ export function HistoryView({
     comparedBranch,
     fileHistory,
     isReflogOpen,
+    typedLog,
+    onCloseTypedLog,
     branches,
     remotes,
     stashActions,
@@ -323,7 +333,11 @@ export function HistoryView({
         )
     }
     const isLogShown =
-        comparedBranch === null && fileHistory === null && !isReflogOpen && rebaseList.openList === null
+        comparedBranch === null &&
+        fileHistory === null &&
+        typedLog === null &&
+        !isReflogOpen &&
+        rebaseList.openList === null
     // The log stays mounted, so closing the comparison, file history or rebase list returns to the same commit.
     return (
         <>
@@ -381,6 +395,20 @@ export function HistoryView({
                     onOpenChanges={historyProps.onOpenChanges}
                     onShowCommit={onShowCommit}
                     onClose={onCloseFileHistory}
+                />
+            )}
+            {typedLog !== null && (
+                <TypedLogView
+                    key={typedLog.line}
+                    request={typedLog}
+                    isShown={historyProps.isShown}
+                    status={historyProps.status}
+                    refreshCount={historyProps.refreshCount}
+                    newHashes={historyProps.newHashes}
+                    branchMenu={historyProps.branchMenu}
+                    commitActions={historyProps.commitActions}
+                    onRecord={historyProps.onRecord}
+                    onClose={onCloseTypedLog}
                 />
             )}
             {isReflogOpen && (

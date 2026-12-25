@@ -2,7 +2,10 @@ import type { MenuCommand } from '../shared/app-menus'
 import { contextBridge, ipcRenderer, webUtils, type IpcRendererEvent } from 'electron'
 import { IPC_CHANNELS, type GitCheck, type GitlanternApi } from '../shared/gitlantern-api'
 import type { Notification } from '../shared/notifications'
+import type { GitQuestion } from '../shared/git-questions'
 import type { UpdateStatus } from '../shared/update-types'
+import type { CommandRecord } from '../shared/command-record'
+import type { TypedCommandState } from '../shared/typed-command/typed-command-state'
 
 const api: GitlanternApi = {
     platform: process.platform,
@@ -102,6 +105,7 @@ const api: GitlanternApi = {
     amendAndContinue: (request) => ipcRenderer.invoke(IPC_CHANNELS.amendAndContinue, request),
     skipOperation: () => ipcRenderer.invoke(IPC_CHANNELS.skipOperation),
     abortOperation: () => ipcRenderer.invoke(IPC_CHANNELS.abortOperation),
+    bisectStep: (step) => ipcRenderer.invoke(IPC_CHANNELS.bisectStep, step),
     unstageFiles: (paths) => ipcRenderer.invoke(IPC_CHANNELS.unstageFiles, paths),
     unstageAll: () => ipcRenderer.invoke(IPC_CHANNELS.unstageAll),
     restoreFiles: (paths) => ipcRenderer.invoke(IPC_CHANNELS.restoreFiles, paths),
@@ -110,7 +114,39 @@ const api: GitlanternApi = {
     readLastCommit: () => ipcRenderer.invoke(IPC_CHANNELS.readLastCommit),
     readCommitTemplate: () => ipcRenderer.invoke(IPC_CHANNELS.readCommitTemplate),
     readDate: (text) => ipcRenderer.invoke(IPC_CHANNELS.readDate, text),
-    fetch: () => ipcRenderer.invoke(IPC_CHANNELS.fetch),
+    fetch: (isAskedByUser) => ipcRenderer.invoke(IPC_CHANNELS.fetch, isAskedByUser),
+    readTypedCommandContext: () => ipcRenderer.invoke(IPC_CHANNELS.readTypedCommandContext),
+    readTypedCommandNames: () => ipcRenderer.invoke(IPC_CHANNELS.readTypedCommandNames),
+    readTypedCommandFlags: (command, subcommand) =>
+        ipcRenderer.invoke(IPC_CHANNELS.readTypedCommandFlags, command, subcommand),
+    readTypedCommandArguments: () => ipcRenderer.invoke(IPC_CHANNELS.readTypedCommandArguments),
+    readCommandView: (text) => ipcRenderer.invoke(IPC_CHANNELS.readCommandView, text),
+    readTypedLog: (query, skip, minimumCount) =>
+        ipcRenderer.invoke(IPC_CHANNELS.readTypedLog, query, skip, minimumCount),
+    rememberTypedCommand: (text) => ipcRenderer.invoke(IPC_CHANNELS.rememberTypedCommand, text),
+    runTypedCommand: (text, options) => ipcRenderer.invoke(IPC_CHANNELS.runTypedCommand, text, options),
+    cancelTypedCommandCheck: () => ipcRenderer.invoke(IPC_CHANNELS.cancelTypedCommandCheck),
+    readTypedCommand: () => ipcRenderer.invoke(IPC_CHANNELS.readTypedCommand),
+    answerTypedCommand: (id, text) => ipcRenderer.invoke(IPC_CHANNELS.answerTypedCommand, id, text),
+    endTypedCommandInput: (id) => ipcRenderer.invoke(IPC_CHANNELS.endTypedCommandInput, id),
+    stopTypedCommand: (id) => ipcRenderer.invoke(IPC_CHANNELS.stopTypedCommand, id),
+    onTypedCommandChanged: (listener) => {
+        const forward = (_event: IpcRendererEvent, state: TypedCommandState): void => listener(state)
+        ipcRenderer.on(IPC_CHANNELS.typedCommandChanged, forward)
+        return () => ipcRenderer.removeListener(IPC_CHANNELS.typedCommandChanged, forward)
+    },
+    onTypedCommandRecord: (listener) => {
+        const forward = (_event: IpcRendererEvent, record: CommandRecord): void => listener(record)
+        ipcRenderer.on(IPC_CHANNELS.typedCommandRecorded, forward)
+        return () => ipcRenderer.removeListener(IPC_CHANNELS.typedCommandRecorded, forward)
+    },
+    readGitQuestion: () => ipcRenderer.invoke(IPC_CHANNELS.readGitQuestion),
+    answerGitQuestion: (id, answer) => ipcRenderer.invoke(IPC_CHANNELS.answerGitQuestion, id, answer),
+    onGitQuestion: (listener) => {
+        const forward = (_event: IpcRendererEvent, question: GitQuestion | null): void => listener(question)
+        ipcRenderer.on(IPC_CHANNELS.gitQuestionChanged, forward)
+        return () => ipcRenderer.removeListener(IPC_CHANNELS.gitQuestionChanged, forward)
+    },
     pull: (mode, remote) => ipcRenderer.invoke(IPC_CHANNELS.pull, mode, remote),
     readMergePreview: (branchName) => ipcRenderer.invoke(IPC_CHANNELS.readMergePreview, branchName),
     joinBranch: (request) => ipcRenderer.invoke(IPC_CHANNELS.joinBranch, request),

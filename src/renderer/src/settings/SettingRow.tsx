@@ -29,7 +29,8 @@ const SWITCH_SETTINGS: Record<SwitchSettingKey, true> = {
     restageStashedChanges: true,
     autoFetchOnlyWhenFocused: true,
     refreshOnlyWhenFocused: true,
-    commandNotifications: true
+    commandNotifications: true,
+    askBeforeTypedCommands: true
 }
 
 // Settings changed in another setting's row, so resetting that row resets them too.

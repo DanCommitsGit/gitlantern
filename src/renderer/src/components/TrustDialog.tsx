@@ -1,6 +1,8 @@
 import { AlertDialog } from '@base-ui/react/alert-dialog'
 import type { RepositoryProgramSummary } from '../../../shared/gitlantern-api'
+import { TRUST_DESCRIPTION, TRUST_TITLE } from '../trust-question'
 import { DimWindowControls } from './DimWindowControls'
+import { ProgramList } from './ProgramList'
 
 interface TrustDialogProps {
     path: string
@@ -16,23 +18,10 @@ export function TrustDialog({ path, programs, onTrust, onCancel }: TrustDialogPr
                 <DimWindowControls />
                 <AlertDialog.Backdrop className="dialog-backdrop" />
                 <AlertDialog.Popup className="dialog">
-                    <AlertDialog.Title className="text-title">
-                        This repository can run programs on your computer
-                    </AlertDialog.Title>
+                    <AlertDialog.Title className="text-title">{TRUST_TITLE}</AlertDialog.Title>
                     <p className="font-mono text-small text-ink-2">{path}</p>
-                    <AlertDialog.Description>
-                        This repository tells git to run the commands below. Only continue if you trust where
-                        this folder came from.
-                    </AlertDialog.Description>
-                    <ul className="output">
-                        {programs.map((program) => (
-                            <li key={`${program.kind}:${program.name}`}>
-                                {program.kind === 'setting'
-                                    ? `${program.name} = ${program.value}`
-                                    : `hooks/${program.name}`}
-                            </li>
-                        ))}
-                    </ul>
+                    <AlertDialog.Description>{TRUST_DESCRIPTION}</AlertDialog.Description>
+                    <ProgramList programs={programs} />
                     <div className="flex items-center justify-end gap-2">
                         <AlertDialog.Close className="button">Don&apos;t open</AlertDialog.Close>
                         <button className="button button-primary" type="button" onClick={onTrust}>

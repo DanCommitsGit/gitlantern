@@ -24,6 +24,11 @@ import {
     requireBoolean,
     requireChangedList,
     requireGitConfigChange,
+    requireGitQuestionAnswer,
+    requireTypedCommandOptions,
+    requireBisectStep,
+    requireTypedLogQuery,
+    requireTypedCommandText,
     requireGitConfigChanges,
     requireConfigFileScope,
     requireUndoDirection,
@@ -72,8 +77,11 @@ import {
 import { logError, logInfo, showLogFile } from './log'
 import { setRebaseListChanged } from './close-questions'
 import { ALLOWED_WHILE_COMMAND_RUNS } from './allowed-while-command-runs'
-import { COMMAND_IS_RUNNING } from './repository-session'
+import { COMMAND_IS_RUNNING } from './command-is-running'
+import { createSuggestionSource } from './typed-command/suggestion-source'
 import { setDialogOpen } from './main-window'
+import { readTypedLog } from './git/typed-log'
+import { resolveCommandView } from './typed-command/resolve-command-view'
 import type { Notifications } from './notifications'
 import { describeGitConfigKey, readGitConfigDocs } from './git-config-descriptions'
 import { readOpenSourceNotices } from './open-source-notices'
@@ -152,6 +160,7 @@ export function registerIpcHandlers(
 ): void {
     const { sessions, pushes } = windows
     let describeConfigKey: ((key: string) => string | null) | undefined
+    const suggestions = createSuggestionSource(join(app.getAppPath(), 'resources', 'git-command-docs.json'))
 
     function handle(
         channel: string,
@@ -170,7 +179,12 @@ export function registerIpcHandlers(
                 if (session.isRunningCommand() && !ALLOWED_WHILE_COMMAND_RUNS.has(channel)) {
                     throw new Error(COMMAND_IS_RUNNING)
                 }
-                return await handler({ windowId, window, session }, ...values)
+                const handled = async (): Promise<unknown> =>
+                    handler({ windowId, window, session }, ...values)
+                // A typed command doesn't start while one of these is handled.
+                const isAction =
+                    !ALLOWED_WHILE_COMMAND_RUNS.has(channel) && channel !== IPC_CHANNELS.runTypedCommand
+                return await (isAction ? session.whileActing(handled) : handled())
             } catch (error) {
                 // The arguments can hold names, emails, paths and commit messages, so they stay out of the log.
                 logError(`${channel} failed`, error)
@@ -230,7 +244,7 @@ export function registerIpcHandlers(
     )
     handle(IPC_CHANNELS.openStartupRepository, ({ windowId, session }) => {
         const startupRepository = sessions.takeStartupRepository(windowId)
-        return startupRepository === null ? null : session.open(startupRepository)
+        return startupRepository === null ? null : session.openStartup(startupRepository)
     })
     handle(IPC_CHANNELS.trustPendingRepository, ({ session }) => session.trustPending())
     handle(IPC_CHANNELS.createRepository, ({ session }, folder) => session.create(requireString(folder)))
@@ -425,6 +439,7 @@ export function registerIpcHandlers(
     )
     handle(IPC_CHANNELS.skipOperation, ({ session }) => session.skipOperation())
     handle(IPC_CHANNELS.abortOperation, ({ session }) => session.abortOperation())
+    handle(IPC_CHANNELS.bisectStep, ({ session }, step) => session.bisectStep(requireBisectStep(step)))
     handle(IPC_CHANNELS.unstageFiles, ({ session }, paths) =>
         session.unstageFiles(requireNonEmptyStrings(paths))
     )
@@ -445,7 +460,51 @@ export function registerIpcHandlers(
     handle(IPC_CHANNELS.setBranchUpstream, ({ session }, branchName, upstream) =>
         session.setBranchUpstream(requireBranchName(branchName), requireBranchName(upstream))
     )
-    handle(IPC_CHANNELS.fetch, ({ session }) => session.fetch())
+    handle(IPC_CHANNELS.fetch, ({ session }, isAskedByUser) => session.fetch(requireBoolean(isAskedByUser)))
+    handle(IPC_CHANNELS.readTypedCommandContext, ({ session }) => session.typedCommands.readContext())
+    handle(IPC_CHANNELS.readTypedCommandNames, ({ session }) =>
+        suggestions.readCommands(session.typedCommands.repository())
+    )
+    handle(IPC_CHANNELS.readTypedCommandFlags, ({ session }, command, subcommand) =>
+        suggestions.readFlags(
+            session.typedCommands.repository(),
+            requireNonEmptyString(command),
+            subcommand === null ? null : requireNonEmptyString(subcommand)
+        )
+    )
+    handle(IPC_CHANNELS.readTypedCommandArguments, ({ session }) =>
+        suggestions.readNames(session.typedCommands.repository())
+    )
+    handle(IPC_CHANNELS.readCommandView, ({ session }, text) =>
+        resolveCommandView(session.typedCommands.repository(), requireTypedCommandText(text))
+    )
+    handle(IPC_CHANNELS.readTypedLog, ({ session }, query, skip, minimumCount) =>
+        readTypedLog(
+            session.typedCommands.repository(),
+            requireTypedLogQuery(query),
+            requireCount(skip),
+            requireCount(minimumCount)
+        )
+    )
+    handle(IPC_CHANNELS.rememberTypedCommand, ({ session }, text) =>
+        session.typedCommands.remember(requireTypedCommandText(text))
+    )
+    handle(IPC_CHANNELS.runTypedCommand, ({ session }, text, options) =>
+        session.typedCommands.run(requireTypedCommandText(text), requireTypedCommandOptions(options))
+    )
+    handle(IPC_CHANNELS.cancelTypedCommandCheck, ({ session }) => session.typedCommands.cancelCheck())
+    handle(IPC_CHANNELS.readTypedCommand, ({ session }) => session.typedCommands.readState())
+    handle(IPC_CHANNELS.answerTypedCommand, ({ session }, id, text) =>
+        session.typedCommands.answer(requireString(id), requireTypedCommandText(text))
+    )
+    handle(IPC_CHANNELS.endTypedCommandInput, ({ session }, id) =>
+        session.typedCommands.endInput(requireString(id))
+    )
+    handle(IPC_CHANNELS.stopTypedCommand, ({ session }, id) => session.typedCommands.stop(requireString(id)))
+    handle(IPC_CHANNELS.readGitQuestion, ({ windowId }) => windows.questionsOf(windowId).current())
+    handle(IPC_CHANNELS.answerGitQuestion, ({ windowId }, id, answer) =>
+        windows.questionsOf(windowId).answer(requireCount(id), requireGitQuestionAnswer(answer))
+    )
     handle(IPC_CHANNELS.pull, ({ session }, mode, remote) =>
         session.pull(
             mode === null ? null : requirePullMode(mode),

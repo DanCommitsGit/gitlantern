@@ -38,8 +38,9 @@ export function WelcomeScreen({
     onCloned,
     onFailure
 }: WelcomeScreenProps): React.JSX.Element {
-    const [isCloneDialogOpen, setIsCloneDialogOpen] = useState(false)
-    useSearchActions([cloneAction(() => setIsCloneDialogOpen(true))])
+    // The URL the Clone dialog opens with, or null while it is closed.
+    const [cloneUrl, setCloneUrl] = useState<string | null>(null)
+    useSearchActions([cloneAction((url = '') => setCloneUrl(url))])
     const [missingPath, setMissingPath] = useState<string | null>(null)
     const {
         repositories: recentRepositories,
@@ -127,7 +128,7 @@ export function WelcomeScreen({
                         title="Clone"
                         description="A repository from a URL"
                         command="git clone"
-                        onClick={() => setIsCloneDialogOpen(true)}
+                        onClick={() => setCloneUrl('')}
                     />
                 </div>
 
@@ -179,13 +180,14 @@ export function WelcomeScreen({
                     onClose={() => setMissingPath(null)}
                 />
             )}
-            {isCloneDialogOpen && (
+            {cloneUrl !== null && (
                 <CloneDialog
+                    initialUrl={cloneUrl}
                     onCloned={(result, record) => {
-                        setIsCloneDialogOpen(false)
+                        setCloneUrl(null)
                         onCloned(result, record)
                     }}
-                    onClose={() => setIsCloneDialogOpen(false)}
+                    onClose={() => setCloneUrl(null)}
                 />
             )}
         </div>

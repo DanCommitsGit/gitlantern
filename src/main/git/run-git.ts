@@ -8,6 +8,9 @@ import { reportGitWarning } from './git-reports'
 const DEFAULT_TIMEOUT_MILLISECONDS = 30_000
 const MAX_OUTPUT_BYTES = 64 * 1024 * 1024
 
+/** The settings every git that `prepareGit` sets up runs with. None may hold a quote. */
+export const SAFETY_SETTINGS = ['safe.bareRepository=explicit']
+
 /** A git program, and the environment variables it needs on top of the app's own. */
 export interface Git {
     gitPath: string
@@ -67,8 +70,7 @@ export function prepareGit(command: GitInvocation): { fullArguments: string[]; e
     }
     const fullArguments = [
         ...(command.repositoryPath === undefined ? [] : ['-C', command.repositoryPath]),
-        '-c',
-        'safe.bareRepository=explicit',
+        ...SAFETY_SETTINGS.flatMap((setting) => ['-c', setting]),
         ...command.gitArguments
     ]
     return { fullArguments, env: { ...command.gitEnvironment, ...command.environment } }

@@ -1,0 +1,115 @@
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import {
+    createBareRemote,
+    createTestRepository,
+    isolateGitEnvironment,
+    testGitPath,
+    type TestRepository
+} from '../git/test-repository'
+import { checkPush, questionForPush, type PushCheck } from './push-check'
+
+describe('checkPush', () => {
+    let remote: ReturnType<typeof createBareRemote>
+    let local: TestRepository
+    let gitPath: string
+
+    function check(...gitArguments: string[]): Promise<PushCheck | null> {
+        return checkPush({ gitPath, repositoryPath: local.path }, gitArguments)
+    }
+
+    function remoteRefs(): string {
+        return local.git('ls-remote', 'origin')
+    }
+
+    beforeAll(() => {
+        isolateGitEnvironment()
+        gitPath = testGitPath()
+    })
+
+    // origin's main has a commit that the local main replaced, and origin has a branch extra.
+    beforeEach(() => {
+        remote = createBareRemote()
+        local = createTestRepository()
+        local.git('remote', 'add', 'origin', remote.path)
+        local.git('commit', '-q', '--allow-empty', '-m', 'First')
+        local.git('push', '-q', '-u', 'origin', 'main')
+        local.git('push', '-q', 'origin', 'main:extra')
+        local.git('commit', '-q', '--amend', '--allow-empty', '-m', 'Replaced')
+    })
+
+    afterEach(() => {
+        local.remove()
+        remote.remove()
+    })
+
+    it.each([
+        [['push', 'origin', '+main'], ['main'], []],
+        [['push', '-q', '--force'], ['main'], []],
+        [['push', '--force-w'], ['main'], []],
+        [['push', 'origin', ':extra'], [], ['extra']],
+        [['push', '--mirror', 'origin'], ['main'], ['extra']],
+        [['push', '--prune', 'origin', 'refs/heads/*:refs/heads/*'], [], ['extra']],
+        [['push', '--no-dry-run', '--no-porcelain', '-f'], ['main'], []],
+        [['push', '-f', 'origin', '--', 'main'], ['main'], []],
+        [['-c', 'push.default=current', 'push', '-f'], ['main'], []]
+    ])('reads %j without sending anything', async (gitArguments, overwritten, deleted) => {
+        const before = remoteRefs()
+
+        await expect(check(...gitArguments)).resolves.toEqual({ overwritten, deleted, remote: 'origin' })
+        expect(remoteRefs()).toBe(before)
+    })
+
+    it('stays a dry run after an option that takes the next word as its value', async () => {
+        local.git('--git-dir', remote.path, 'config', 'receive.advertisePushOptions', 'true')
+        const before = remoteRefs()
+
+        await expect(check('push', '-f', '-o')).resolves.toMatchObject({ overwritten: ['main'] })
+        expect(remoteRefs()).toBe(before)
+    })
+
+    it('reads a push typed as an alias', async () => {
+        local.git('config', 'alias.pf', 'push --force')
+
+        await expect(check('pf')).resolves.toMatchObject({ overwritten: ['main'] })
+    })
+
+    it.each([
+        ['remote.origin.push', '+refs/heads/main:refs/heads/main'],
+        ['remote.origin.mirror', 'true']
+    ])('finds the overwrite that %s makes of a plain push', async (name, value) => {
+        local.git('config', name, value)
+
+        await expect(check('push', 'origin')).resolves.toMatchObject({ overwritten: ['main'] })
+    })
+
+    it('counts the refs git would still overwrite when it refuses another', async () => {
+        local.git('switch', '-q', '-c', 'extra', 'main~0')
+        local.git('commit', '-q', '--amend', '--allow-empty', '-m', 'Other')
+
+        await expect(check('push', 'origin', '+main', 'extra')).resolves.toMatchObject({
+            overwritten: ['main']
+        })
+    })
+
+    it.each([[['push', 'nowhere']], [['push', '--help']]])('gives no answer for %j', async (gitArguments) => {
+        await expect(check(...gitArguments)).resolves.toBeNull()
+    })
+})
+
+describe('questionForPush', () => {
+    it.each([
+        [{ overwritten: ['main'], deleted: [] }, 'Overwrite main on origin?', 'Force push'],
+        [{ overwritten: [], deleted: ['fix'] }, 'Delete fix on origin?', 'Delete'],
+        [
+            { overwritten: ['main'], deleted: ['fix'] },
+            'Overwrite main and delete fix on origin?',
+            'Force push'
+        ]
+    ])('asks about %j', (refs, title, confirmLabel) => {
+        expect(questionForPush({ ...refs, remote: 'origin' })).toMatchObject({ title, confirmLabel })
+    })
+
+    it('asks nothing when nothing is overwritten or deleted', () => {
+        expect(questionForPush({ overwritten: [], deleted: [], remote: 'origin' })).toBeNull()
+    })
+})

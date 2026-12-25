@@ -1,7 +1,14 @@
+import type { CommandQuestion } from './typed-command/command-question'
+import type { CommandFlags, CommandName, SuggestionNames } from './typed-command/suggestion-types'
+import type { TypedCommandProblem } from './typed-command/read-typed-command'
+import type { CommandView } from './typed-command/command-view'
+import type { TypedLogQuery } from './typed-command/typed-log'
+import type { TypedCommandState } from './typed-command/typed-command-state'
 import type { StashRequest } from './stash-plan'
 import type { MenuCommand } from './app-menus'
 import type { BranchComparison, ComparedCommits, ComparisonSummary } from './branch-comparison'
 import type { CommandRecord } from './command-record'
+import type { GitQuestion, GitQuestionAnswer } from './git-questions'
 import type { CommitMessage } from './commit-message'
 import type { EditorRecents } from './editor-recents'
 import type {
@@ -94,6 +101,33 @@ export interface OpenedRepository {
 
 export type RepositoryProgramSummary =
     { kind: 'setting'; name: string; value: string } | { kind: 'hook'; name: string }
+
+/** What the command box needs to explain and check a line while it is typed. */
+export interface TypedCommandContext {
+    // Alias names in lower case, without `alias.`, to their values.
+    aliases: Record<string, string>
+    gitCommandNames: string[]
+    isBisecting: boolean
+    isColorOff: boolean
+    // Commands typed in this repository, newest first.
+    recentCommands: string[]
+}
+
+export type TypedCommandQuestion = CommandQuestion & { id: string }
+
+export interface TypedCommandOptions {
+    // The ids of the questions the user has confirmed for this line.
+    confirmedQuestions: string[]
+    // The folders the user has trusted for this line, as `untrusted` named them.
+    trustedFolders: string[]
+}
+
+export type TypedCommandResult =
+    | { kind: 'problem'; problem: TypedCommandProblem['problem'] }
+    | { kind: 'question'; question: TypedCommandQuestion }
+    | { kind: 'untrusted'; folder: string; programs: RepositoryProgramSummary[] }
+    | { kind: 'started'; id: string }
+    | { kind: 'cancelled' }
 
 export type OpenResult =
     | { kind: 'opened'; repository: OpenedRepository }
@@ -232,6 +266,8 @@ export interface NamedCommit {
     shortHash: string
     summary: string
 }
+
+export type BisectStep = 'good' | 'bad' | 'skip' | 'reset'
 
 export interface GitlanternApi {
     platform: string
@@ -406,6 +442,8 @@ export interface GitlanternApi {
     /** Leaves out the commit a rebase stopped at and continues. Fails unless the operation's canSkip is true. */
     skipOperation(): Promise<ContinueResult>
     abortOperation(): Promise<CommandRecord>
+    /** Marks the checked out commit of the running bisect, skips it, or ends the bisect. */
+    bisectStep(step: BisectStep): Promise<CommandRecord>
     unstageFiles(paths: string[]): Promise<CommandRecord>
     unstageAll(): Promise<CommandRecord>
     /** Throws away the unstaged changes to `paths`; new files go to the trash. Null when git didn't run. */
@@ -419,7 +457,49 @@ export interface GitlanternApi {
     readCommitTemplate(): Promise<CommitMessage | null>
     /** Unix seconds for a date as `git commit --date` reads it, or null when git can't read it. */
     readDate(text: string): Promise<number | null>
-    fetch(): Promise<CommandRecord>
+    /** `isAskedByUser` is false for an automatic fetch, which never asks the user anything. */
+    fetch(isAskedByUser: boolean): Promise<CommandRecord>
+    readTypedCommandContext(): Promise<TypedCommandContext>
+    /** Every git command and alias, for suggestions. */
+    readTypedCommandNames(): Promise<CommandName[]>
+    /** The subcommands and flags of a command, or with `subcommand` its flags. Empty for an alias. */
+    readTypedCommandFlags(command: string, subcommand: string | null): Promise<CommandFlags>
+    /** The branches, tags, remotes, stashes and changed files a command can name. */
+    readTypedCommandArguments(): Promise<SuggestionNames>
+    /** The view that shows everything a typed line asks for, or null when git's text has to. Runs nothing. */
+    readCommandView(text: string): Promise<CommandView | null>
+    /** A page of the commits of a `commits` view. Fails with git's error, and for options a view can't have. */
+    readTypedLog(query: TypedLogQuery, skip: number, minimumCount: number): Promise<CommitLogPage>
+    /** Lists a line under Recent without running it. A line that holds a secret is left out. */
+    rememberTypedCommand(text: string): Promise<void>
+    /** Runs a typed git command, or says what to answer first. Fails while another command or action runs. */
+    runTypedCommand(text: string, options: TypedCommandOptions): Promise<TypedCommandResult>
+    /**
+     * Ends the check `runTypedCommand` makes before the command starts, with its connection and questions, so that the
+     * call resolves with `cancelled`. Does nothing once the command has started.
+     */
+    cancelTypedCommandCheck(): Promise<void>
+    /** The running or last typed command of the open repository, or null. */
+    readTypedCommand(): Promise<TypedCommandState | null>
+    /** Writes a line to the typed command's input. Does nothing when `id` isn't the running command. */
+    answerTypedCommand(id: string, text: string): Promise<void>
+    /** Closes the typed command's input. Does nothing when `id` isn't the running command. */
+    endTypedCommandInput(id: string): Promise<void>
+    /** Stops the typed command. Does nothing when `id` isn't the running command. */
+    stopTypedCommand(id: string): Promise<void>
+    /**
+     * Calls `listener` when a typed command starts, prints and ends. Unless the state says `onlyReads`, read the
+     * repository again only after `isRunning` turns false. Returns a function that removes the listener.
+     */
+    onTypedCommandChanged(listener: (state: TypedCommandState) => void): () => void
+    /** Calls `listener` once for each typed command that ends, with its entry for the command history. */
+    onTypedCommandRecord(listener: (record: CommandRecord) => void): () => void
+    /** The question git is asking in this window, or null. */
+    readGitQuestion(): Promise<GitQuestion | null>
+    /** Answers the question with this id, or cancels it when `answer` is null. */
+    answerGitQuestion(id: number, answer: GitQuestionAnswer | null): Promise<void>
+    /** Calls `listener` when the question to show changes. Returns a function that removes the listener. */
+    onGitQuestion(listener: (question: GitQuestion | null) => void): () => void
     /** Pulls the upstream. With `remote`, pulls that remote's branch of the same name once and keeps the upstream. */
     pull(mode: PullMode | null, remote?: string): Promise<PullResult>
     /** What merging the local branch into the current one would do, without changing any files. */
@@ -612,6 +692,24 @@ export const IPC_CHANNELS = {
     cloneRepository: 'repository:clone',
     cancelClone: 'repository:cancel-clone',
     cloneProgressChanged: 'repository:clone-progress-changed',
+    readTypedCommandContext: 'typed-command:context',
+    readTypedCommandNames: 'typed-command:names',
+    readTypedCommandFlags: 'typed-command:flags',
+    readTypedCommandArguments: 'typed-command:arguments',
+    readCommandView: 'typed-command:view',
+    readTypedLog: 'typed-command:log',
+    rememberTypedCommand: 'typed-command:remember',
+    runTypedCommand: 'typed-command:run',
+    cancelTypedCommandCheck: 'typed-command:cancel-check',
+    readTypedCommand: 'typed-command:read',
+    answerTypedCommand: 'typed-command:answer',
+    endTypedCommandInput: 'typed-command:end-input',
+    stopTypedCommand: 'typed-command:stop',
+    typedCommandChanged: 'typed-command:changed',
+    typedCommandRecorded: 'typed-command:recorded',
+    gitQuestionChanged: 'git-question:changed',
+    readGitQuestion: 'git-question:read',
+    answerGitQuestion: 'git-question:answer',
     closeRepository: 'repository:close',
     repositoryChanged: 'repository:changed',
     readStatus: 'repository:status',
@@ -672,6 +770,7 @@ export const IPC_CHANNELS = {
     amendAndContinue: 'repository:amend-and-continue',
     skipOperation: 'repository:skip-operation',
     abortOperation: 'repository:abort-operation',
+    bisectStep: 'repository:bisect-step',
     unstageFiles: 'repository:unstage-files',
     unstageAll: 'repository:unstage-all',
     restoreFiles: 'repository:restore-files',

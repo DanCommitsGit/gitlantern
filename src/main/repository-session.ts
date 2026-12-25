@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { basename, dirname, isAbsolute, join, normalize, sep } from 'node:path'
@@ -8,6 +7,7 @@ import type { CommitMessage } from '../shared/commit-message'
 import {
     abortBranchJoinAction,
     abortOperationAction,
+    bisectAction,
     addRemoteAction,
     branchJoinAction,
     cloneAction,
@@ -87,6 +87,7 @@ import type {
 } from '../shared/rewrite-types'
 import type { UndoDirection, UndoOutcome, UndoState } from '../shared/undo'
 import type {
+    BisectStep,
     BranchDeletion,
     BranchJoinResult,
     CloneResult,
@@ -97,6 +98,7 @@ import type {
     Identity,
     MergePreview,
     PullResult,
+    OpenedRepository,
     OpenResult,
     RecentRepository,
     RecentRepositoryStatus,
@@ -156,6 +158,7 @@ import type { OldStashes, Reflog, ReflogEntryReference, ReflogSource } from '../
 import { readOldStashes } from './git/old-stashes'
 import { deleteReflogEntries, readReflogMoves } from './git/reflog'
 import { readGitFolders } from './git/git-folders'
+import { readBisectTerms } from './git/bisect'
 import { continueKeepingComments } from './git/continue-keeping-comments'
 import { keepSplitFilesTracked } from './git/keep-split-files-tracked'
 import { readIgnoredNames, withoutNamesInIndex } from './git/names-in-index'
@@ -205,6 +208,9 @@ import { isSupportedGitVersion } from './git/git-version'
 import { reportGitInfo } from './git/git-reports'
 import { overwrittenPaths } from './git/overwritten-paths'
 import { findRepositoryPrograms, type RepositoryProgram } from './git/repository-trust'
+import { COMMAND_IS_RUNNING } from './command-is-running'
+import { isTrusted, rememberTrust } from './trusted-programs'
+import { TypedCommands } from './typed-command/typed-commands'
 import type { AdministratorResult, RunAsAdministrator } from './administrator/administrator'
 import { GitConfigEditor } from './git-config-editor'
 import { readBranchBase } from './git/branch-base'
@@ -217,6 +223,7 @@ import { readFileSource } from './git/file-contents'
 import { readFileVersion } from './git/file-version'
 import { removeOldVersionCopies, writeVersionCopy } from './version-copies'
 import { runAction } from './git/run-action'
+import { NOT_ASKING, type RemoteCommands } from './git-questions/asker'
 import { includedGit } from './git/included-git'
 import { runGit, type Git, type GitRepository } from './git/run-git'
 import { watchFolders } from './repository-watcher'
@@ -243,10 +250,10 @@ import type {
 } from '../shared/rebase-list'
 import type { NamedCommit } from '../shared/gitlantern-api'
 import type { WindowPlacement } from './window-placement'
+import type { TypedCommandState } from '../shared/typed-command/typed-command-state'
 
 const MAX_RECENT_REPOSITORIES = 20
 const MAX_RECENT_COMMANDS = 10
-export const COMMAND_IS_RUNNING = 'A command is still running. Stop it or wait for it to finish.'
 
 export interface AppData {
     // Most recently opened first.
@@ -274,6 +281,8 @@ export interface AppData {
     pushFailures: Record<string, string>
     // Repository path to the commands run there during a rebase, newest first.
     recentCommands: Record<string, string[]>
+    // Repository path to the commands typed there, newest first.
+    recentTypedCommands: Record<string, string[]>
     // Repository path to where its window last was.
     windowPlacements: Record<string, WindowPlacement>
     // Where the last used window was.
@@ -292,6 +301,10 @@ export interface RepositoryChangeListener {
     onCommandProgress?(): void
     // A step of a rebase with commands is over. `command` is the last one it ran.
     onCommandsEnd?(command: CommandOutput): void
+    // A typed command started, changed or ended.
+    onTypedCommandChanged?(state: TypedCommandState): void
+    // A typed command is over. Called once, for the command history.
+    onTypedCommandRecord?(record: CommandRecord): void
     onChange(): void
     onError(error: unknown): void
 }
@@ -341,10 +354,6 @@ export async function readRepositoryTop(
     return { kind: 'repository', path: normalize(topLevelResult.stdout.toString().trim()) }
 }
 
-function fingerprint(programs: RepositoryProgram[]): string {
-    return createHash('sha256').update(JSON.stringify(programs)).digest('hex')
-}
-
 async function checkGitAt(git: Git): Promise<GitCheck> {
     try {
         const result = await runGit({ ...git, gitArguments: ['--version'] })
@@ -386,6 +395,10 @@ export class RepositorySession {
     private remoteTags: { remote: string; names: Set<string> } | null = null
     // The actions Undo can take back and Redo can do again, emptied when the repository closes.
     private readonly undoHistory = new UndoHistory()
+    // The requests from the window that are being handled and can change something.
+    private actionCount = 0
+    /** The commands typed in this session's repository. */
+    readonly typedCommands: TypedCommands
     // readBranchBase's answer for each branch, emptied when the repository closes.
     private readonly branchBases = new Map<string, Promise<CommitRef | null>>()
     private readonly gitConfig = new GitConfigEditor({
@@ -399,7 +412,10 @@ export class RepositorySession {
         }
     })
 
-    /** Without `changeListener`, the open repository is never watched. */
+    /**
+     * Without `changeListener`, the open repository is never watched. Without `createAsker`, git's questions fail the
+     * command that asks them.
+     */
     constructor(
         private readonly store: AppDataStore,
         private readonly settings: Pick<SettingsStore, 'get'>,
@@ -407,8 +423,31 @@ export class RepositorySession {
         private readonly moveToTrash: MoveToTrash = refuseToTrash,
         private readonly gitInUse: GitInUse = { git: null },
         private readonly windowLink?: WindowLink,
-        private readonly runAsAdministrator: RunAsAdministrator = refuseToRunAsAdministrator
-    ) {}
+        private readonly runAsAdministrator: RunAsAdministrator = refuseToRunAsAdministrator,
+        private readonly createAsker?: () => RemoteCommands
+    ) {
+        this.typedCommands = new TypedCommands({
+            repository: () => this.requireRepository(),
+            readStatus: () => this.readStatus(),
+            isBusy: () => this.actionCount > 0 || this.commandRun !== null || this.runningClone !== null,
+            remoteCommands: () => this.remoteCommands(),
+            readRemoteTags: (commands) => this.readRemoteTags(commands),
+            store,
+            settings,
+            undoHistory: this.undoHistory,
+            listener: changeListener
+        })
+    }
+
+    /** Runs a request that can change something, during which no typed command starts. */
+    async whileActing<Result>(action: () => Promise<Result>): Promise<Result> {
+        this.actionCount++
+        try {
+            return await action()
+        } finally {
+            this.actionCount--
+        }
+    }
 
     openRepositoryPath(): string | null {
         return this.repositoryPath
@@ -420,6 +459,8 @@ export class RepositorySession {
 
     /** Uses the git that the gitSource setting picks. If that git is missing or too old, no git is in use. */
     async checkGit(): Promise<GitCheck> {
+        // A reloaded window checks git while the command it started still runs with the git in use.
+        if (this.hasStartedCommand() && this.gitInUse.git !== null) return checkGitAt(this.gitInUse.git)
         const installedGitPath = this.installedGitPath()
         const git =
             this.settings.get('gitSource') === 'included'
@@ -477,7 +518,7 @@ export class RepositorySession {
         const repository = { ...this.requireGit(), repositoryPath }
         try {
             // git status can run programs from the repository's settings, such as core.fsmonitor.
-            if (!this.isTrusted(repositoryPath, await findRepositoryPrograms(repository))) {
+            if (!isTrusted(this.store, repositoryPath, await findRepositoryPrograms(repository))) {
                 return { kind: 'unknown' }
             }
             return { kind: 'read', summary: await readStatusSummary(repository) }
@@ -512,11 +553,14 @@ export class RepositorySession {
         this.windowLink?.onRecentRepositoriesChanged?.()
     }
 
-    private isTrusted(repositoryPath: string, programs: RepositoryProgram[]): boolean {
-        return (
-            programs.length === 0 ||
-            this.store.get('trustedPrograms')[repositoryPath] === fingerprint(programs)
-        )
+    /**
+     * Opens the repository a window starts with. While a command runs, only returns the open repository, so that a
+     * reloaded window gets it back without ending the command.
+     */
+    async openStartup(folder: string): Promise<OpenResult> {
+        if (!this.hasStartedCommand()) return this.open(folder)
+        if (folder !== this.repositoryPath) throw new Error(COMMAND_IS_RUNNING)
+        return { kind: 'opened', repository: await this.describeRepository(folder) }
     }
 
     async open(folder: string): Promise<OpenResult> {
@@ -531,7 +575,7 @@ export class RepositorySession {
 
         const repositoryPath = top.path
         const programs = await findRepositoryPrograms({ ...git, repositoryPath })
-        if (!this.isTrusted(repositoryPath, programs)) {
+        if (!isTrusted(this.store, repositoryPath, programs)) {
             this.pendingTrust = { path: repositoryPath, programs }
             return { kind: 'needs-trust', path: repositoryPath, programs }
         }
@@ -546,10 +590,7 @@ export class RepositorySession {
         this.pendingTrust = null
         // Another window may have opened the repository while this one waited for the answer.
         if (this.windowLink?.showInOtherWindow(path)) return { kind: 'shown-in-other-window' }
-        this.store.set('trustedPrograms', {
-            ...this.store.get('trustedPrograms'),
-            [path]: fingerprint(programs)
-        })
+        rememberTrust(this.store, path, programs)
         return this.finishOpening(path)
     }
 
@@ -579,7 +620,7 @@ export class RepositorySession {
         let record: CommandRecord | null = null
         let notRemovedMessage: string | null = null
         try {
-            record = await runAction(git, cloneAction(url, destination), {
+            record = await this.remoteCommands().run(git, cloneAction(url, destination), {
                 signal: abortController.signal,
                 onProgress,
                 // A large repository can take longer than any fixed limit, and the user can cancel.
@@ -630,7 +671,7 @@ export class RepositorySession {
     }
 
     close(): void {
-        this.forgetRepository()
+        void this.forgetRepository()
         this.windowLink?.onRepositoryChanged()
     }
 
@@ -639,17 +680,20 @@ export class RepositorySession {
      * open repositories alone. Resolves once the clone's cleanup is over.
      */
     dispose(): Promise<void> {
-        this.forgetRepository()
-        return this.stopClone() ?? Promise.resolve()
+        const typedCommandOver = this.forgetRepository()
+        return Promise.all([this.stopClone(), typedCommandOver]).then(() => undefined)
     }
 
-    private forgetRepository(): void {
+    // Resolves once a typed command that was running is over.
+    private forgetRepository(): Promise<void> {
+        const typedCommandOver = this.typedCommands.forget()
         this.repositoryPath = null
         this.pendingTrust = null
         this.remoteTags = null
         this.undoHistory.clear()
         this.branchBases.clear()
         void this.updateWatcher()
+        return typedCommandOver
     }
 
     /** Watches the open repository while the refreshTrigger setting is 'repository-change', and stops otherwise. */
@@ -676,13 +720,17 @@ export class RepositorySession {
         if (update !== this.latestWatcherUpdate) return
         this.stopWatching = watchFolders(
             [repositoryPath, ...gitFolders],
-            () => changeListener.onChange(),
+            // A typed command's changes are read once, when it ends.
+            () => {
+                if (!this.typedCommands.isChanging()) changeListener.onChange()
+            },
             (error) => changeListener.onError(error)
         )
     }
 
     async readStatus(): Promise<RepositoryStatus> {
-        const status = await readRepositoryStatus(this.requireRepository())
+        const read = await readRepositoryStatus(this.requireRepository())
+        const status = this.typedCommands.isChanging() ? { ...read, isTypedCommandRunning: true } : read
         const { operation } = status
         if (this.commandRun === null || operation?.kind !== 'rebase' || operation.running) return status
         // Between two commands, git's files look like a stop.
@@ -690,7 +738,17 @@ export class RepositorySession {
         return { ...status, operation: { ...operation, pause: undefined, running } }
     }
 
+    /** Whether a rebase command or a typed command that changes something runs. */
     isRunningCommand(): boolean {
+        return this.commandRun !== null || this.typedCommands.isChanging()
+    }
+
+    // Also true for a typed command that only reads, which closing the repository would end.
+    private hasStartedCommand(): boolean {
+        return this.commandRun !== null || this.typedCommands.hasStarted()
+    }
+
+    isRunningRebaseCommand(): boolean {
         return this.commandRun !== null
     }
 
@@ -719,8 +777,9 @@ export class RepositorySession {
         if (folder !== null) await stopCommand(repository, folder, doneFileOf(gitFolder))
     }
 
-    /** Ends the running command and any git starts after it, and waits for git to stop. */
+    /** Ends the running command, typed or of a rebase, and any git starts after it, and waits for git to stop. */
     async endCommandRun(): Promise<void> {
+        await this.typedCommands.end()
         const run = this.commandRun
         if (run === null) return
         // A command git is about to start needs a stop of its own.
@@ -817,8 +876,11 @@ export class RepositorySession {
 
     /** Fetches from one remote, and reads which tags it has when tags are pushed to it. */
     async fetchRemote(remoteName: string): Promise<CommandRecord> {
-        const record = await runAction(this.requireRepository(), fetchRemoteAction(remoteName))
-        return remoteName === tagRemoteOf(await this.readStatus()) ? this.readRemoteTagsAfter(record) : record
+        const commands = this.remoteCommands()
+        const record = await commands.run(this.requireRepository(), fetchRemoteAction(remoteName))
+        return remoteName === tagRemoteOf(await this.readStatus())
+            ? this.readRemoteTagsAfter(record, commands)
+            : record
     }
 
     async addRemote(remoteName: string, url: string): Promise<CommandRecord> {
@@ -965,11 +1027,12 @@ export class RepositorySession {
     }
 
     async pushTag(tagName: string): Promise<CommandRecord> {
-        const record = await runAction(
+        const commands = this.remoteCommands()
+        const record = await commands.run(
             this.requireRepository(),
             pushTagAction(await this.requireTagRemote(), tagName)
         )
-        await this.readRemoteTags()
+        await this.readRemoteTags(commands)
         return record
     }
 
@@ -986,12 +1049,13 @@ export class RepositorySession {
         }
         const records: CommandRecord[] = []
         if (alsoFromRemote) {
-            const remoteRecord = await runAction(
+            const commands = this.remoteCommands()
+            const remoteRecord = await commands.run(
                 repository,
                 deleteRemoteTagAction(await this.requireTagRemote(), tagName)
             )
             records.push(remoteRecord)
-            await this.readRemoteTags()
+            await this.readRemoteTags(commands)
             if (remoteRecord.exitCode !== 0) return records
         }
         records.push(await runAction(repository, deleteTagAction(tagName)))
@@ -1344,6 +1408,19 @@ export class RepositorySession {
         return record
     }
 
+    async bisectStep(step: BisectStep): Promise<CommandRecord> {
+        const repository = this.requireRepository()
+        const [gitFolder] = await readGitFolders(repository)
+        const { goodTerm, badTerm } = await readBisectTerms(gitFolder)
+        const words: Record<BisectStep, string> = {
+            good: goodTerm,
+            bad: badTerm,
+            skip: 'skip',
+            reset: 'reset'
+        }
+        return runAction(repository, bisectAction(words[step]))
+    }
+
     async unstageFiles(paths: string[]): Promise<CommandRecord> {
         const { hasCommits } = await this.readStatus()
         return this.recorded(
@@ -1487,17 +1564,27 @@ export class RepositorySession {
         return readGitDate(this.requireRepository(), text)
     }
 
-    async fetch(): Promise<CommandRecord> {
-        return this.readRemoteTagsAfter(await runAction(this.requireRepository(), fetchAction()))
+    /** `isAskedByUser` is false for an automatic fetch, which never asks the user anything. */
+    async fetch(isAskedByUser = true): Promise<CommandRecord> {
+        const commands = isAskedByUser ? this.remoteCommands() : NOT_ASKING
+        return this.readRemoteTagsAfter(await commands.run(this.requireRepository(), fetchAction()), commands)
     }
 
     // See pullActionOf for where the pull comes from.
     async pull(mode: PullMode | null, remote?: string): Promise<PullResult> {
+        return this.pullWith(this.remoteCommands(), mode, remote)
+    }
+
+    private async pullWith(
+        commands: RemoteCommands,
+        mode: PullMode | null,
+        remote?: string
+    ): Promise<PullResult> {
         const status = await this.readStatus()
         const action = pullActionOf(status, mode, remote)
         return this.recorded(
             { label: 'pull', scope: everythingScope(), isStopped: this.isStopped },
-            (repository) => runPull(repository, action, pulledBranchOf(status, remote))
+            (repository) => runPull(repository, action, pulledBranchOf(status, remote), commands.run)
         )
     }
 
@@ -1614,15 +1701,20 @@ export class RepositorySession {
 
     /** Pulls, then pushes if the pull worked. Returns the commands that ran. */
     async pullThenPush(mode: PullMode): Promise<CommandRecord[]> {
-        const { record: pullRecord } = await this.pull(mode)
+        const commands = this.remoteCommands()
+        const { record: pullRecord } = await this.pullWith(commands, mode)
         if (pullRecord.exitCode !== 0) return [pullRecord]
-        return [pullRecord, await this.push()]
+        return [pullRecord, await this.pushWith(commands)]
     }
 
     // See pushActionOf for where the push goes.
     async push(remote?: string): Promise<CommandRecord> {
+        return this.pushWith(this.remoteCommands(), remote)
+    }
+
+    private async pushWith(commands: RemoteCommands, remote?: string): Promise<CommandRecord> {
         const action = pushActionOf(await this.readStatus(), remote)
-        return this.readRemoteTagsAfter(await runAction(this.requireRepository(), action))
+        return this.readRemoteTagsAfter(await commands.run(this.requireRepository(), action), commands)
     }
 
     /** Makes a plain push of `branchName` go to `remote`. Returns null when its own setting already names it. */
@@ -1734,7 +1826,7 @@ export class RepositorySession {
             // git branch -d and -D refuse a branch another worktree has checked out.
             const worktree = await readWorktreeOf(repository, branchName)
             if (worktree !== null) throw new Error(`${branchName} is checked out in ${worktree}`)
-            const remoteRecord = await runAction(
+            const remoteRecord = await this.remoteCommands().run(
                 repository,
                 deleteRemoteBranchAction(remoteBranch.name, remoteBranch.branchName)
             )
@@ -1896,9 +1988,9 @@ export class RepositorySession {
 
     async forcePush(checkIncludes: boolean): Promise<CommandRecord> {
         const repository = this.requireRepository()
-        return this.readRemoteTagsAfter(
-            await runAction(repository, forcePushAction(await readUpstreamTarget(repository), checkIncludes))
-        )
+        const commands = this.remoteCommands()
+        const action = forcePushAction(await readUpstreamTarget(repository), checkIncludes)
+        return this.readRemoteTagsAfter(await commands.run(repository, action), commands)
     }
 
     async readRemoteOnlyCommits(): Promise<RemoteOnlyCommits> {
@@ -1947,13 +2039,14 @@ export class RepositorySession {
     // change. Programs that were untrusted before the change don't become trusted.
     private async trustProgramsAfterConfigWrite(): Promise<() => Promise<void>> {
         const repository = this.requireRepository()
-        const wasTrusted = this.isTrusted(repository.repositoryPath, await findRepositoryPrograms(repository))
+        const wasTrusted = isTrusted(
+            this.store,
+            repository.repositoryPath,
+            await findRepositoryPrograms(repository)
+        )
         return async () => {
             if (!wasTrusted) return
-            this.store.set('trustedPrograms', {
-                ...this.store.get('trustedPrograms'),
-                [repository.repositoryPath]: fingerprint(await findRepositoryPrograms(repository))
-            })
+            rememberTrust(this.store, repository.repositoryPath, await findRepositoryPrograms(repository))
         }
     }
 
@@ -1975,18 +2068,27 @@ export class RepositorySession {
     }
 
     // A failed command most likely couldn't reach the remote either, so the tags known before are kept.
-    private async readRemoteTagsAfter(record: CommandRecord): Promise<CommandRecord> {
-        if (record.exitCode === 0) await this.readRemoteTags()
+    private async readRemoteTagsAfter(
+        record: CommandRecord,
+        commands: RemoteCommands
+    ): Promise<CommandRecord> {
+        if (record.exitCode === 0) await this.readRemoteTags(commands)
         return record
     }
 
-    private async readRemoteTags(): Promise<void> {
+    private async readRemoteTags(commands: RemoteCommands): Promise<void> {
         const remote = tagRemoteOf(await this.readStatus())
         try {
+            const repository = this.requireRepository()
             this.remoteTags =
                 remote === null
                     ? null
-                    : { remote, names: await readRemoteTagNames(this.requireRepository(), remote) }
+                    : {
+                          remote,
+                          names: await commands.runQuietly(repository, (environment, signal) =>
+                              readRemoteTagNames(repository, remote, environment, signal)
+                          )
+                      }
         } catch {
             this.remoteTags = null
         }
@@ -2019,22 +2121,23 @@ export class RepositorySession {
         const recentPaths = this.store.get('recentRepositories').filter((path) => path !== repositoryPath)
         this.saveRecent([repositoryPath, ...recentPaths].slice(0, MAX_RECENT_REPOSITORIES), repositoryPath)
 
+        return { kind: 'opened', repository: await this.describeRepository(repositoryPath) }
+    }
+
+    private async describeRepository(repositoryPath: string): Promise<OpenedRepository> {
         return {
-            kind: 'opened',
-            repository: {
-                path: repositoryPath,
-                name: basename(repositoryPath),
-                identity: await this.readIdentity(this.requireRepository()),
-                collapsedBranchGroups: this.store.get('collapsedBranchGroups')[repositoryPath] ?? [],
-                isBranchListCollapsed: this.store.get('collapsedBranchLists').includes(repositoryPath),
-                isTagListCollapsed: this.store.get('collapsedTagLists').includes(repositoryPath),
-                isStashListCollapsed: this.store.get('collapsedStashLists').includes(repositoryPath),
-                isRemoteListCollapsed: this.store.get('collapsedRemoteLists').includes(repositoryPath),
-                logScope: this.store.get('logScopes')[repositoryPath] ?? 'all-branches',
-                commitDraft: this.store.get('commitDrafts')[repositoryPath] ?? {
-                    summary: '',
-                    description: ''
-                }
+            path: repositoryPath,
+            name: basename(repositoryPath),
+            identity: await this.readIdentity(this.requireRepository()),
+            collapsedBranchGroups: this.store.get('collapsedBranchGroups')[repositoryPath] ?? [],
+            isBranchListCollapsed: this.store.get('collapsedBranchLists').includes(repositoryPath),
+            isTagListCollapsed: this.store.get('collapsedTagLists').includes(repositoryPath),
+            isStashListCollapsed: this.store.get('collapsedStashLists').includes(repositoryPath),
+            isRemoteListCollapsed: this.store.get('collapsedRemoteLists').includes(repositoryPath),
+            logScope: this.store.get('logScopes')[repositoryPath] ?? 'all-branches',
+            commitDraft: this.store.get('commitDrafts')[repositoryPath] ?? {
+                summary: '',
+                description: ''
             }
         }
     }
@@ -2045,6 +2148,11 @@ export class RepositorySession {
             return result.exitCode === 0 ? result.stdout.toString().trim() : null
         }
         return { name: await readSetting('user.name'), email: await readSetting('user.email') }
+    }
+
+    // Every git command that contacts a remote for one action runs through one of these, which shares the answers.
+    private remoteCommands(): RemoteCommands {
+        return this.createAsker?.() ?? NOT_ASKING
     }
 
     private requireGit(): Git {

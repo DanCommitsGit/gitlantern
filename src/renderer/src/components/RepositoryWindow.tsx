@@ -38,11 +38,15 @@ import { useBranchSwitching } from '../use-branch-switching'
 import { stopKeyOf, useCommitMessage } from '../use-commit-message'
 import { countTrackedChanges } from '../changed-files'
 import { useCommandOutputDialog } from '../use-command-output-dialog'
+import { useTypedCommand } from '../typed-command/use-typed-command'
 import { COMMAND_RUNNING_REASON, RepositoryLockContext } from '../repository-lock'
 import { editedStoppedMessage } from '../remaining-commits-state'
 import type { GitSettingRequest } from '../git-settings/git-setting-request'
 import { useOperationSteps } from '../use-operation-steps'
 import { useHasHeadParent } from '../use-has-head-parent'
+import type { CommandView } from '../../../shared/typed-command/command-view'
+import { selectionOfView } from '../typed-command/changes-view'
+import { typedLogOf, type TypedLogRequest } from '../typed-log-request'
 import { useMenuCommand } from '../use-menu-command'
 import { useUndo } from '../use-undo'
 import { useRemoteActions } from '../use-remote-actions'
@@ -70,9 +74,10 @@ import { DropStashDialog } from './DropStashDialog'
 import { RestoreStashFileDialog } from './RestoreStashFileDialog'
 import { CommandOutputDialog } from './CommandOutputDialog'
 import { CommandStrip } from './CommandStrip'
-import { HistoryView, type CommitToShow, type StashToShow } from './HistoryView'
+import { HistoryView, type CommitToShow, type ScopeToShow, type StashToShow } from './HistoryView'
 import { MergeDialog } from './MergeDialog'
 import { NotificationBanner } from './NotificationBanner'
+import { BisectBanner } from './BisectBanner'
 import { OperationBanner } from './OperationBanner'
 import { OverwrittenChangesDialog } from './OverwrittenChangesDialog'
 import { RemoteDialog } from './RemoteDialog'
@@ -96,6 +101,7 @@ import { Toasts } from './Toasts'
 import { UndoButtons } from './UndoButtons'
 import { ShortcutTooltip } from './ShortcutTooltip'
 import { TitleBar } from './TitleBar'
+import { TypedCommandBanner } from './TypedCommandBanner'
 
 const VIEWS = ['changes', 'history'] as const
 
@@ -134,7 +140,8 @@ export function RepositoryWindow({
 }: RepositoryWindowProps): React.JSX.Element {
     const [preview, setPreview] = useState<CommandPreview | null>(null)
     const [identity, setIdentity] = useState<Identity>(repository.identity)
-    const state = useRepositoryState(onRecord)
+    const typedCommand = useTypedCommand(onRecord)
+    const state = useRepositoryState(onRecord, typedCommand.hold)
     const [view, setView] = useState<View>('changes')
     // History reads the log only once it has been opened.
     const [hasOpenedHistory, setHasOpenedHistory] = useState(false)
@@ -156,6 +163,8 @@ export function RepositoryWindow({
         showView('changes')
     })
     const [commitToShow, setCommitToShow] = useState<CommitToShow | null>(null)
+    const [scopeToShow, setScopeToShow] = useState<ScopeToShow | null>(null)
+    const [typedLog, setTypedLog] = useState<TypedLogRequest | null>(null)
     const [comparedBranch, setComparedBranch] = useState<SwitchTarget | null>(null)
     const [fileHistory, setFileHistory] = useState<FileHistoryRequest | null>(null)
     const [gitSettingRequest, setGitSettingRequest] = useState<GitSettingRequest>()
@@ -179,7 +188,8 @@ export function RepositoryWindow({
     const operationSteps = useOperationSteps(state.runCommand, onRecord)
     const commandOutput = useCommandOutputDialog({
         operation: status === null ? undefined : status.operation,
-        showOutput: commandOutputSetting,
+        // The box already shows the output of a typed command.
+        showOutput: typedCommand.command && typedCommand.isBoxOpen ? 'when-asked' : commandOutputSetting,
         onLeftChanges: () => showView('changes')
     })
     // The list of a rebase that is running a command has done its job, and History is free again.
@@ -194,7 +204,8 @@ export function RepositoryWindow({
     }, [hasRebaseStarted])
     const undo = useUndo({
         refreshCount: state.refreshCount,
-        isBlocked: status?.operation != null,
+        isBlocked: status?.operation != null || typedCommand.isChanging,
+        offReason: status?.bisect ? 'Undo is off while a bisect runs' : null,
         runCommand: state.runCommand,
         onRecord,
         onCommitUndone(message) {
@@ -216,49 +227,85 @@ export function RepositoryWindow({
         if (viewName === 'history') setHasOpenedHistory(true)
     }
 
+    // Closes the comparison, file history, reflog and typed commits.
+    function closeLogReplacements(): void {
+        setComparedBranch(null)
+        setFileHistory(null)
+        setIsReflogOpen(false)
+        setTypedLog(null)
+    }
+
     // Showing anything else in History closes the rebase list, after asking when it was changed.
     function showCommit(commitHash: string): void {
         rebaseList.leave(() => {
             showView('history')
-            setComparedBranch(null)
-            setFileHistory(null)
-            setIsReflogOpen(false)
+            closeLogReplacements()
             setCommitToShow({ hash: commitHash })
         })
     }
 
     function compareWith(target: SwitchTarget): void {
         rebaseList.leave(() => {
+            closeLogReplacements()
             setComparedBranch(target)
-            setFileHistory(null)
-            setIsReflogOpen(false)
             showView('history')
         })
     }
 
     function openFileHistory(request: FileHistoryRequest): void {
         rebaseList.leave(() => {
+            closeLogReplacements()
             setFileHistory(request)
-            setComparedBranch(null)
-            setIsReflogOpen(false)
             showView('history')
         })
     }
 
     function openReflog(): void {
         rebaseList.leave(() => {
+            closeLogReplacements()
             setIsReflogOpen(true)
-            setComparedBranch(null)
-            setFileHistory(null)
             showView('history')
         })
     }
 
+    /** Opens the view that shows what a typed command asks for. The Clone dialog opens from its own row. */
+    function openCommandView(view: CommandView, line: string): void {
+        switch (view.kind) {
+            case 'history':
+            case 'commits':
+                rebaseList.leave(() => {
+                    showView('history')
+                    closeLogReplacements()
+                    if (view.kind === 'history') setScopeToShow({ scope: view.scope })
+                    else setTypedLog(typedLogOf(view, line))
+                })
+                break
+            case 'file-history':
+            case 'blame':
+                openFileHistory({
+                    path: view.path,
+                    commitHash: null,
+                    view: view.kind === 'blame' ? 'blame' : 'diff'
+                })
+                break
+            case 'changes': {
+                const selection = status && selectionOfView(view, status)
+                if (selection) state.select(selection)
+                showView('changes')
+                break
+            }
+            case 'reflog':
+                openReflog()
+                break
+            case 'commit':
+                showCommit(view.revision)
+                break
+        }
+    }
+
     // A list takes the log's place, so anything else shown there closes.
     function showListPlace(): void {
-        setComparedBranch(null)
-        setFileHistory(null)
-        setIsReflogOpen(false)
+        closeLogReplacements()
         showView('history')
     }
 
@@ -304,6 +351,7 @@ export function RepositoryWindow({
         rebaseList.leave(() => {
             showView('history')
             setIsReflogOpen(false)
+            setTypedLog(null)
             setStashToShow({ stash })
         })
     }
@@ -389,7 +437,7 @@ export function RepositoryWindow({
     )
     const canStash = status !== null && status.hasCommits && status.unstaged.length + status.staged.length > 0
     const openNewStash = (): void => stashActions.openNew({ kind: 'files', paths: null })
-    const isRunningCommand = status?.operation?.running !== undefined
+    const isRunningCommand = status?.operation?.running !== undefined || typedCommand.isChanging
     useMenuCommand('stash', canStash && !stashActions.isRunning && !isRunningCommand ? openNewStash : null)
     const hasHeadParent = useHasHeadParent(status?.headHash ?? null)
     useSearchActions(
@@ -468,7 +516,11 @@ export function RepositoryWindow({
         <SetCommandPreviewContext value={setPreview}>
             <RepositoryLockContext value={isRunningCommand ? COMMAND_RUNNING_REASON : null}>
                 <div className="window">
-                    <TitleBar runCommand={state.runCommand} gitSettingRequest={gitSettingRequest} />
+                    <TitleBar
+                        runCommand={state.runCommand}
+                        gitSettingRequest={gitSettingRequest}
+                        typedCommands={{ session: typedCommand, status, openView: openCommandView }}
+                    />
                     <div
                         ref={toolbarRef}
                         className="flex min-h-11 flex-none items-center gap-2 border-b border-line bg-canvas px-3"
@@ -540,7 +592,9 @@ export function RepositoryWindow({
                             />
                         )}
                     </div>
-                    {status && (
+                    <TypedCommandBanner session={typedCommand} />
+                    {/* A running typed command's banner takes this one's place. */}
+                    {status && !(typedCommand.isChanging && !typedCommand.isBoxOpen) && (
                         <OperationBanner
                             status={status}
                             message={commitMessage}
@@ -550,6 +604,13 @@ export function RepositoryWindow({
                             onShowRemaining={openRemainingCommits}
                             onShowOutput={commandOutput.open}
                             runCommand={state.runCommand}
+                        />
+                    )}
+                    {status?.bisect && !(typedCommand.isChanging && !typedCommand.isBoxOpen) && (
+                        <BisectBanner
+                            bisect={status.bisect}
+                            runCommand={state.runCommand}
+                            onShowCommit={showCommit}
                         />
                     )}
                     <NotificationBanner />
@@ -651,6 +712,9 @@ export function RepositoryWindow({
                                                     initialLogScope={repository.logScope}
                                                     refreshCount={state.refreshCount}
                                                     commitToShow={commitToShow}
+                                                    scopeToShow={scopeToShow}
+                                                    typedLog={typedLog}
+                                                    onCloseTypedLog={() => setTypedLog(null)}
                                                     newHashes={rewrite.newHashes}
                                                     stashToShow={stashToShow}
                                                     stashes={state.stashes}
