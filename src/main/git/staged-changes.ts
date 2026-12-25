@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { readGitFolders } from './git-folders'
 import { readGitOutput, runGit, type GitRepository } from './run-git'
+import { runWithIndex, withIndexCopy } from './temporary-index'
 import { readTreeChanges } from './tree-changes'
 
 /** What was staged on top of the commit HEAD pointed to. */
@@ -12,7 +13,10 @@ export interface StagedChanges {
 }
 
 export async function readStagedChanges(repository: GitRepository, headHash: string): Promise<StagedChanges> {
-    return { headHash, indexTree: (await readGitOutput(repository, ['write-tree'])).trim() }
+    const tree = await withIndexCopy(repository, (indexCopy) =>
+        runWithIndex(repository, indexCopy, ['write-tree'])
+    )
+    return { headHash, indexTree: tree.trim() }
 }
 
 /** What was staged when the stopped rebase set the changes aside, or null when it set none aside. */
