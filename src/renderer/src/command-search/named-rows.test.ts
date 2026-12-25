@@ -69,7 +69,8 @@ const status: RepositoryStatus = {
     allBranchesPushRemote: null,
     unstaged: [],
     staged: [],
-    operation: null
+    operation: null,
+    bisect: null
 }
 
 interface Repository {

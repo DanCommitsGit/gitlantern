@@ -16,7 +16,8 @@ function status(unstaged: (typeof a)[], staged: (typeof a)[]): RepositoryStatus 
         allBranchesPushRemote: null,
         unstaged,
         staged,
-        operation: null
+        operation: null,
+        bisect: null
     }
 }
 

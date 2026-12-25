@@ -47,7 +47,8 @@ describe('readRepositoryStatus', () => {
             allBranchesPushRemote: null,
             unstaged: [],
             staged: [],
-            operation: null
+            operation: null,
+            bisect: null
         })
     })
 
@@ -64,7 +65,8 @@ describe('readRepositoryStatus', () => {
             allBranchesPushRemote: null,
             unstaged: [],
             staged: [],
-            operation: null
+            operation: null,
+            bisect: null
         })
     })
 

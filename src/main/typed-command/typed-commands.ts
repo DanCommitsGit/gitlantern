@@ -32,7 +32,8 @@ import { findTargetRepositories, type TargetRepository } from './other-repositor
 import { checkPush, questionForPush } from './push-check'
 import { readAliases } from './read-aliases'
 import { readsInput } from './reads-input'
-import { hasPushingSettings, readGitCommandNames, readIsBisecting, readIsColorOff } from './typed-context'
+import { hasBisect } from '../git/bisect'
+import { hasPushingSettings, readGitCommandNames, readIsColorOff } from './typed-context'
 import { startTypedCommand, type TypedCommandRun, type TypedCommandRunState } from './typed-command-run'
 import { argumentsOf, directArguments, lineGitCommands, type LineGitCommand } from './typed-line'
 import { nextQuestion } from './typed-questions'
@@ -149,7 +150,7 @@ export class TypedCommands {
         const [aliases, gitCommandNames, isBisecting, isColorOff] = await Promise.all([
             this.readAliases(repository),
             readGitCommandNames(repository),
-            readIsBisecting(repository),
+            hasBisect(repository),
             readIsColorOff(repository)
         ])
         return {
@@ -273,7 +274,7 @@ export class TypedCommands {
 
         const [status, isBisecting, isColorOff] = await Promise.all([
             this.host.readStatus(),
-            readIsBisecting(repository),
+            hasBisect(repository),
             readIsColorOff(repository)
         ])
         const effect = lineEffect(text, {

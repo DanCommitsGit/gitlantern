@@ -77,6 +77,7 @@ import { CommandStrip } from './CommandStrip'
 import { HistoryView, type CommitToShow, type ScopeToShow, type StashToShow } from './HistoryView'
 import { MergeDialog } from './MergeDialog'
 import { NotificationBanner } from './NotificationBanner'
+import { BisectBanner } from './BisectBanner'
 import { OperationBanner } from './OperationBanner'
 import { OverwrittenChangesDialog } from './OverwrittenChangesDialog'
 import { RemoteDialog } from './RemoteDialog'
@@ -204,6 +205,7 @@ export function RepositoryWindow({
     const undo = useUndo({
         refreshCount: state.refreshCount,
         isBlocked: status?.operation != null || typedCommand.isChanging,
+        offReason: status?.bisect ? 'Undo is off while a bisect runs' : null,
         runCommand: state.runCommand,
         onRecord,
         onCommitUndone(message) {
@@ -602,6 +604,13 @@ export function RepositoryWindow({
                             onShowRemaining={openRemainingCommits}
                             onShowOutput={commandOutput.open}
                             runCommand={state.runCommand}
+                        />
+                    )}
+                    {status?.bisect && !(typedCommand.isChanging && !typedCommand.isBoxOpen) && (
+                        <BisectBanner
+                            bisect={status.bisect}
+                            runCommand={state.runCommand}
+                            onShowCommit={showCommit}
                         />
                     )}
                     <NotificationBanner />

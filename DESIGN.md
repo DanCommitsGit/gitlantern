@@ -89,6 +89,7 @@
 - In a text field, Undo and Redo and their shortcuts act on the typing. Everywhere else they act on the repository.
 - Undo takes back actions that change only this computer's copy of the repository: committing, amending, rewording, squashing and dropping commits, staging and unstaging, restoring files, lines or hunks, adding to .gitignore, switching, creating, renaming and deleting branches, changing the remote a branch pulls from or pushes to, merging, squashing, rebasing, cherry-picking, reverting, resetting, pulling, stashing and dropping stashes, and creating and deleting tags.
 - Pushing, fetching, anything else that reaches a remote, cloning, resolving conflicts and changes to remotes or the git identity can't be undone. Undoing a pull keeps the remote branches it fetched.
+- Undo and Redo are off during a bisect, and say so when hovered over. Nothing done during a bisect is recorded, so the steps from before are still there after End bisect.
 - Undo goes back through the last 100 actions, and the list is kept until the repository closes. A new action empties Redo.
 - Undo and Redo refuse, change nothing and say why when what the action changed was changed afterward, when an untracked file is in the way, or when commits already on the remote branch would be lost. Each of these refusals empties both lists.
 - Undo never takes commits off a branch if they reached its remote branch after the action, because putting them back would need a force push.
@@ -214,6 +215,16 @@
 - While the list has changes, Abort, Skip commit, Continue, Split commit and the commit form's button are greyed out and say "Save or cancel your changes in Remaining commits first" on hover. With no changes they work and close the list, and a dry run leaves the list open.
 - Save and Cancel return to the view Remaining commits… was clicked in. Cancel or Escape on a changed list asks "Discard your changes to the remaining commits?" with "Your changes to the list haven't been saved.", Keep editing and Discard. The same question comes wherever the rebase list asks its own.
 - A list with no changes follows git's: it is read again when git's list changes, and closes when the rebase is over. A changed list stays, and once git's list has changed, Save fails with "This list is out of date, so press Cancel and open it again."
+
+## Bisect
+
+- While `git bisect` runs, started here or in a terminal, an orange banner like the one of a stopped merge says where the bisect stands. A stopped merge or rebase keeps its banner above. While a typed command that changes something runs, such as `git bisect run`, the buttons are off, and with the box closed the command's own banner shows instead.
+- Until a good and a bad commit are marked, it says Bisecting: mark a bad commit, a good commit, or a good and a bad commit, then which commit is checked out. Then it says Testing, the checked out commit and about how many steps are left. Good, Bad and Skip commit are about that commit. Good is off on a commit marked bad and Bad on one marked good, and the button says why when hovered over. End bisect runs `git bisect reset`.
+- Once the answer is there it says the commit is the first bad commit, with Show commit and End bisect. When only skipped commits are left it says git can't tell which commit is the first bad one, and how many are possible, with End bisect.
+- A bisect with its own terms uses them on the banner and the buttons.
+- When the marks leave no commit to test, it says Bisecting: no commit left to test, with End bisect.
+- End bisect asks first while ending would lose marks before the search is over, or leave commits made during the bisect on no branch.
+- The buttons are listed in Search commands under the banner's title.
 
 ## Commands during a rebase
 

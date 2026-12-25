@@ -19,7 +19,8 @@ function status(unstaged: FileChange[], staged: FileChange[]): RepositoryStatus 
         allBranchesPushRemote: null,
         unstaged,
         staged,
-        operation: null
+        operation: null,
+        bisect: null
     }
 }
 

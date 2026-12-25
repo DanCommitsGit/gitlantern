@@ -1,7 +1,7 @@
 import type { TypedLogQuery } from '../shared/typed-command/typed-log'
 import type { StashRequest } from '../shared/stash-plan'
 import type { GitQuestionAnswer } from '../shared/git-questions'
-import type { TypedCommandOptions } from '../shared/gitlantern-api'
+import type { BisectStep, TypedCommandOptions } from '../shared/gitlantern-api'
 import type { ReflogEntryReference, ReflogSource } from '../shared/reflog-types'
 import { MENU_COMMAND_NAMES, type MenuCommand } from '../shared/app-menus'
 import { COMPARED_COMMITS, type BranchComparison, type ComparedCommits } from '../shared/branch-comparison'
@@ -314,6 +314,11 @@ export function requireGitQuestionAnswer(value: unknown): GitQuestionAnswer | nu
 }
 
 const MAX_TYPED_LINE_LENGTH = 100_000
+
+export function requireBisectStep(value: unknown): BisectStep {
+    if (value === 'good' || value === 'bad' || value === 'skip' || value === 'reset') return value
+    throw new TypeError('Expected a bisect step')
+}
 
 // readTypedLog decides which arguments are allowed.
 export function requireTypedLogQuery(value: unknown): TypedLogQuery {

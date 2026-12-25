@@ -267,6 +267,8 @@ export interface NamedCommit {
     summary: string
 }
 
+export type BisectStep = 'good' | 'bad' | 'skip' | 'reset'
+
 export interface GitlanternApi {
     platform: string
     /** Checks the git that the gitSource setting picks and uses it if it works. */
@@ -440,6 +442,8 @@ export interface GitlanternApi {
     /** Leaves out the commit a rebase stopped at and continues. Fails unless the operation's canSkip is true. */
     skipOperation(): Promise<ContinueResult>
     abortOperation(): Promise<CommandRecord>
+    /** Marks the checked out commit of the running bisect, skips it, or ends the bisect. */
+    bisectStep(step: BisectStep): Promise<CommandRecord>
     unstageFiles(paths: string[]): Promise<CommandRecord>
     unstageAll(): Promise<CommandRecord>
     /** Throws away the unstaged changes to `paths`; new files go to the trash. Null when git didn't run. */
@@ -766,6 +770,7 @@ export const IPC_CHANNELS = {
     amendAndContinue: 'repository:amend-and-continue',
     skipOperation: 'repository:skip-operation',
     abortOperation: 'repository:abort-operation',
+    bisectStep: 'repository:bisect-step',
     unstageFiles: 'repository:unstage-files',
     unstageAll: 'repository:unstage-all',
     restoreFiles: 'repository:restore-files',

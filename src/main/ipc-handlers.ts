@@ -26,6 +26,7 @@ import {
     requireGitConfigChange,
     requireGitQuestionAnswer,
     requireTypedCommandOptions,
+    requireBisectStep,
     requireTypedLogQuery,
     requireTypedCommandText,
     requireGitConfigChanges,
@@ -438,6 +439,7 @@ export function registerIpcHandlers(
     )
     handle(IPC_CHANNELS.skipOperation, ({ session }) => session.skipOperation())
     handle(IPC_CHANNELS.abortOperation, ({ session }) => session.abortOperation())
+    handle(IPC_CHANNELS.bisectStep, ({ session }, step) => session.bisectStep(requireBisectStep(step)))
     handle(IPC_CHANNELS.unstageFiles, ({ session }, paths) =>
         session.unstageFiles(requireNonEmptyStrings(paths))
     )

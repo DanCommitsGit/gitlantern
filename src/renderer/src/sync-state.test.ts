@@ -14,6 +14,7 @@ function status(overrides: Partial<RepositoryStatus> = {}): RepositoryStatus {
         unstaged: [],
         staged: [],
         operation: null,
+        bisect: null,
         ...overrides
     }
 }

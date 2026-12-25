@@ -1,6 +1,6 @@
 import type { CommandRecord } from '../../shared/command-record'
 import type { CommitRequest } from '../../shared/commit-options'
-import type { ContinueResult } from '../../shared/gitlantern-api'
+import type { BisectStep, ContinueResult } from '../../shared/gitlantern-api'
 import { NOTIFICATION_SOURCES } from '../../shared/notifications'
 import { raiseNotification, resolveNotifications } from './notifications/raise-notification'
 import { STASH_CONFLICT_WARNING } from './rewrite-text'
@@ -85,6 +85,12 @@ export async function amendAndContinue(
 
 export async function skipOperation(runCommand: RunCommand): Promise<void> {
     await resumeOperation(runCommand, () => window.api.skipOperation())
+}
+
+export async function bisectStep(runCommand: RunCommand, step: BisectStep): Promise<void> {
+    const record = await runCommand(() => window.api.bisectStep(step))
+    // git exits with 2 when only skipped commits are left, which the banner says.
+    reportOutcome(record, record?.exitCode === 2)
 }
 
 export async function abortOperation(runCommand: RunCommand): Promise<void> {

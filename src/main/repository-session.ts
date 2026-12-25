@@ -7,6 +7,7 @@ import type { CommitMessage } from '../shared/commit-message'
 import {
     abortBranchJoinAction,
     abortOperationAction,
+    bisectAction,
     addRemoteAction,
     branchJoinAction,
     cloneAction,
@@ -86,6 +87,7 @@ import type {
 } from '../shared/rewrite-types'
 import type { UndoDirection, UndoOutcome, UndoState } from '../shared/undo'
 import type {
+    BisectStep,
     BranchDeletion,
     BranchJoinResult,
     CloneResult,
@@ -156,6 +158,7 @@ import type { OldStashes, Reflog, ReflogEntryReference, ReflogSource } from '../
 import { readOldStashes } from './git/old-stashes'
 import { deleteReflogEntries, readReflogMoves } from './git/reflog'
 import { readGitFolders } from './git/git-folders'
+import { readBisectTerms } from './git/bisect'
 import { continueKeepingComments } from './git/continue-keeping-comments'
 import { keepSplitFilesTracked } from './git/keep-split-files-tracked'
 import { readIgnoredNames, withoutNamesInIndex } from './git/names-in-index'
@@ -1403,6 +1406,19 @@ export class RepositorySession {
         const [gitFolder] = await readGitFolders(repository)
         await removeRebaseFiles(gitFolder)
         return record
+    }
+
+    async bisectStep(step: BisectStep): Promise<CommandRecord> {
+        const repository = this.requireRepository()
+        const [gitFolder] = await readGitFolders(repository)
+        const { goodTerm, badTerm } = await readBisectTerms(gitFolder)
+        const words: Record<BisectStep, string> = {
+            good: goodTerm,
+            bad: badTerm,
+            skip: 'skip',
+            reset: 'reset'
+        }
+        return runAction(repository, bisectAction(words[step]))
     }
 
     async unstageFiles(paths: string[]): Promise<CommandRecord> {
