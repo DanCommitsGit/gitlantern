@@ -44,6 +44,15 @@ function isProgramFile(filePath: string): boolean {
     return /\.(com|exe)$/i.test(filePath) && existsSync(filePath)
 }
 
+/** The execa options that let a running git finish after the app quits. */
+export const OUTLIVE_THE_APP = {
+    // Keeps execa from stopping git when the app quits.
+    cleanup: false,
+    // On Windows, Node ends the programs it started when the app ends, unless they are detached. A git that is
+    // ended while it is starting another program leaves that program suspended for good.
+    detached: process.platform === 'win32'
+}
+
 type GitInvocation = Pick<
     GitCommand,
     'gitPath' | 'repositoryPath' | 'gitArguments' | 'gitEnvironment' | 'environment'
@@ -80,8 +89,7 @@ export async function runGit(command: GitCommand): Promise<GitResult> {
         cancelSignal: command.signal,
         // Stopping git alone would leave the programs that git started running.
         killDescendants: true,
-        // Keeps execa from stopping git when the app quits.
-        cleanup: false,
+        ...OUTLIVE_THE_APP,
         reject: false
     })
     // execa reports a timeout only once the command has ended, so closeOutputAfterStop gets a timer of its own.

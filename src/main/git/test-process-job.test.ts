@@ -1,9 +1,10 @@
-import { execFileSync, spawn } from 'node:child_process'
+import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { basename, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { beforeAll, describe, expect, it } from 'vitest'
+import { endProcesses, gitProcessesNaming } from './test-processes'
 import { createTestRepository, isolateGitEnvironment, testGitPath } from './test-repository'
 
 const KILLED_WORKERS = 20
@@ -18,13 +19,6 @@ const WORKER_SCRIPT = `
     for (let i = 0; i < ${GIT_PROCESSES_AT_ONCE}; i++) startGit()
     process.send('ready')
 `
-
-function gitProcessIdsNaming(text: string): number[] {
-    const script = `Get-CimInstance Win32_Process -Filter "Name='git.exe'" |
-        Where-Object { $_.CommandLine -like '*${text}*' } | ForEach-Object ProcessId`
-    const output = execFileSync('powershell.exe', ['-NoProfile', '-Command', script], { encoding: 'utf8' })
-    return output.split(/\s+/).filter(Boolean).map(Number)
-}
 
 describe.runIf(process.platform === 'win32')("a test worker's job object", () => {
     beforeAll(() => {
@@ -49,9 +43,9 @@ describe.runIf(process.platform === 'win32')("a test worker's job object", () =>
             }
             await sleep(1000)
 
-            expect(gitProcessIdsNaming(basename(repository.path))).toEqual([])
+            expect(gitProcessesNaming(basename(repository.path))).toEqual([])
         } finally {
-            for (const processId of gitProcessIdsNaming(basename(repository.path))) process.kill(processId)
+            endProcesses(gitProcessesNaming(basename(repository.path)))
             repository.remove()
         }
     })
