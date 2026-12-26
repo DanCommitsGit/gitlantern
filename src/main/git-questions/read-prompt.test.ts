@@ -32,6 +32,14 @@ describe('readPrompt', () => {
         })
     })
 
+    it.each([
+        ['https://ex%C3%A4mple.invalid', 'https://exämple.invalid'],
+        ['https://exämple.invalid', 'https://exämple.invalid'],
+        ['https://github.com%2F.ex%C3%A4mple.invalid', 'https://github.com%2F.exämple.invalid']
+    ])('reads the address in %s as %s', (asked, address) => {
+        expect(readPrompt(`Username for '${asked}': `, '')).toMatchObject({ address })
+    })
+
     it("reads ssh's password questions", () => {
         const password = { kind: 'server-password', user: 'git', host: 'example.com' }
         expect(readPrompt("git@example.com's password: ", '')).toEqual(password)

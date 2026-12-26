@@ -14,6 +14,12 @@ function decoded(text: string): string {
     }
 }
 
+// Newer versions of git also percent-encode letters outside ASCII in the address. An encoded ASCII character stays as it
+// is, because decoding "%2F" would change which part of the address reads as the server.
+function withLettersDecoded(address: string): string {
+    return address.replace(/(?:%[89a-f][0-9a-f])+/gi, decoded)
+}
+
 function readSignIn(text: string): ReadPrompt | null {
     const match = /^(Username|Password) for '(https?:\/\/)(?:([^/]*)@)?([^/@]*(?:\/.*)?)': ?$/i.exec(text)
     if (match === null) return null
@@ -21,7 +27,7 @@ function readSignIn(text: string): ReadPrompt | null {
     return {
         kind: 'sign-in',
         asksFor: asked.toLowerCase() === 'username' ? 'username' : 'password',
-        address: `${scheme}${rest}`,
+        address: withLettersDecoded(`${scheme}${rest}`),
         username: username === undefined ? null : decoded(username)
     }
 }
