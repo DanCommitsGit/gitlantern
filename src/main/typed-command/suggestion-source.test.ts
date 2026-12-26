@@ -32,6 +32,8 @@ beforeAll(async () => {
     folder.git('remote', 'add', 'origin', remote.path)
     folder.git('push', '-q', 'origin', 'main')
     folder.git('tag', 'v1')
+    // In a deep temporary folder, longBranch's ref path exceeds the Windows limit.
+    folder.git('config', 'core.longpaths', 'true')
     folder.git('branch', longBranch)
     folder.git('branch', 'fix/café')
     folder.writeFile('a.txt', 'stashed\n')
