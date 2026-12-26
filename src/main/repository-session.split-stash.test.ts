@@ -11,6 +11,7 @@ import {
 } from './git/test-repository'
 import { RepositorySession } from './repository-session'
 import { createMemorySettingsStore } from './test-settings-store'
+import { sedTodoEditor } from './git/test-todo-editor'
 
 describe('stashing while a file has only its name in the index', () => {
     let repository: TestRepository
@@ -44,7 +45,7 @@ describe('stashing while a file has only its name in the index', () => {
         repository.writeFile('two.txt', 'two\n')
         repository.git('add', '.')
         repository.git('commit', '-qm', 'Both')
-        process.env['GIT_SEQUENCE_EDITOR'] = `sed -i '1s/^pick/edit/'`
+        process.env['GIT_SEQUENCE_EDITOR'] = sedTodoEditor(repository.path, '1s/^pick/edit/')
         try {
             repository.git('rebase', '-i', 'HEAD~1')
         } finally {

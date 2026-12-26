@@ -6,6 +6,7 @@ import { createMemoryAppDataStore } from './app-data-store'
 import { createTestRepository, isolateGitEnvironment, type TestRepository } from './git/test-repository'
 import { RepositorySession } from './repository-session'
 import { createMemorySettingsStore } from './test-settings-store'
+import { sedTodoEditor } from './git/test-todo-editor'
 
 const TITLE = '#12 Fix login'
 const BODY = '# Heading\ntext'
@@ -40,7 +41,7 @@ describe('a stop at a message with lines starting with "#"', () => {
     }
 
     function rebaseWith(todoScript: string, ...rebaseArguments: string[]): void {
-        process.env['GIT_SEQUENCE_EDITOR'] = `sed -i '${todoScript}'`
+        process.env['GIT_SEQUENCE_EDITOR'] = sedTodoEditor(repository.path, todoScript)
         try {
             repository.git('-c', 'core.editor=true', 'rebase', '-i', ...rebaseArguments)
         } catch {

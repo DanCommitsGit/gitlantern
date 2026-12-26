@@ -6,6 +6,7 @@ import { createMemoryAppDataStore } from './app-data-store'
 import { createTestRepository, isolateGitEnvironment, type TestRepository } from './git/test-repository'
 import { RepositorySession } from './repository-session'
 import { createMemorySettingsStore } from './test-settings-store'
+import { sedTodoEditor } from './git/test-todo-editor'
 
 // Ten lines, with line 5 replaced.
 function notes(fifth: string): string {
@@ -48,7 +49,7 @@ describe('skipping a commit in a session', () => {
 
     // Runs `git rebase -i`, editing the todo list with a sed script. A rebase that stops can fail.
     function rebase(todoScript: string, ...rebaseArguments: string[]): void {
-        process.env['GIT_SEQUENCE_EDITOR'] = `sed -i '${todoScript}'`
+        process.env['GIT_SEQUENCE_EDITOR'] = sedTodoEditor(repository.path, todoScript)
         try {
             repository.git('-c', 'core.editor=true', 'rebase', '-i', ...rebaseArguments)
         } catch {

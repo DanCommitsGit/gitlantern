@@ -69,7 +69,7 @@ describe.each(['installed', 'included'])('changes made by hand in a merge, with 
             ['pick', 'B']
         ])
         repository.git('commit', '-q', '--amend', '-m', 'New M')
-        repository.git('rebase', '--continue')
+        repository.git('-c', 'core.editor=true', 'rebase', '--continue')
 
         expectHandChanges()
         expect(repository.subjects()).toContain('New M')
@@ -98,7 +98,7 @@ describe.each(['installed', 'included'])('changes made by hand in a merge, with 
             ['squash', 'B']
         ])
         repository.git('commit', '-q', '--amend', '-m', 'New A')
-        repository.git('rebase', '--continue')
+        repository.git('-c', 'core.editor=true', 'rebase', '--continue')
 
         expectHandChanges()
         expect(message()).toBe('Merge\n\nB')
@@ -120,7 +120,7 @@ describe.each(['installed', 'included'])('changes made by hand in a merge, with 
             ['reword', 'M', 'New M'],
             ['merge', 'Merge outer']
         ])
-        repository.git('rebase', '--continue')
+        repository.git('-c', 'core.editor=true', 'rebase', '--continue')
 
         expectHandChanges()
     })
@@ -157,7 +157,7 @@ describe.each(['installed', 'included'])('changes made by hand in a merge, with 
                 paths: ['notes.txt']
             })
             await runRebaseList(inRepository(), request)
-            expect(() => repository.git('rebase', '--continue')).toThrow()
+            expect(() => repository.git('-c', 'core.editor=true', 'rebase', '--continue')).toThrow()
             return (await readOperation(inRepository(), null, true))!
         }
 
@@ -216,7 +216,7 @@ describe.each(['installed', 'included'])('changes made by hand in a merge, with 
             ['squash', 'Empty'],
             ['edit', 'B']
         ])
-        repository.git('rebase', '--continue')
+        repository.git('-c', 'core.editor=true', 'rebase', '--continue')
 
         expectHandChanges()
         expect(message('HEAD~1')).toBe('Merge\n\nEmpty')
@@ -255,7 +255,7 @@ describe.each(['installed', 'included'])('changes made by hand in a merge, with 
             repository.git('reset', '-q', '--hard', headHash)
 
             await run(lines.map((line) => (line[1] === 'A' ? ['edit', 'A'] : line)))
-            repository.git('rebase', '--continue')
+            repository.git('-c', 'core.editor=true', 'rebase', '--continue')
 
             expect(history()).toBe(expected)
         }

@@ -61,7 +61,8 @@ describe('running a command', () => {
     })
 
     it.each([
-        ['git log -1 --format=%x41a\\b | cat', 'Aa\\b\n'],
+        // On Windows, textForShell doubles the backslash so sh keeps it. Elsewhere sh drops it.
+        ['git log -1 --format=%x41a\\b | cat', process.platform === 'win32' ? 'Aa\\b\n' : 'Aab\n'],
         [`git -c test.path="C:\\x\\y" config test.path`, 'C:\\x\\y\n'],
         [`git -c test.quote="a'b c" config test.quote`, "a'b c\n"],
         [`git -c test.quote='b "c" d' config test.quote`, 'b "c" d\n'],

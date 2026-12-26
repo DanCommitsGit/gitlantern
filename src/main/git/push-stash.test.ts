@@ -135,23 +135,39 @@ describe('pushStash', () => {
         expect(stashedFiles()).toBe('M\ta.txt\n')
     })
 
-    it('stashes a picked binary file, and keeps no stash of only the staged one', async () => {
+    function stageBinaryChange(): void {
         repository.writeFile('image.bin', 'a\0b\n')
         repository.git('add', 'image.bin')
         repository.git('commit', '-q', '-m', 'Add an image')
         repository.writeFile('image.bin', 'a\0c\n')
         repository.git('add', 'image.bin')
+    }
 
-        const [failed] = await stash('staged')
-
-        expect(failed.output).toContain('include a binary file')
-        expect(repository.git('stash', 'list')).toBe('')
-        expect(status()).toBe('M  image.bin\n')
+    it('stashes a picked binary file', async () => {
+        stageBinaryChange()
 
         const [record] = await stash(['image.bin'])
 
         expect(record.exitCode).toBe(0)
         expect(status()).toBe('')
+    })
+
+    it('stashes a staged binary file, or keeps no stash when git cannot', async () => {
+        stageBinaryChange()
+
+        const [record] = await stash('staged')
+
+        // Older git can't take the change out of the file, so the stash is dropped.
+        if (record.exitCode !== 0) {
+            expect(record.output).toContain('include a binary file')
+            expect(repository.git('stash', 'list')).toBe('')
+            expect(status()).toBe('M  image.bin\n')
+            return
+        }
+        expect(status()).toBe('')
+        repository.git('stash', 'pop', '-q', '--index')
+        expect(status()).toBe('M  image.bin\n')
+        expect(repository.git('show', ':image.bin')).toBe('a\0c\n')
     })
 
     it('refuses to leave a staged removal in place with nothing else picked', async () => {
