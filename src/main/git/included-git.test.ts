@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process'
+import { spawnSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -23,9 +23,10 @@ describe('includedGit', () => {
     })
 
     it("reads the installed git's system settings file when it has one", async () => {
-        const installedSettingsFile = execFileSync(testGitPath(), ['var', 'GIT_CONFIG_SYSTEM'], {
+        // Empty with git older than 2.42, which can't name the file.
+        const installedSettingsFile = spawnSync(testGitPath(), ['var', 'GIT_CONFIG_SYSTEM'], {
             encoding: 'utf8'
-        }).trim()
+        }).stdout.trim()
 
         const git = await includedGit(testGitPath())
 
