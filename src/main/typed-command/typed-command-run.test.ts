@@ -279,8 +279,15 @@ describe('long output', () => {
 
     it('reports changes while running and once at the end', async () => {
         const reported: boolean[] = []
-        await start(repository.path, 'echo a; sleep 0.5; echo b', {
-            onChange: (state) => reported.push(state.isRunning)
+        // Each echo waits for the report before it, so a busy computer can't merge two reports.
+        const line =
+            'until test -f started; do sleep 0.05; done; echo a; until test -f shown; do sleep 0.05; done; echo b'
+        await start(repository.path, line, {
+            onChange: (state) => {
+                reported.push(state.isRunning)
+                repository.writeFile('started', '')
+                if (state.output.includes('a')) repository.writeFile('shown', '')
+            }
         }).finished
 
         expect(reported.length).toBeGreaterThanOrEqual(3)
