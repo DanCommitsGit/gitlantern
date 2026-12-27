@@ -1,15 +1,18 @@
-import type { CommandQuestion } from '../../shared/typed-command/command-question'
 import { readGitCommand } from '../../shared/typed-command/read-git-command'
 import { ACTION_TIMEOUT_MILLISECONDS } from '../git/run-action'
-import { runGit, type GitRepository } from '../git/run-git'
+import { runGit, type GitRepository, type GitResult } from '../git/run-git'
+import { maskSecrets } from './mask-secrets'
 
-export interface PushCheck {
+export interface PushedRefs {
     // Branch names, "tag v1" for tags, and full ref names for the rest.
     overwritten: string[]
     deleted: string[]
     // The remote's name, or null when the address git would push to isn't one remote's.
     remote: string | null
 }
+
+/** `reason` is git's error output, or null when there is none to show. */
+export type PushCheck = ({ isAnswered: true } & PushedRefs) | { isAnswered: false; reason: string | null }
 
 export interface PushCheckOptions {
     environment?: NodeJS.ProcessEnv
@@ -38,6 +41,12 @@ function withoutUserInfo(url: string): string {
     return url.replace(/^([a-z][a-z0-9+.-]*:\/\/)?[^/@]*@/i, '$1')
 }
 
+// Hints are advice about the next command, not why this one failed.
+function reasonOf(stderr: string): string | null {
+    const lines = stderr.split(/\r?\n/).filter((line) => !line.startsWith('hint:'))
+    return maskSecrets(lines.join('\n').trim()) || null
+}
+
 async function remoteNameFor(repository: GitRepository, urls: string[]): Promise<string | null> {
     const result = await runGit({ ...repository, gitArguments: ['remote', '-v'] })
     const names = new Set<string>()
@@ -49,7 +58,7 @@ async function remoteNameFor(repository: GitRepository, urls: string[]): Promise
 }
 
 /**
- * Asks git what a push would overwrite or delete, without sending anything. Null when git gives no answer.
+ * Asks git what a push would overwrite or delete, without sending anything.
  * `gitArguments` are the words after `git`, with aliases expanded. Never pass a shell alias, which would run. Options
  * such as --receive-pack start their program here too, so ask about those first.
  */
@@ -57,17 +66,18 @@ export async function checkPush(
     repository: GitRepository,
     gitArguments: string[],
     options: PushCheckOptions = {}
-): Promise<PushCheck | null> {
+): Promise<PushCheck> {
     const { subcommandArguments } = readGitCommand(gitArguments)
     // git would open the help page.
-    if (subcommandArguments.includes('--help') || subcommandArguments.includes('-h')) return null
+    if (subcommandArguments.includes('--help') || subcommandArguments.includes('-h'))
+        return { isAnswered: false, reason: null }
     const afterSubcommand = gitArguments.length - subcommandArguments.length
     const subcommandStart = afterSubcommand - 1
     const separator = subcommandArguments.indexOf('--')
     const end = separator === -1 ? gitArguments.length : afterSubcommand + separator
-    let output: string
+    let result: GitResult
     try {
-        const result = await runGit({
+        result = await runGit({
             ...repository,
             gitArguments: [
                 ...gitArguments.slice(0, subcommandStart),
@@ -81,45 +91,34 @@ export async function checkPush(
             timeoutMilliseconds: ACTION_TIMEOUT_MILLISECONDS,
             logDescription: 'git push --dry-run'
         })
-        output = result.stdout.toString()
     } catch {
         options.signal?.throwIfAborted()
-        return null
+        return { isAnswered: false, reason: null }
     }
+    const lines = result.stdout.toString().split(/\r?\n/)
 
     const overwritten = new Set<string>()
     const deleted = new Set<string>()
     const urls: string[] = []
-    let hasRefs = false
     // git can exit with an error after listing refs, when it would refuse only some of them.
-    for (const line of output.split(/\r?\n/)) {
+    for (const line of lines) {
         if (line.startsWith('To ')) urls.push(withoutUserInfo(line.slice(3)))
         const [flag, refs] = line.split('\t')
         if (refs === undefined || flag.length !== 1) continue
-        hasRefs = true
         const name = refName(refs.slice(refs.indexOf(':') + 1))
         if (flag === '+') overwritten.add(name)
         if (flag === '-') deleted.add(name)
     }
-    if (!hasRefs) return null
+    // Done shows that git listed every ref, also with exit code 1, when it would refuse some of them.
+    const isWholeList = lines.includes('Done') && (result.exitCode === 0 || result.exitCode === 1)
+    // Listed losses count even when the list is partial, as when one of two addresses fails.
+    if (!isWholeList && overwritten.size === 0 && deleted.size === 0) {
+        return { isAnswered: false, reason: reasonOf(result.stderr.toString()) }
+    }
     return {
+        isAnswered: true,
         overwritten: [...overwritten],
         deleted: [...deleted],
         remote: await remoteNameFor(repository, urls)
-    }
-}
-
-/** The question to ask before a push, or null when it overwrites and deletes nothing. */
-export function questionForPush({ overwritten, deleted, remote }: PushCheck): CommandQuestion | null {
-    if (overwritten.length === 0 && deleted.length === 0) return null
-    const where = remote ?? 'the remote'
-    const overwrite = overwritten.length > 0 ? `Overwrite ${overwritten.join(', ')}` : null
-    const remove = deleted.length > 0 ? `${overwrite ? 'delete' : 'Delete'} ${deleted.join(', ')}` : null
-    return {
-        title: `${[overwrite, remove].filter(Boolean).join(' and ')} on ${where}?`,
-        detail: overwrite
-            ? `Commits that only ${where} has are lost there. Undo can't bring them back.`
-            : `Undo can't bring back what a push deletes on ${where}.`,
-        confirmLabel: overwrite ? 'Force push' : 'Delete'
     }
 }

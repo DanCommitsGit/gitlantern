@@ -138,10 +138,6 @@ describe('entering a typed command', () => {
         server.close()
     })
 
-    it('asks the general question when the push check finds nothing', async () => {
-        expect((await question('git push --force')).title).toBe('Force push to origin?')
-    })
-
     it("checks a push for a remote's mirror setting", async () => {
         repository.git('push', '-q', 'origin', 'main:extra')
         repository.git('config', 'remote.origin.mirror', 'true')

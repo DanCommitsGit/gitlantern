@@ -110,9 +110,33 @@ describe('signing in for a typed command', () => {
     })
 
     it('asks once for the push check and the push it confirms', async () => {
+        // The remote's commit is replaced here, so the push has something to overwrite.
+        repository.git('reset', '-q', '--hard', 'HEAD~1')
+        repository.git('commit', '-q', '--amend', '--allow-empty', '-m', 'Other')
+
         const state = await typeCommand(typed.session, 'git push --force')
 
         expect(state.exitCode, state.output).toBe(0)
         expect(asked).toHaveLength(1)
+    })
+
+    it('runs nothing when the sign-in for the push check is cancelled', async () => {
+        await typed.session.dispose()
+        typed = await openTypedSession(repository, {
+            createAsker: () =>
+                new Asker({
+                    server: questionServer,
+                    scriptPath: async () => scriptPath,
+                    askUser: async () => null
+                })
+        })
+
+        const result = await typed.session.typedCommands.run('git push --force', {
+            confirmedQuestions: [],
+            trustedFolders: []
+        })
+
+        expect(result).toEqual({ kind: 'cancelled' })
+        expect(typed.session.typedCommands.readState()).toBeNull()
     })
 })

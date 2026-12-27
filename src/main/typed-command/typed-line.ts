@@ -6,8 +6,9 @@ import { scanLine } from '../../shared/typed-command/split-words'
 export interface LineGitCommand extends ExpandedCommand {
     // A word of git's own options is filled in by the shell, so where the command works isn't known.
     hasUnknownOption: boolean
-    // Any word is filled in by the shell.
+    // Any word is filled in by the shell, or xargs adds words.
     hasUnknownWord: boolean
+    isFromXargs: boolean
 }
 
 /** The words after `git` of a line that runs without a shell. */
@@ -27,13 +28,18 @@ export function lineGitCommands(
     const { commands } = splitShellCommands(scanLine(text.trim(), { platform }))
     const isGit = (program: string): boolean =>
         platform === 'win32' ? /^git(\.exe)?$/i.test(program) : program === 'git'
+    // The words xargs is given, among them the git command it runs.
+    const xargsWords = new Set(
+        commands.flatMap(([program, ...words]) => (program.value === 'xargs' ? words : []))
+    )
     return commands.flatMap(([program, ...words]) => {
         if (!isGit(program.value)) return []
         const typed = readGitCommand(words.map((word) => word.value))
         return {
             ...expandAliases(typed, aliases, gitCommandNames),
             hasUnknownOption: words.slice(0, typed.options.length).some((word) => word.hasExpansion),
-            hasUnknownWord: words.some((word) => word.hasExpansion)
+            hasUnknownWord: xargsWords.has(program) || words.some((word) => word.hasExpansion),
+            isFromXargs: xargsWords.has(program)
         }
     })
 }

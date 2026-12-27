@@ -1,4 +1,6 @@
 // The commands typed in one window's repository. One runs at a time.
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
 import type {
     TypedCommandContext,
     TypedCommandOptions,
@@ -6,9 +8,7 @@ import type {
 } from '../../shared/gitlantern-api'
 import type { RepositoryStatus } from '../../shared/repository-types'
 import { isNoAnswer } from '../../shared/typed-command/no-answer'
-import type { CommandQuestion } from '../../shared/typed-command/command-question'
 import { lineEffect, type LineEffect } from '../../shared/typed-command/line-effect'
-import { isDryRunPush } from '../../shared/typed-command/push-words'
 import { readTypedCommand } from '../../shared/typed-command/read-typed-command'
 import { situationOf } from '../../shared/typed-command/situation-of'
 import type { TypedCommandState } from '../../shared/typed-command/typed-command-state'
@@ -29,7 +29,8 @@ import { forDisplay } from './display-arguments'
 import { watchIndexLocks, type IndexLocks } from './index-lock'
 import { maskSecrets } from './mask-secrets'
 import { findTargetRepositories, type TargetRepository } from './other-repositories'
-import { checkPush, questionForPush } from './push-check'
+import { checkPush, type PushCheck } from './push-check'
+import { pushQuestions } from './push-questions'
 import { readAliases } from './read-aliases'
 import { readsInput } from './reads-input'
 import { hasBisect } from '../git/bisect'
@@ -277,11 +278,12 @@ export class TypedCommands {
             hasBisect(repository),
             readIsColorOff(repository)
         ])
+        const situation = situationOf(status, isBisecting)
         const effect = lineEffect(text, {
             platform: process.platform,
             aliases,
             gitCommandNames,
-            situation: situationOf(status, isBisecting)
+            situation
         })
         if (effect === null) return { kind: 'problem', problem: 'not-git' }
 
@@ -303,24 +305,21 @@ export class TypedCommands {
         }
 
         if (this.host.settings.get('askBeforeTypedCommands')) {
-            const pushes = commands.filter(
-                (command) =>
-                    !command.isShellAlias &&
-                    command.subcommand === 'push' &&
-                    // shortcut: a push with words the shell fills in isn't checked, and gets the general question.
-                    !command.hasUnknownWord &&
-                    !isDryRunPush(command.subcommandArguments)
-            )
             const question = await nextQuestion({
                 effect,
                 confirmedQuestions,
-                needsPushCheck:
-                    pushes.length > 0 &&
-                    (effect.needsPushCheck ||
-                        (await Promise.all(targets.map((target) => hasPushingSettings(target.git)))).includes(
-                            true
-                        )),
-                checkPushes: () => this.checkPushes(active, repository, pushes, asker)
+                checkPushes: () =>
+                    pushQuestions({
+                        commands,
+                        situation,
+                        isWholeLine: !typed.needsShell,
+                        hasSubmodules: targets.some((target) => existsSync(join(target.path, '.gitmodules'))),
+                        hasPushingSettings: async () =>
+                            (
+                                await Promise.all(targets.map((target) => hasPushingSettings(target.git)))
+                            ).includes(true),
+                        check: (gitArguments) => this.checkOnePush(active, repository, asker, gitArguments)
+                    })
             })
             active.abort.signal.throwIfAborted()
             if (question !== null) return { kind: 'question', question }
@@ -356,22 +355,22 @@ export class TypedCommands {
         return null
     }
 
-    private async checkPushes(
+    private async checkOnePush(
         active: Active,
         repository: GitRepository,
-        pushes: LineGitCommand[],
-        asker: RemoteCommands
-    ): Promise<CommandQuestion[]> {
+        asker: RemoteCommands,
+        gitArguments: string[]
+    ): Promise<PushCheck> {
         const { signal } = active.abort
-        const questions: CommandQuestion[] = []
-        for (const push of pushes) {
-            const check = await asker.runAsking(repository, {}, (environment) =>
-                checkPush(repository, argumentsOf(push), { environment, signal })
-            )
-            const question = check && questionForPush(check)
-            if (question) questions.push(question)
-        }
-        return questions
+        const checked = await asker.runAsking(
+            repository,
+            { onTouchKeyCancel: () => this.cancelCheck() },
+            (environment) => checkPush(repository, gitArguments, { environment, signal })
+        )
+        // Whoever cancels the sign-in doesn't want the push, so they aren't asked about it.
+        if (!checked.isAnswered && asker.hasCancelled) this.cancelCheck()
+        signal.throwIfAborted()
+        return checked
     }
 
     // Resolves with the command's id once git has been started.

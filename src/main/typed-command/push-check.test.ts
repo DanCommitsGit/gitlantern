@@ -6,14 +6,14 @@ import {
     testGitPath,
     type TestRepository
 } from '../git/test-repository'
-import { checkPush, questionForPush, type PushCheck } from './push-check'
+import { checkPush, type PushCheck } from './push-check'
 
 describe('checkPush', () => {
     let remote: ReturnType<typeof createBareRemote>
     let local: TestRepository
     let gitPath: string
 
-    function check(...gitArguments: string[]): Promise<PushCheck | null> {
+    function check(...gitArguments: string[]): Promise<PushCheck> {
         return checkPush({ gitPath, repositoryPath: local.path }, gitArguments)
     }
 
@@ -55,7 +55,12 @@ describe('checkPush', () => {
     ])('reads %j without sending anything', async (gitArguments, overwritten, deleted) => {
         const before = remoteRefs()
 
-        await expect(check(...gitArguments)).resolves.toEqual({ overwritten, deleted, remote: 'origin' })
+        await expect(check(...gitArguments)).resolves.toEqual({
+            isAnswered: true,
+            overwritten,
+            deleted,
+            remote: 'origin'
+        })
         expect(remoteRefs()).toBe(before)
     })
 
@@ -105,25 +110,36 @@ describe('checkPush', () => {
         })
     })
 
+    it('says that a push git would reject loses nothing', async () => {
+        await expect(check('push', 'origin', 'main')).resolves.toEqual({
+            isAnswered: true,
+            overwritten: [],
+            deleted: [],
+            remote: 'origin'
+        })
+    })
+
+    it('says that a push with no refs to send loses nothing', async () => {
+        local.git('config', 'remote.origin.push', 'refs/tags/*:refs/tags/*')
+
+        await expect(check('push', 'origin')).resolves.toMatchObject({
+            isAnswered: true,
+            overwritten: [],
+            deleted: []
+        })
+    })
+
+    it('gives no answer when one of two addresses fails and the other loses nothing', async () => {
+        local.git('remote', 'set-url', '--add', '--push', 'origin', remote.path)
+        local.git('remote', 'set-url', '--add', '--push', 'origin', `${remote.path}-missing`)
+
+        await expect(check('push', 'origin', 'main:new')).resolves.toMatchObject({
+            isAnswered: false,
+            reason: expect.stringContaining('does not appear to be a git repository')
+        })
+    })
+
     it.each([[['push', 'nowhere']], [['push', '--help']]])('gives no answer for %j', async (gitArguments) => {
-        await expect(check(...gitArguments)).resolves.toBeNull()
-    })
-})
-
-describe('questionForPush', () => {
-    it.each([
-        [{ overwritten: ['main'], deleted: [] }, 'Overwrite main on origin?', 'Force push'],
-        [{ overwritten: [], deleted: ['fix'] }, 'Delete fix on origin?', 'Delete'],
-        [
-            { overwritten: ['main'], deleted: ['fix'] },
-            'Overwrite main and delete fix on origin?',
-            'Force push'
-        ]
-    ])('asks about %j', (refs, title, confirmLabel) => {
-        expect(questionForPush({ ...refs, remote: 'origin' })).toMatchObject({ title, confirmLabel })
-    })
-
-    it('asks nothing when nothing is overwritten or deleted', () => {
-        expect(questionForPush({ overwritten: [], deleted: [], remote: 'origin' })).toBeNull()
+        await expect(check(...gitArguments)).resolves.toMatchObject({ isAnswered: false })
     })
 })

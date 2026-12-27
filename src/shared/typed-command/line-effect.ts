@@ -27,7 +27,6 @@ export interface LineEffect {
     loss: CommandQuestion | null
     // About the first push that can overwrite or delete.
     pushLoss: CommandQuestion | null
-    needsPushCheck: boolean
     startsPrograms: string[]
     // The aliases in the line that a shell runs.
     shellAliases: string[]
@@ -106,7 +105,6 @@ export function lineEffect(text: string, context: LineContext): LineEffect | nul
         // Words that the shell or xargs fills in aren't known yet.
         if (isFromXargs || programArguments.some((word) => word.hasExpansion)) {
             if (isFromXargs || !effect.onlyReads) isUncertain = true
-            if (command.subcommand === 'push') effect.needsPushCheck = true
             if (isFromXargs) effect.onlyReads = false
         }
         effects.push(effect)
@@ -145,7 +143,6 @@ export function lineEffect(text: string, context: LineContext): LineEffect | nul
               : 'covered',
         loss,
         pushLoss,
-        needsPushCheck: effects.some((effect) => effect.needsPushCheck),
         startsPrograms: [...new Set(startsPrograms)],
         shellAliases,
         isUndoOff: whenUndoIsOff(situation) !== null,

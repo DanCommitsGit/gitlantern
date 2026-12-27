@@ -114,13 +114,6 @@ describe('lineEffect', () => {
         expect(effect(text).undo).toBe('unknown')
     })
 
-    it.each(['git push origin $BRANCH', 'git pf', 'git commit -m x && git push -f'])(
-        'needs a push check for %s',
-        (text) => {
-            expect(effect(text).needsPushCheck).toBe(true)
-        }
-    )
-
     it('asks about a loss that no push causes before the loss of a push', () => {
         expect(questionFor(effect('git pf && git clean -fdx'))).toMatchObject({
             title: 'Delete ignored files?',

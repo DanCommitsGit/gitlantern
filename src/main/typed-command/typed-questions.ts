@@ -7,16 +7,12 @@ import { questionFor, type LineEffect } from '../../shared/typed-command/line-ef
 export interface QuestionInput {
     effect: LineEffect
     confirmedQuestions: readonly string[]
-    // Asks git what the line's pushes would overwrite or delete. Empty when nothing, or when git can't tell.
+    // The questions about the line's pushes.
     checkPushes: () => Promise<CommandQuestion[]>
-    needsPushCheck: boolean
 }
 
 // The id changes with what the question says would be lost or started.
-function identified(
-    kind: 'start' | 'push' | 'loss' | 'push-loss',
-    question: CommandQuestion
-): TypedCommandQuestion {
+function identified(kind: 'start' | 'push' | 'loss', question: CommandQuestion): TypedCommandQuestion {
     const content = JSON.stringify([kind, question.title, question.detail])
     return { ...question, id: createHash('sha256').update(content).digest('hex').slice(0, 16) }
 }
@@ -28,8 +24,7 @@ function identified(
 export async function nextQuestion({
     effect,
     confirmedQuestions,
-    checkPushes,
-    needsPushCheck
+    checkPushes
 }: QuestionInput): Promise<TypedCommandQuestion | null> {
     const unconfirmed = (questions: TypedCommandQuestion[]): TypedCommandQuestion | null =>
         questions.find((question) => !confirmedQuestions.includes(question.id)) ?? null
@@ -41,12 +36,12 @@ export async function nextQuestion({
         const question = unconfirmed([identified(startsSomething ? 'start' : 'loss', first)])
         if (question !== null) return question
     }
-    const pushQuestions = needsPushCheck ? await checkPushes() : []
-    if (pushQuestions.length > 0) {
-        return unconfirmed(pushQuestions.map((question) => identified('push', question)))
-    }
     // The first question already said what a push loses, unless it was about another command.
-    const isPushLossAsked = startsSomething && effect.loss === null
-    if (effect.pushLoss === null || isPushLossAsked) return null
-    return unconfirmed([identified('push-loss', effect.pushLoss)])
+    const isAsked = ({ title, detail }: CommandQuestion): boolean =>
+        startsSomething &&
+        effect.loss === null &&
+        title === effect.pushLoss?.title &&
+        detail === effect.pushLoss.detail
+    const pushQuestions = (await checkPushes()).filter((question) => !isAsked(question))
+    return unconfirmed(pushQuestions.map((question) => identified('push', question)))
 }
