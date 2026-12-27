@@ -43,7 +43,7 @@ async function readOutputLines(
 interface SystemFileCandidates {
     /** The installed git's system file, when the git in use is the included one. */
     installed: string | null
-    /** What the git in use names. */
+    /** What the git in use names, or GIT_CONFIG_SYSTEM when git can't name the file. */
     reported: string | null
     /** The file of the first system setting git listed, which is all that git older than 2.42 tells. */
     listed: string | null
@@ -63,7 +63,8 @@ export function chooseSystemFile(candidates: SystemFileCandidates): string | nul
 async function readSystemFile(git: Git, entries: ConfigListEntry[]): Promise<string | null> {
     return chooseSystemFile({
         installed: git.installedSystemFile ?? null,
-        reported: await systemSettingsFile(git),
+        // git older than 2.42 can't name the file, but reads the one this variable names.
+        reported: (await systemSettingsFile(git)) ?? (process.env['GIT_CONFIG_SYSTEM'] || null),
         listed: entries.find((entry) => entry.scope === 'system' && entry.file !== null)?.file ?? null,
         platform: process.platform,
         isInIncludedGit

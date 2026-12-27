@@ -35,7 +35,9 @@ export function createProcessStopper(subprocess: ResultPromise, jobs: WindowsJob
         }
     }
     const jobName = `Local\\GitLantern-typed-${process.pid}-${processId}-${Date.now()}`
-    const isInJob = jobs?.add(jobName, processId, Date.now()) ?? false
+    // Node holds a handle to the process it just started, so no other program can have this id. Infinity skips
+    // the start time check, which would refuse the process whenever Date.now() lags behind Windows' clock.
+    const isInJob = jobs?.add(jobName, processId, Infinity) ?? false
     return {
         end: () => {
             // Without a job, execa ends the process and its descendants.

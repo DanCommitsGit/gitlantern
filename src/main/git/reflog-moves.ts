@@ -31,6 +31,14 @@ export function rebaseStepOf(message: string): string | null {
     return REBASE_STEP.exec(message)?.[1] ?? null
 }
 
+// Git 2.38 writes this for an abort in HEAD's reflog, without naming the branch.
+const ABORT_WITHOUT_BRANCH = /^(?:rebase|pull)\b[^:(]*\(abort\): updating HEAD$/
+
+// Whether a finish or abort came from HEAD's reflog, which has the start too. A branch's reflog has only the finish.
+function endsRebaseOfHead(message: string): boolean {
+    return message.includes('returning to') || ABORT_WITHOUT_BRANCH.test(message)
+}
+
 /** Whether git wrote the entry for the rebase itself, as opposed to a command run while the rebase was paused. */
 export function isRebaseEntry(message: string): boolean {
     return rebaseStepOf(message) !== null || /^rebase\b[^:]*: fast-forward$/.test(message)
@@ -51,7 +59,7 @@ export function groupedByRebase<Entry extends { message: string }>(entries: read
         const step = rebaseStepOf(entry.message)
         if (step === null || step === 'start') continue
         const isEnd = step === 'finish' || step === 'abort'
-        if (isEnd && !entry.message.includes('returning to')) continue
+        if (isEnd && !endsRebaseOfHead(entry.message)) continue
         const startIndex = entries.findIndex(
             (older, olderIndex) => olderIndex > index && rebaseStepOf(older.message) === 'start'
         )
@@ -76,8 +84,7 @@ export function endsInsideRebase(entries: readonly { message: string }[]): boole
     if (oldestStep === undefined) return false
     const step = rebaseStepOf(oldestStep.message)
     if (step === 'start') return false
-    // A branch's finish has no start or "returning to".
-    return !(step === 'finish' || step === 'abort') || oldestStep.message.includes('returning to')
+    return !(step === 'finish' || step === 'abort') || endsRebaseOfHead(oldestStep.message)
 }
 
 const FULL_HASH = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/
@@ -110,8 +117,9 @@ export function branchNamesOfHeadEntries(
             return rename[2]
         }
         const rebased = /returning to refs\/heads\/(\S+)$/.exec(message)
-        if (rebased !== null) {
-            rebasedBranchName = rebased[1]
+        // An abort leaves HEAD on the branch that was rebased.
+        if (rebased !== null || ABORT_WITHOUT_BRANCH.test(message)) {
+            rebasedBranchName = rebased?.[1] ?? branchName
             branchName = null
             return rebasedBranchName
         }

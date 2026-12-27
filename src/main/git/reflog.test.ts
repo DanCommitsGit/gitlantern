@@ -1,6 +1,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { ReflogMove, ReflogSource } from '../../shared/reflog-types'
 import { deleteReflogEntries, readReflogMoves } from './reflog'
+import { branchNamesOfHeadEntries, endsInsideRebase, groupedByRebase } from './reflog-moves'
 import {
     createTestRepository,
     isolateGitEnvironment,
@@ -111,11 +112,35 @@ describe('readReflogMoves', () => {
         repository.git('rebase', '--abort')
 
         expect((await movesOf()).slice(0, 3).map((move) => [move.message, move.branchName])).toEqual([
-            ['rebase (abort): returning to refs/heads/main', 'main'],
+            // Git 2.38's message has no branch.
+            [
+                expect.stringMatching(/^rebase \(abort\): (returning to refs\/heads\/main|updating HEAD)$/),
+                'main'
+            ],
             ['commit: Work during the rebase', null],
             ['commit: Add login', 'main']
         ])
         expect(await lostSubjects()).toEqual(['Work during the rebase'])
+    })
+
+    it('groups an abort as git 2.38 writes it, and names the branch', () => {
+        const entries = [
+            'rebase (abort): updating HEAD',
+            'commit: Work during the rebase',
+            'rebase (pick): Add login',
+            'rebase (start): checkout HEAD~1',
+            'commit: Add login'
+        ].map((message) => ({ message }))
+
+        const messages = groupedByRebase(entries).map((group) => group.map((entry) => entry.message))
+
+        expect(messages).toEqual([
+            [entries[0].message, entries[2].message, entries[3].message],
+            [entries[1].message],
+            [entries[4].message]
+        ])
+        expect(branchNamesOfHeadEntries(entries, 'main')).toEqual(['main', null, null, 'main', 'main'])
+        expect(endsInsideRebase(entries.slice(0, 3))).toBe(true)
     })
 
     it('marks the commits of a deleted branch lost', async () => {

@@ -43,3 +43,70 @@ jobs:
       - run: npm test -- --shard=${{ matrix.shard }}
       - run: npm run build
         if: startsWith(matrix.shard, '1/')
+
+  # The newest release of each git minor version GitLantern supports, built from source and used as the installed git.
+  git-version:
+    name: check (git ${{ matrix.git.version }})
+    # The cached builds link against the libraries of this image.
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        git:
+          - { version: 2.38.5, commit: ec583449067bab5b800ecc63926f35c9dae96fa1 }
+          - { version: 2.39.5, commit: cc7d11c16782041a6bb73e2fb56417b7d4c6d186 }
+          - { version: 2.40.4, commit: 54a3711a9dd968a04249beef157393d64b579d64 }
+          - { version: 2.41.3, commit: 6fd641a521a722e438b291ec7b852b7bb508b18b }
+          - { version: 2.42.4, commit: 54ddf17f827969c989576f2411d9ff519fa8091f }
+          - { version: 2.43.7, commit: 7a1903ad46b5cc7524c0734a5034dccaec07209b }
+          - { version: 2.44.4, commit: 080b728d4b2bbdd2c0b9eb9ed6a41195f8303088 }
+          - { version: 2.45.4, commit: f94b90ad6e49cc7f15c4171c5a434aa459e82d2d }
+          - { version: 2.46.4, commit: 47d3b506d48b7971080f09770f5b06b42569c967 }
+          - { version: 2.47.3, commit: a52a24e03c8c711f1d5e252fba78f9276908129b }
+          - { version: 2.48.2, commit: fbae1f06cbb04a6592c32f465e9bc28149039358 }
+          - { version: 2.49.1, commit: aadf8ae518afd80b73d49eff8aff475161aa5157 }
+          - { version: 2.50.2, commit: dcb6cee7fbe72a181a8f2064ab5edb9ddf4af723 }
+          - { version: 2.51.3, commit: 56332d1945e81bf0745a1e4544f9d23e975bfa93 }
+          - { version: 2.52.1, commit: c5dabd6987d121f2e50ab451aeef4c80ac2a9058 }
+          - { version: 2.53.1, commit: ed7e96191f58aec5c7778b8de35e1cc955b353f5 }
+          - { version: 2.54.1, commit: 9291f4cfbfb53956ddd8a041acab08be2b2d62f4 }
+          - { version: 2.55.1, commit: c060ae533689be0c9f3520f9258a0a2641e64f37 }
+          - { version: 2.56.1, commit: 03b41523c576f26ad34085378717a0c1b287470f }
+          - { version: 2.98.0, commit: dec13ab65fd1479d0d70a320aeac692fd289dcf2 }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: git-build
+        with:
+          path: ${{ runner.temp }}/git
+          key: git-${{ matrix.git.commit }}-ubuntu-26.04-${{ hashFiles('.github/workflows/ci.yml') }}
+      - name: Build git
+        if: steps.git-build.outputs.cache-hit != 'true'
+        env:
+          GIT_COMMIT: ${{ matrix.git.commit }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes libcurl4-openssl-dev libexpat1-dev zlib1g-dev
+          mkdir "$RUNNER_TEMP/git-source"
+          curl --fail --location "https://github.com/git/git/archive/$GIT_COMMIT.tar.gz" |
+              tar --extract --gzip --strip-components=1 --directory "$RUNNER_TEMP/git-source"
+          # The older versions were written before C23, which newer compilers use unless told otherwise.
+          make -C "$RUNNER_TEMP/git-source" --jobs="$(nproc)" prefix="$RUNNER_TEMP/git" CFLAGS='-O2 -std=gnu17' NO_GETTEXT=1 NO_TCLTK=1 all install
+      # Saved before the tests run, so a version with failing tests isn't built again on the next run.
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: steps.git-build.outputs.cache-hit != 'true'
+        with:
+          path: ${{ runner.temp }}/git
+          key: git-${{ matrix.git.commit }}-ubuntu-26.04-${{ hashFiles('.github/workflows/ci.yml') }}
+      - run: echo "$RUNNER_TEMP/git/bin" >> "$GITHUB_PATH"
+      # Fails when the tests would run some other git.
+      - run: test "$(git --version)" = "git version ${{ matrix.git.version }}"
+      - run: npm test -- src/main

@@ -1,6 +1,7 @@
 import { GitStream, type TakeAnswer } from './git-stream'
+import { isGitVersionAtLeast } from './git-version'
 import { mergeCommits, type TreeMerge } from './merge-trees'
-import type { GitRepository } from './run-git'
+import { readGitOutput, type GitRepository } from './run-git'
 import {
     parseChanges,
     writeThrowawayCommits,
@@ -53,8 +54,8 @@ function isSameChanges(first: TreeChanges, second: TreeChanges): boolean {
 }
 
 /**
- * Merges and compares trees, with one running git for all merges and one for all comparisons. Git older than about
- * 2.45 can't merge trees in a running git, and gets one command for each merge. Call `close` when done.
+ * Merges and compares trees, with one running git for all merges and one for all comparisons. Git older than 2.49
+ * can't merge trees in a running git, and gets one command for each merge. Call `close` when done.
  */
 export class TreeMerger {
     // null for a git that can't merge trees from its input.
@@ -69,14 +70,9 @@ export class TreeMerger {
     ) {}
 
     private async startMerging(): Promise<GitStream | null> {
-        const stream = new GitStream(this.repository, ['merge-tree', '--stdin', '--no-messages'])
-        try {
-            await stream.ask(`${this.emptyTree} -- ${this.emptyTree} ${this.emptyTree}\n`, takeMerge)
-            return stream
-        } catch {
-            await stream.close()
-            return null
-        }
+        // Before 2.49, git holds back each answer from `merge-tree --stdin` until the input ends.
+        if (!isGitVersionAtLeast(await readGitOutput(this.repository, ['version']), 2, 49)) return null
+        return new GitStream(this.repository, ['merge-tree', '--stdin', '--no-messages'])
     }
 
     private stream(): Promise<GitStream | null> {
