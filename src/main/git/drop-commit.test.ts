@@ -12,6 +12,7 @@ import {
     testGitPath,
     type TestRepository
 } from './test-repository'
+import { sedTodoEditor } from './test-todo-editor'
 
 // Drop keeps one git running for its merges when that git can merge trees from its input, as the included git can.
 describe.each(['installed', 'included'])('dropping a commit with the %s git', (source) => {
@@ -66,7 +67,7 @@ describe.each(['installed', 'included'])('dropping a commit with the %s git', (s
                 stdio: ['ignore', 'pipe', 'pipe'],
                 env: {
                     ...process.env,
-                    GIT_SEQUENCE_EDITOR: `sed -i 's/^pick ${droppedHash} /drop ${droppedHash} /'`
+                    GIT_SEQUENCE_EDITOR: sedTodoEditor(copy, `s/^pick ${droppedHash} /drop ${droppedHash} /`)
                 }
             })
         const hasParent = repository.git('log', '-1', '--format=%P', droppedHash).trim() !== ''

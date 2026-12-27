@@ -157,7 +157,7 @@ export function startTypedCommand(options: TypedCommandOptions): TypedCommandRun
         if (subprocess.pid === undefined) {
             const { code, originalMessage } = (await subprocess) as ExecaError
             throw new Error(
-                `Git couldn't be started: ${withoutUrlCredentials(code ?? originalMessage ?? 'unknown error')}`
+                `Git couldn't be started: ${withoutUrlCredentials(originalMessage ?? code ?? 'unknown error')}`
             )
         }
         // In the same tick as the start, so that the job holds every program git starts.

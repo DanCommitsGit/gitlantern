@@ -6,6 +6,7 @@ import { createMemoryAppDataStore } from './app-data-store'
 import { createTestRepository, isolateGitEnvironment, type TestRepository } from './git/test-repository'
 import { RepositorySession } from './repository-session'
 import { createMemorySettingsStore } from './test-settings-store'
+import { sedTodoEditor } from './git/test-todo-editor'
 
 // Ten lines, with the given ones replaced, so changes to different lines merge.
 function lines(replaced: Record<number, string> = {}): string {
@@ -296,7 +297,10 @@ describe('dropping a commit in a session', () => {
 
         repository.git('switch', '-q', 'main')
         const droppedHash = hashOf('HEAD~2')
-        process.env['GIT_SEQUENCE_EDITOR'] = `sed -i '/^pick ${droppedHash.slice(0, 7)}/d'`
+        process.env['GIT_SEQUENCE_EDITOR'] = sedTodoEditor(
+            repository.path,
+            `/^pick ${droppedHash.slice(0, 7)}/d`
+        )
         try {
             expect(() => repository.git('rebase', '-i', '--root')).toThrow()
         } finally {

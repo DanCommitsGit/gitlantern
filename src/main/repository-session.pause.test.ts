@@ -12,6 +12,7 @@ import {
 } from './git/test-repository'
 import { RepositorySession } from './repository-session'
 import { createMemorySettingsStore } from './test-settings-store'
+import { sedTodoEditor } from './git/test-todo-editor'
 
 describe('a paused rebase in a session', () => {
     let repository: TestRepository
@@ -50,7 +51,7 @@ describe('a paused rebase in a session', () => {
 
     // Runs `git rebase -i`, editing the list with a sed script. A rebase that stops can fail.
     function rebase(todoScript: string, ...rebaseArguments: string[]): void {
-        process.env['GIT_SEQUENCE_EDITOR'] = `sed -i '${todoScript}'`
+        process.env['GIT_SEQUENCE_EDITOR'] = sedTodoEditor(repository.path, todoScript)
         try {
             repository.git('-c', 'core.editor=true', 'rebase', '-i', ...rebaseArguments)
         } catch {

@@ -173,7 +173,8 @@ describe.each([
         await result
 
         const run = await readCommandRun(folder, doneFile)
-        expect(run?.exitCode).toBe(2)
+        // After a syntax error, sh exits with 1 on macOS and 2 elsewhere.
+        expect(run?.exitCode).toBe(process.platform === 'darwin' ? 1 : 2)
         expect(run?.output).toMatch(/syntax error/i)
     })
 

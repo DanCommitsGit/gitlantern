@@ -117,7 +117,7 @@ describe.each(['installed', 'included'])('running a rebase list with the %s git'
         )
 
         await runWithGit([...stopAt, ['merge', 'Merge']])
-        repository.git('rebase', '--continue')
+        repository.git('-c', 'core.editor=true', 'rebase', '--continue')
 
         expect(parentSubjects('HEAD^2')).toEqual([fork])
     })
@@ -166,7 +166,7 @@ describe.each(['installed', 'included'])('running a rebase list with the %s git'
             ['merge', 'Merge'],
             ['squash', 'B']
         ])
-        repository.git('rebase', '--continue')
+        repository.git('-c', 'core.editor=true', 'rebase', '--continue')
 
         expect(message()).toBe('Merge\n\nB')
         expect(files()).toContain('B')
@@ -184,7 +184,7 @@ describe.each(['installed', 'included'])('running a rebase list with the %s git'
             ['squash', 'Empty'],
             ['pick', 'B']
         ])
-        repository.git('rebase', '--continue')
+        repository.git('-c', 'core.editor=true', 'rebase', '--continue')
 
         expect(message('HEAD~1')).toBe('Merge\n\nEmpty')
     })

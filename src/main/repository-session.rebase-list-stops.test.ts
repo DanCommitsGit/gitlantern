@@ -83,14 +83,14 @@ describe('an interactive rebase in a session', () => {
         expect(messages()).toEqual(['New Other', 'Y', 'X again', 'First', ''])
     })
 
-    // git won't amend a commit that changes nothing, so it stops there.
+    // Older git won't amend a commit that changes nothing, so it stops there. Newer git rewords the commit and goes on.
     const buttons: [string, string | null, string][] = [
         ['Continue', null, 'New empty'],
         ['Amend and continue with the message left alone', 'Empty', 'New empty'],
         ['Amend and continue with a typed message', 'Typed', 'Typed']
     ]
 
-    it.each(buttons)('rewords an empty commit through %s', async (_button, formMessage, committed) => {
+    it.for(buttons)('rewords an empty commit through %s', async ([, formMessage, committed], { skip }) => {
         repository.git('commit', '-q', '--allow-empty', '-m', 'Empty')
         await run([
             ['edit', 'X'],
@@ -100,6 +100,13 @@ describe('an interactive rebase in a session', () => {
         ])
         await session.continueOperation('', '')
 
+        if ((await session.readStatus()).operation === null) {
+            expect(messages()[0]).toBe('New empty')
+            await expectFinished()
+            // With no stop at the empty commit, there is no message form.
+            if (formMessage !== null) skip()
+            return
+        }
         if (formMessage === null) await session.continueOperation('', '')
         else {
             await session.amendAndContinue({
