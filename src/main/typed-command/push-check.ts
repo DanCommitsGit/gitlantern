@@ -16,8 +16,18 @@ export interface PushCheckOptions {
     signal?: AbortSignal
 }
 
-// --dry-run comes last, so that nothing typed earlier can turn it off or take it as its value.
-const CHECK_OPTIONS = ['--no-verify', '--no-quiet', '--porcelain', '--dry-run']
+// A dry run that sends push options can die before git lists anything, so none are sent.
+const CHECK_SETTINGS = ['-c', 'push.pushOption=']
+// --dry-run comes last, so that nothing typed earlier can turn it off or take it as its value. --no-push-option is
+// repeated because an unfinished option such as a final -o takes the first one as its value.
+const CHECK_OPTIONS = [
+    '--no-push-option',
+    '--no-push-option',
+    '--no-verify',
+    '--no-quiet',
+    '--porcelain',
+    '--dry-run'
+]
 
 function refName(ref: string): string {
     return ref.replace(/^refs\/heads\//, '').replace(/^refs\/tags\//, 'tag ')
@@ -51,14 +61,21 @@ export async function checkPush(
     const { subcommandArguments } = readGitCommand(gitArguments)
     // git would open the help page.
     if (subcommandArguments.includes('--help') || subcommandArguments.includes('-h')) return null
+    const afterSubcommand = gitArguments.length - subcommandArguments.length
+    const subcommandStart = afterSubcommand - 1
     const separator = subcommandArguments.indexOf('--')
-    const end =
-        separator === -1 ? gitArguments.length : gitArguments.length - subcommandArguments.length + separator
+    const end = separator === -1 ? gitArguments.length : afterSubcommand + separator
     let output: string
     try {
         const result = await runGit({
             ...repository,
-            gitArguments: [...gitArguments.slice(0, end), ...CHECK_OPTIONS, ...gitArguments.slice(end)],
+            gitArguments: [
+                ...gitArguments.slice(0, subcommandStart),
+                ...CHECK_SETTINGS,
+                ...gitArguments.slice(subcommandStart, end),
+                ...CHECK_OPTIONS,
+                ...gitArguments.slice(end)
+            ],
             environment: options.environment,
             signal: options.signal,
             timeoutMilliseconds: ACTION_TIMEOUT_MILLISECONDS,

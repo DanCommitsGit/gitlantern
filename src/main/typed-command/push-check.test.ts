@@ -60,11 +60,25 @@ describe('checkPush', () => {
     })
 
     it('stays a dry run after an option that takes the next word as its value', async () => {
-        local.git('--git-dir', remote.path, 'config', 'receive.advertisePushOptions', 'true')
         const before = remoteRefs()
 
         await expect(check('push', '-f', '-o')).resolves.toMatchObject({ overwritten: ['main'] })
         expect(remoteRefs()).toBe(before)
+    })
+
+    // The remote takes no push options, so git refuses a dry run that sends one.
+    it.each([
+        [['push', '-f', '-o', 'x']],
+        [['push', '-f', '--push-option=x']],
+        [['-c', 'push.pushOption=x', 'push', '-f']]
+    ])('leaves push options out of %j', async (gitArguments) => {
+        await expect(check(...gitArguments)).resolves.toMatchObject({ overwritten: ['main'] })
+    })
+
+    it('leaves out a push option that the repository sets', async () => {
+        local.git('config', 'push.pushOption', 'x')
+
+        await expect(check('push', '-f')).resolves.toMatchObject({ overwritten: ['main'] })
     })
 
     it('reads a push typed as an alias', async () => {
