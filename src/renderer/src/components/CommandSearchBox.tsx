@@ -47,6 +47,7 @@ export interface ChosenRow {
 
 interface CommandSearchBoxProps {
     actionsAtOpening: SearchAction[]
+    queryAtOpening: string
     // Null without a repository.
     session: TypedCommandSession | null
     status: RepositoryStatus | null
@@ -60,6 +61,7 @@ interface CommandSearchBoxProps {
 /** The box that Search commands opens: the list of actions, and typed git commands. */
 export function CommandSearchBox({
     actionsAtOpening,
+    queryAtOpening,
     session,
     status,
     onChoose,
@@ -67,7 +69,7 @@ export function CommandSearchBox({
     finalFocus
 }: CommandSearchBoxProps): React.JSX.Element {
     // A box that opens on a command starts ready for the next one.
-    const [query, setQuery] = useState(() => (session?.command ? 'git ' : ''))
+    const [query, setQuery] = useState(() => (session?.command ? 'git ' : queryAtOpening))
     const [highlighted, setHighlighted] = useState<SearchAction | null>(null)
     const inputRef = useRef<HTMLTextAreaElement>(null)
     const answerRef = useRef<HTMLInputElement>(null)

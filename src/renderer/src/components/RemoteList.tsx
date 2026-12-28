@@ -6,6 +6,7 @@ import { useSearchActions } from '../command-search/use-search-actions'
 import { RepositoryLockContext } from '../repository-lock'
 import { shortRemoteUrls } from '../remote-urls/short-remote-urls'
 import { useSettings } from '../settings/settings-context'
+import { useMenuCommand } from '../use-menu-command'
 import { RemoteRow } from './RemoteRow'
 import { SidebarSection } from './SidebarSection'
 import { RepositoryChangeButton } from './RepositoryChangeButton'
@@ -37,7 +38,9 @@ export function RemoteList({
     const { remoteUrlStyle, remoteUrlRules } = useSettings().settings
     const shortUrls = useMemo(() => shortRemoteUrls(remotes, remoteUrlRules), [remotes, remoteUrlRules])
 
-    useSearchActions([addRemoteAction(isRunning, useContext(RepositoryLockContext), onAdd)])
+    const lockReason = useContext(RepositoryLockContext)
+    useSearchActions([addRemoteAction(isRunning, lockReason, onAdd)])
+    useMenuCommand('addRemote', isRunning || lockReason !== null ? null : onAdd)
 
     function toggleRemote(remoteName: string): void {
         setExpandedRemoteNames(

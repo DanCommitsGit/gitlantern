@@ -1,3 +1,4 @@
+import { MENU_COMMANDS } from '../../../shared/app-menus'
 import { COMMAND_DESCRIPTIONS } from '../../../shared/typed-command/command-words'
 import type { CommandName } from '../../../shared/typed-command/suggestion-types'
 import type { SearchAction } from './search-action'
@@ -5,7 +6,8 @@ import type { SearchAction } from './search-action'
 /** The row that starts a typed git command. */
 export const TYPE_GIT_COMMAND_ROW: SearchAction = {
     id: 'type-git-command',
-    label: 'Type a git command…',
+    label: MENU_COMMANDS.typeGitCommand.label,
+    accelerator: MENU_COMMANDS.typeGitCommand.accelerator,
     heading: 'Repository',
     preview: null,
     explanation: 'Runs any git command, with suggestions while you type',

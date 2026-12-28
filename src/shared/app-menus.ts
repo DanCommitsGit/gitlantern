@@ -62,6 +62,8 @@ export const MENU_COMMANDS = {
         label: 'Interactive rebase…',
         searchWords: ['reorder commits', 'reword', 'squash commits', 'fixup', 'drop commits', 'edit history']
     },
+    typeGitCommand: { label: 'Type a git command…', accelerator: 'Control+`' },
+    addRemote: { label: 'Add remote…' },
     stash: {
         label: 'Stash changes…',
         accelerator: 'CommandOrControl+Shift+S',
@@ -327,7 +329,10 @@ export function appMenus(platform: string, isDevelopment: boolean): AppMenu[] {
             command('pull'),
             command('push'),
             SEPARATOR,
+            command('typeGitCommand'),
+            SEPARATOR,
             command('stash'),
+            command('addRemote'),
             SEPARATOR,
             command('openFolder'),
             SEPARATOR,
@@ -389,11 +394,13 @@ function searchWordsOf(entry: MenuEntry): readonly string[] | undefined {
     return (MENU_COMMANDS[entry.command] as { searchWords?: readonly string[] }).searchWords
 }
 
-// Services is a submenu, Search commands is already open, and Clone has its own row there that takes a URL.
+// Services is a submenu and Search commands is already open. The others have their own rows in Search commands.
 const NOT_IN_SEARCH_COMMANDS: readonly string[] = [
     'role:services',
     'command:searchCommands',
-    'command:cloneRepository'
+    'command:cloneRepository',
+    'command:typeGitCommand',
+    'command:addRemote'
 ]
 
 /** The menu bar items that Search commands lists, in menu bar order. */

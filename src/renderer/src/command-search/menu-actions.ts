@@ -49,6 +49,8 @@ const COMMAND_DETAILS: Record<MenuCommand, MenuCommandDetails> = {
         gitCommands: ['git rebase -i', 'git rebase --interactive']
     },
     stash: { explanation: 'Sets your changes aside to bring back later', gitCommands: ['git stash'] },
+    typeGitCommand: { explanation: 'Runs any git command, with suggestions while you type' },
+    addRemote: { explanation: 'Connects this repository to a copy somewhere else' },
     openFolder: { explanation: "Opens the repository's folder in your file manager" },
     gitSettings: { explanation: "Changes git's configuration", gitCommands: ['git config'] },
     find: { explanation: 'Searches the commits, reflog moves or files on screen' },

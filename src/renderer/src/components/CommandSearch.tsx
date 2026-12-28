@@ -33,6 +33,7 @@ export function CommandSearch({
 }): React.JSX.Element {
     const [isOpen, setIsOpen] = useState(false)
     const [actionsAtOpening, setActionsAtOpening] = useState<SearchAction[]>([])
+    const [queryAtOpening, setQueryAtOpening] = useState('')
     const setStripPreview = useSetCommandPreview()
     const session = repository?.session ?? null
     // Edit items such as Paste act on the focused element, so a chosen item runs once focus is back where it was.
@@ -41,18 +42,20 @@ export function CommandSearch({
     const chosen = useRef<ChosenRow | null>(null)
     const handleEscape = useRef<() => boolean>(null)
 
-    function open(): void {
+    function open(query = ''): void {
         // The shortcut while the box is open would remember the search field as the focus to go back to.
         if (isOpen) return
         const focused = document.activeElement
         focusBeforeSearch.current =
             focused instanceof HTMLElement && focused !== document.body ? focused : null
         setActionsAtOpening(readBoxActions())
+        setQueryAtOpening(query)
         setIsOpen(true)
         session?.boxOpened()
     }
 
-    useMenuCommand('searchCommands', open)
+    useMenuCommand('searchCommands', () => open())
+    useMenuCommand('typeGitCommand', session ? () => open('git ') : null)
 
     const openForSession = useEffectEvent(open)
     const registerBox = session?.registerBox
@@ -118,6 +121,7 @@ export function CommandSearch({
                 <PopoverPositioner anchor={anchor} side="bottom" align="center" sideOffset={6}>
                     <CommandSearchBox
                         actionsAtOpening={actionsAtOpening}
+                        queryAtOpening={queryAtOpening}
                         session={session}
                         status={repository?.status ?? null}
                         onChoose={choose}
