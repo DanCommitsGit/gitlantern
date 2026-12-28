@@ -6,10 +6,13 @@ import type { ZoomChange } from './zoom'
  */
 export const MENU_COMMANDS = {
     switchRepository: {
-        label: 'Switch repository…',
+        label: 'Open recent…',
         accelerator: 'CommandOrControl+O',
-        searchWords: ['open repository', 'change repository', 'projects']
+        searchWords: ['switch repository', 'change repository', 'projects']
     },
+    openRepository: { label: 'Open repository…', searchWords: ['add existing folder'] },
+    createRepository: { label: 'Create repository…', searchWords: ['git init', 'new repository'] },
+    cloneRepository: { label: 'Clone repository…' },
     closeRepository: {
         label: 'Close repository',
         accelerator: 'CommandOrControl+W',
@@ -194,7 +197,15 @@ export function appMenus(platform: string, isDevelopment: boolean): AppMenu[] {
         accelerator: 'CommandOrControl+Shift+N',
         searchWords: ['another window', 'second window']
     }
-    const repositoryEntries = [newWindow, command('switchRepository'), command('closeRepository')]
+    const repositoryEntries = [
+        newWindow,
+        SEPARATOR,
+        command('switchRepository'),
+        command('openRepository'),
+        command('createRepository'),
+        command('cloneRepository'),
+        command('closeRepository')
+    ]
     // Close repository takes Ctrl+W, so Close window uses Alt+F4, or Cmd+Shift+W on macOS.
     const closeWindow: MenuEntry = isMac
         ? role('close', 'Close window', 'CommandOrControl+Shift+W')
@@ -365,14 +376,20 @@ function searchWordsOf(entry: MenuEntry): readonly string[] | undefined {
     return (MENU_COMMANDS[entry.command] as { searchWords?: readonly string[] }).searchWords
 }
 
+// Services is a submenu, Search commands is already open, and Clone has its own row there that takes a URL.
+const NOT_IN_SEARCH_COMMANDS: readonly string[] = [
+    'role:services',
+    'command:searchCommands',
+    'command:cloneRepository'
+]
+
 /** The menu bar items that Search commands lists, in menu bar order. */
 export function searchableMenuItems(platform: string): SearchableMenuItem[] {
     return appMenus(platform, false).flatMap((menu) =>
         'entries' in menu
             ? menu.entries.flatMap((entry) => {
                   const id = menuEntryId(entry)
-                  // Services is a submenu, and Search commands is already open.
-                  if (id === null || id === 'role:services' || id === 'command:searchCommands') return []
+                  if (id === null || NOT_IN_SEARCH_COMMANDS.includes(id)) return []
                   const command = entry.kind === 'command' ? entry.command : undefined
                   const searchWords = searchWordsOf(entry)
                   return [{ id, ...menuEntryText(entry), menuLabel: menu.label, command, searchWords }]

@@ -50,6 +50,7 @@ import { typedLogOf, type TypedLogRequest } from '../typed-log-request'
 import { useMenuCommand } from '../use-menu-command'
 import { useUndo } from '../use-undo'
 import { useRemoteActions } from '../use-remote-actions'
+import { useRepositoryStarters } from '../use-repository-starters'
 import { useRewrite } from '../use-rewrite'
 import { useRebaseListPlace } from '../use-rebase-list-place'
 import { abortOperation, warnAboutStashConflict } from '../operation-actions'
@@ -86,6 +87,7 @@ import { RemoveRemoteDialog } from './RemoveRemoteDialog'
 import { RepositorySidebar } from './RepositorySidebar'
 import { ResizableSplit } from './ResizableSplit'
 import { RepositorySwitcher } from './RepositorySwitcher'
+import { CloneDialog } from './CloneDialog'
 import { ResetBranchDialog } from './ResetBranchDialog'
 import { RewordDialog } from './RewordDialog'
 import { SquashDialog } from './SquashDialog'
@@ -341,6 +343,12 @@ export function RepositoryWindow({
     const closeRepository = (): void => rebaseList.leave(onClose)
     const openRepository = (folder: string): void => rebaseList.leave(() => onOpen(folder))
     const createRepository = (folder: string): void => rebaseList.leave(() => onCreate(folder))
+    const starters = useRepositoryStarters({
+        onOpen: openRepository,
+        onCreate: createRepository,
+        onCloned: (result, record) => rebaseList.leave(() => onCloned(result, record)),
+        onFailure: (error) => raiseNotification('error', errorMessage(error))
+    })
 
     // Once the compared branch is checked out, it would be compared with itself.
     if (comparedBranch !== null && !comparedBranch.isRemote && comparedBranch.name === status?.branchName) {
@@ -816,12 +824,12 @@ export function RepositoryWindow({
                     <RepositorySwitcher
                         placement={repositorySwitcherPlacement}
                         currentPath={repository.path}
+                        starters={starters}
                         onClose={() => setRepositorySwitcherPlacement(null)}
                         onOpen={openRepository}
-                        onCreate={createRepository}
-                        onCloned={(result, record) => rebaseList.leave(() => onCloned(result, record))}
                         onCloseRepository={closeRepository}
                     />
+                    {starters.cloneDialog && <CloneDialog {...starters.cloneDialog} />}
                     {status && branchSwitching.blockedSwitch && (
                         <OverwrittenChangesDialog
                             blockedSwitch={branchSwitching.blockedSwitch}

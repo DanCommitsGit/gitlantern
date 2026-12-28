@@ -1,21 +1,16 @@
 import { Autocomplete } from '@base-ui/react/autocomplete'
 import { Popover } from '@base-ui/react/popover'
 import { useMemo, useState, type MouseEvent } from 'react'
-import { initAction } from '../../../shared/git-actions'
-import type { CommandRecord } from '../../../shared/command-record'
-import type { OpenResult, RecentRepository } from '../../../shared/gitlantern-api'
+import type { RecentRepository } from '../../../shared/gitlantern-api'
 import { fuzzyFilter } from '../../../shared/text-search'
-import { previewAction } from '../command-preview'
 import { errorMessage } from '../error-message'
 import { raiseNotification } from '../notifications/raise-notification'
 import { recentRepositoryMenuItems } from '../recent-repository-menu'
 import { SearchHighlight } from '../search/SearchHighlight'
 import { useSearchFocus } from '../search/use-search-focus'
 import { useRecentRepositories } from '../use-recent-repositories'
+import { INIT_PREVIEW, type RepositoryStarters } from '../use-repository-starters'
 import type { SwitcherPlacement } from './BranchSwitcher'
-import { cloneAction } from '../command-search/repository-actions'
-import { useSearchActions } from '../command-search/use-search-actions'
-import { CloneDialog } from './CloneDialog'
 import { CommandControl } from './CommandControl'
 import { EditorRecentsMenu } from './EditorRecentsMenu'
 import { MissingRepositoryDialog } from './MissingRepositoryDialog'
@@ -23,36 +18,31 @@ import { RecentRepositoryRow } from './RecentRepositoryRow'
 import { ContextMenu } from './ContextMenu'
 import { PopoverPositioner } from './popup-positioners'
 
-const INIT_PREVIEW = previewAction(initAction(), 'Makes a new repository in a folder you choose.')
-
 function reportFailure(error: unknown): void {
     raiseNotification('error', errorMessage(error))
 }
 
 interface RepositorySwitcherProps {
     placement: SwitcherPlacement | null
-    currentPath: string
+    // Null on the welcome screen.
+    currentPath: string | null
+    starters: RepositoryStarters
     onClose(): void
     onOpen(folder: string): void
-    onCreate(folder: string): void
-    onCloned(result: OpenResult, record: CommandRecord): void
-    onCloseRepository(): void
+    // Absent when no repository is open.
+    onCloseRepository?(): void
 }
 
 export function RepositorySwitcher({
     placement,
     currentPath,
+    starters,
     onClose,
     onOpen,
-    onCreate,
-    onCloned,
     onCloseRepository
 }: RepositorySwitcherProps): React.JSX.Element {
     const isOpen = placement !== null
     const [query, setQuery] = useState('')
-    // The URL the Clone dialog starts with; null while the dialog is closed.
-    const [cloneUrl, setCloneUrl] = useState<string | null>(null)
-    useSearchActions([cloneAction((url = '') => setCloneUrl(url))])
     const [missingPath, setMissingPath] = useState<string | null>(null)
     const {
         repositories: recentRepositories,
@@ -88,14 +78,9 @@ export function RepositorySwitcher({
         else onOpen(repository.path)
     }
 
-    async function chooseFolderThen(onChosen: (folder: string) => void): Promise<void> {
+    const closeThen = (run: () => void) => (): void => {
         close()
-        try {
-            const folder = await window.api.chooseFolder()
-            if (folder !== null) onChosen(folder)
-        } catch (error) {
-            reportFailure(error)
-        }
+        run()
     }
 
     return (
@@ -166,7 +151,7 @@ export function RepositorySwitcher({
                                 <button
                                     className="button button-quiet"
                                     type="button"
-                                    onClick={() => void chooseFolderThen(onOpen)}
+                                    onClick={closeThen(starters.chooseToOpen)}
                                 >
                                     Open…
                                 </button>
@@ -176,7 +161,7 @@ export function RepositorySwitcher({
                                         <button
                                             className="button button-quiet"
                                             type="button"
-                                            onClick={() => void chooseFolderThen(onCreate)}
+                                            onClick={closeThen(starters.chooseToCreate)}
                                         >
                                             Create…
                                         </button>
@@ -185,23 +170,19 @@ export function RepositorySwitcher({
                                 <button
                                     className="button button-quiet"
                                     type="button"
-                                    onClick={() => {
-                                        close()
-                                        setCloneUrl('')
-                                    }}
+                                    onClick={closeThen(() => starters.openClone())}
                                 >
                                     Clone…
                                 </button>
-                                <button
-                                    className="button button-quiet ml-auto"
-                                    type="button"
-                                    onClick={() => {
-                                        close()
-                                        onCloseRepository()
-                                    }}
-                                >
-                                    Close repository
-                                </button>
+                                {onCloseRepository && (
+                                    <button
+                                        className="button button-quiet ml-auto"
+                                        type="button"
+                                        onClick={closeThen(onCloseRepository)}
+                                    >
+                                        Close repository
+                                    </button>
+                                )}
                             </div>
                         </Popover.Popup>
                     </PopoverPositioner>
@@ -213,16 +194,6 @@ export function RepositorySwitcher({
                     onOpenFolder={onOpen}
                     onRemoved={reload}
                     onClose={() => setMissingPath(null)}
-                />
-            )}
-            {cloneUrl !== null && (
-                <CloneDialog
-                    initialUrl={cloneUrl}
-                    onCloned={(result, record) => {
-                        setCloneUrl(null)
-                        onCloned(result, record)
-                    }}
-                    onClose={() => setCloneUrl(null)}
                 />
             )}
         </>

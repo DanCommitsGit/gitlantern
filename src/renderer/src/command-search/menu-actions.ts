@@ -22,6 +22,9 @@ interface MenuCommandDetails {
 
 const COMMAND_DETAILS: Record<MenuCommand, MenuCommandDetails> = {
     switchRepository: { explanation: 'Opens the list of your repositories' },
+    openRepository: { explanation: 'Opens a repository folder on this computer' },
+    createRepository: { explanation: 'Makes a new repository in a folder you choose' },
+    cloneRepository: { explanation: 'Downloads a repository from a URL into a new folder' },
     closeRepository: { explanation: 'Closes this repository and shows the welcome screen' },
     settings: { explanation: 'Changes how GitLantern looks and works' },
     searchCommands: { explanation: 'Searches what you can do' },

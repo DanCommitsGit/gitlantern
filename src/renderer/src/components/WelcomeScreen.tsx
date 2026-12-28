@@ -1,14 +1,16 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import type { CommandRecord } from '../../../shared/command-record'
 import type { OpenResult } from '../../../shared/gitlantern-api'
 import { recentRepositoryMenuItems } from '../recent-repository-menu'
 import { useRecentRepositories } from '../use-recent-repositories'
-import { cloneAction } from '../command-search/repository-actions'
-import { useSearchActions } from '../command-search/use-search-actions'
+import { useMenuCommand } from '../use-menu-command'
+import { useRepositoryStarters } from '../use-repository-starters'
+import type { SwitcherPlacement } from './BranchSwitcher'
 import { CloneDialog } from './CloneDialog'
 import { EditorRecentsMenu } from './EditorRecentsMenu'
 import { MissingRepositoryDialog } from './MissingRepositoryDialog'
 import { RecentRepositoryRow } from './RecentRepositoryRow'
+import { RepositorySwitcher } from './RepositorySwitcher'
 import { ContextMenu } from './ContextMenu'
 import { WelcomeAction } from './WelcomeAction'
 import { Wordmark } from './Wordmark'
@@ -38,9 +40,18 @@ export function WelcomeScreen({
     onCloned,
     onFailure
 }: WelcomeScreenProps): React.JSX.Element {
-    // The URL the Clone dialog opens with, or null while it is closed.
-    const [cloneUrl, setCloneUrl] = useState<string | null>(null)
-    useSearchActions([cloneAction((url = '') => setCloneUrl(url))])
+    const starters = useRepositoryStarters({
+        onOpen: onOpenFolder,
+        onCreate: onCreateInFolder,
+        onCloned,
+        onFailure
+    })
+    const [switcherPlacement, setSwitcherPlacement] = useState<SwitcherPlacement | null>(null)
+    // Where the repository switcher drops from.
+    const topEdgeRef = useRef<HTMLDivElement>(null)
+    useMenuCommand('switchRepository', () =>
+        setSwitcherPlacement({ anchor: topEdgeRef.current, align: 'center' })
+    )
     const [missingPath, setMissingPath] = useState<string | null>(null)
     const {
         repositories: recentRepositories,
@@ -49,17 +60,16 @@ export function WelcomeScreen({
         reload: reloadRecentRepositories
     } = useRecentRepositories(true, null, logRecentRepositoriesFailure)
 
-    async function chooseFolderThen(onChosen: (folder: string) => void): Promise<void> {
-        try {
-            const folder = await window.api.chooseFolder()
-            if (folder !== null) onChosen(folder)
-        } catch (error) {
-            onFailure(error)
-        }
-    }
-
     return (
         <div className="flex flex-1 overflow-auto bg-sunken">
+            <div ref={topEdgeRef} className="absolute inset-x-0 top-10" />
+            <RepositorySwitcher
+                placement={switcherPlacement}
+                currentPath={null}
+                starters={starters}
+                onClose={() => setSwitcherPlacement(null)}
+                onOpen={onOpenFolder}
+            />
             <div className="m-auto flex w-160 max-w-[calc(100%-48px)] flex-col gap-6 py-6">
                 <div className="flex flex-col gap-1">
                     <h1 className="font-mono text-display">
@@ -81,11 +91,7 @@ export function WelcomeScreen({
                             >
                                 Create one here
                             </button>
-                            <button
-                                className="button"
-                                type="button"
-                                onClick={() => void chooseFolderThen(onOpenFolder)}
-                            >
+                            <button className="button" type="button" onClick={starters.chooseToOpen}>
                                 Choose another folder
                             </button>
                         </div>
@@ -100,7 +106,7 @@ export function WelcomeScreen({
                             <button
                                 className="button button-primary"
                                 type="button"
-                                onClick={() => void chooseFolderThen(onOpenFolder)}
+                                onClick={starters.chooseToOpen}
                             >
                                 Choose another folder
                             </button>
@@ -116,19 +122,19 @@ export function WelcomeScreen({
                     <WelcomeAction
                         title="Open"
                         description="A repository on this computer"
-                        onClick={() => void chooseFolderThen(onOpenFolder)}
+                        onClick={starters.chooseToOpen}
                     />
                     <WelcomeAction
                         title="Create"
                         description="Start a new one in a folder"
                         command="git init"
-                        onClick={() => void chooseFolderThen(onCreateInFolder)}
+                        onClick={starters.chooseToCreate}
                     />
                     <WelcomeAction
                         title="Clone"
                         description="A repository from a URL"
                         command="git clone"
-                        onClick={() => setCloneUrl('')}
+                        onClick={() => starters.openClone()}
                     />
                 </div>
 
@@ -180,16 +186,7 @@ export function WelcomeScreen({
                     onClose={() => setMissingPath(null)}
                 />
             )}
-            {cloneUrl !== null && (
-                <CloneDialog
-                    initialUrl={cloneUrl}
-                    onCloned={(result, record) => {
-                        setCloneUrl(null)
-                        onCloned(result, record)
-                    }}
-                    onClose={() => setCloneUrl(null)}
-                />
-            )}
+            {starters.cloneDialog && <CloneDialog {...starters.cloneDialog} />}
         </div>
     )
 }
