@@ -24,6 +24,11 @@ export function useMenuCheck(command: MenuCommand, isChecked: boolean): void {
     useEffect(() => (isChecked ? registry.check(command) : undefined), [command, isChecked])
 }
 
+/** Shows `label` as the name of the app menu item for `command` in this window. Pass null for the item's own name. */
+export function useMenuLabel(command: MenuCommand, label: string | null): void {
+    useEffect(() => (label === null ? undefined : registry.setLabel(command, label)), [command, label])
+}
+
 /** What this window's menu items show right now. */
 export function useMenuState(): MenuState {
     return useSyncExternalStore(registry.subscribe, registry.menuState)

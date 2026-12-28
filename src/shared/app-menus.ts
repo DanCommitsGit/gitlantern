@@ -53,6 +53,12 @@ export const MENU_COMMANDS = {
         accelerator: 'CommandOrControl+Shift+B',
         searchWords: ['create branch', 'add branch']
     },
+    renameBranch: { label: 'Rename branch…' },
+    deleteBranch: { label: 'Delete branch…' },
+    mergeBranch: { label: 'Merge into current branch…' },
+    squashBranch: { label: 'Squash into current branch…' },
+    rebaseBranch: { label: 'Rebase current branch…' },
+    compareBranch: { label: 'Compare current branch…' },
     newTag: {
         label: 'New tag…',
         accelerator: 'CommandOrControl+Shift+T',
@@ -90,6 +96,8 @@ export interface MenuState {
     runnable: MenuCommand[]
     /** Commands whose item has a check mark. */
     checked: MenuCommand[]
+    /** Names shown in place of items' own, such as "Merge into main…". */
+    labels: Partial<Record<MenuCommand, string>>
 }
 
 /**
@@ -345,9 +353,17 @@ export function appMenus(platform: string, isDevelopment: boolean): AppMenu[] {
             command('switchBranch'),
             command('newBranch'),
             SEPARATOR,
-            command('newTag'),
+            command('renameBranch'),
+            command('deleteBranch'),
             SEPARATOR,
-            command('interactiveRebase')
+            command('mergeBranch'),
+            command('squashBranch'),
+            command('rebaseBranch'),
+            command('interactiveRebase'),
+            SEPARATOR,
+            command('compareBranch'),
+            SEPARATOR,
+            command('newTag')
         ]
     }
     const windowMenu: AppMenu = isMac
@@ -400,7 +416,13 @@ const NOT_IN_SEARCH_COMMANDS: readonly string[] = [
     'command:searchCommands',
     'command:cloneRepository',
     'command:typeGitCommand',
-    'command:addRemote'
+    'command:addRemote',
+    'command:renameBranch',
+    'command:deleteBranch',
+    'command:mergeBranch',
+    'command:squashBranch',
+    'command:rebaseBranch',
+    'command:compareBranch'
 ]
 
 /** The menu bar items that Search commands lists, in menu bar order. */

@@ -24,17 +24,21 @@ function MenuEntryItem({
     entry,
     isEnabled,
     isChecked,
+    shownLabel,
     onChoose
 }: {
     entry: MenuEntry
     isEnabled: boolean
     isChecked: boolean
+    // Shown in place of the entry's own name.
+    shownLabel: string | undefined
     onChoose: (id: string) => void
 }): React.JSX.Element | null {
     const id = menuEntryId(entry)
     if (entry.kind === 'separator') return <Menu.Separator className="my-1 h-px bg-line" />
     if (id === null) return null
-    const { label, accelerator } = menuEntryText(entry)
+    const { label: ownLabel, accelerator } = menuEntryText(entry)
+    const label = shownLabel ?? ownLabel
     if (entry.kind === 'command' && entry.isCheckbox) {
         return (
             <Menu.CheckboxItem
@@ -65,7 +69,7 @@ function MenuEntryItem({
 
 /** The menu names in the title bar on Windows and Linux, where the system's menu bar is hidden. */
 export function AppMenubar(): React.JSX.Element {
-    const { runnable, checked } = useMenuState()
+    const { runnable, checked, labels } = useMenuState()
     const menubarRef = useRef<HTMLDivElement>(null)
     const focusBeforeMenus = useMenuBarKeys(menubarRef)
     // Edit items such as Paste act on the focused element, so a chosen item runs once focus is back where it was.
@@ -109,6 +113,11 @@ export function AppMenubar(): React.JSX.Element {
                                                 isChecked={
                                                     entry.kind === 'command' &&
                                                     checked.includes(entry.command)
+                                                }
+                                                shownLabel={
+                                                    entry.kind === 'command'
+                                                        ? labels[entry.command]
+                                                        : undefined
                                                 }
                                             />
                                         ))}

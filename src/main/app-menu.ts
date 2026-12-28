@@ -2,6 +2,7 @@ import { app, BrowserWindow, Menu, type BaseWindow } from 'electron'
 import {
     appMenus,
     MENU_COMMAND_NAMES,
+    MENU_COMMANDS,
     menuEntryId,
     TEXT_EDIT_COMMANDS,
     undoCommandOfKey,
@@ -70,6 +71,9 @@ export function setApplicationMenu(openNewWindow: () => void): AppMenuControl {
             if (item === null) continue
             item.enabled = focusedWindow !== null && canRun(focusedWindow, command)
             if (item.type === 'checkbox') item.checked = state?.checked.includes(command) ?? false
+            // "&" marks a menu's access key, so "&&" shows a plain "&".
+            const label = state?.labels[command]?.replaceAll('&', '&&') ?? MENU_COMMANDS[command].label
+            if (item.label !== label) item.label = label
         }
     }
 

@@ -43,6 +43,12 @@ const COMMAND_DETAILS: Record<MenuCommand, MenuCommandDetails> = {
         gitCommands: ['git checkout', 'git switch']
     },
     newBranch: { explanation: 'Opens the list of branches to create a new one', gitCommands: ['git branch'] },
+    renameBranch: { explanation: 'Gives a branch another name' },
+    deleteBranch: { explanation: 'Deletes a branch, after asking' },
+    mergeBranch: { explanation: "Brings another branch's commits into the current branch" },
+    squashBranch: { explanation: 'Stages everything another branch changed, for one commit' },
+    rebaseBranch: { explanation: "Moves the current branch's own commits after another branch's" },
+    compareBranch: { explanation: 'Shows the commits and files that differ' },
     newTag: { explanation: 'Names the current commit, such as for a release', gitCommands: ['git tag'] },
     interactiveRebase: {
         explanation: 'Reorders, rewords, combines or drops commits',

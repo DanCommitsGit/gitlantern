@@ -1,11 +1,12 @@
 import type { MenuCommand, MenuState } from '../../shared/app-menus'
 
-/** A window's runnable menu commands and their handlers, and its checked commands. */
+/** A window's runnable menu commands and their handlers, and its checked and renamed commands. */
 export class MenuCommandRegistry {
     private readonly handlers = new Map<MenuCommand, () => void>()
     private readonly listeners = new Set<() => void>()
     private readonly checked = new Set<MenuCommand>()
-    private state: MenuState = { runnable: [], checked: [] }
+    private readonly labels = new Map<MenuCommand, string>()
+    private state: MenuState = { runnable: [], checked: [], labels: {} }
     private isReportPending = false
 
     /** `report` receives the state after each change, once for all changes made in the same task. */
@@ -32,6 +33,17 @@ export class MenuCommandRegistry {
         }
     }
 
+    /** Shows `label` as the name of the item of `command`. Returns a function that puts the item's own name back. */
+    setLabel(command: MenuCommand, label: string): () => void {
+        this.labels.set(command, label)
+        this.changed()
+        return () => {
+            if (this.labels.get(command) !== label) return
+            this.labels.delete(command)
+            this.changed()
+        }
+    }
+
     run(command: MenuCommand): void {
         this.handlers.get(command)?.()
     }
@@ -45,7 +57,11 @@ export class MenuCommandRegistry {
     }
 
     private changed(): void {
-        this.state = { runnable: [...this.handlers.keys()], checked: [...this.checked] }
+        this.state = {
+            runnable: [...this.handlers.keys()],
+            checked: [...this.checked],
+            labels: Object.fromEntries(this.labels)
+        }
         this.listeners.forEach((listener) => listener())
         if (this.isReportPending) return
         this.isReportPending = true

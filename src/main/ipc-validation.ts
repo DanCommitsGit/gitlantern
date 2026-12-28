@@ -357,12 +357,21 @@ function isMenuCommandList(value: unknown): value is MenuCommand[] {
     return Array.isArray(value) && value.every((name) => MENU_COMMAND_NAMES.includes(name as MenuCommand))
 }
 
+function isMenuLabels(value: unknown): value is MenuState['labels'] {
+    return (
+        typeof value === 'object' &&
+        value !== null &&
+        isMenuCommandList(Object.keys(value)) &&
+        Object.values(value).every((label) => typeof label === 'string')
+    )
+}
+
 export function requireMenuState(value: unknown): MenuState {
-    const { runnable, checked } = (value ?? {}) as Partial<Record<keyof MenuState, unknown>>
-    if (!isMenuCommandList(runnable) || !isMenuCommandList(checked)) {
+    const { runnable, checked, labels } = (value ?? {}) as Partial<Record<keyof MenuState, unknown>>
+    if (!isMenuCommandList(runnable) || !isMenuCommandList(checked) || !isMenuLabels(labels)) {
         throw new TypeError('Expected the state of the menu items')
     }
-    return { runnable, checked }
+    return { runnable, checked, labels }
 }
 
 export function requireStrings(value: unknown): string[] {

@@ -33,8 +33,8 @@ interface RefPickerProps<Item> {
     renderItem(item: Item): ReactNode
     // Puts something around an item's row, such as a context menu.
     wrapItem?(item: Item, row: ReactElement, key: string): ReactElement
-    // Without it, the picker shows no command.
-    previewOf?(item: Item): CommandPreview
+    // Without it, or for an item it gives null for, the picker shows no command.
+    previewOf?(item: Item): CommandPreview | null
     // Shown when nothing matches the typed text.
     emptyText?: string
     onPick(item: Item): void
@@ -90,7 +90,7 @@ export function RefPicker<Item>({
                                 <span className="text-label text-ink-2">{label}</span>
                                 <Autocomplete.Input
                                     className="input font-mono"
-                                    aria-describedby={highlightedPreview && explanationId}
+                                    aria-describedby={highlightedPreview ? explanationId : undefined}
                                     {...focusHandlers}
                                 />
                             </label>

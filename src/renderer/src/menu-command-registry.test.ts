@@ -38,7 +38,19 @@ describe('MenuCommandRegistry', () => {
         removePull()
 
         await Promise.resolve()
-        expect(report).toHaveBeenCalledExactlyOnceWith({ runnable: ['fetch', 'push'], checked: [] })
+        expect(report).toHaveBeenCalledExactlyOnceWith({
+            runnable: ['fetch', 'push'],
+            checked: [],
+            labels: {}
+        })
+    })
+
+    it('keeps a newer name when an older one for the same command is removed', () => {
+        const registry = new MenuCommandRegistry(vi.fn())
+        const removeOlder = registry.setLabel('switchBranch', 'Switch from main…')
+        registry.setLabel('switchBranch', 'Switch from next…')
+        removeOlder()
+        expect(registry.menuState().labels).toEqual({ switchBranch: 'Switch from next…' })
     })
 
     it('keeps a command checked until its check mark is removed', () => {
