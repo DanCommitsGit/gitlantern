@@ -47,7 +47,7 @@ import {
     requireFileChange,
     requireFileSource,
     requireLogScope,
-    requireMenuCommands,
+    requireMenuState,
     requireNonEmptyStrings,
     requirePatchRequest,
     requireNonEmptyString,
@@ -691,8 +691,8 @@ export function registerIpcHandlers(
     handle(IPC_CHANNELS.setRebaseListChanged, ({ window }, changedList) =>
         setRebaseListChanged(window, requireChangedList(changedList))
     )
-    handle(IPC_CHANNELS.setRunnableMenuCommands, ({ window }, commands) =>
-        appMenu.setRunnableCommands(window, requireMenuCommands(commands))
+    handle(IPC_CHANNELS.setMenuState, ({ window }, state) =>
+        appMenu.setState(window, requireMenuState(state))
     )
     handle(IPC_CHANNELS.runMenuItem, ({ window }, id) => appMenu.runItem(requireString(id), window))
     handle(IPC_CHANNELS.readOpenSourceNotices, () =>

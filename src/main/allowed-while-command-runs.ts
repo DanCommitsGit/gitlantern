@@ -100,7 +100,7 @@ const NAMES: ChannelName[] = [
     'saveCommitDraft',
     'setDialogOpen',
     'setRebaseListChanged',
-    'setRunnableMenuCommands',
+    'setMenuState',
     'runMenuItem',
     'readOpenSourceNotices',
     'readSettings',

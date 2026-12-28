@@ -2,8 +2,9 @@ import { useRef, useState } from 'react'
 import type { GitSettingRequest } from '../git-settings/git-setting-request'
 import { GitSettingsDialog } from '../git-settings/GitSettingsDialog'
 import type { RunCommand } from '../git-settings/use-git-config'
+import { useSettings } from '../settings/settings-context'
 import { SettingsDialog } from '../settings/SettingsDialog'
-import { useMenuCommand } from '../use-menu-command'
+import { useMenuCheck, useMenuCommand } from '../use-menu-command'
 import { AppMenubar } from './AppMenubar'
 import { AppName } from './AppName'
 import { CommandSearch, type TypedCommandRepository } from './CommandSearch'
@@ -28,6 +29,13 @@ export function TitleBar({ runCommand, gitSettingRequest, typedCommands }: Title
         setGitSettings(gitSettingRequest ?? null)
     }
     useMenuCommand('gitSettings', runCommand === undefined ? null : () => setGitSettings({}))
+    const { settings, saveSetting } = useSettings()
+    // Only an open repository has a command bar.
+    useMenuCommand(
+        'commandBar',
+        runCommand === undefined ? null : () => saveSetting('commandBar', !settings.commandBar)
+    )
+    useMenuCheck('commandBar', settings.commandBar)
     return (
         <header ref={titleBarRef} className="title-bar">
             {/* macOS shows the menus in its own menu bar. */}

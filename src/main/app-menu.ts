@@ -5,7 +5,8 @@ import {
     menuEntryId,
     TEXT_EDIT_COMMANDS,
     undoCommandOfKey,
-    type MenuCommand
+    type MenuCommand,
+    type MenuState
 } from '../shared/app-menus'
 import { IPC_CHANNELS } from '../shared/gitlantern-api'
 import { nextZoomPercent, type ZoomChange } from '../shared/zoom'
@@ -13,9 +14,9 @@ import { menuTemplate } from './app-menu-template'
 import { hasDialogOpen } from './main-window'
 
 export interface AppMenuControl {
-    /** Records the commands `window` can run right now, replacing the ones it sent before. */
-    setRunnableCommands(window: BrowserWindow, commands: MenuCommand[]): void
-    /** Greys out the command items the focused window can't run right now, and enables the rest. */
+    /** Records what `window`'s menu items show, replacing what it sent before. */
+    setState(window: BrowserWindow, state: MenuState): void
+    /** Makes the command items match the focused window: greyed out while it can't run them, checked as it says. */
     refresh(): void
     /** Runs the menu item with `id` in `window`, the way clicking it in the menu bar does. */
     runItem(id: string, window: BrowserWindow): void
@@ -27,12 +28,15 @@ function commandItemId(command: MenuCommand): string {
 
 // Replaces Electron's default menu, whose reload and DevTools keys shouldn't reach a packaged app.
 export function setApplicationMenu(openNewWindow: () => void): AppMenuControl {
-    // The commands each window can run, by the id of its webContents.
-    const runnableCommands = new Map<number, ReadonlySet<MenuCommand>>()
+    // What each window's menu items show, by the id of its webContents.
+    const menuStates = new Map<number, MenuState>()
 
     // No command runs while a dialog covers the window.
     function canRun(window: BrowserWindow, command: MenuCommand): boolean {
-        return !hasDialogOpen(window) && (runnableCommands.get(window.webContents.id)?.has(command) ?? false)
+        return (
+            !hasDialogOpen(window) &&
+            (menuStates.get(window.webContents.id)?.runnable.includes(command) ?? false)
+        )
     }
 
     // When the window can't undo or redo a git action, Undo and Redo act on the focused text field, if any.
@@ -41,6 +45,8 @@ export function setApplicationMenu(openNewWindow: () => void): AppMenuControl {
         if (canRun(window, command)) window.webContents.send(IPC_CHANNELS.menuCommand, command)
         else if (command === 'undo') window.webContents.undo()
         else if (command === 'redo') window.webContents.redo()
+        // Electron flips a checkbox item's check mark on click, before the window has changed anything.
+        refresh()
     }
 
     function zoom(change: ZoomChange, window: BaseWindow | undefined): void {
@@ -57,10 +63,13 @@ export function setApplicationMenu(openNewWindow: () => void): AppMenuControl {
 
     function refresh(): void {
         const focusedWindow = BrowserWindow.getFocusedWindow()
+        const state = focusedWindow === null ? undefined : menuStates.get(focusedWindow.webContents.id)
         for (const command of MENU_COMMAND_NAMES) {
             if (TEXT_EDIT_COMMANDS.includes(command)) continue
             const item = menu.getMenuItemById(commandItemId(command))
-            if (item !== null) item.enabled = focusedWindow !== null && canRun(focusedWindow, command)
+            if (item === null) continue
+            item.enabled = focusedWindow !== null && canRun(focusedWindow, command)
+            if (item.type === 'checkbox') item.checked = state?.checked.includes(command) ?? false
         }
     }
 
@@ -74,14 +83,14 @@ export function setApplicationMenu(openNewWindow: () => void): AppMenuControl {
             runCommand(command, window)
         })
         window.on('closed', () => {
-            runnableCommands.delete(windowId)
+            menuStates.delete(windowId)
             refresh()
         })
     })
 
     return {
-        setRunnableCommands: (window, commands) => {
-            runnableCommands.set(window.webContents.id, new Set(commands))
+        setState: (window, state) => {
+            menuStates.set(window.webContents.id, state)
             if (window.isFocused()) refresh()
         },
         refresh,

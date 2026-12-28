@@ -1,14 +1,15 @@
-import type { MenuCommand } from '../../shared/app-menus'
+import type { MenuCommand, MenuState } from '../../shared/app-menus'
 
-/** The menu commands a window can run right now, each with the function that runs it. */
+/** A window's runnable menu commands and their handlers, and its checked commands. */
 export class MenuCommandRegistry {
     private readonly handlers = new Map<MenuCommand, () => void>()
     private readonly listeners = new Set<() => void>()
-    private runnable: readonly MenuCommand[] = []
+    private readonly checked = new Set<MenuCommand>()
+    private state: MenuState = { runnable: [], checked: [] }
     private isReportPending = false
 
-    /** `report` receives the runnable commands after each change, once for all changes made in the same task. */
-    constructor(private readonly report: (commands: MenuCommand[]) => void) {}
+    /** `report` receives the state after each change, once for all changes made in the same task. */
+    constructor(private readonly report: (state: MenuState) => void) {}
 
     /** Makes `command` runnable with `handler`. Returns a function that removes it again. */
     add(command: MenuCommand, handler: () => void): () => void {
@@ -21,11 +22,22 @@ export class MenuCommandRegistry {
         }
     }
 
+    /** Gives the item of `command` a check mark. Returns a function that removes it again. */
+    check(command: MenuCommand): () => void {
+        this.checked.add(command)
+        this.changed()
+        return () => {
+            this.checked.delete(command)
+            this.changed()
+        }
+    }
+
     run(command: MenuCommand): void {
         this.handlers.get(command)?.()
     }
 
-    readonly runnableCommands = (): readonly MenuCommand[] => this.runnable
+    // The same object until something changes.
+    readonly menuState = (): MenuState => this.state
 
     readonly subscribe = (listener: () => void): (() => void) => {
         this.listeners.add(listener)
@@ -33,13 +45,13 @@ export class MenuCommandRegistry {
     }
 
     private changed(): void {
-        this.runnable = [...this.handlers.keys()]
+        this.state = { runnable: [...this.handlers.keys()], checked: [...this.checked] }
         this.listeners.forEach((listener) => listener())
         if (this.isReportPending) return
         this.isReportPending = true
         queueMicrotask(() => {
             this.isReportPending = false
-            this.report([...this.runnable])
+            this.report(this.state)
         })
     }
 }

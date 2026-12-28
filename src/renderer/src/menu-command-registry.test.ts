@@ -6,13 +6,13 @@ describe('MenuCommandRegistry', () => {
         const registry = new MenuCommandRegistry(vi.fn())
         const handler = vi.fn()
         const remove = registry.add('fetch', handler)
-        expect(registry.runnableCommands()).toEqual(['fetch'])
+        expect(registry.menuState().runnable).toEqual(['fetch'])
 
         registry.run('fetch')
         expect(handler).toHaveBeenCalledOnce()
 
         remove()
-        expect(registry.runnableCommands()).toEqual([])
+        expect(registry.menuState().runnable).toEqual([])
         registry.run('fetch')
         expect(handler).toHaveBeenCalledOnce()
     })
@@ -26,7 +26,7 @@ describe('MenuCommandRegistry', () => {
 
         registry.run('push')
         expect(newer).toHaveBeenCalledOnce()
-        expect(registry.runnableCommands()).toEqual(['push'])
+        expect(registry.menuState().runnable).toEqual(['push'])
     })
 
     it('reports once for all the changes made in one task', async () => {
@@ -38,7 +38,15 @@ describe('MenuCommandRegistry', () => {
         removePull()
 
         await Promise.resolve()
-        expect(report).toHaveBeenCalledExactlyOnceWith(['fetch', 'push'])
+        expect(report).toHaveBeenCalledExactlyOnceWith({ runnable: ['fetch', 'push'], checked: [] })
+    })
+
+    it('keeps a command checked until its check mark is removed', () => {
+        const registry = new MenuCommandRegistry(vi.fn())
+        const uncheck = registry.check('commandBar')
+        expect(registry.menuState().checked).toEqual(['commandBar'])
+        uncheck()
+        expect(registry.menuState().checked).toEqual([])
     })
 
     it('tells subscribers about each change', () => {

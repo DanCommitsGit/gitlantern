@@ -29,6 +29,7 @@ function itemOf(entry: MenuEntry, actions: MenuActions): MenuItemConstructorOpti
                 id,
                 label,
                 accelerator,
+                type: entry.isCheckbox ? 'checkbox' : 'normal',
                 visible: !entry.isHidden,
                 enabled: TEXT_EDIT_COMMANDS.includes(entry.command),
                 click: (_item, window) => actions.runCommand(entry.command, window)

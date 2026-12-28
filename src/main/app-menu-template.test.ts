@@ -32,6 +32,10 @@ describe('menuTemplate', () => {
         expect(enabledIds).toEqual(['command:undo', 'command:redo'])
     })
 
+    it('gives Command bar a check mark', () => {
+        expect(setUp().items.find((item) => item.id === 'command:commandBar')?.type).toBe('checkbox')
+    })
+
     it('runs a command item in the window it was clicked in', () => {
         const { items, runCommand } = setUp()
         const window = { id: 3 } as BaseWindow

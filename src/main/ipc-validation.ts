@@ -3,7 +3,7 @@ import type { StashRequest } from '../shared/stash-plan'
 import type { GitQuestionAnswer } from '../shared/git-questions'
 import type { BisectStep, TypedCommandOptions } from '../shared/gitlantern-api'
 import type { ReflogEntryReference, ReflogSource } from '../shared/reflog-types'
-import { MENU_COMMAND_NAMES, type MenuCommand } from '../shared/app-menus'
+import { MENU_COMMAND_NAMES, type MenuCommand, type MenuState } from '../shared/app-menus'
 import { COMPARED_COMMITS, type BranchComparison, type ComparedCommits } from '../shared/branch-comparison'
 import {
     COMMITTER_DATE,
@@ -353,11 +353,16 @@ export function requireNonEmptyString(value: unknown): string {
     return value
 }
 
-export function requireMenuCommands(value: unknown): MenuCommand[] {
-    if (!Array.isArray(value) || !value.every((name) => MENU_COMMAND_NAMES.includes(name as MenuCommand))) {
-        throw new TypeError('Expected a list of menu commands')
+function isMenuCommandList(value: unknown): value is MenuCommand[] {
+    return Array.isArray(value) && value.every((name) => MENU_COMMAND_NAMES.includes(name as MenuCommand))
+}
+
+export function requireMenuState(value: unknown): MenuState {
+    const { runnable, checked } = (value ?? {}) as Partial<Record<keyof MenuState, unknown>>
+    if (!isMenuCommandList(runnable) || !isMenuCommandList(checked)) {
+        throw new TypeError('Expected the state of the menu items')
     }
-    return value as MenuCommand[]
+    return { runnable, checked }
 }
 
 export function requireStrings(value: unknown): string[] {

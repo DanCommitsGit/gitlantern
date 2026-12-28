@@ -241,7 +241,7 @@ const api: GitlanternApi = {
         ipcRenderer.invoke(IPC_CHANNELS.openFileVersion, commitHash, path, fromParent),
     setDialogOpen: (open) => ipcRenderer.invoke(IPC_CHANNELS.setDialogOpen, open),
     setRebaseListChanged: (changedList) => ipcRenderer.invoke(IPC_CHANNELS.setRebaseListChanged, changedList),
-    setRunnableMenuCommands: (commands) => ipcRenderer.invoke(IPC_CHANNELS.setRunnableMenuCommands, commands),
+    setMenuState: (state) => ipcRenderer.invoke(IPC_CHANNELS.setMenuState, state),
     runMenuItem: (id) => ipcRenderer.invoke(IPC_CHANNELS.runMenuItem, id),
     onMenuCommand: (listener) => {
         const forward = (_event: IpcRendererEvent, command: MenuCommand): void => listener(command)

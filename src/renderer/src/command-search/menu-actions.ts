@@ -31,6 +31,7 @@ const COMMAND_DETAILS: Record<MenuCommand, MenuCommandDetails> = {
     showChanges: { explanation: 'Shows the files you changed', gitCommands: ['git status'] },
     showHistory: { explanation: 'Shows the commits', gitCommands: ['git log'] },
     showReflog: { explanation: 'Shows where HEAD and branches have been, to get lost commits back' },
+    commandBar: { explanation: 'Shows or hides the command bar at the bottom of the window' },
     fetch: {
         explanation: 'Downloads new commits and changes no files',
         gitCommands: ['git fetch', 'git fetch --all']

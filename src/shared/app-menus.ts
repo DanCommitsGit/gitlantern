@@ -35,6 +35,7 @@ export const MENU_COMMANDS = {
         searchWords: ['log', 'commits', 'graph', 'timeline']
     },
     showReflog: { label: 'Reflog', accelerator: 'CommandOrControl+3', searchWords: ['recover lost commits'] },
+    commandBar: { label: 'Command bar', searchWords: ['last command', 'history of commands', 'status bar'] },
     fetch: { label: 'Fetch', accelerator: 'CommandOrControl+Shift+F', searchWords: ['sync', 'download'] },
     pull: {
         label: 'Pull',
@@ -80,6 +81,14 @@ export const MENU_COMMANDS = {
 export type MenuCommand = keyof typeof MENU_COMMANDS
 
 export const MENU_COMMAND_NAMES = Object.keys(MENU_COMMANDS) as MenuCommand[]
+
+/** What a window tells the app menus, so their items match it. */
+export interface MenuState {
+    /** Commands the window can run right now. */
+    runnable: MenuCommand[]
+    /** Commands whose item has a check mark. */
+    checked: MenuCommand[]
+}
 
 /**
  * Commands that also undo and redo typing. Their items stay enabled, and when the window can't run them, the
@@ -141,6 +150,8 @@ export type MenuEntry =
           accelerator?: string
           // An extra key for an item shown elsewhere. This entry stays hidden.
           isHidden?: boolean
+          // The item can have a check mark.
+          isCheckbox?: boolean
       }
     // Opens a window on the welcome screen. It runs in the main process, so it works with no window open.
     | { kind: 'new-window'; label: string; accelerator: string; searchWords?: readonly string[] }
@@ -278,6 +289,8 @@ export function appMenus(platform: string, isDevelopment: boolean): AppMenu[] {
             command('showChanges'),
             command('showHistory'),
             command('showReflog'),
+            SEPARATOR,
+            { kind: 'command', command: 'commandBar', isCheckbox: true },
             SEPARATOR,
             ...(isDevelopment
                 ? [

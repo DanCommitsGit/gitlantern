@@ -1,5 +1,6 @@
 import { Menu } from '@base-ui/react/menu'
 import { Menubar } from '@base-ui/react/menubar'
+import { Check } from 'lucide-react'
 import { useRef } from 'react'
 import {
     appMenus,
@@ -10,31 +11,48 @@ import {
 } from '../../../shared/app-menus'
 import { shortcutText } from '../shortcut-text'
 import { useMenuBarKeys } from '../use-menu-bar-keys'
-import { useRunnableMenuCommands } from '../use-menu-command'
+import { useMenuState } from '../use-menu-command'
 import { MenuPositioner } from './popup-positioners'
 
 // Reload and Developer tools stay out of the title bar menus, though their shortcuts still work.
 const MENUS = appMenus(window.api.platform, false)
 
+const ITEM_CLASS_NAME =
+    'menu-item justify-between gap-6 data-disabled:cursor-default data-disabled:text-ink-3'
+
 function MenuEntryItem({
     entry,
     isEnabled,
+    isChecked,
     onChoose
 }: {
     entry: MenuEntry
     isEnabled: boolean
+    isChecked: boolean
     onChoose: (id: string) => void
 }): React.JSX.Element | null {
     const id = menuEntryId(entry)
     if (entry.kind === 'separator') return <Menu.Separator className="my-1 h-px bg-line" />
     if (id === null) return null
     const { label, accelerator } = menuEntryText(entry)
+    if (entry.kind === 'command' && entry.isCheckbox) {
+        return (
+            <Menu.CheckboxItem
+                className={ITEM_CLASS_NAME}
+                disabled={!isEnabled}
+                checked={isChecked}
+                closeOnClick
+                onClick={() => onChoose(id)}
+            >
+                <span className="centered-label">{label}</span>
+                <Menu.CheckboxItemIndicator>
+                    <Check className="size-4" aria-hidden="true" />
+                </Menu.CheckboxItemIndicator>
+            </Menu.CheckboxItem>
+        )
+    }
     return (
-        <Menu.Item
-            className="menu-item justify-between gap-6 data-disabled:cursor-default data-disabled:text-ink-3"
-            disabled={!isEnabled}
-            onClick={() => onChoose(id)}
-        >
+        <Menu.Item className={ITEM_CLASS_NAME} disabled={!isEnabled} onClick={() => onChoose(id)}>
             <span className="centered-label">{label}</span>
             {accelerator && (
                 <span className="centered-label font-mono text-small text-ink-3">
@@ -47,7 +65,7 @@ function MenuEntryItem({
 
 /** The menu names in the title bar on Windows and Linux, where the system's menu bar is hidden. */
 export function AppMenubar(): React.JSX.Element {
-    const runnableCommands = useRunnableMenuCommands()
+    const { runnable, checked } = useMenuState()
     const menubarRef = useRef<HTMLDivElement>(null)
     const focusBeforeMenus = useMenuBarKeys(menubarRef)
     // Edit items such as Paste act on the focused element, so a chosen item runs once focus is back where it was.
@@ -86,7 +104,11 @@ export function AppMenubar(): React.JSX.Element {
                                                 isEnabled={
                                                     entry.kind !== 'command' ||
                                                     TEXT_EDIT_COMMANDS.includes(entry.command) ||
-                                                    runnableCommands.includes(entry.command)
+                                                    runnable.includes(entry.command)
+                                                }
+                                                isChecked={
+                                                    entry.kind === 'command' &&
+                                                    checked.includes(entry.command)
                                                 }
                                             />
                                         ))}
