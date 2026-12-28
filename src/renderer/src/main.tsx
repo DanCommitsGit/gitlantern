@@ -9,11 +9,13 @@ import { createRoot } from 'react-dom/client'
 import App from './App'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { GitQuestionDialog } from './components/GitQuestionDialog'
+import { ZoomPopup } from './components/ZoomPopup'
 import { trackKeyboardFocus } from './keyboard-focus'
 import { PushPopup } from './push-popup/PushPopup'
 import { reportErrors } from './report-errors'
 import { SettingsProvider } from './settings/SettingsProvider'
 import { listenForMenuCommands } from './use-menu-command'
+import { showZoomPopup } from './zoom-popup'
 
 reportErrors()
 trackKeyboardFocus()
@@ -28,12 +30,14 @@ if (window.location.hash === '#push-popup') {
     )
 } else {
     listenForMenuCommands()
+    window.api.onZoomChanged(showZoomPopup)
     root.render(
         <StrictMode>
             <ErrorBoundary>
                 <SettingsProvider>
                     <App />
                     <GitQuestionDialog />
+                    <ZoomPopup />
                 </SettingsProvider>
             </ErrorBoundary>
         </StrictMode>

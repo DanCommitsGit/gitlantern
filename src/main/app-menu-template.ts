@@ -7,11 +7,13 @@ import {
     type MenuCommand,
     type MenuEntry
 } from '../shared/app-menus'
+import type { ZoomChange } from '../shared/zoom'
 
 export interface MenuActions {
     /** Runs `command` in `window`, the focused window, which is undefined when no window has focus. */
     runCommand(command: MenuCommand, window: BaseWindow | undefined): void
     openNewWindow(): void
+    zoom(change: ZoomChange, window: BaseWindow | undefined): void
 }
 
 function itemOf(entry: MenuEntry, actions: MenuActions): MenuItemConstructorOptions {
@@ -33,6 +35,14 @@ function itemOf(entry: MenuEntry, actions: MenuActions): MenuItemConstructorOpti
             }
         case 'new-window':
             return { id, label, accelerator, click: () => actions.openNewWindow() }
+        case 'zoom':
+            return {
+                id,
+                label,
+                accelerator,
+                visible: !entry.isHidden,
+                click: (_item, window) => actions.zoom(entry.change, window)
+            }
         case 'role':
             return {
                 id,

@@ -37,6 +37,21 @@
         box-shadow: var(--shadow-popover);
     }
 
+    /* A short message that fades in over the window and goes away by itself. */
+    .toast-card {
+        background-color: var(--color-info-tint);
+        color: var(--color-info);
+        border: 1px solid var(--color-line-strong);
+        border-radius: var(--radius-lg);
+        box-shadow: var(--shadow-popover);
+        transition: opacity 150ms var(--default-transition-timing-function);
+    }
+
+    .toast-card[data-starting-style],
+    .toast-card[data-ending-style] {
+        opacity: 0;
+    }
+
     /* On every popup's positioner, so that the popup is no larger than the room around its anchor. */
     .popup-positioner {
         display: flex;

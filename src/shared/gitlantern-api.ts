@@ -636,6 +636,8 @@ export interface GitlanternApi {
     runMenuItem(id: string): Promise<void>
     /** Calls `listener` with each menu command this window is asked to run. Returns a function that removes it. */
     onMenuCommand(listener: (command: MenuCommand) => void): () => void
+    /** Calls `listener` with the percentage each time this window is zoomed. Returns a function that removes it. */
+    onZoomChanged(listener: (percent: number) => void): () => void
     /** The software that ships inside GitLantern, with each license. */
     readOpenSourceNotices(): Promise<OpenSourceNotice[]>
     readSettings(): Promise<Settings>
@@ -844,6 +846,7 @@ export const IPC_CHANNELS = {
     setRunnableMenuCommands: 'menu:set-runnable-commands',
     runMenuItem: 'menu:run-item',
     menuCommand: 'menu:command',
+    zoomChanged: 'menu:zoom-changed',
     readOpenSourceNotices: 'app:open-source-notices',
     readSettings: 'settings:read',
     saveSetting: 'settings:save',

@@ -101,7 +101,7 @@ describe('appMenus', () => {
             command: 'push',
             searchWords: ['sync', 'upload', 'publish']
         })
-        expect(items.find((item) => item.id === 'role:zoomIn')?.command).toBeUndefined()
+        expect(items.find((item) => item.id === 'zoom:in')?.command).toBeUndefined()
         const ids = items.map((item) => item.id)
         expect(ids).not.toContain('command:searchCommands')
         expect(ids).not.toContain('role:services')

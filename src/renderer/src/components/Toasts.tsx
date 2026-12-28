@@ -9,7 +9,7 @@ function ToastList(): React.JSX.Element[] {
         <Toast.Root
             key={toast.id}
             toast={toast}
-            className="flex items-center gap-2 rounded-lg border border-line-strong bg-info-tint py-1 pr-1 pl-3 text-info shadow-popover transition-opacity duration-150 data-ending-style:opacity-0 data-limited:hidden data-starting-style:opacity-0"
+            className="toast-card flex items-center gap-2 py-1 pr-1 pl-3 data-limited:hidden"
         >
             <Info className="size-4 flex-none" role="img" aria-label="Info" />
             <Toast.Description className="min-w-0 flex-1 truncate" />

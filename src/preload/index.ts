@@ -248,6 +248,11 @@ const api: GitlanternApi = {
         ipcRenderer.on(IPC_CHANNELS.menuCommand, forward)
         return () => ipcRenderer.removeListener(IPC_CHANNELS.menuCommand, forward)
     },
+    onZoomChanged: (listener) => {
+        const forward = (_event: IpcRendererEvent, percent: number): void => listener(percent)
+        ipcRenderer.on(IPC_CHANNELS.zoomChanged, forward)
+        return () => ipcRenderer.removeListener(IPC_CHANNELS.zoomChanged, forward)
+    },
     readOpenSourceNotices: () => ipcRenderer.invoke(IPC_CHANNELS.readOpenSourceNotices),
     readSettings: () => ipcRenderer.invoke(IPC_CHANNELS.readSettings),
     saveSetting: (key, value) => ipcRenderer.invoke(IPC_CHANNELS.saveSetting, key, value),

@@ -11,11 +11,13 @@ function setUp(platform = 'win32'): {
     items: MenuItemConstructorOptions[]
     runCommand: ReturnType<typeof vi.fn>
     openNewWindow: ReturnType<typeof vi.fn>
+    zoom: ReturnType<typeof vi.fn>
 } {
     const runCommand = vi.fn()
     const openNewWindow = vi.fn()
-    const items = itemsOf(menuTemplate(appMenus(platform, false), { runCommand, openNewWindow }))
-    return { items, runCommand, openNewWindow }
+    const zoom = vi.fn()
+    const items = itemsOf(menuTemplate(appMenus(platform, false), { runCommand, openNewWindow, zoom }))
+    return { items, runCommand, openNewWindow, zoom }
 }
 
 function click(item: MenuItemConstructorOptions | undefined, window?: BaseWindow): void {
@@ -54,11 +56,21 @@ describe('menuTemplate', () => {
     })
 
     it('hides the second Zoom in key', () => {
-        const zoomItems = setUp().items.filter((item) => item.role === 'zoomIn')
+        const zoomItems = setUp().items.filter((item) => item.label === 'Zoom in')
         expect(zoomItems.map((item) => [item.accelerator, item.visible])).toEqual([
             ['CommandOrControl+Plus', true],
             ['CommandOrControl+=', false]
         ])
+    })
+
+    it('zooms the window a zoom item was clicked in', () => {
+        const { items, zoom } = setUp()
+        const window = { id: 3 } as BaseWindow
+        click(
+            items.find((item) => item.id === 'zoom:out'),
+            window
+        )
+        expect(zoom).toHaveBeenCalledWith('out', window)
     })
 
     it("leaves Alt+F4 to Windows and doesn't give Close window Ctrl+W", () => {
@@ -72,7 +84,8 @@ describe('menuTemplate', () => {
     it("uses macOS's own Window menu", () => {
         const template = menuTemplate(appMenus('darwin', false), {
             runCommand: vi.fn(),
-            openNewWindow: vi.fn()
+            openNewWindow: vi.fn(),
+            zoom: vi.fn()
         })
         expect(template.at(-1)).toEqual({ label: 'Window', role: 'windowMenu' })
     })

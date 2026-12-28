@@ -8,6 +8,7 @@ import {
     type MenuCommand
 } from '../shared/app-menus'
 import { IPC_CHANNELS } from '../shared/gitlantern-api'
+import { nextZoomPercent, type ZoomChange } from '../shared/zoom'
 import { menuTemplate } from './app-menu-template'
 import { hasDialogOpen } from './main-window'
 
@@ -42,8 +43,15 @@ export function setApplicationMenu(openNewWindow: () => void): AppMenuControl {
         else if (command === 'redo') window.webContents.redo()
     }
 
+    function zoom(change: ZoomChange, window: BaseWindow | undefined): void {
+        if (!(window instanceof BrowserWindow)) return
+        const percent = nextZoomPercent(Math.round(window.webContents.getZoomFactor() * 100), change)
+        window.webContents.setZoomFactor(percent / 100)
+        window.webContents.send(IPC_CHANNELS.zoomChanged, percent)
+    }
+
     const menu = Menu.buildFromTemplate(
-        menuTemplate(appMenus(process.platform, !app.isPackaged), { runCommand, openNewWindow })
+        menuTemplate(appMenus(process.platform, !app.isPackaged), { runCommand, openNewWindow, zoom })
     )
     Menu.setApplicationMenu(menu)
 

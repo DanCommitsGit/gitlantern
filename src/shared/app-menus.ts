@@ -1,3 +1,5 @@
+import type { ZoomChange } from './zoom'
+
 /**
  * Actions the app menus run in the focused window. A component that can run one right now registers it with
  * `useMenuCommand`. Otherwise the command's item is greyed out.
@@ -118,9 +120,6 @@ export type MenuRole =
     | 'selectAll'
     | 'reload'
     | 'toggleDevTools'
-    | 'resetZoom'
-    | 'zoomIn'
-    | 'zoomOut'
     | 'togglefullscreen'
     | 'minimize'
     | 'close'
@@ -153,6 +152,16 @@ export type MenuEntry =
           isSystemKey?: boolean
           searchWords?: readonly string[]
       }
+    // Not Electron's zoom roles, so the app picks the steps and shows the percentage.
+    | {
+          kind: 'zoom'
+          change: ZoomChange
+          label: string
+          accelerator: string
+          // An extra key for an item shown elsewhere. This entry stays hidden.
+          isHidden?: boolean
+          searchWords?: readonly string[]
+      }
     | { kind: 'separator' }
 
 export type AppMenu =
@@ -170,6 +179,10 @@ function command(name: MenuCommand, platform?: string): MenuEntry {
 
 function role(name: MenuRole, label: string, accelerator?: string, searchWords?: string[]): MenuEntry {
     return { kind: 'role', role: name, label, accelerator, searchWords }
+}
+
+function zoom(change: ZoomChange, label: string, accelerator: string, searchWords: string[]): MenuEntry {
+    return { kind: 'zoom', change, label, accelerator, searchWords }
 }
 
 /** The menus of the menu bar, in order. Reload and Developer tools are listed only when `isDevelopment` is true. */
@@ -262,8 +275,8 @@ export function appMenus(platform: string, isDevelopment: boolean): AppMenu[] {
                       SEPARATOR
                   ]
                 : []),
-            role('resetZoom', 'Actual size', 'CommandOrControl+0', ['reset zoom', 'default zoom', '100%']),
-            role('zoomIn', 'Zoom in', 'CommandOrControl+Plus', [
+            zoom('reset', 'Actual size', 'CommandOrControl+0', ['reset zoom', 'default zoom', '100%']),
+            zoom('in', 'Zoom in', 'CommandOrControl+Plus', [
                 'bigger',
                 'larger',
                 'increase',
@@ -272,13 +285,13 @@ export function appMenus(platform: string, isDevelopment: boolean): AppMenu[] {
             ]),
             // Ctrl+Plus needs Shift on most layouts.
             {
-                kind: 'role',
-                role: 'zoomIn',
+                kind: 'zoom',
+                change: 'in',
                 label: 'Zoom in',
                 accelerator: 'CommandOrControl+=',
                 isHidden: true
             },
-            role('zoomOut', 'Zoom out', 'CommandOrControl+-', ['smaller', 'decrease', 'shrink']),
+            zoom('out', 'Zoom out', 'CommandOrControl+-', ['smaller', 'decrease', 'shrink']),
             SEPARATOR,
             role('togglefullscreen', 'Full screen', isMac ? 'Control+Command+F' : 'F11', ['fullscreen'])
         ]
@@ -327,6 +340,8 @@ export function menuEntryId(entry: MenuEntry): string | null {
             return 'new-window'
         case 'role':
             return entry.isHidden ? null : `role:${entry.role}`
+        case 'zoom':
+            return entry.isHidden ? null : `zoom:${entry.change}`
         case 'separator':
             return null
     }
