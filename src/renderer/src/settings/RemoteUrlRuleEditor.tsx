@@ -4,6 +4,7 @@ import type { Remote } from '../../../shared/repository-types'
 import type { RemoteUrlRule } from '../../../shared/settings'
 import { readWithRule } from '../remote-urls/read-remote-url'
 import { ruleProblem } from '../remote-urls/rule-problem'
+import { RemoteUrlRuleWebPage } from './RemoteUrlRuleWebPage'
 import { shortRemoteUrl } from '../remote-urls/short-remote-urls'
 import {
     EMPTY_SIMPLE_FIELDS,
@@ -129,6 +130,10 @@ export function RemoteUrlRuleEditor({
                     </p>
                 </div>
             )}
+            <RemoteUrlRuleWebPage
+                webPage={rule.webPage ?? ''}
+                onChange={(webPage) => onChange({ ...rule, webPage: webPage || undefined })}
+            />
             {problem !== null && (
                 <p className="text-small text-danger" aria-live="polite">
                     {problem}

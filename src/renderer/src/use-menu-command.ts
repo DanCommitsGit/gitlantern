@@ -1,8 +1,8 @@
 import { useEffect, useEffectEvent, useSyncExternalStore } from 'react'
-import type { MenuCommand } from '../../shared/app-menus'
+import type { MenuCommand, MenuState } from '../../shared/app-menus'
 import { MenuCommandRegistry } from './menu-command-registry'
 
-const registry = new MenuCommandRegistry((commands) => void window.api.setRunnableMenuCommands(commands))
+const registry = new MenuCommandRegistry((state) => void window.api.setMenuState(state))
 
 /** Runs each menu command the app menus send to this window. Returns a function that stops listening. */
 export function listenForMenuCommands(): () => void {
@@ -19,9 +19,19 @@ export function useMenuCommand(command: MenuCommand, run: (() => void) | null): 
     useEffect(() => (canRun ? registry.add(command, () => runLatest()) : undefined), [command, canRun])
 }
 
-/** The commands this window can run right now. */
-export function useRunnableMenuCommands(): readonly MenuCommand[] {
-    return useSyncExternalStore(registry.subscribe, registry.runnableCommands)
+/** Gives the app menu item for `command` a check mark in this window while `isChecked`. */
+export function useMenuCheck(command: MenuCommand, isChecked: boolean): void {
+    useEffect(() => (isChecked ? registry.check(command) : undefined), [command, isChecked])
 }
 
-export const runnableMenuCommands = registry.runnableCommands
+/** Shows `label` as the name of the app menu item for `command` in this window. Pass null for the item's own name. */
+export function useMenuLabel(command: MenuCommand, label: string | null): void {
+    useEffect(() => (label === null ? undefined : registry.setLabel(command, label)), [command, label])
+}
+
+/** What this window's menu items show right now. */
+export function useMenuState(): MenuState {
+    return useSyncExternalStore(registry.subscribe, registry.menuState)
+}
+
+export const menuState = registry.menuState

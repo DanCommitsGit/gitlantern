@@ -14,6 +14,7 @@ import {
 import { abortPreview } from '../branch-join-previews'
 import { currentBranchLabel, joinTitle } from '../branch-join-text'
 import type { BranchMenu } from '../branch-menu-items'
+import type { SwitcherPurpose } from '../branch-switcher-items'
 import { copyText } from '../clipboard'
 import { SetCommandPreviewContext, type CommandPreview } from '../command-preview'
 import { OpenFileHistoryContext, type FileHistoryRequest } from '../file-history'
@@ -33,8 +34,10 @@ import { useSettings } from '../settings/settings-context'
 import { LIST_BLOCKS_STEPS_TEXT } from '../remaining-commits-text'
 import { useBranchActions } from '../use-branch-actions'
 import { useBranchJoining } from '../use-branch-joining'
+import { useBranchMenuCommands } from '../use-branch-menu-commands'
 import { useCommitActions } from '../use-commit-actions'
 import { useBranchSwitching } from '../use-branch-switching'
+import { useEditorMenuCommand } from '../use-editor-menu-command'
 import { stopKeyOf, useCommitMessage } from '../use-commit-message'
 import { countTrackedChanges } from '../changed-files'
 import { useCommandOutputDialog } from '../use-command-output-dialog'
@@ -50,6 +53,8 @@ import { typedLogOf, type TypedLogRequest } from '../typed-log-request'
 import { useMenuCommand } from '../use-menu-command'
 import { useUndo } from '../use-undo'
 import { useRemoteActions } from '../use-remote-actions'
+import { useRepositoryStarters } from '../use-repository-starters'
+import { useWebPageMenuCommand } from '../use-web-page-menu-command'
 import { useRewrite } from '../use-rewrite'
 import { useRebaseListPlace } from '../use-rebase-list-place'
 import { abortOperation, warnAboutStashConflict } from '../operation-actions'
@@ -86,6 +91,7 @@ import { RemoveRemoteDialog } from './RemoveRemoteDialog'
 import { RepositorySidebar } from './RepositorySidebar'
 import { ResizableSplit } from './ResizableSplit'
 import { RepositorySwitcher } from './RepositorySwitcher'
+import { CloneDialog } from './CloneDialog'
 import { ResetBranchDialog } from './ResetBranchDialog'
 import { RewordDialog } from './RewordDialog'
 import { SquashDialog } from './SquashDialog'
@@ -341,6 +347,12 @@ export function RepositoryWindow({
     const closeRepository = (): void => rebaseList.leave(onClose)
     const openRepository = (folder: string): void => rebaseList.leave(() => onOpen(folder))
     const createRepository = (folder: string): void => rebaseList.leave(() => onCreate(folder))
+    const starters = useRepositoryStarters({
+        onOpen: openRepository,
+        onCreate: createRepository,
+        onCloned: (result, record) => rebaseList.leave(() => onCloned(result, record)),
+        onFailure: (error) => raiseNotification('error', errorMessage(error))
+    })
 
     // Once the compared branch is checked out, it would be compared with itself.
     if (comparedBranch !== null && !comparedBranch.isRemote && comparedBranch.name === status?.branchName) {
@@ -416,8 +428,9 @@ export function RepositoryWindow({
     }
 
     const { stashToBranch } = stashActions
-    const openBranchSwitcher = (): void =>
-        setSwitcherPlacement({ anchor: toolbarRef.current, align: 'center' })
+    const openBranchList = (purpose: SwitcherPurpose): void =>
+        setSwitcherPlacement({ anchor: toolbarRef.current, align: 'center', purpose })
+    const openBranchSwitcher = (): void => openBranchList('switch')
     const headHash = status?.headHash ?? null
 
     useMenuCommand('switchRepository', () =>
@@ -438,6 +451,9 @@ export function RepositoryWindow({
     const canStash = status !== null && status.hasCommits && status.unstaged.length + status.staged.length > 0
     const openNewStash = (): void => stashActions.openNew({ kind: 'files', paths: null })
     const isRunningCommand = status?.operation?.running !== undefined || typedCommand.isChanging
+    useBranchMenuCommands({ branchMenu, isRunningCommand, openBranchList })
+    useWebPageMenuCommand(status, state.remotes)
+    useEditorMenuCommand()
     useMenuCommand('stash', canStash && !stashActions.isRunning && !isRunningCommand ? openNewStash : null)
     const hasHeadParent = useHasHeadParent(status?.headHash ?? null)
     useSearchActions(
@@ -816,12 +832,12 @@ export function RepositoryWindow({
                     <RepositorySwitcher
                         placement={repositorySwitcherPlacement}
                         currentPath={repository.path}
+                        starters={starters}
                         onClose={() => setRepositorySwitcherPlacement(null)}
                         onOpen={openRepository}
-                        onCreate={createRepository}
-                        onCloned={(result, record) => rebaseList.leave(() => onCloned(result, record))}
                         onCloseRepository={closeRepository}
                     />
+                    {starters.cloneDialog && <CloneDialog {...starters.cloneDialog} />}
                     {status && branchSwitching.blockedSwitch && (
                         <OverwrittenChangesDialog
                             blockedSwitch={branchSwitching.blockedSwitch}

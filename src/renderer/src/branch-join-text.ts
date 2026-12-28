@@ -5,6 +5,16 @@ export function currentBranchLabel(branchName: string | null): string {
     return branchName ?? 'HEAD'
 }
 
+const LONGEST_BRANCH_NAME_IN_MENU = 32
+
+// A branch name short enough for a menu item. A long one loses its middle, because names often differ at either end.
+export function shortBranchName(branchName: string): string {
+    if (branchName.length <= LONGEST_BRANCH_NAME_IN_MENU) return branchName
+    const keptAtEnd = 12
+    const keptAtStart = LONGEST_BRANCH_NAME_IN_MENU - keptAtEnd - 1
+    return `${branchName.slice(0, keptAtStart)}…${branchName.slice(-keptAtEnd)}`
+}
+
 // "Merge of fix", "Squash of fix" or "Rebase of main onto fix".
 export function joinTitle(request: BranchJoinRequest, currentName: string): string {
     return request.join === 'rebase'

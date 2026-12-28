@@ -23,12 +23,14 @@ describe('parseRemoteConfig', () => {
             'remote.my.server.url\nhttps://example.com/a.git',
             'remote.my.server.url\nhttps://example.com/b.git',
             'branch.release.1.remote\nmy.server',
+            'url.https://example.com/.insteadof\nwork:',
             ''
         ].join('\0')
 
         expect(parseRemoteConfig(output)).toEqual({
             remotes: [{ name: 'my.server', url: 'https://example.com/a.git' }],
-            branchRemotes: [{ branchName: 'release.1', remote: 'my.server' }]
+            branchRemotes: [{ branchName: 'release.1', remote: 'my.server' }],
+            urlRewrites: [{ prefix: 'work:', base: 'https://example.com/' }]
         })
     })
 })
@@ -80,12 +82,23 @@ describe('remotes', () => {
             {
                 name: 'origin',
                 url: origin.path,
+                connectionUrl: origin.path,
                 branches: [
                     { name: 'origin/fix', committedAt: expect.any(Number) },
                     { name: 'origin/main', committedAt: expect.any(Number) }
                 ],
                 trackingBranchNames: ['main']
             }
+        ])
+    })
+
+    it('reads the URL git connects to by its insteadOf settings, the longest prefix winning', async () => {
+        local.git('config', 'url.https://example.com/.insteadOf', 'work:')
+        local.git('config', 'url.https://example.com/team/.insteadOf', 'work:team/')
+        local.git('remote', 'set-url', 'origin', 'work:team/app.git')
+
+        expect(await readRemotes(inLocal())).toMatchObject([
+            { url: 'work:team/app.git', connectionUrl: 'https://example.com/team/app.git' }
         ])
     })
 

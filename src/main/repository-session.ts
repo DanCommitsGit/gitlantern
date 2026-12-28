@@ -289,6 +289,8 @@ export interface AppData {
     lastWindowPlacement: WindowPlacement | null
     // Repository path to the commits History shows there, when not those of all branches.
     logScopes: Record<string, LogScope>
+    // The program the user chose as an editor. Only the main process sets it, from a file dialog.
+    editorProgram: { path: string; name: string } | null
 }
 
 export interface AppDataStore {
@@ -461,13 +463,7 @@ export class RepositorySession {
     async checkGit(): Promise<GitCheck> {
         // A reloaded window checks git while the command it started still runs with the git in use.
         if (this.hasStartedCommand() && this.gitInUse.git !== null) return checkGitAt(this.gitInUse.git)
-        const installedGitPath = this.installedGitPath()
-        const git =
-            this.settings.get('gitSource') === 'included'
-                ? await includedGit(installedGitPath)
-                : installedGitPath === null
-                  ? null
-                  : { gitPath: installedGitPath }
+        const git = await this.gitFromSettings()
         if (git === null) {
             reportGitInfo('No git was found')
             this.gitInUse.git = null
@@ -477,6 +473,12 @@ export class RepositorySession {
         const check = await checkGitAt(git)
         this.gitInUse.git = check.state === 'ok' ? git : null
         return check
+    }
+
+    /** Checks the git in use, or the one the settings point to, without switching git. */
+    async readGit(): Promise<GitCheck> {
+        const git = this.gitInUse.git ?? (await this.gitFromSettings())
+        return git === null ? { state: 'missing' } : checkGitAt(git)
     }
 
     /** Checks the installed git without switching to it. */
@@ -493,6 +495,12 @@ export class RepositorySession {
             if (this.settings.get('gitSource') === 'installed') this.gitInUse.git = { gitPath }
         }
         return check
+    }
+
+    private async gitFromSettings(): Promise<Git | null> {
+        const installedGitPath = this.installedGitPath()
+        if (this.settings.get('gitSource') === 'included') return includedGit(installedGitPath)
+        return installedGitPath === null ? null : { gitPath: installedGitPath }
     }
 
     private installedGitPath(): string | null {

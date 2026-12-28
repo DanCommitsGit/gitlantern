@@ -1,3 +1,4 @@
+import { SCP_LIKE_URL } from '../../../shared/remote-hosts'
 import type { RemoteUrlRule } from '../../../shared/settings'
 import { simpleRuleExpression } from './simple-rule'
 
@@ -35,8 +36,6 @@ export function readWithRule(rule: RemoteUrlRule, url: string): ReadRemoteUrl | 
 }
 
 const SCHEME_URL = /^[a-z][a-z0-9+.-]*:\/\/(?:[^@/]*@)?([^/:]+)(?::\d*)?\/(.*)$/i
-// Like git@host:owner/repo.git. A one-letter host would be a Windows drive, as in C:\repos.
-const SCP_LIKE_URL = /^(?:[^@/]+@)?([^/\\:]{2,}):(?!\/\/)(.+)$/
 const FILE_URL = /^file:\/\//i
 
 function pathParts(path: string): string[] {

@@ -69,4 +69,4 @@ See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 
-GitLantern is licensed under the [MIT License](LICENSE). GitLantern includes git, which is licensed separately, mainly under the GNU GPL version 2. The licenses of everything GitLantern includes are in Settings > About > Open source notices.
+GitLantern is licensed under the [MIT License](LICENSE). GitLantern includes git, which is licensed separately, mainly under the GNU GPL version 2. The licenses of everything GitLantern includes are under Open source notices in About GitLantern.

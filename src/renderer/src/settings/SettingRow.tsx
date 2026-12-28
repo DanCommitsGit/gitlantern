@@ -3,6 +3,7 @@ import { DEFAULT_SETTINGS, type SettingKey } from '../../../shared/settings'
 import { ContextMenu } from '../components/ContextMenu'
 import { HighlightedText } from '../search/SearchHighlight'
 import { EditorChoices } from './EditorChoices'
+import { EditorControl } from './EditorControl'
 import { GitSourceControl } from './GitSourceControl'
 import { GraphLinesControl } from './GraphLinesControl'
 import { PictureChoice } from './PictureChoice'
@@ -64,6 +65,7 @@ function controlsOf(
     if (settingKey === 'graphLineShape') return { under: <GraphLinesControl labelId={labelId} /> }
     if (settingKey === 'remoteUrlRules') return { under: <RemoteUrlRules labelId={labelId} /> }
     if (settingKey === 'pushSuccessAlert') return { under: <PushAlertSettings /> }
+    if (settingKey === 'editor') return { beside: <EditorControl labelId={labelId} /> }
     if (settingKey === 'gitSource') return { beside: <GitSourceControl labelId={labelId} /> }
     if (SEGMENTED_SETTINGS.includes(settingKey)) {
         return { beside: <SegmentedChoice settingKey={settingKey as ChoiceSettingKey} labelId={labelId} /> }

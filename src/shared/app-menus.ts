@@ -6,10 +6,13 @@ import type { ZoomChange } from './zoom'
  */
 export const MENU_COMMANDS = {
     switchRepository: {
-        label: 'Switch repository…',
+        label: 'Open recent…',
         accelerator: 'CommandOrControl+O',
-        searchWords: ['open repository', 'change repository', 'projects']
+        searchWords: ['switch repository', 'change repository', 'projects']
     },
+    openRepository: { label: 'Open repository…', searchWords: ['add existing folder'] },
+    createRepository: { label: 'Create repository…', searchWords: ['git init', 'new repository'] },
+    cloneRepository: { label: 'Clone repository…' },
     closeRepository: {
         label: 'Close repository',
         accelerator: 'CommandOrControl+W',
@@ -32,6 +35,7 @@ export const MENU_COMMANDS = {
         searchWords: ['log', 'commits', 'graph', 'timeline']
     },
     showReflog: { label: 'Reflog', accelerator: 'CommandOrControl+3', searchWords: ['recover lost commits'] },
+    commandBar: { label: 'Command bar', searchWords: ['last command', 'history of commands', 'status bar'] },
     fetch: { label: 'Fetch', accelerator: 'CommandOrControl+Shift+F', searchWords: ['sync', 'download'] },
     pull: {
         label: 'Pull',
@@ -49,6 +53,12 @@ export const MENU_COMMANDS = {
         accelerator: 'CommandOrControl+Shift+B',
         searchWords: ['create branch', 'add branch']
     },
+    renameBranch: { label: 'Rename branch…' },
+    deleteBranch: { label: 'Delete branch…' },
+    mergeBranch: { label: 'Merge into current branch…' },
+    squashBranch: { label: 'Squash into current branch…' },
+    rebaseBranch: { label: 'Rebase current branch…' },
+    compareBranch: { label: 'Compare current branch…' },
     newTag: {
         label: 'New tag…',
         accelerator: 'CommandOrControl+Shift+T',
@@ -58,11 +68,17 @@ export const MENU_COMMANDS = {
         label: 'Interactive rebase…',
         searchWords: ['reorder commits', 'reword', 'squash commits', 'fixup', 'drop commits', 'edit history']
     },
+    checkForUpdates: { label: 'Check for updates…', searchWords: ['upgrade', 'latest version'] },
+    about: { label: 'About GitLantern', searchWords: ['version'] },
+    typeGitCommand: { label: 'Type a git command…', accelerator: 'Control+`' },
+    addRemote: { label: 'Add remote…' },
     stash: {
         label: 'Stash changes…',
         accelerator: 'CommandOrControl+Shift+S',
         searchWords: ['new stash', 'shelve', 'save for later', 'set aside']
     },
+    viewOnWeb: { label: 'View on the web', searchWords: ['open in browser', 'website', 'open remote'] },
+    openInEditor: { label: 'Open in editor…', searchWords: ['ide', 'external editor'] },
     openFolder: {
         label: 'Open folder',
         accelerator: 'CommandOrControl+Shift+O',
@@ -77,6 +93,16 @@ export const MENU_COMMANDS = {
 export type MenuCommand = keyof typeof MENU_COMMANDS
 
 export const MENU_COMMAND_NAMES = Object.keys(MENU_COMMANDS) as MenuCommand[]
+
+/** What a window tells the app menus, so their items match it. */
+export interface MenuState {
+    /** Commands the window can run right now. */
+    runnable: MenuCommand[]
+    /** Commands whose item has a check mark. */
+    checked: MenuCommand[]
+    /** Names shown in place of items' own, such as "Merge into main…". */
+    labels: Partial<Record<MenuCommand, string>>
+}
 
 /**
  * Commands that also undo and redo typing. Their items stay enabled, and when the window can't run them, the
@@ -112,6 +138,9 @@ export function undoCommandOfKey(pressed: PressedKey, platform: string): MenuCom
     return null
 }
 
+/** Menu items the main process runs itself, so they work with no window open and over a dialog. */
+export type AppAction = 'openGitHub' | 'reportProblem' | 'releaseNotes' | 'openLogs'
+
 /** Electron menu roles the app menus use. */
 export type MenuRole =
     | 'cut'
@@ -124,7 +153,6 @@ export type MenuRole =
     | 'minimize'
     | 'close'
     | 'quit'
-    | 'about'
     | 'services'
     | 'hide'
     | 'hideOthers'
@@ -138,6 +166,8 @@ export type MenuEntry =
           accelerator?: string
           // An extra key for an item shown elsewhere. This entry stays hidden.
           isHidden?: boolean
+          // The item can have a check mark.
+          isCheckbox?: boolean
       }
     // Opens a window on the welcome screen. It runs in the main process, so it works with no window open.
     | { kind: 'new-window'; label: string; accelerator: string; searchWords?: readonly string[] }
@@ -162,10 +192,12 @@ export type MenuEntry =
           isHidden?: boolean
           searchWords?: readonly string[]
       }
+    | { kind: 'app'; action: AppAction; label: string; searchWords?: readonly string[] }
     | { kind: 'separator' }
 
 export type AppMenu =
-    | { label: string; entries: MenuEntry[] }
+    // macOS adds its search field to the menu with the help role.
+    | { label: string; entries: MenuEntry[]; role?: 'help' }
     // macOS's own Window menu, which lists the open windows.
     | { label: string; role: 'windowMenu' }
 
@@ -181,6 +213,10 @@ function role(name: MenuRole, label: string, accelerator?: string, searchWords?:
     return { kind: 'role', role: name, label, accelerator, searchWords }
 }
 
+function appAction(action: AppAction, label: string, searchWords: string[]): MenuEntry {
+    return { kind: 'app', action, label, searchWords }
+}
+
 function zoom(change: ZoomChange, label: string, accelerator: string, searchWords: string[]): MenuEntry {
     return { kind: 'zoom', change, label, accelerator, searchWords }
 }
@@ -194,7 +230,15 @@ export function appMenus(platform: string, isDevelopment: boolean): AppMenu[] {
         accelerator: 'CommandOrControl+Shift+N',
         searchWords: ['another window', 'second window']
     }
-    const repositoryEntries = [newWindow, command('switchRepository'), command('closeRepository')]
+    const repositoryEntries = [
+        newWindow,
+        SEPARATOR,
+        command('switchRepository'),
+        command('openRepository'),
+        command('createRepository'),
+        command('cloneRepository'),
+        command('closeRepository')
+    ]
     // Close repository takes Ctrl+W, so Close window uses Alt+F4, or Cmd+Shift+W on macOS.
     const closeWindow: MenuEntry = isMac
         ? role('close', 'Close window', 'CommandOrControl+Shift+W')
@@ -205,7 +249,8 @@ export function appMenus(platform: string, isDevelopment: boolean): AppMenu[] {
               {
                   label: 'GitLantern',
                   entries: [
-                      role('about', 'About GitLantern', undefined, ['version']),
+                      command('about'),
+                      command('checkForUpdates'),
                       SEPARATOR,
                       command('settings'),
                       SEPARATOR,
@@ -268,6 +313,8 @@ export function appMenus(platform: string, isDevelopment: boolean): AppMenu[] {
             command('showHistory'),
             command('showReflog'),
             SEPARATOR,
+            { kind: 'command', command: 'commandBar', isCheckbox: true },
+            SEPARATOR,
             ...(isDevelopment
                 ? [
                       role('reload', 'Reload', 'CommandOrControl+R'),
@@ -303,8 +350,13 @@ export function appMenus(platform: string, isDevelopment: boolean): AppMenu[] {
             command('pull'),
             command('push'),
             SEPARATOR,
-            command('stash'),
+            command('typeGitCommand'),
             SEPARATOR,
+            command('stash'),
+            command('addRemote'),
+            SEPARATOR,
+            command('viewOnWeb'),
+            command('openInEditor'),
             command('openFolder'),
             SEPARATOR,
             command('gitSettings')
@@ -316,9 +368,17 @@ export function appMenus(platform: string, isDevelopment: boolean): AppMenu[] {
             command('switchBranch'),
             command('newBranch'),
             SEPARATOR,
-            command('newTag'),
+            command('renameBranch'),
+            command('deleteBranch'),
             SEPARATOR,
-            command('interactiveRebase')
+            command('mergeBranch'),
+            command('squashBranch'),
+            command('rebaseBranch'),
+            command('interactiveRebase'),
+            SEPARATOR,
+            command('compareBranch'),
+            SEPARATOR,
+            command('newTag')
         ]
     }
     const windowMenu: AppMenu = isMac
@@ -328,7 +388,21 @@ export function appMenus(platform: string, isDevelopment: boolean): AppMenu[] {
               entries: [role('minimize', 'Minimize', undefined, ['minimise', 'taskbar']), closeWindow]
           }
 
-    return [...appMenu, fileMenu, editMenu, viewMenu, repositoryMenu, branchMenu, windowMenu]
+    // On macOS, About and Check for updates… are in the GitLantern menu.
+    const helpMenu: AppMenu = {
+        label: 'Help',
+        role: 'help',
+        entries: [
+            appAction('openGitHub', 'GitLantern on GitHub', ['source code', 'website']),
+            appAction('reportProblem', 'Report a problem', ['bug', 'issue', 'feedback']),
+            appAction('releaseNotes', 'Release notes', ['changelog', "what's new"]),
+            SEPARATOR,
+            appAction('openLogs', 'Open logs', ['log file', 'troubleshoot']),
+            ...(isMac ? [] : [command('checkForUpdates'), SEPARATOR, command('about')])
+        ]
+    }
+
+    return [...appMenu, fileMenu, editMenu, viewMenu, repositoryMenu, branchMenu, windowMenu, helpMenu]
 }
 
 /** The id of an entry's menu item, which `runMenuItem` takes. Hidden entries and separators have none. */
@@ -338,6 +412,8 @@ export function menuEntryId(entry: MenuEntry): string | null {
             return entry.isHidden ? null : `command:${entry.command}`
         case 'new-window':
             return 'new-window'
+        case 'app':
+            return `app:${entry.action}`
         case 'role':
             return entry.isHidden ? null : `role:${entry.role}`
         case 'zoom':
@@ -365,14 +441,28 @@ function searchWordsOf(entry: MenuEntry): readonly string[] | undefined {
     return (MENU_COMMANDS[entry.command] as { searchWords?: readonly string[] }).searchWords
 }
 
+// Services is a submenu and Search commands is already open. The others have their own rows in Search commands.
+const NOT_IN_SEARCH_COMMANDS: readonly string[] = [
+    'role:services',
+    'command:searchCommands',
+    'command:cloneRepository',
+    'command:typeGitCommand',
+    'command:addRemote',
+    'command:renameBranch',
+    'command:deleteBranch',
+    'command:mergeBranch',
+    'command:squashBranch',
+    'command:rebaseBranch',
+    'command:compareBranch'
+]
+
 /** The menu bar items that Search commands lists, in menu bar order. */
 export function searchableMenuItems(platform: string): SearchableMenuItem[] {
     return appMenus(platform, false).flatMap((menu) =>
         'entries' in menu
             ? menu.entries.flatMap((entry) => {
                   const id = menuEntryId(entry)
-                  // Services is a submenu, and Search commands is already open.
-                  if (id === null || id === 'role:services' || id === 'command:searchCommands') return []
+                  if (id === null || NOT_IN_SEARCH_COMMANDS.includes(id)) return []
                   const command = entry.kind === 'command' ? entry.command : undefined
                   const searchWords = searchWordsOf(entry)
                   return [{ id, ...menuEntryText(entry), menuLabel: menu.label, command, searchWords }]
@@ -390,5 +480,5 @@ export function menuEntryText(entry: MenuEntry): { label: string; accelerator: s
                 entry.accelerator ?? (MENU_COMMANDS[entry.command] as { accelerator?: string }).accelerator
         }
     if (entry.kind === 'separator') return { label: '', accelerator: undefined }
-    return { label: entry.label, accelerator: entry.accelerator }
+    return { label: entry.label, accelerator: entry.kind === 'app' ? undefined : entry.accelerator }
 }

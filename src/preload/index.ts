@@ -1,6 +1,7 @@
 import type { MenuCommand } from '../shared/app-menus'
 import { contextBridge, ipcRenderer, webUtils, type IpcRendererEvent } from 'electron'
 import { IPC_CHANNELS, type GitCheck, type GitlanternApi } from '../shared/gitlantern-api'
+import type { EditorChoices } from '../shared/editor-choice'
 import type { Notification } from '../shared/notifications'
 import type { GitQuestion } from '../shared/git-questions'
 import type { UpdateStatus } from '../shared/update-types'
@@ -24,6 +25,14 @@ const api: GitlanternApi = {
         ipcRenderer.invoke(IPC_CHANNELS.relocateRecentRepository, path, folder),
     openRecentRepositoryFolder: (path) => ipcRenderer.invoke(IPC_CHANNELS.openRecentRepositoryFolder, path),
     openRepositoryFolder: () => ipcRenderer.invoke(IPC_CHANNELS.openRepositoryFolder),
+    readEditorChoices: (searchAgain) => ipcRenderer.invoke(IPC_CHANNELS.readEditorChoices, searchAgain),
+    chooseEditorProgram: () => ipcRenderer.invoke(IPC_CHANNELS.chooseEditorProgram),
+    onEditorChoices: (listener) => {
+        const forward = (_event: IpcRendererEvent, choices: EditorChoices): void => listener(choices)
+        ipcRenderer.on(IPC_CHANNELS.editorChoicesChanged, forward)
+        return () => ipcRenderer.removeListener(IPC_CHANNELS.editorChoicesChanged, forward)
+    },
+    openRepositoryInEditor: () => ipcRenderer.invoke(IPC_CHANNELS.openRepositoryInEditor),
     editorRecents: () => ipcRenderer.invoke(IPC_CHANNELS.editorRecents),
     chooseFolder: () => ipcRenderer.invoke(IPC_CHANNELS.chooseFolder),
     pathOfFile: (file) => webUtils.getPathForFile(file),
@@ -241,7 +250,7 @@ const api: GitlanternApi = {
         ipcRenderer.invoke(IPC_CHANNELS.openFileVersion, commitHash, path, fromParent),
     setDialogOpen: (open) => ipcRenderer.invoke(IPC_CHANNELS.setDialogOpen, open),
     setRebaseListChanged: (changedList) => ipcRenderer.invoke(IPC_CHANNELS.setRebaseListChanged, changedList),
-    setRunnableMenuCommands: (commands) => ipcRenderer.invoke(IPC_CHANNELS.setRunnableMenuCommands, commands),
+    setMenuState: (state) => ipcRenderer.invoke(IPC_CHANNELS.setMenuState, state),
     runMenuItem: (id) => ipcRenderer.invoke(IPC_CHANNELS.runMenuItem, id),
     onMenuCommand: (listener) => {
         const forward = (_event: IpcRendererEvent, command: MenuCommand): void => listener(command)
@@ -254,6 +263,7 @@ const api: GitlanternApi = {
         return () => ipcRenderer.removeListener(IPC_CHANNELS.zoomChanged, forward)
     },
     readOpenSourceNotices: () => ipcRenderer.invoke(IPC_CHANNELS.readOpenSourceNotices),
+    readAboutDetails: () => ipcRenderer.invoke(IPC_CHANNELS.readAboutDetails),
     readSettings: () => ipcRenderer.invoke(IPC_CHANNELS.readSettings),
     saveSetting: (key, value) => ipcRenderer.invoke(IPC_CHANNELS.saveSetting, key, value),
     showLogs: () => ipcRenderer.invoke(IPC_CHANNELS.showLogs),

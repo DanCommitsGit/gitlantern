@@ -59,6 +59,18 @@ describe('RepositorySession', () => {
         await expect(includedSession.checkInstalledGit()).resolves.toMatchObject({ path: testGitPath() })
     })
 
+    it('reads the git in use without switching to the one the settings now point to', async () => {
+        const settings = createMemorySettingsStore()
+        const includedSession = new RepositorySession(store, settings)
+        await includedSession.checkGit()
+        await includedSession.useGitLocation(testGitPath())
+        settings.set('gitSource', 'installed')
+
+        await expect(includedSession.readGit()).resolves.toMatchObject({
+            path: expect.stringContaining('dugite')
+        })
+    })
+
     it('reports missing git when PATH has none and no location is saved', async () => {
         const previousPath = process.env['PATH']
         process.env['PATH'] = ''

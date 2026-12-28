@@ -6,6 +6,7 @@ function remoteWith(branchNames: string[], trackingBranchNames: string[]): Remot
     return {
         name: 'backup',
         url: 'https://example.com/repo.git',
+        connectionUrl: 'https://example.com/repo.git',
         branches: branchNames.map((name) => ({ name, committedAt: 0 })),
         trackingBranchNames
     }

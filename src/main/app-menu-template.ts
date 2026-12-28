@@ -3,6 +3,7 @@ import {
     menuEntryId,
     menuEntryText,
     TEXT_EDIT_COMMANDS,
+    type AppAction,
     type AppMenu,
     type MenuCommand,
     type MenuEntry
@@ -13,6 +14,7 @@ export interface MenuActions {
     /** Runs `command` in `window`, the focused window, which is undefined when no window has focus. */
     runCommand(command: MenuCommand, window: BaseWindow | undefined): void
     openNewWindow(): void
+    runAppAction(action: AppAction): void
     zoom(change: ZoomChange, window: BaseWindow | undefined): void
 }
 
@@ -29,12 +31,15 @@ function itemOf(entry: MenuEntry, actions: MenuActions): MenuItemConstructorOpti
                 id,
                 label,
                 accelerator,
+                type: entry.isCheckbox ? 'checkbox' : 'normal',
                 visible: !entry.isHidden,
                 enabled: TEXT_EDIT_COMMANDS.includes(entry.command),
                 click: (_item, window) => actions.runCommand(entry.command, window)
             }
         case 'new-window':
             return { id, label, accelerator, click: () => actions.openNewWindow() }
+        case 'app':
+            return { id, label, click: () => actions.runAppAction(entry.action) }
         case 'zoom':
             return {
                 id,
@@ -58,8 +63,12 @@ function itemOf(entry: MenuEntry, actions: MenuActions): MenuItemConstructorOpti
 /** The Electron template for `menus`. Each command item starts disabled, except Undo and Redo. */
 export function menuTemplate(menus: AppMenu[], actions: MenuActions): MenuItemConstructorOptions[] {
     return menus.map((menu) =>
-        'role' in menu
-            ? { label: menu.label, role: menu.role }
-            : { label: menu.label, submenu: menu.entries.map((entry) => itemOf(entry, actions)) }
+        'entries' in menu
+            ? {
+                  label: menu.label,
+                  role: menu.role,
+                  submenu: menu.entries.map((entry) => itemOf(entry, actions))
+              }
+            : { label: menu.label, role: menu.role }
     )
 }

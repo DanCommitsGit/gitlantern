@@ -42,6 +42,7 @@ function actionsWhile(operationKind: Operation['kind'] | null): SearchAction[] {
     const menuItems = menuActions({
         platform: 'win32',
         runnableCommands: [],
+        labels: {},
         details: new Map(),
         runMenuItem: vi.fn()
     })
@@ -152,7 +153,8 @@ describe('matchActions', () => {
             'View',
             'File',
             'Edit',
-            'Window'
+            'Window',
+            'Help'
         ])
         const repository = groupByHeading(actions).find((group) => group.value === 'Repository')
         expect(repository?.items.map((action) => action.label).slice(-2)).toEqual(['Add remote…', 'Clone…'])

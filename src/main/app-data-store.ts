@@ -94,6 +94,11 @@ const APP_DATA_REPAIRS: StoredDataRepairs<AppData> = {
                       (LOG_SCOPES as readonly unknown[]).includes(scope)
                   )
               ) as AppData['logScopes'])
+            : undefined,
+    editorProgram: (value) =>
+        value === null ||
+        (isPlainObject(value) && typeof value['path'] === 'string' && typeof value['name'] === 'string')
+            ? (value as AppData['editorProgram'])
             : undefined
 }
 
@@ -128,7 +133,8 @@ function createAppDataDefaults(): { [Key in keyof AppData]: AppData[Key] } {
         recentTypedCommands: {},
         windowPlacements: {},
         lastWindowPlacement: null,
-        logScopes: {}
+        logScopes: {},
+        editorProgram: null
     }
 }
 
@@ -159,7 +165,8 @@ function moveToMemoryWhenFileFails(fileStore: AppDataStore, onNotSaved: () => vo
         recentTypedCommands: fileStore.get('recentTypedCommands'),
         windowPlacements: fileStore.get('windowPlacements'),
         lastWindowPlacement: fileStore.get('lastWindowPlacement'),
-        logScopes: fileStore.get('logScopes')
+        logScopes: fileStore.get('logScopes'),
+        editorProgram: fileStore.get('editorProgram')
     }
     let memoryStore: AppDataStore | null = null
 

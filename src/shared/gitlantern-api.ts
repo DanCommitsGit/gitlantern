@@ -5,11 +5,13 @@ import type { CommandView } from './typed-command/command-view'
 import type { TypedLogQuery } from './typed-command/typed-log'
 import type { TypedCommandState } from './typed-command/typed-command-state'
 import type { StashRequest } from './stash-plan'
-import type { MenuCommand } from './app-menus'
+import type { MenuCommand, MenuState } from './app-menus'
 import type { BranchComparison, ComparedCommits, ComparisonSummary } from './branch-comparison'
 import type { CommandRecord } from './command-record'
 import type { GitQuestion, GitQuestionAnswer } from './git-questions'
 import type { CommitMessage } from './commit-message'
+import type { AboutDetails } from './about-details'
+import type { EditorChoices } from './editor-choice'
 import type { EditorRecents } from './editor-recents'
 import type {
     ConfigFileScope,
@@ -290,6 +292,14 @@ export interface GitlanternApi {
     openRecentRepositoryFolder(path: string): Promise<void>
     /** Opens the system's file manager on the folder of the repository open in this window. */
     openRepositoryFolder(): Promise<void>
+    /** The editors that can open a repository. `searchAgain` looks for ones installed or removed since the last read. */
+    readEditorChoices(searchAgain: boolean): Promise<EditorChoices>
+    /** Asks for a program and lists the program among the editors. False when the user cancels. */
+    chooseEditorProgram(): Promise<boolean>
+    /** Calls `listener` after the editor changes in any window. Returns a function that removes the listener. */
+    onEditorChoices(listener: (choices: EditorChoices) => void): () => void
+    /** Opens the folder of the repository open in this window in the editor. */
+    openRepositoryInEditor(): Promise<void>
     /**
      * Each other app installed on this computer, such as an editor, with the repositories recently opened in it that
      * aren't in GitLantern's recent list. An app hidden in settings is listed with no repositories. Empty while the editorRecents
@@ -630,14 +640,15 @@ export interface GitlanternApi {
     setDialogOpen(open: boolean): Promise<void>
     /** While a list is named, closing the window or quitting asks before the changes to that list are lost. */
     setRebaseListChanged(changedList: ChangedList | null): Promise<void>
-    /** Tells the app menus which commands this window can run right now, so the others are greyed out. */
-    setRunnableMenuCommands(commands: MenuCommand[]): Promise<void>
+    /** Tells the app menus which commands this window can run right now, so the others are greyed out, and which are checked. */
+    setMenuState(state: MenuState): Promise<void>
     /** Runs a menu item by its `menuEntryId`, the way clicking it in the menu bar does. */
     runMenuItem(id: string): Promise<void>
     /** Calls `listener` with each menu command this window is asked to run. Returns a function that removes it. */
     onMenuCommand(listener: (command: MenuCommand) => void): () => void
     /** Calls `listener` with the percentage each time this window is zoomed. Returns a function that removes it. */
     onZoomChanged(listener: (percent: number) => void): () => void
+    readAboutDetails(): Promise<AboutDetails>
     /** The software that ships inside GitLantern, with each license. */
     readOpenSourceNotices(): Promise<OpenSourceNotice[]>
     readSettings(): Promise<Settings>
@@ -684,6 +695,10 @@ export const IPC_CHANNELS = {
     relocateRecentRepository: 'repository:relocate-recent',
     openRecentRepositoryFolder: 'repository:open-recent-folder',
     openRepositoryFolder: 'repository:open-folder',
+    readEditorChoices: 'editor:read-choices',
+    chooseEditorProgram: 'editor:choose-program',
+    editorChoicesChanged: 'editor:choices-changed',
+    openRepositoryInEditor: 'editor:open-repository',
     editorRecents: 'repository:editor-recents',
     chooseFolder: 'repository:choose-folder',
     openRepository: 'repository:open',
@@ -843,11 +858,12 @@ export const IPC_CHANNELS = {
     openFileVersion: 'repository:open-file-version',
     setDialogOpen: 'window:set-dialog-open',
     setRebaseListChanged: 'window:set-rebase-list-changed',
-    setRunnableMenuCommands: 'menu:set-runnable-commands',
+    setMenuState: 'menu:set-state',
     runMenuItem: 'menu:run-item',
     menuCommand: 'menu:command',
     zoomChanged: 'menu:zoom-changed',
     readOpenSourceNotices: 'app:open-source-notices',
+    readAboutDetails: 'app:about-details',
     readSettings: 'settings:read',
     saveSetting: 'settings:save',
     showLogs: 'logs:show',

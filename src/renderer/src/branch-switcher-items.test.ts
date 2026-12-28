@@ -48,6 +48,15 @@ describe('switcherGroups', () => {
         expect(names('spike')).toEqual([['', ['create spike']]])
     })
 
+    it.each([
+        ['rename', ['main', 'fix/new', 'fix/old']],
+        ['delete', ['fix/new', 'fix/old']],
+        ['merge', ['fix/new', 'fix/old', 'origin/main', 'origin/fix/remote-only']]
+    ] as const)('lists the branches to %s', (purpose, expected) => {
+        const items = switcherGroups('', branches, remoteBranches, 'main', purpose)[0].items
+        expect(items.map((item) => (item.kind === 'create' ? 'create' : item.target.name))).toEqual(expected)
+    })
+
     it('lists every remote branch and offers no new branch when comparing', () => {
         const groups = switcherGroups('', branches, remoteBranches, 'main', 'compare')
 

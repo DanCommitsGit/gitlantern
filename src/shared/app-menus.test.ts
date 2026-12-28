@@ -80,14 +80,15 @@ describe('appMenus', () => {
         expect(roles(false)).not.toContain('toggleDevTools')
     })
 
-    it('orders the menus File, Edit, View, Repository, Branch, Window', () => {
+    it('orders the menus File, Edit, View, Repository, Branch, Window, Help', () => {
         expect(appMenus('win32', false).map((menu) => menu.label)).toEqual([
             'File',
             'Edit',
             'View',
             'Repository',
             'Branch',
-            'Window'
+            'Window',
+            'Help'
         ])
     })
 

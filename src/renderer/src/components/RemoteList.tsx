@@ -5,7 +5,9 @@ import { addRemoteAction } from '../command-search/repository-actions'
 import { useSearchActions } from '../command-search/use-search-actions'
 import { RepositoryLockContext } from '../repository-lock'
 import { shortRemoteUrls } from '../remote-urls/short-remote-urls'
+import { remoteWebPage } from '../remote-urls/web-page'
 import { useSettings } from '../settings/settings-context'
+import { useMenuCommand } from '../use-menu-command'
 import { RemoteRow } from './RemoteRow'
 import { SidebarSection } from './SidebarSection'
 import { RepositoryChangeButton } from './RepositoryChangeButton'
@@ -37,7 +39,9 @@ export function RemoteList({
     const { remoteUrlStyle, remoteUrlRules } = useSettings().settings
     const shortUrls = useMemo(() => shortRemoteUrls(remotes, remoteUrlRules), [remotes, remoteUrlRules])
 
-    useSearchActions([addRemoteAction(isRunning, useContext(RepositoryLockContext), onAdd)])
+    const lockReason = useContext(RepositoryLockContext)
+    useSearchActions([addRemoteAction(isRunning, lockReason, onAdd)])
+    useMenuCommand('addRemote', isRunning || lockReason !== null ? null : onAdd)
 
     function toggleRemote(remoteName: string): void {
         setExpandedRemoteNames(
@@ -71,6 +75,7 @@ export function RemoteList({
                     key={remote.name}
                     remote={remote}
                     shortUrl={remoteUrlStyle === 'short' ? (shortUrls.get(remote.name) ?? null) : null}
+                    webPage={remoteWebPage(remote, remoteUrlRules)}
                     isExpanded={expandedRemoteNames.includes(remote.name)}
                     isFetching={fetchingRemoteName === remote.name}
                     isRunning={isRunning}
