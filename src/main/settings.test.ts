@@ -19,7 +19,10 @@ describe('settings', () => {
     })
 
     it('saves URL rules', () => {
-        const rules = [{ name: 'Work', expression: '(?<repo>.+)' }]
+        const rules = [
+            { name: 'Work', expression: '(?<repo>.+)' },
+            { name: 'Home', expression: '(?<repo>.+)', webPage: 'https://example.com/{repo}' }
+        ]
 
         expect(saveSetting(createMemoryStore(), 'remoteUrlRules', rules).remoteUrlRules).toEqual(rules)
     })
@@ -46,7 +49,12 @@ describe('settings', () => {
         ['a log height that is not a number', 'logHeightPercent', Number.NaN],
         ['URL rules that are not a list', 'remoteUrlRules', { name: 'Work', expression: 'x' }],
         ['a URL rule without an expression', 'remoteUrlRules', [{ name: 'Work' }]],
-        ['a URL rule with another field', 'remoteUrlRules', [{ name: 'Work', expression: 'x', flags: 'g' }]]
+        ['a URL rule with another field', 'remoteUrlRules', [{ name: 'Work', expression: 'x', flags: 'g' }]],
+        [
+            'a URL rule whose web page is not text',
+            'remoteUrlRules',
+            [{ name: 'a', expression: 'x', webPage: 1 }]
+        ]
     ])('rejects %s', (_description, key, value) => {
         const store = createMemoryStore()
 

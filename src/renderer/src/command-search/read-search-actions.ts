@@ -9,6 +9,7 @@ export function readSearchActions(): SearchAction[] {
     const menuItems = menuActions({
         platform: window.api.platform,
         runnableCommands: menuState().runnable,
+        labels: menuState().labels,
         details: new Map(menuDetails.read()),
         runMenuItem: (id) => void window.api.runMenuItem(id)
     })

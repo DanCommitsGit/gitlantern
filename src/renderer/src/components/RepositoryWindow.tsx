@@ -53,6 +53,7 @@ import { useMenuCommand } from '../use-menu-command'
 import { useUndo } from '../use-undo'
 import { useRemoteActions } from '../use-remote-actions'
 import { useRepositoryStarters } from '../use-repository-starters'
+import { useWebPageMenuCommand } from '../use-web-page-menu-command'
 import { useRewrite } from '../use-rewrite'
 import { useRebaseListPlace } from '../use-rebase-list-place'
 import { abortOperation, warnAboutStashConflict } from '../operation-actions'
@@ -450,6 +451,7 @@ export function RepositoryWindow({
     const openNewStash = (): void => stashActions.openNew({ kind: 'files', paths: null })
     const isRunningCommand = status?.operation?.running !== undefined || typedCommand.isChanging
     useBranchMenuCommands({ branchMenu, isRunningCommand, openBranchList })
+    useWebPageMenuCommand(status, state.remotes)
     useMenuCommand('stash', canStash && !stashActions.isRunning && !isRunningCommand ? openNewStash : null)
     const hasHeadParent = useHasHeadParent(status?.headHash ?? null)
     useSearchActions(

@@ -57,6 +57,7 @@ const COMMAND_DETAILS: Record<MenuCommand, MenuCommandDetails> = {
     stash: { explanation: 'Sets your changes aside to bring back later', gitCommands: ['git stash'] },
     typeGitCommand: { explanation: 'Runs any git command, with suggestions while you type' },
     addRemote: { explanation: 'Connects this repository to a copy somewhere else' },
+    viewOnWeb: { explanation: "Opens the repository's web page in your browser" },
     openFolder: { explanation: "Opens the repository's folder in your file manager" },
     gitSettings: { explanation: "Changes git's configuration", gitCommands: ['git config'] },
     find: { explanation: 'Searches the commits, reflog moves or files on screen' },
@@ -67,6 +68,8 @@ const COMMAND_DETAILS: Record<MenuCommand, MenuCommandDetails> = {
 interface MenuActionsState {
     platform: string
     runnableCommands: readonly MenuCommand[]
+    // Names the menu shows in place of items' own.
+    labels: Partial<Record<MenuCommand, string>>
     details: ReadonlyMap<MenuCommand, MenuDetails>
     runMenuItem(id: string): void
 }
@@ -75,11 +78,13 @@ interface MenuActionsState {
 export function menuActions({
     platform,
     runnableCommands,
+    labels,
     details: buttonDetails,
     runMenuItem
 }: MenuActionsState): SearchAction[] {
     return searchableMenuItems(platform).map(
-        ({ id, label, menuLabel, accelerator, command, searchWords }) => {
+        ({ id, label: ownLabel, menuLabel, accelerator, command, searchWords }) => {
+            const label = (command && labels[command]) ?? ownLabel
             const details = command === undefined ? undefined : COMMAND_DETAILS[command]
             const {
                 preview,

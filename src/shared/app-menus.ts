@@ -75,6 +75,7 @@ export const MENU_COMMANDS = {
         accelerator: 'CommandOrControl+Shift+S',
         searchWords: ['new stash', 'shelve', 'save for later', 'set aside']
     },
+    viewOnWeb: { label: 'View on the web', searchWords: ['open in browser', 'website', 'open remote'] },
     openFolder: {
         label: 'Open folder',
         accelerator: 'CommandOrControl+Shift+O',
@@ -342,6 +343,7 @@ export function appMenus(platform: string, isDevelopment: boolean): AppMenu[] {
             command('stash'),
             command('addRemote'),
             SEPARATOR,
+            command('viewOnWeb'),
             command('openFolder'),
             SEPARATOR,
             command('gitSettings')

@@ -5,6 +5,7 @@ import { addRemoteAction } from '../command-search/repository-actions'
 import { useSearchActions } from '../command-search/use-search-actions'
 import { RepositoryLockContext } from '../repository-lock'
 import { shortRemoteUrls } from '../remote-urls/short-remote-urls'
+import { remoteWebPage } from '../remote-urls/web-page'
 import { useSettings } from '../settings/settings-context'
 import { useMenuCommand } from '../use-menu-command'
 import { RemoteRow } from './RemoteRow'
@@ -74,6 +75,7 @@ export function RemoteList({
                     key={remote.name}
                     remote={remote}
                     shortUrl={remoteUrlStyle === 'short' ? (shortUrls.get(remote.name) ?? null) : null}
+                    webPage={remoteWebPage(remote, remoteUrlRules)}
                     isExpanded={expandedRemoteNames.includes(remote.name)}
                     isFetching={fetchingRemoteName === remote.name}
                     isRunning={isRunning}

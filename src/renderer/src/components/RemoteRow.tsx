@@ -2,6 +2,7 @@ import { ChevronDown, ChevronRight } from 'lucide-react'
 import type { Remote } from '../../../shared/repository-types'
 import { withoutUrlCredentials } from '../../../shared/url-credentials'
 import { remoteItems } from '../remote-menu-items'
+import type { RemoteWebPage } from '../remote-urls/web-page'
 import { ContextMenu } from './ContextMenu'
 import { TextTooltip } from './TextTooltip'
 
@@ -9,6 +10,7 @@ interface RemoteRowProps {
     remote: Remote
     // Shown in place of the URL, or null to show the URL.
     shortUrl: string | null
+    webPage: RemoteWebPage | null
     isExpanded: boolean
     isFetching: boolean
     isRunning: boolean
@@ -21,6 +23,7 @@ interface RemoteRowProps {
 export function RemoteRow({
     remote,
     shortUrl,
+    webPage,
     isExpanded,
     isFetching,
     isRunning,
@@ -31,7 +34,7 @@ export function RemoteRow({
 }: RemoteRowProps): React.JSX.Element {
     const shownUrl = withoutUrlCredentials(remote.url)
     const Chevron = isExpanded ? ChevronDown : ChevronRight
-    const menuItems = Object.values(remoteItems(remote, { isRunning, onFetch, onEdit, onRemove }))
+    const menuItems = Object.values(remoteItems(remote, { isRunning, webPage, onFetch, onEdit, onRemove }))
 
     return (
         <>

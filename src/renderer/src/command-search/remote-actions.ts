@@ -1,5 +1,7 @@
 import type { Remote } from '../../../shared/repository-types'
+import type { RemoteUrlRule } from '../../../shared/settings'
 import { remoteItems, type RemoteItems } from '../remote-menu-items'
+import { remoteWebPage } from '../remote-urls/web-page'
 import { menuItemChoice } from './menu-item-choice'
 import type { SearchAction } from './search-action'
 import { stepActions } from './step-action'
@@ -8,6 +10,7 @@ const HEADING = 'Repository'
 
 export interface RemoteActionsState {
     remotes: Remote[]
+    urlRules: readonly RemoteUrlRule[]
     isRunning: boolean
     lockReason: string | null
     fetch(remoteName: string): void
@@ -30,6 +33,7 @@ export function remoteSearchActions(state: RemoteActionsState): SearchAction[] {
         const choices = remotes.map((remote) => {
             const items = remoteItems(remote, {
                 isRunning,
+                webPage: remoteWebPage(remote, state.urlRules),
                 onFetch: () => state.fetch(remote.name),
                 onEdit: () => state.openEdit(remote),
                 onRemove: () => state.openRemove(remote)
@@ -62,6 +66,15 @@ export function remoteSearchActions(state: RemoteActionsState): SearchAction[] {
     }
 
     return [
+        ...step(
+            'view-remote',
+            'View a remote on the web…',
+            'Remote to view',
+            "Opens a remote's web page in your browser",
+            ['open in browser', 'website'],
+            (name) => `View ${name} on the web`,
+            'viewOnWeb'
+        ),
         ...step(
             'edit-remote',
             'Edit a remote…',

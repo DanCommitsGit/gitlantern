@@ -6,6 +6,7 @@ function remote(name: string, branchNames: string[]): Remote {
     return {
         name,
         url: `https://example.com/${name}.git`,
+        connectionUrl: `https://example.com/${name}.git`,
         branches: branchNames.map((branchName) => ({ name: `${name}/${branchName}`, committedAt: 0 })),
         trackingBranchNames: []
     }

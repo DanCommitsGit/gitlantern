@@ -63,19 +63,16 @@ const MAX_REMOTE_URL_RULES = 100
 const MAX_RULE_TEXT_LENGTH = 1000
 
 function isRemoteUrlRules(value: unknown): value is RemoteUrlRule[] {
+    return Array.isArray(value) && value.length <= MAX_REMOTE_URL_RULES && value.every(isRemoteUrlRule)
+}
+
+function isRemoteUrlRule(rule: unknown): boolean {
+    if (typeof rule !== 'object' || rule === null) return false
+    const { name, expression, webPage, ...others } = rule as Record<string, unknown>
+    const texts = webPage === undefined ? [name, expression] : [name, expression, webPage]
     return (
-        Array.isArray(value) &&
-        value.length <= MAX_REMOTE_URL_RULES &&
-        value.every(
-            (rule: unknown) =>
-                typeof rule === 'object' &&
-                rule !== null &&
-                Object.keys(rule).length === 2 &&
-                ['name', 'expression'].every((key) => {
-                    const text: unknown = (rule as Record<string, unknown>)[key]
-                    return typeof text === 'string' && text.length <= MAX_RULE_TEXT_LENGTH
-                })
-        )
+        Object.keys(others).length === 0 &&
+        texts.every((text) => typeof text === 'string' && text.length <= MAX_RULE_TEXT_LENGTH)
     )
 }
 

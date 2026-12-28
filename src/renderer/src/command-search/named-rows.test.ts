@@ -32,6 +32,7 @@ const branch = (name: string, committedAt: number): Branch => ({
 const remote = (name: string, branchNames: string[]): Remote => ({
     name,
     url: `https://example.com/${name}.git`,
+    connectionUrl: `https://example.com/${name}.git`,
     branches: branchNames.map((branchName) => ({ name: `${name}/${branchName}`, committedAt: 1 })),
     trackingBranchNames: []
 })
@@ -119,6 +120,7 @@ function allActions(repository: Repository = {}): SearchAction[] {
     const menuItems = menuActions({
         platform: 'win32',
         runnableCommands: [],
+        labels: {},
         details: new Map([
             ['fetch', { preview: fetchPreview() }],
             ['pull', { preview: pullPreview(), ownName: sync.pullRemote }],
@@ -163,6 +165,7 @@ function allActions(repository: Repository = {}): SearchAction[] {
             restoreAll: vi.fn()
         }),
         ...remoteSearchActions({
+            urlRules: [],
             remotes: state.menu.remotes,
             isRunning: false,
             lockReason: null,

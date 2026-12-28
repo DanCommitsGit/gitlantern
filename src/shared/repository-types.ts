@@ -155,6 +155,8 @@ export interface Remote {
     name: string
     // As configured, so it can hold a user name and token; show it through withoutUrlCredentials.
     url: string
+    // The URL git connects to, after url.<base>.insteadOf and SSH host aliases. Can hold credentials too.
+    connectionUrl: string
     // The remote's branches as of the last fetch, sorted by name.
     branches: RemoteBranch[]
     // Local branches whose upstream is on this remote.
