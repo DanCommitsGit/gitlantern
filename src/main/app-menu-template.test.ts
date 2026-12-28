@@ -11,13 +11,16 @@ function setUp(platform = 'win32'): {
     items: MenuItemConstructorOptions[]
     runCommand: ReturnType<typeof vi.fn>
     openNewWindow: ReturnType<typeof vi.fn>
+    runAppAction: ReturnType<typeof vi.fn>
     zoom: ReturnType<typeof vi.fn>
 } {
     const runCommand = vi.fn()
     const openNewWindow = vi.fn()
+    const runAppAction = vi.fn()
     const zoom = vi.fn()
-    const items = itemsOf(menuTemplate(appMenus(platform, false), { runCommand, openNewWindow, zoom }))
-    return { items, runCommand, openNewWindow, zoom }
+    const actions = { runCommand, openNewWindow, runAppAction, zoom }
+    const items = itemsOf(menuTemplate(appMenus(platform, false), actions))
+    return { items, ...actions }
 }
 
 function click(item: MenuItemConstructorOptions | undefined, window?: BaseWindow): void {
@@ -59,6 +62,12 @@ describe('menuTemplate', () => {
         expect(openNewWindow).toHaveBeenCalledOnce()
     })
 
+    it('runs a Help item in the main process', () => {
+        const { items, runAppAction } = setUp()
+        click(items.find((item) => item.id === 'app:reportProblem'))
+        expect(runAppAction).toHaveBeenCalledWith('reportProblem')
+    })
+
     it('hides the second Zoom in key', () => {
         const zoomItems = setUp().items.filter((item) => item.label === 'Zoom in')
         expect(zoomItems.map((item) => [item.accelerator, item.visible])).toEqual([
@@ -89,8 +98,10 @@ describe('menuTemplate', () => {
         const template = menuTemplate(appMenus('darwin', false), {
             runCommand: vi.fn(),
             openNewWindow: vi.fn(),
+            runAppAction: vi.fn(),
             zoom: vi.fn()
         })
-        expect(template.at(-1)).toEqual({ label: 'Window', role: 'windowMenu' })
+        expect(template.at(-2)).toEqual({ label: 'Window', role: 'windowMenu' })
+        expect(template.at(-1)?.role).toBe('help')
     })
 })

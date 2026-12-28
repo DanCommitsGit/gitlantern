@@ -1,14 +1,13 @@
 import { app, shell } from 'electron'
 import { autoUpdater } from 'electron-updater'
 import { IPC_CHANNELS } from '../shared/gitlantern-api'
+import { RELEASES_URL } from '../shared/project-links'
 import { sendToAllWindows } from './broadcast'
 import { logError, logInfo } from './log'
 import type { SettingsStore } from './settings'
 import { isInstalledForAllUsers } from './install-scope'
 import type { UpdateState } from '../shared/update-types'
 import { createUpdater, type Updater } from './updater'
-
-const RELEASES_URL = 'https://github.com/DanCommitsGit/gitlantern/releases'
 
 function describeUpdateState(state: UpdateState): string {
     return 'version' in state ? `${state.kind} ${state.version}` : state.kind

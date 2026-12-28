@@ -10,6 +10,7 @@ import type { BranchComparison, ComparedCommits, ComparisonSummary } from './bra
 import type { CommandRecord } from './command-record'
 import type { GitQuestion, GitQuestionAnswer } from './git-questions'
 import type { CommitMessage } from './commit-message'
+import type { AboutDetails } from './about-details'
 import type { EditorChoices } from './editor-choice'
 import type { EditorRecents } from './editor-recents'
 import type {
@@ -647,6 +648,7 @@ export interface GitlanternApi {
     onMenuCommand(listener: (command: MenuCommand) => void): () => void
     /** Calls `listener` with the percentage each time this window is zoomed. Returns a function that removes it. */
     onZoomChanged(listener: (percent: number) => void): () => void
+    readAboutDetails(): Promise<AboutDetails>
     /** The software that ships inside GitLantern, with each license. */
     readOpenSourceNotices(): Promise<OpenSourceNotice[]>
     readSettings(): Promise<Settings>
@@ -861,6 +863,7 @@ export const IPC_CHANNELS = {
     menuCommand: 'menu:command',
     zoomChanged: 'menu:zoom-changed',
     readOpenSourceNotices: 'app:open-source-notices',
+    readAboutDetails: 'app:about-details',
     readSettings: 'settings:read',
     saveSetting: 'settings:save',
     showLogs: 'logs:show',

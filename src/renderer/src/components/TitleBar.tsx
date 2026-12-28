@@ -5,6 +5,7 @@ import type { RunCommand } from '../git-settings/use-git-config'
 import { useSettings } from '../settings/settings-context'
 import { SettingsDialog } from '../settings/SettingsDialog'
 import { useMenuCheck, useMenuCommand } from '../use-menu-command'
+import { AboutDialog } from './AboutDialog'
 import { AppMenubar } from './AppMenubar'
 import { AppName } from './AppName'
 import { CommandSearch, type TypedCommandRepository } from './CommandSearch'
@@ -51,6 +52,7 @@ export function TitleBar({ runCommand, gitSettingRequest, typedCommands }: Title
             <CommandSearch anchor={titleBarRef} repository={typedCommands} />
             <NotificationButton />
             <SettingsDialog onOpenGitSettings={() => setGitSettings({})} />
+            <AboutDialog />
             {gitSettings !== null && (
                 <GitSettingsDialog
                     runCommand={runCommand}

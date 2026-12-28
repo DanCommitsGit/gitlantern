@@ -1,6 +1,6 @@
 import { Dialog } from '@base-ui/react/dialog'
 import { Settings2 } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { countOf } from '../../../shared/count-text'
 import { ShortcutTooltip } from '../components/ShortcutTooltip'
 import { UpdateButton } from '../components/UpdateButton'
@@ -32,8 +32,8 @@ export function SettingsDialog({ onOpenGitSettings }: SettingsDialogProps): Reac
     const [currentId, setCurrentId] = useState(GENERAL_SECTION_ID)
     const { saveFailed } = useSettings()
     const updateStatus = useUpdateStatus()
-    // What to scroll into view once the dialog shows it.
-    const scrollTarget = useRef<SettingsRowKey | 'updates' | null>(null)
+    // What a newly shown page starts scrolled to.
+    const [startAt, setStartAt] = useState<SettingsRowKey | 'updates' | null>(null)
     const hiddenKeys: SettingsRowKey[] = [
         ...(updateStatus?.canInstall === true ? [] : (['autoUpdate'] as const)),
         // macOS always shows a popup.
@@ -44,8 +44,13 @@ export function SettingsDialog({ onOpenGitSettings }: SettingsDialogProps): Reac
     const section = SETTINGS_SECTIONS.find((candidate) => candidate.id === currentId) ?? SETTINGS_SECTIONS[0]
 
     useMenuCommand('settings', () => setOpen(true))
+    useMenuCommand('checkForUpdates', () => {
+        showAt('updates')
+        void window.api.checkForUpdates()
+    })
 
     function chooseSection(id: string): void {
+        setStartAt(null)
         setQuery('')
         setCurrentId(id)
     }
@@ -56,22 +61,25 @@ export function SettingsDialog({ onOpenGitSettings }: SettingsDialogProps): Reac
         )
         // The updates panel is at the end of General.
         chooseSection(shownSection?.id ?? GENERAL_SECTION_ID)
-        scrollTarget.current = target
+        setStartAt(target)
         setOpen(true)
     }
 
     useShowSettingListener(showAt)
 
-    function scrollIfTarget(target: SettingsRowKey | 'updates'): (element: HTMLElement | null) => void {
-        return (element) => {
-            if (element === null || scrollTarget.current !== target) return
-            element.scrollIntoView()
-            scrollTarget.current = null
-        }
+    // The browser keeps `startAt` in view while rows above load, until the person scrolls.
+    function startClassOf(target: SettingsRowKey | 'updates'): string | undefined {
+        return startAt === target ? '[scroll-initial-target:nearest]' : undefined
     }
 
     return (
-        <Dialog.Root open={open} onOpenChange={setOpen}>
+        <Dialog.Root
+            open={open}
+            onOpenChange={(isOpen) => {
+                if (!isOpen) setStartAt(null)
+                setOpen(isOpen)
+            }}
+        >
             <UpdateButton onShowUpdates={() => showAt('updates')} />
             <ShortcutTooltip command="settings">
                 <Dialog.Trigger className="button button-quiet button-icon" aria-label="Settings">
@@ -83,7 +91,10 @@ export function SettingsDialog({ onOpenGitSettings }: SettingsDialogProps): Reac
                 navigationLabel="Settings sections"
                 searchLabel="Search settings"
                 query={query}
-                onQueryChange={setQuery}
+                onQueryChange={(value) => {
+                    setStartAt(null)
+                    setQuery(value)
+                }}
                 matchMode={matchMode}
                 navigation={SETTINGS_GROUPS.map((group) => (
                     <div key={group} className="flex flex-col gap-0.5">
@@ -155,7 +166,7 @@ export function SettingsDialog({ onOpenGitSettings }: SettingsDialogProps): Reac
                         {section.settings
                             .filter((settingKey) => !hiddenKeys.includes(settingKey))
                             .map((settingKey) => (
-                                <div key={settingKey} ref={scrollIfTarget(settingKey)}>
+                                <div key={settingKey} className={startClassOf(settingKey)}>
                                     <SettingRow settingKey={settingKey} />
                                 </div>
                             ))}
@@ -168,7 +179,7 @@ export function SettingsDialog({ onOpenGitSettings }: SettingsDialogProps): Reac
                             />
                         )}
                         {section.id === GENERAL_SECTION_ID && (
-                            <div ref={scrollIfTarget('updates')}>
+                            <div className={startClassOf('updates')}>
                                 <UpdatesPanel />
                             </div>
                         )}

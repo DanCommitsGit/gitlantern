@@ -68,6 +68,8 @@ export const MENU_COMMANDS = {
         label: 'Interactive rebase…',
         searchWords: ['reorder commits', 'reword', 'squash commits', 'fixup', 'drop commits', 'edit history']
     },
+    checkForUpdates: { label: 'Check for updates…', searchWords: ['upgrade', 'latest version'] },
+    about: { label: 'About GitLantern', searchWords: ['version'] },
     typeGitCommand: { label: 'Type a git command…', accelerator: 'Control+`' },
     addRemote: { label: 'Add remote…' },
     stash: {
@@ -136,6 +138,9 @@ export function undoCommandOfKey(pressed: PressedKey, platform: string): MenuCom
     return null
 }
 
+/** Menu items the main process runs itself, so they work with no window open and over a dialog. */
+export type AppAction = 'openGitHub' | 'reportProblem' | 'releaseNotes' | 'openLogs'
+
 /** Electron menu roles the app menus use. */
 export type MenuRole =
     | 'cut'
@@ -148,7 +153,6 @@ export type MenuRole =
     | 'minimize'
     | 'close'
     | 'quit'
-    | 'about'
     | 'services'
     | 'hide'
     | 'hideOthers'
@@ -188,10 +192,12 @@ export type MenuEntry =
           isHidden?: boolean
           searchWords?: readonly string[]
       }
+    | { kind: 'app'; action: AppAction; label: string; searchWords?: readonly string[] }
     | { kind: 'separator' }
 
 export type AppMenu =
-    | { label: string; entries: MenuEntry[] }
+    // macOS adds its search field to the menu with the help role.
+    | { label: string; entries: MenuEntry[]; role?: 'help' }
     // macOS's own Window menu, which lists the open windows.
     | { label: string; role: 'windowMenu' }
 
@@ -205,6 +211,10 @@ function command(name: MenuCommand, platform?: string): MenuEntry {
 
 function role(name: MenuRole, label: string, accelerator?: string, searchWords?: string[]): MenuEntry {
     return { kind: 'role', role: name, label, accelerator, searchWords }
+}
+
+function appAction(action: AppAction, label: string, searchWords: string[]): MenuEntry {
+    return { kind: 'app', action, label, searchWords }
 }
 
 function zoom(change: ZoomChange, label: string, accelerator: string, searchWords: string[]): MenuEntry {
@@ -239,7 +249,8 @@ export function appMenus(platform: string, isDevelopment: boolean): AppMenu[] {
               {
                   label: 'GitLantern',
                   entries: [
-                      role('about', 'About GitLantern', undefined, ['version']),
+                      command('about'),
+                      command('checkForUpdates'),
                       SEPARATOR,
                       command('settings'),
                       SEPARATOR,
@@ -377,7 +388,21 @@ export function appMenus(platform: string, isDevelopment: boolean): AppMenu[] {
               entries: [role('minimize', 'Minimize', undefined, ['minimise', 'taskbar']), closeWindow]
           }
 
-    return [...appMenu, fileMenu, editMenu, viewMenu, repositoryMenu, branchMenu, windowMenu]
+    // On macOS, About and Check for updates… are in the GitLantern menu.
+    const helpMenu: AppMenu = {
+        label: 'Help',
+        role: 'help',
+        entries: [
+            appAction('openGitHub', 'GitLantern on GitHub', ['source code', 'website']),
+            appAction('reportProblem', 'Report a problem', ['bug', 'issue', 'feedback']),
+            appAction('releaseNotes', 'Release notes', ['changelog', "what's new"]),
+            SEPARATOR,
+            appAction('openLogs', 'Open logs', ['log file', 'troubleshoot']),
+            ...(isMac ? [] : [command('checkForUpdates'), SEPARATOR, command('about')])
+        ]
+    }
+
+    return [...appMenu, fileMenu, editMenu, viewMenu, repositoryMenu, branchMenu, windowMenu, helpMenu]
 }
 
 /** The id of an entry's menu item, which `runMenuItem` takes. Hidden entries and separators have none. */
@@ -387,6 +412,8 @@ export function menuEntryId(entry: MenuEntry): string | null {
             return entry.isHidden ? null : `command:${entry.command}`
         case 'new-window':
             return 'new-window'
+        case 'app':
+            return `app:${entry.action}`
         case 'role':
             return entry.isHidden ? null : `role:${entry.role}`
         case 'zoom':
@@ -453,5 +480,5 @@ export function menuEntryText(entry: MenuEntry): { label: string; accelerator: s
                 entry.accelerator ?? (MENU_COMMANDS[entry.command] as { accelerator?: string }).accelerator
         }
     if (entry.kind === 'separator') return { label: '', accelerator: undefined }
-    return { label: entry.label, accelerator: entry.accelerator }
+    return { label: entry.label, accelerator: entry.kind === 'app' ? undefined : entry.accelerator }
 }

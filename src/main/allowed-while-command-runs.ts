@@ -106,6 +106,7 @@ const NAMES: ChannelName[] = [
     'setMenuState',
     'runMenuItem',
     'readOpenSourceNotices',
+    'readAboutDetails',
     'readSettings',
     'saveSetting',
     'showLogs',

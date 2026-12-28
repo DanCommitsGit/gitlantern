@@ -6,6 +6,7 @@ import {
     menuEntryId,
     TEXT_EDIT_COMMANDS,
     undoCommandOfKey,
+    type AppAction,
     type MenuCommand,
     type MenuState
 } from '../shared/app-menus'
@@ -28,7 +29,10 @@ function commandItemId(command: MenuCommand): string {
 }
 
 // Replaces Electron's default menu, whose reload and DevTools keys shouldn't reach a packaged app.
-export function setApplicationMenu(openNewWindow: () => void): AppMenuControl {
+export function setApplicationMenu(
+    openNewWindow: () => void,
+    runAppAction: (action: AppAction) => void
+): AppMenuControl {
     // What each window's menu items show, by the id of its webContents.
     const menuStates = new Map<number, MenuState>()
 
@@ -58,7 +62,12 @@ export function setApplicationMenu(openNewWindow: () => void): AppMenuControl {
     }
 
     const menu = Menu.buildFromTemplate(
-        menuTemplate(appMenus(process.platform, !app.isPackaged), { runCommand, openNewWindow, zoom })
+        menuTemplate(appMenus(process.platform, !app.isPackaged), {
+            runCommand,
+            openNewWindow,
+            runAppAction,
+            zoom
+        })
     )
     Menu.setApplicationMenu(menu)
 

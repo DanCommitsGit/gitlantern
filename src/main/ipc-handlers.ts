@@ -18,6 +18,7 @@ import { IPC_CHANNELS } from '../shared/gitlantern-api'
 import { isOpenableFile } from '../shared/openable-files'
 import { APP_WIDE_NOTIFICATION_SOURCES } from '../shared/notifications'
 import { sendToAllWindows } from './broadcast'
+import { readAboutDetails } from './about-details'
 import type { EditorControl } from './editors/editor-control'
 import { openNotificationSettings, showTestNotification } from './background-push/push-notifications'
 import { editorRecentsOf, findInstalledEditors } from './editor-recents/editor-recents'
@@ -739,6 +740,7 @@ export function registerIpcHandlers(
         }
         return savedSettings
     })
+    handle(IPC_CHANNELS.readAboutDetails, ({ session }) => readAboutDetails(() => session.readGit()))
     handle(IPC_CHANNELS.showLogs, () => showLogFile())
     handle(IPC_CHANNELS.showTestNotification, () => showTestNotification())
     handle(IPC_CHANNELS.openNotificationSettings, () => openNotificationSettings())

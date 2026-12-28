@@ -1,4 +1,4 @@
-import { searchableMenuItems, type MenuCommand } from '../../../shared/app-menus'
+import { searchableMenuItems, type AppAction, type MenuCommand } from '../../../shared/app-menus'
 import type { CommandPreview } from '../command-preview'
 import type { ChoiceAction, SearchAction } from './search-action'
 
@@ -58,12 +58,25 @@ const COMMAND_DETAILS: Record<MenuCommand, MenuCommandDetails> = {
     typeGitCommand: { explanation: 'Runs any git command, with suggestions while you type' },
     addRemote: { explanation: 'Connects this repository to a copy somewhere else' },
     viewOnWeb: { explanation: "Opens the repository's web page in your browser" },
+    checkForUpdates: { explanation: 'Looks for a newer version of GitLantern' },
+    about: { explanation: 'Shows the versions of GitLantern and git' },
     openInEditor: { explanation: "Opens the repository's folder in your editor" },
     openFolder: { explanation: "Opens the repository's folder in your file manager" },
     gitSettings: { explanation: "Changes git's configuration", gitCommands: ['git config'] },
     find: { explanation: 'Searches the commits, reflog moves or files on screen' },
     undo: { explanation: 'Takes back the last change to the repository or the typing' },
     redo: { explanation: 'Does again what Undo took back' }
+}
+
+// The explanations of the items that aren't commands, by id.
+const OTHER_EXPLANATIONS: Partial<Record<string, string>> = {
+    'new-window': 'Opens another window on the welcome screen',
+    ...({
+        'app:openGitHub': "Opens GitLantern's source code in your browser",
+        'app:reportProblem': 'Starts a GitHub issue with version details filled in',
+        'app:releaseNotes': 'Opens what changed in each version, in your browser',
+        'app:openLogs': 'Shows the log file'
+    } satisfies Record<`app:${AppAction}`, string>)
 }
 
 interface MenuActionsState {
@@ -104,8 +117,7 @@ export function menuActions({
                     ...(buttonWords ?? [])
                 ],
                 preview: preview ?? null,
-                explanation:
-                    id === 'new-window' ? 'Opens another window on the welcome screen' : details?.explanation,
+                explanation: details?.explanation ?? OTHER_EXPLANATIONS[id],
                 disabled: command !== undefined && !runnableCommands.includes(command),
                 onSelect: () => runMenuItem(id),
                 ...fromButton
