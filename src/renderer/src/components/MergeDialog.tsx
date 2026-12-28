@@ -87,7 +87,7 @@ export function MergeDialog({
                                 paths={preview.conflictingPaths ?? []}
                             />
                         )}
-                        <label className="flex items-center gap-2 text-ink-2">
+                        <label className="flex min-h-[1lh] items-center gap-2 text-ink-2">
                             <input
                                 type="checkbox"
                                 ref={(checkbox) => {
@@ -97,7 +97,9 @@ export function MergeDialog({
                                 disabled={preview === null}
                                 onChange={(event) => setTickedByUser(event.target.checked)}
                             />
-                            {setting === 'only' ? 'Only fast-forward' : 'Fast-forward if possible'}
+                            <span className="centered-text">
+                                {setting === 'only' ? 'Only fast-forward' : 'Fast-forward if possible'}
+                            </span>
                         </label>
                         {isRefused && (
                             <div className="banner banner-warning flex items-start gap-2">

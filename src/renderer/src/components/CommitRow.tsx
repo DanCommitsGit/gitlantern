@@ -97,14 +97,16 @@ export const CommitRow = memo(function CommitRow({
                     ) : (
                         <>
                             <RefLabels commit={commit} branchMenu={branchMenu} lineColor={graphColor} />
-                            <span className="min-w-0 flex-1 truncate">
+                            <span className="centered-label flex-1">
                                 <HighlightedText text={commit.subject} />
                             </span>
-                            <span className="w-30 flex-none truncate text-small text-ink-2">
+                            <span className="centered-label w-30 flex-none text-small text-ink-2">
                                 <HighlightedText text={commit.authorName} />
                             </span>
-                            <span className="w-22.5 flex-none truncate text-small text-ink-2">{date}</span>
-                            <span className="w-16 flex-none font-mono text-code text-ink-3">
+                            <span className="centered-label w-22.5 flex-none text-small text-ink-2">
+                                {date}
+                            </span>
+                            <span className="centered-label w-16 flex-none font-mono text-code text-ink-3">
                                 <HighlightedText text={shortHash} mode="prefix" />
                             </span>
                         </>

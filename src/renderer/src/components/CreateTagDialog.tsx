@@ -69,13 +69,13 @@ export function CreateTagDialog({
                             }
                             onChange={setName}
                         />
-                        <label className="flex items-center gap-2 text-ink-2">
+                        <label className="flex min-h-[1lh] items-center gap-2 text-ink-2">
                             <input
                                 type="checkbox"
                                 checked={isAnnotated}
                                 onChange={(event) => setIsAnnotated(event.target.checked)}
                             />
-                            Annotated
+                            <span className="centered-text">Annotated</span>
                         </label>
                         {isAnnotated && (
                             <div className="flex flex-col gap-1">

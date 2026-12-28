@@ -12,7 +12,7 @@ function ToastList(): React.JSX.Element[] {
             className="toast-card flex items-center gap-2 py-1 pr-1 pl-3 data-limited:hidden"
         >
             <Info className="size-4 flex-none" role="img" aria-label="Info" />
-            <Toast.Description className="min-w-0 flex-1 truncate" />
+            <Toast.Description className="centered-label flex-1" />
             <Toast.Close className="button button-quiet button-icon flex-none" aria-label="Dismiss">
                 <X className="size-4" />
             </Toast.Close>

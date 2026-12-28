@@ -34,13 +34,13 @@ export function DeleteTagDialog({
                     <AlertDialog.Title className="text-title">Delete tag {tag.name}?</AlertDialog.Title>
                     <div className="command-box whitespace-pre-wrap">{commands.join('\n')}</div>
                     {remote !== null && (
-                        <label className="flex items-center gap-2 text-ink-2">
+                        <label className="flex min-h-[1lh] items-center gap-2 text-ink-2">
                             <input
                                 type="checkbox"
                                 checked={alsoFromRemote}
                                 onChange={(event) => setAlsoFromRemote(event.target.checked)}
                             />
-                            Also delete from {remote}
+                            <span className="centered-text wrap-anywhere">Also delete from {remote}</span>
                         </label>
                     )}
                     <div className="flex items-center justify-end gap-2">

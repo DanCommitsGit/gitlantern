@@ -32,7 +32,9 @@ function ItemContent({ item }: { item: PopupMenuItem }): React.JSX.Element {
                 </span>
             )}
             {item.shortcut !== undefined && (
-                <span className="ml-auto pl-4 font-mono text-small text-ink-3">{item.shortcut}</span>
+                <span className="centered-label ml-auto pl-4 font-mono text-small text-ink-3">
+                    {item.shortcut}
+                </span>
             )}
         </>
     )

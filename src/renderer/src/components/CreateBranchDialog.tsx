@@ -33,13 +33,13 @@ export function CreateBranchDialog({
             onSubmit={(name) => onCreate(requestOf(name))}
             onCancel={onCancel}
         >
-            <label className="flex items-center gap-2 text-ink-2">
+            <label className="flex min-h-[1lh] items-center gap-2 text-ink-2">
                 <input
                     type="checkbox"
                     checked={switchToBranch}
                     onChange={(event) => setSwitchToBranch(event.target.checked)}
                 />
-                Switch to the new branch
+                <span className="centered-text">Switch to the new branch</span>
             </label>
         </BranchNameDialog>
     )

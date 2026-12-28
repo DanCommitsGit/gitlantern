@@ -66,7 +66,7 @@ export function RemoteRow({
             {isExpanded &&
                 remote.branches.map((branch) => (
                     <div key={branch.name} className="flex min-h-7 items-center py-0.5 pr-3 pl-14">
-                        <span className="min-w-0 truncate">{branch.name.slice(remote.name.length + 1)}</span>
+                        <span className="centered-label">{branch.name.slice(remote.name.length + 1)}</span>
                     </div>
                 ))}
         </>

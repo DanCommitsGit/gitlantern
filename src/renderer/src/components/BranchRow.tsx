@@ -41,9 +41,11 @@ function SyncLabel({ branch }: { branch: Branch }): React.JSX.Element | null {
 
     return (
         <TextTooltip text={text.description}>
-            <span className="min-w-0 shrink-[1000] cursor-help truncate text-small text-ink-2" tabIndex={-1}>
-                <span aria-hidden="true">{text.label}</span>
-                <span className="sr-only">{text.description}</span>
+            <span className="flex min-h-[1lh] min-w-0 shrink-[1000] cursor-help items-center" tabIndex={-1}>
+                <span className="centered-label text-small text-ink-2">
+                    <span aria-hidden="true">{text.label}</span>
+                    <span className="sr-only">{text.description}</span>
+                </span>
             </span>
         </TextTooltip>
     )
@@ -53,7 +55,7 @@ export function HeadLabel({ isTabStop = true }: { isTabStop?: boolean }): React.
     return (
         <Hint entry={GLOSSARY.head} isTabStop={isTabStop}>
             <span className="ref-label" data-kind="head">
-                HEAD
+                <span className="centered-label">HEAD</span>
             </span>
         </Hint>
     )
@@ -107,7 +109,7 @@ export function BranchRow({
             >
                 <SidebarRow isIndented={isIndented}>
                     {isCurrent && <HeadLabel isTabStop={false} />}
-                    <span className="min-w-0 truncate">{label}</span>
+                    <span className="centered-label">{label}</span>
                     {!isCurrent && (
                         // Shown while the row is hovered. Keyboard users switch with Enter on the row instead.
                         <CommandButton

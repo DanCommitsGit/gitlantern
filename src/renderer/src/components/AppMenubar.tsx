@@ -35,9 +35,9 @@ function MenuEntryItem({
             disabled={!isEnabled}
             onClick={() => onChoose(id)}
         >
-            {label}
+            <span className="centered-label">{label}</span>
             {accelerator && (
-                <span className="font-mono text-small text-ink-3">
+                <span className="centered-label font-mono text-small text-ink-3">
                     {shortcutText(accelerator, window.api.platform)}
                 </span>
             )}
@@ -69,7 +69,7 @@ export function AppMenubar(): React.JSX.Element {
                 (menu) =>
                     'entries' in menu && (
                         <Menu.Root key={menu.label} onOpenChangeComplete={runChosenItem}>
-                            <Menu.Trigger className="min-h-6.5 cursor-default rounded-md px-2.25 text-ink-2 hover:bg-selected hover:text-ink focus-visible:bg-selected focus-visible:text-ink data-popup-open:bg-selected data-popup-open:text-ink">
+                            <Menu.Trigger className="centered-text min-h-6.5 cursor-default rounded-md px-2.25 text-ink-2 hover:bg-selected hover:text-ink focus-visible:bg-selected focus-visible:text-ink data-popup-open:bg-selected data-popup-open:text-ink">
                                 {menu.label}
                             </Menu.Trigger>
                             <Menu.Portal>

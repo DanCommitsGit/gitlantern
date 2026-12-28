@@ -26,12 +26,16 @@ export function UncommittedRow({
                     key={count.text}
                     className={`pill ${count.isConflict ? 'bg-attn-tint text-attn' : 'bg-hover text-ink-2'}`}
                 >
-                    {count.text}
+                    <span className="centered-label">{count.text}</span>
                 </span>
             ))}
         </span>
     )
-    const label = <span className="min-w-0 truncate text-ink-2">Uncommitted changes</span>
+    const label = (
+        <span className={`text-ink-2 ${isCompact ? 'min-w-0 truncate' : 'centered-label'}`}>
+            Uncommitted changes
+        </span>
+    )
 
     return (
         <li

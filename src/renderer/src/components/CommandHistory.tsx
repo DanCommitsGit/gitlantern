@@ -31,9 +31,11 @@ function HistoryEntry({ record }: { record: CommandRecord }): React.JSX.Element 
                 onClick={() => setIsExpanded(!isExpanded)}
             >
                 <TextTooltip text={formatDateTime(record.finishedAt)}>
-                    <span className="w-15 flex-none text-small text-ink-3">{time}</span>
+                    <span className="flex min-h-[1lh] w-15 flex-none items-center">
+                        <span className="centered-label text-small text-ink-3">{time}</span>
+                    </span>
                 </TextTooltip>
-                <span className="command-past min-w-0 flex-1 truncate">{record.typedCommand}</span>
+                <span className="command-past centered-label flex-1">{record.typedCommand}</span>
                 <StatusMark exitCode={record.exitCode} />
             </button>
             {isExpanded && (

@@ -85,7 +85,7 @@ export function CommitOptionList({ state }: { state: CommitOptionsState }): Reac
                 <div className="flex flex-wrap gap-1">
                     {switchOptions.map((option) => (
                         <span key={option.key} className="pill gap-1 bg-sunken pr-0.5 text-ink-2">
-                            {option.definition.label}
+                            <span className="centered-label">{option.definition.label}</span>
                             <button
                                 className="button button-quiet min-h-4 w-4 p-0"
                                 type="button"

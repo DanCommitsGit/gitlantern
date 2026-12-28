@@ -27,8 +27,12 @@ export function TagRow({
     const items = tagItems(tag.name, { remote, isRunning, onPush, onDelete })
     const menuItems = [...(items.push ? [items.push] : []), items.remove]
     const nameButton = (
-        <button className="min-w-0 cursor-pointer truncate text-left" type="button" onClick={onShowCommit}>
-            {tag.name}
+        <button
+            className="flex min-h-[1lh] min-w-0 cursor-pointer items-center"
+            type="button"
+            onClick={onShowCommit}
+        >
+            <span className="centered-label">{tag.name}</span>
         </button>
     )
 

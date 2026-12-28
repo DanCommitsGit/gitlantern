@@ -35,12 +35,16 @@ export function FileHistoryBar({
         <div className="flex flex-none items-center gap-2 border-b border-line p-3">
             <History className="size-4 flex-none text-ink-2" aria-hidden="true" />
             {/* Cut from the start, so the file name stays in view. */}
-            <span className="min-w-0 flex-1 truncate text-left font-mono text-code [direction:rtl]">
+            <span className="centered-label flex-1 text-left font-mono text-code [direction:rtl]">
                 <bdi>{path}</bdi>
             </span>
             {startHash !== null && (
                 <TextTooltip text={`${shortHashOf(startHash)} isn't on the current branch.`}>
-                    <span className="flex-none text-small text-ink-2">Up to {shortHashOf(startHash)}</span>
+                    <span className="flex min-h-[1lh] flex-none items-center">
+                        <span className="centered-label text-small text-ink-2">
+                            Up to {shortHashOf(startHash)}
+                        </span>
+                    </span>
                 </TextTooltip>
             )}
             <div className="segmented" role="group" aria-label="File history view">

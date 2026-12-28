@@ -16,15 +16,19 @@ interface CommandStripProps {
 function PreviewLine({ preview }: { preview: CommandPreview }): React.JSX.Element {
     return (
         <>
-            {preview.ranCommand && <span className="text-small text-ink-2">You&apos;d type</span>}
-            <span className="command min-w-0 flex-1 truncate">{preview.typedCommand}</span>
+            {preview.ranCommand && (
+                <span className="centered-label text-small text-ink-2">You&apos;d type</span>
+            )}
+            <span className="command centered-label flex-1">{preview.typedCommand}</span>
             {preview.ranCommand ? (
                 <>
-                    <span className="text-small text-ink-2">Runs</span>
-                    <span className="font-mono text-small text-ink-3">{preview.ranCommand}</span>
+                    <span className="centered-label text-small text-ink-2">Runs</span>
+                    <span className="centered-label font-mono text-small text-ink-3">
+                        {preview.ranCommand}
+                    </span>
                 </>
             ) : (
-                <span className="text-small text-ink-3">{preview.explanation}</span>
+                <span className="centered-label text-small text-ink-3">{preview.explanation}</span>
             )}
         </>
     )
@@ -44,13 +48,18 @@ export function CommandStrip({ preview, records }: CommandStripProps): React.JSX
                     <PreviewLine preview={preview} />
                 ) : lastRecord ? (
                     <>
-                        <span className="command-past min-w-0 flex-1 truncate">
-                            {lastRecord.typedCommand}
-                        </span>
-                        {lastRecord.exitCode !== 0 && <span className="text-small text-attn">Failed</span>}
+                        <span className="command-past centered-label flex-1">{lastRecord.typedCommand}</span>
+                        {lastRecord.exitCode !== 0 && (
+                            <span className="centered-label text-small text-attn">Failed</span>
+                        )}
                         <TextTooltip text={formatDateTime(lastRecord.finishedAt)}>
-                            <span className="text-small text-ink-3">
-                                {formatTimeAgo(lastRecord.finishedAt, Math.max(now, lastRecord.finishedAt))}
+                            <span className="flex min-h-[1lh] items-center">
+                                <span className="centered-label text-small text-ink-3">
+                                    {formatTimeAgo(
+                                        lastRecord.finishedAt,
+                                        Math.max(now, lastRecord.finishedAt)
+                                    )}
+                                </span>
                             </span>
                         </TextTooltip>
                     </>

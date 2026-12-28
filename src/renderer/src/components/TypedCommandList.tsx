@@ -5,7 +5,7 @@ import type { Suggestion } from '../../../shared/typed-command/suggestion-types'
 import { oneLine } from '../typed-command/typed-line-text'
 import { RunningLabel } from './RunningLabel'
 
-const KEY_HINT = 'ml-auto flex-none text-small text-ink-3'
+const KEY_HINT = 'centered-label ml-auto flex-none text-small text-ink-3'
 
 /** The rows of git mode: a view, Run, the app's buttons for the same command, and suggestions. */
 export function TypedCommandList({
@@ -46,11 +46,11 @@ export function TypedCommandList({
 
 function RowContent({ row, tabRow }: { row: SearchAction; tabRow: Suggestion | null }): React.JSX.Element {
     const { typedLine } = row
-    if (typedLine === undefined) return <span className="min-w-0 truncate">{row.label}</span>
+    if (typedLine === undefined) return <span className="centered-label">{row.label}</span>
     if (typedLine.kind === 'view') {
         return (
             <>
-                <span className="min-w-0 truncate">{row.label}</span>
+                <span className="centered-label">{row.label}</span>
                 <kbd className={KEY_HINT}>Enter</kbd>
             </>
         )
@@ -63,17 +63,19 @@ function RowContent({ row, tabRow }: { row: SearchAction; tabRow: Suggestion | n
                         <RunningLabel label="Checking…" />
                     </span>
                 ) : (
-                    <span className="flex-none font-semibold">Run</span>
+                    <span className="centered-label flex-none font-semibold">Run</span>
                 )}
-                <span className="min-w-0 truncate font-mono text-code">{oneLine(row.label)}</span>
+                <span className="centered-label font-mono text-code">{oneLine(row.label)}</span>
                 {typedLine.hasEnterHint && <kbd className={KEY_HINT}>Enter</kbd>}
             </>
         )
     }
     return (
         <>
-            <span className="max-w-[70%] flex-none truncate font-mono text-code">{oneLine(row.label)}</span>
-            <span className="min-w-0 truncate text-small text-ink-3">{row.explanation}</span>
+            <span className="centered-label max-w-[70%] flex-none font-mono text-code">
+                {oneLine(row.label)}
+            </span>
+            <span className="centered-label text-small text-ink-3">{row.explanation}</span>
             {typedLine.suggestion === tabRow && <kbd className={KEY_HINT}>Tab</kbd>}
         </>
     )

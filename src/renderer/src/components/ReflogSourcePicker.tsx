@@ -42,7 +42,7 @@ export function ReflogSourcePicker({
                 aria-label={`Reflog of ${label}`}
                 onClick={(event) => setAnchor(event.currentTarget)}
             >
-                <span className="truncate">{label}</span>
+                <span className="centered-label">{label}</span>
                 <ChevronDown className="size-4 flex-none text-ink-3" aria-hidden="true" />
             </button>
             <RefPicker
@@ -66,7 +66,7 @@ export function ReflogSourcePicker({
                             )}
                         </span>
                         <span
-                            className={`min-w-0 grow wrap-anywhere ${item.source.kind === 'remote' ? 'text-ink-2' : ''}`}
+                            className={`centered-text grow wrap-anywhere ${item.source.kind === 'remote' ? 'text-ink-2' : ''}`}
                         >
                             <HighlightedText text={item.label} />
                         </span>

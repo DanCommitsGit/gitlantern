@@ -7,7 +7,7 @@ function CommitLine({ hash, summary }: { hash: string; summary: string }): React
     return (
         <li className="flex items-baseline gap-2">
             <span className="flex-none font-mono text-code text-ink-3">{shortHashOf(hash)}</span>
-            <span className="min-w-0 truncate">{summary}</span>
+            <span className="centered-label">{summary}</span>
         </li>
     )
 }

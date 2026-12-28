@@ -77,7 +77,7 @@ export function RebaseCommandRow({
             {/* As wide as a commit row's action button. */}
             <span className="flex w-21 flex-none items-center gap-1.5 pl-1.5 text-ink-3">
                 <SquareTerminal className="size-4 flex-none" aria-hidden="true" />
-                {command !== undefined && 'Run'}
+                {command !== undefined && <span className="centered-label">Run</span>}
             </span>
             <button
                 className="list-row-select self-stretch py-0 pr-3 pl-1 whitespace-nowrap"
@@ -87,7 +87,7 @@ export function RebaseCommandRow({
                 onClick={onClick}
             >
                 <span
-                    className={`min-w-0 flex-1 truncate font-mono text-code ${
+                    className={`centered-label flex-1 font-mono text-code ${
                         command === undefined
                             ? 'text-ink-3'
                             : added?.isSkipped
@@ -98,9 +98,7 @@ export function RebaseCommandRow({
                     {text}
                 </span>
                 {added !== undefined && (
-                    <span className="min-w-0 flex-none truncate text-small text-ink-3">
-                        {placeText(added)}
-                    </span>
+                    <span className="centered-label flex-none text-small text-ink-3">{placeText(added)}</span>
                 )}
             </button>
             {command !== undefined && (

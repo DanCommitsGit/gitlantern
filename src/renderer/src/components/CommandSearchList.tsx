@@ -33,12 +33,12 @@ export function CommandSearchList({
                                 className="menu-item justify-between gap-6 data-disabled:cursor-default data-disabled:text-ink-3"
                                 onClick={() => onChoose(action)}
                             >
-                                <span className="min-w-0 truncate">
+                                <span className="centered-label">
                                     <HighlightedText text={action.label} />
                                 </span>
                                 {action.commit && <CommitRowDetail commit={action.commit} now={now} />}
                                 {action.accelerator && (
-                                    <span className="flex-none font-mono text-small text-ink-3">
+                                    <span className="centered-label flex-none font-mono text-small text-ink-3">
                                         {shortcutText(action.accelerator, window.api.platform)}
                                     </span>
                                 )}

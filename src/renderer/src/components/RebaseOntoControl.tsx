@@ -126,14 +126,14 @@ export function RebaseOntoControl({
                 setAnchor(event.currentTarget)
             }}
         >
-            <span className="truncate">{name}</span>
+            <span className="centered-label">{name}</span>
             <ChevronDown className="size-4 flex-none" aria-hidden="true" />
         </button>
     )
 
     return (
         <span className="flex max-w-full min-w-0 items-center gap-2">
-            <span className="flex-none text-ink-3">onto</span>
+            <span className="centered-label flex-none text-ink-3">onto</span>
             <TextTooltip text={hoverText}>{button}</TextTooltip>
             <RefPicker
                 placement={anchor === null ? null : { anchor, align: 'start' }}
@@ -154,16 +154,16 @@ export function RebaseOntoControl({
                             {item.isPicked && <Check className="size-4" role="img" aria-label="Picked" />}
                         </span>
                         <span
-                            className={`min-w-0 truncate ${item.summary === null ? 'grow' : 'flex-none'} ${item.place?.kind === 'remoteBranch' ? 'text-ink-2' : ''}`}
+                            className={`centered-label ${item.summary === null ? 'grow' : 'flex-none'} ${item.place?.kind === 'remoteBranch' ? 'text-ink-2' : ''}`}
                         >
                             <HighlightedText text={item.label} />
                         </span>
                         {item.summary !== null && (
-                            <span className="min-w-0 grow truncate text-ink-3">{item.summary}</span>
+                            <span className="centered-label grow text-ink-3">{item.summary}</span>
                         )}
                         {item.committedAt !== null && (
                             <RelativeTime
-                                className="flex-none text-small text-ink-3"
+                                className="centered-label -my-1 flex-none py-1 text-small text-ink-3"
                                 timestamp={item.committedAt * 1000}
                                 now={openedAt}
                             />

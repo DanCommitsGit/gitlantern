@@ -59,16 +59,18 @@ export function RunCommandDialog({
                         <fieldset className="flex flex-col gap-1 text-ink-2">
                             <legend className="sr-only">When the command runs</legend>
                             {places.map((place) => (
-                                <label key={place ?? 'every'} className="flex items-center gap-2">
+                                <label key={place ?? 'every'} className="flex min-h-[1lh] items-center gap-2">
                                     <input
                                         type="radio"
                                         name="command-place"
                                         checked={afterHash === place}
                                         onChange={() => setAfterHash(place)}
                                     />
-                                    {place === null
-                                        ? AFTER_EVERY_COMMIT_TEXT
-                                        : afterCommitText(shortHashOf(place))}
+                                    <span className="centered-text">
+                                        {place === null
+                                            ? AFTER_EVERY_COMMIT_TEXT
+                                            : afterCommitText(shortHashOf(place))}
+                                    </span>
                                 </label>
                             ))}
                         </fieldset>

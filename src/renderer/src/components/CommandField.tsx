@@ -79,7 +79,7 @@ export function CommandField({
                                                 value={command}
                                                 className="menu-item font-mono text-code"
                                             >
-                                                <span className="truncate">{command}</span>
+                                                <span className="centered-label">{command}</span>
                                             </Autocomplete.Item>
                                         )}
                                     </Autocomplete.List>

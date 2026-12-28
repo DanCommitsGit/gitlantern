@@ -146,16 +146,16 @@ export function BranchSwitcher({
                 item.kind === 'create' ? (
                     <>
                         <Plus className="size-4 flex-none" aria-hidden="true" />
-                        <span className="min-w-0 grow truncate">Create branch from {startPoint}</span>
-                        <kbd className="text-small text-ink-3">Enter</kbd>
+                        <span className="centered-label grow">Create branch from {startPoint}</span>
+                        <kbd className="centered-label text-small text-ink-3">Enter</kbd>
                     </>
                 ) : (
                     <>
-                        <span className={`min-w-0 grow truncate ${item.target.isRemote ? 'text-ink-2' : ''}`}>
+                        <span className={`centered-label grow ${item.target.isRemote ? 'text-ink-2' : ''}`}>
                             <HighlightedText text={item.target.name} />
                         </span>
                         <RelativeTime
-                            className="flex-none text-small text-ink-3"
+                            className="centered-label -my-1 flex-none py-1 text-small text-ink-3"
                             timestamp={item.committedAt * 1000}
                             now={Date.now()}
                         />

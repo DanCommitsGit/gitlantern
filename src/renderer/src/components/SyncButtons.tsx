@@ -52,7 +52,9 @@ function TrackCount({
 
     return (
         <span className="pill min-h-4.5 bg-hover px-1.5 text-ink-2">
-            <span aria-hidden="true">{count}</span>
+            <span className="centered-label" aria-hidden="true">
+                {count}
+            </span>
             <span className="sr-only">
                 {count} {description}
             </span>

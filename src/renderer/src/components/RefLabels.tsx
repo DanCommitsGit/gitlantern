@@ -31,7 +31,7 @@ export function RefLabels({
                         }
                         data-kind={ref.kind}
                     >
-                        <span className="truncate">{ref.name}</span>
+                        <span className="centered-label">{ref.name}</span>
                     </span>
                 )
                 return isLocalBranch(ref) ? (

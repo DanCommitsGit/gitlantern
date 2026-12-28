@@ -30,7 +30,7 @@ export function Dropdown({
                 className={`button max-w-80 flex-none justify-between font-normal ${className}`}
                 aria-labelledby={labelId}
             >
-                <Select.Value className="min-w-0 truncate">
+                <Select.Value className="centered-label">
                     {(current: string) => (
                         <HighlightedText
                             text={choices.find((choice) => choice.value === current)?.label ?? current}
@@ -56,7 +56,7 @@ export function Dropdown({
                                             <Check className="size-4" />
                                         </Select.ItemIndicator>
                                     </span>
-                                    <Select.ItemText className="min-w-0 wrap-anywhere">
+                                    <Select.ItemText className="centered-text wrap-anywhere">
                                         {choice.label}
                                     </Select.ItemText>
                                 </Select.Item>

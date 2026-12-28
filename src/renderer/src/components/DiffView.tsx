@@ -150,7 +150,7 @@ export function DiffView({
     // A renamed file shows both of its paths, as "old → new".
     const titleText =
         file === null ? null : file.originalPath ? (
-            <span className="min-w-0 flex-1 truncate font-mono text-code">
+            <span className="centered-label -my-1 flex-1 py-1 font-mono text-code">
                 {pathLabelOf(file)}
                 {stagedText}
             </span>

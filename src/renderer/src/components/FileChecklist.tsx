@@ -214,7 +214,9 @@ export function FileChecklist({
                                 <StatusBadge status={change.status} />
                                 <FilePath path={file.path} />
                                 {state === 'partly-staged' && (
-                                    <span className="pill bg-hover text-ink-2">Part</span>
+                                    <span className="pill bg-hover text-ink-2">
+                                        <span className="centered-label">Part</span>
+                                    </span>
                                 )}
                             </button>
                         </li>

@@ -24,23 +24,23 @@ export function StashOptions({
             <Popover.Portal>
                 <PopoverPositioner sideOffset={6} align="start">
                     <Popover.Popup className="popover-card">
-                        <label className="flex items-center gap-2">
+                        <label className="flex min-h-[1lh] items-center gap-2">
                             <input
                                 type="checkbox"
                                 className="accent-ink"
                                 checked={keepStaged}
                                 onChange={(event) => onKeepStagedChange(event.target.checked)}
                             />
-                            Leave staged changes in place
+                            <span className="centered-text">Leave staged changes in place</span>
                         </label>
-                        <label className="flex items-center gap-2">
+                        <label className="flex min-h-[1lh] items-center gap-2">
                             <input
                                 type="checkbox"
                                 className="accent-ink"
                                 checked={showIgnored}
                                 onChange={(event) => onShowIgnoredChange(event.target.checked)}
                             />
-                            Show ignored files
+                            <span className="centered-text">Show ignored files</span>
                         </label>
                     </Popover.Popup>
                 </PopoverPositioner>

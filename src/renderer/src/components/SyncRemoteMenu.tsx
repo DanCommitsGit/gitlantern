@@ -73,7 +73,7 @@ export function SyncRemoteMenu({
                                             disabled={isDisabled}
                                             onClick={row.onSelect}
                                         >
-                                            <span className="truncate">{row.label}</span>
+                                            <span className="centered-label">{row.label}</span>
                                         </Menu.Item>
                                     }
                                 />

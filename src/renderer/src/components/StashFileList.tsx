@@ -46,7 +46,7 @@ export function StashFileList({ choices, tickedPaths, onTick }: StashFileListPro
                             )
                         }
                     />
-                    All files
+                    <span className="centered-text">All files</span>
                 </label>
                 <ul>
                     {shown.map((choice) => (
@@ -59,13 +59,17 @@ export function StashFileList({ choices, tickedPaths, onTick }: StashFileListPro
                                     onChange={(event) => onTick([choice.path], event.target.checked)}
                                 />
                                 {choice.status === null ? (
-                                    <span className="pill bg-hover text-ink-2">Ignored</span>
+                                    <span className="pill bg-hover text-ink-2">
+                                        <span className="centered-label">Ignored</span>
+                                    </span>
                                 ) : (
                                     <StatusBadge status={choice.status} />
                                 )}
                                 <FilePath path={choice.path} title={choice.path} />
                                 {choice.isPartlyStaged && (
-                                    <span className="pill flex-none bg-hover text-ink-2">Partly staged</span>
+                                    <span className="pill flex-none bg-hover text-ink-2">
+                                        <span className="centered-label">Partly staged</span>
+                                    </span>
                                 )}
                             </label>
                         </li>

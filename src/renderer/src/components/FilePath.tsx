@@ -7,7 +7,7 @@ type FilePathProps = React.ComponentProps<'span'> & { path: string }
 export function FilePath({ path, className = '', children, ...spanProps }: FilePathProps): React.JSX.Element {
     const { name, folder } = fileNameAndFolderOf(path)
     return (
-        <span {...spanProps} className={`min-w-0 flex-1 truncate ${className}`}>
+        <span {...spanProps} className={`centered-label -my-1 flex-1 py-1 ${className}`}>
             <HighlightedText text={name} />
             {folder !== '' && (
                 <>

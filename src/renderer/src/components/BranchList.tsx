@@ -119,7 +119,7 @@ export function BranchList({ branches, initialCollapsedGroups, menu }: BranchLis
             {currentBranchName === null && (
                 <SidebarRow>
                     <HeadLabel />
-                    <span className="min-w-0 flex-1 truncate">Not on a branch</span>
+                    <span className="centered-label flex-1">Not on a branch</span>
                 </SidebarRow>
             )}
             {shownUngrouped.map(branchRow)}

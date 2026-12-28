@@ -16,7 +16,7 @@ export function TypedCommandBanner({ session }: { session: TypedCommandSession }
         <div
             className={`banner flex flex-none items-center gap-3 rounded-none ${hasCommandFailed ? 'banner-danger' : 'banner-warning'}`}
         >
-            <span className="min-w-0 flex-1 truncate font-semibold">
+            <span className="centered-label flex-1 font-semibold">
                 {hasCommandFailed ? `${oneLine(command.text)} failed` : `Running ${oneLine(command.text)}`}
             </span>
             <ShowOutputButton onClick={session.showOutput} />

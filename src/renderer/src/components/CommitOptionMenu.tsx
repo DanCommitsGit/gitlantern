@@ -101,10 +101,10 @@ export function CommitOptionMenu({ addedNames, onAdd }: CommitOptionMenuProps): 
                                                     value={definition}
                                                     className="menu-item"
                                                 >
-                                                    <span className="grow">
+                                                    <span className="centered-label grow">
                                                         <HighlightedText text={definition.label} />
                                                     </span>
-                                                    <code className="text-small text-ink-3">
+                                                    <code className="centered-label text-small text-ink-3">
                                                         <HighlightedText
                                                             text={commitOptionFlag(definition)}
                                                         />
