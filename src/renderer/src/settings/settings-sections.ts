@@ -37,7 +37,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
         name: 'General',
         group: 'App',
         icon: SlidersHorizontal,
-        settings: ['theme', 'startupPlace', 'editorRecents', 'autoUpdate']
+        settings: ['theme', 'startupPlace', 'editor', 'editorRecents', 'autoUpdate']
     },
     {
         id: 'hints-and-commands',

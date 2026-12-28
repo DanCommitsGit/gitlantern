@@ -10,6 +10,7 @@ import type { BranchComparison, ComparedCommits, ComparisonSummary } from './bra
 import type { CommandRecord } from './command-record'
 import type { GitQuestion, GitQuestionAnswer } from './git-questions'
 import type { CommitMessage } from './commit-message'
+import type { EditorChoices } from './editor-choice'
 import type { EditorRecents } from './editor-recents'
 import type {
     ConfigFileScope,
@@ -290,6 +291,14 @@ export interface GitlanternApi {
     openRecentRepositoryFolder(path: string): Promise<void>
     /** Opens the system's file manager on the folder of the repository open in this window. */
     openRepositoryFolder(): Promise<void>
+    /** The editors that can open a repository. `searchAgain` looks for ones installed or removed since the last read. */
+    readEditorChoices(searchAgain: boolean): Promise<EditorChoices>
+    /** Asks for a program and lists the program among the editors. False when the user cancels. */
+    chooseEditorProgram(): Promise<boolean>
+    /** Calls `listener` after the editor changes in any window. Returns a function that removes the listener. */
+    onEditorChoices(listener: (choices: EditorChoices) => void): () => void
+    /** Opens the folder of the repository open in this window in the editor. */
+    openRepositoryInEditor(): Promise<void>
     /**
      * Each other app installed on this computer, such as an editor, with the repositories recently opened in it that
      * aren't in GitLantern's recent list. An app hidden in settings is listed with no repositories. Empty while the editorRecents
@@ -684,6 +693,10 @@ export const IPC_CHANNELS = {
     relocateRecentRepository: 'repository:relocate-recent',
     openRecentRepositoryFolder: 'repository:open-recent-folder',
     openRepositoryFolder: 'repository:open-folder',
+    readEditorChoices: 'editor:read-choices',
+    chooseEditorProgram: 'editor:choose-program',
+    editorChoicesChanged: 'editor:choices-changed',
+    openRepositoryInEditor: 'editor:open-repository',
     editorRecents: 'repository:editor-recents',
     chooseFolder: 'repository:choose-folder',
     openRepository: 'repository:open',

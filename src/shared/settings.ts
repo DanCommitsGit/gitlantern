@@ -123,6 +123,8 @@ export interface Settings {
     theme: Theme
     startupPlace: StartupPlace
     editorRecents: boolean
+    /** The id of the chosen editor, or '' when none was chosen. */
+    editor: string
     /** Editors whose recent repositories aren't listed even while editorRecents is on. */
     hiddenEditors: EditorId[]
     wordExplanations: boolean
@@ -179,6 +181,7 @@ export const DEFAULT_SETTINGS: Settings = {
     theme: 'system',
     startupPlace: 'last-repository',
     editorRecents: true,
+    editor: '',
     hiddenEditors: [],
     wordExplanations: true,
     commandCard: false,

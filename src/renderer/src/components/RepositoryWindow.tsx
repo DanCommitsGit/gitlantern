@@ -37,6 +37,7 @@ import { useBranchJoining } from '../use-branch-joining'
 import { useBranchMenuCommands } from '../use-branch-menu-commands'
 import { useCommitActions } from '../use-commit-actions'
 import { useBranchSwitching } from '../use-branch-switching'
+import { useEditorMenuCommand } from '../use-editor-menu-command'
 import { stopKeyOf, useCommitMessage } from '../use-commit-message'
 import { countTrackedChanges } from '../changed-files'
 import { useCommandOutputDialog } from '../use-command-output-dialog'
@@ -452,6 +453,7 @@ export function RepositoryWindow({
     const isRunningCommand = status?.operation?.running !== undefined || typedCommand.isChanging
     useBranchMenuCommands({ branchMenu, isRunningCommand, openBranchList })
     useWebPageMenuCommand(status, state.remotes)
+    useEditorMenuCommand()
     useMenuCommand('stash', canStash && !stashActions.isRunning && !isRunningCommand ? openNewStash : null)
     const hasHeadParent = useHasHeadParent(status?.headHash ?? null)
     useSearchActions(

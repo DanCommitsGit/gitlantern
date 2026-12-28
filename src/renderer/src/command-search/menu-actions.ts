@@ -58,6 +58,7 @@ const COMMAND_DETAILS: Record<MenuCommand, MenuCommandDetails> = {
     typeGitCommand: { explanation: 'Runs any git command, with suggestions while you type' },
     addRemote: { explanation: 'Connects this repository to a copy somewhere else' },
     viewOnWeb: { explanation: "Opens the repository's web page in your browser" },
+    openInEditor: { explanation: "Opens the repository's folder in your editor" },
     openFolder: { explanation: "Opens the repository's folder in your file manager" },
     gitSettings: { explanation: "Changes git's configuration", gitCommands: ['git config'] },
     find: { explanation: 'Searches the commits, reflog moves or files on screen' },

@@ -289,6 +289,8 @@ export interface AppData {
     lastWindowPlacement: WindowPlacement | null
     // Repository path to the commits History shows there, when not those of all branches.
     logScopes: Record<string, LogScope>
+    // The program the user chose as an editor. Only the main process sets it, from a file dialog.
+    editorProgram: { path: string; name: string } | null
 }
 
 export interface AppDataStore {

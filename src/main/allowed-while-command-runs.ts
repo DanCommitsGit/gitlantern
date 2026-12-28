@@ -90,6 +90,9 @@ const NAMES: ChannelName[] = [
     'chooseFolder',
     'openRepositoryFolder',
     'openRecentRepositoryFolder',
+    'readEditorChoices',
+    'chooseEditorProgram',
+    'openRepositoryInEditor',
     // GitLantern's own windows, settings and messages.
     'saveCollapsedBranchGroups',
     'saveBranchListCollapsed',

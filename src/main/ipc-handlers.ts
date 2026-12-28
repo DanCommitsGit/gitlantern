@@ -18,6 +18,7 @@ import { IPC_CHANNELS } from '../shared/gitlantern-api'
 import { isOpenableFile } from '../shared/openable-files'
 import { APP_WIDE_NOTIFICATION_SOURCES } from '../shared/notifications'
 import { sendToAllWindows } from './broadcast'
+import type { EditorControl } from './editors/editor-control'
 import { openNotificationSettings, showTestNotification } from './background-push/push-notifications'
 import { editorRecentsOf, findInstalledEditors } from './editor-recents/editor-recents'
 import {
@@ -156,6 +157,7 @@ export function registerIpcHandlers(
     updater: Updater,
     notifications: Notifications,
     appMenu: AppMenuControl,
+    editors: EditorControl,
     rendererUrl: string
 ): void {
     const { sessions, pushes } = windows
@@ -216,6 +218,21 @@ export function registerIpcHandlers(
         const repositoryPath = session.openRepositoryPath()
         if (repositoryPath === null) throw new Error('No repository is open')
         return openFolder(repositoryPath)
+    })
+    handle(IPC_CHANNELS.readEditorChoices, (_sender, searchAgain) => editors.choices(searchAgain === true))
+    handle(IPC_CHANNELS.chooseEditorProgram, async ({ window }) => {
+        const programPath = await choosePath(window, {
+            properties: ['openFile'],
+            filters: process.platform === 'win32' ? [{ name: 'Programs', extensions: ['exe'] }] : []
+        })
+        if (programPath === null) return false
+        await editors.chooseProgram(programPath)
+        return true
+    })
+    handle(IPC_CHANNELS.openRepositoryInEditor, ({ session }) => {
+        const repositoryPath = session.openRepositoryPath()
+        if (repositoryPath === null) throw new Error('No repository is open')
+        return editors.open(repositoryPath)
     })
     handle(IPC_CHANNELS.editorRecents, ({ session }) =>
         settingsStore.get('editorRecents')
@@ -711,6 +728,9 @@ export function registerIpcHandlers(
         // Safe to log: saveSetting has checked the key and value, and every setting value is a fixed choice, a boolean or remote URL rules, which are patterns rather than URLs.
         logInfo(`Changed the ${String(key)} setting to ${JSON.stringify(value)}`)
         nativeTheme.themeSource = savedSettings.theme
+        if (key === 'editor') {
+            sendToAllWindows(IPC_CHANNELS.editorChoicesChanged, await editors.choices())
+        }
         if (savedSettings.refreshTrigger !== previousRefreshTrigger) {
             await Promise.all(sessions.all().map((windowSession) => windowSession.updateWatcher()))
         }

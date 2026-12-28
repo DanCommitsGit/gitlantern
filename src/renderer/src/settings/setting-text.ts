@@ -19,7 +19,8 @@ export type SettingsPageKey = Exclude<
 
 /** The settings chosen from a list of choices. */
 export type ChoiceSettingKey = {
-    [Key in SettingsPageKey]: Settings[Key] extends string ? Key : never
+    // The Editor setting's choices are the editors found on this computer.
+    [Key in SettingsPageKey]: Settings[Key] extends string ? Exclude<Key, 'editor'> : never
 }[SettingsPageKey]
 
 /** The settings that are on or off. */
@@ -39,7 +40,7 @@ export interface SettingText {
 // error.
 type TextOf<Key extends SettingsPageKey> = Settings[Key] extends boolean
     ? SettingText
-    : Key extends 'remoteUrlRules'
+    : Key extends 'remoteUrlRules' | 'editor'
       ? SettingText
       : SettingText & Required<Pick<SettingText, 'choices'>>
 
@@ -290,6 +291,11 @@ export const SETTING_TEXT = {
         label: 'Update automatically',
         searchWords: ['upgrade', 'latest version'],
         description: 'Downloads new versions and installs them when you quit.'
+    },
+    editor: {
+        label: 'Editor',
+        description: 'The Repository menu opens repositories in this editor.',
+        searchWords: ['vs code', 'ide', 'text editor', 'external program']
     },
     gitSource: {
         label: 'Git to use',

@@ -93,6 +93,7 @@ export const SETTING_CHECKS: { [Key in SettingKey]: (value: unknown) => value is
     startupPlace: (value): value is StartupPlace => STARTUP_PLACES.includes(value as StartupPlace),
     editorRecents: (value): value is boolean => typeof value === 'boolean',
     hiddenEditors: isEditorIds,
+    editor: (value): value is string => typeof value === 'string' && value.length <= 64,
     wordExplanations: (value): value is boolean => typeof value === 'boolean',
     commandCard: (value): value is boolean => typeof value === 'boolean',
     commandBar: (value): value is boolean => typeof value === 'boolean',

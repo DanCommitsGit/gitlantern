@@ -6,6 +6,7 @@ import { setApplicationMenu } from './app-menu'
 import { createAppUpdater } from './app-updater'
 import { createAppDataStore } from './app-data-store'
 import { logCrashes } from './crash-logging'
+import { EditorControl } from './editors/editor-control'
 import { recoverFromCrashes } from './crash-recovery'
 import { IPC_CHANNELS } from '../shared/gitlantern-api'
 import { registerIpcHandlers, versionCopiesFolder } from './ipc-handlers'
@@ -89,7 +90,8 @@ function whenReady(): void {
     )
     const windows = createAppWindows(appData, settingsStore, notifications, rendererUrl)
     const appMenu = setApplicationMenu(() => windows.open())
-    registerIpcHandlers(windows, settingsStore, updater, notifications, appMenu, rendererUrl)
+    const editors = new EditorControl(appData, settingsStore)
+    registerIpcHandlers(windows, settingsStore, updater, notifications, appMenu, editors, rendererUrl)
 
     windows.openStartupWindows(launchFolder)
     void updater.check()
